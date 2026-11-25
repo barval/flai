@@ -1,5 +1,24 @@
 ## [v13.7] — Unreleased
 
+### Added
+
+- **Speech is cleaned before it is recognised, and a recording can be cleaned on
+  request.** A CPU sidecar (`services/voice-isolator`, Inworld Voice Isolator v1,
+  64M, 48 kHz, Apache-2.0) sits behind one seam in `AudioModule.transcribe()`, so
+  every transcription path — a voice message, an audio file, several items, the
+  API — is cleaned before Whisper without a queue or route change. Cleaning is an
+  improvement on top of the transcript, never a precondition for it: no sidecar, a
+  timeout, a failed request or a recording longer than ten minutes leaves the audio
+  exactly as it arrived. The `[-VOICE-]` category answers `none` and the chat loop
+  calls `isolate_voice`, which queues a `voice_isolate` task on the crawler's CPU
+  lane and delivers the cleaned recording as a 16-bit PCM 48 kHz mono WAV with a
+  player and a download, up to thirty minutes; the attachment is read by
+  `current_message_id`, and the original file is never modified. The container
+  declares every voice profile, so an installation that can transcribe can also
+  clean. Measured cost and its effect on recognition are recorded after the
+  reference CPU run, not before. Tests: `tests/test_voice_isolation.py`,
+  `tests/test_router_voice.py`.
+
 ## [v13.6] — 2026-11-24
 
 ### Changed

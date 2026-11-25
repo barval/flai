@@ -107,7 +107,7 @@ def test_isolate_posts_the_file_and_returns_wav(monkeypatch):
 def test_isolate_raises_too_long_on_413(monkeypatch):
     _settings(monkeypatch, VOICE_ISOLATION_URL="http://iso:8002", VOICE_ISOLATION_ENABLED=True)
     monkeypatch.setattr(v, "_post", lambda *a, **k: _Resp(413, {"reason": "too_long"}))
-    with pytest.raises(v.IsolationTooLong):
+    with pytest.raises(v.IsolationTooLongError):
         v.isolate(b"raw", "audio/webm", "voice.webm", max_minutes=10)
 
 
@@ -202,7 +202,7 @@ def test_transcribe_keeps_raw_bytes_when_isolation_fails(monkeypatch, audio_modu
 
 def test_transcribe_keeps_raw_bytes_when_too_long(monkeypatch, audio_module):
     def too_long(*args, **kwargs):
-        raise v.IsolationTooLong("too long")
+        raise v.IsolationTooLongError("too long")
 
     monkeypatch.setattr(v, "available", lambda force=False: True)
     monkeypatch.setattr(v, "isolate", too_long)
@@ -246,3 +246,202 @@ def test_voice_settings_group(app):
     with app.app_context():
         assert setting("VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES") == 10
         assert setting("VOICE_ISOLATION_MAX_MINUTES") == 30
+
+
+# --- Task 7: the tool, the lane and the task ---------------------------------
+
+import contextlib
+import json as _json
+
+from app import tools as tools_module
+from app.queue import RedisRequestQueue
+
+
+class _FakeRequestQueue:
+    def __init__(self):
+        self.calls = []
+
+    def add_request(self, user_id, session_id, data, user_class, lang="ru", task_type=None):
+        self.calls.append(
+            {
+                "user_id": user_id,
+                "session_id": session_id,
+                "data": data,
+                "user_class": user_class,
+                "lang": lang,
+                "task_type": task_type,
+            }
+        )
+        return "req-1", {"position": 0}
+
+
+class _FakeApp:
+    def __init__(self):
+        self.request_queue = _FakeRequestQueue()
+
+
+class _BaseModule:
+    def _(self, text, lang="ru"):
+        return text
+
+
+def _ctx(**overrides):
+    context = {
+        "app": _FakeApp(),
+        "user_id": "alice",
+        "lang": "en",
+        "user_class": 2,
+        "current_session_id": "session-1",
+        "current_message_id": 41,
+        "message_text": "isolate the voice",
+    }
+    context.update(overrides)
+    return context
+
+
+def _plain_locale(monkeypatch):
+    """Keep the tool's sentences readable without a Flask app context."""
+    monkeypatch.setattr(tools_module, "force_locale", lambda lang: contextlib.nullcontext())
+    monkeypatch.setattr(tools_module, "_", lambda text: text)
+
+
+def test_isolate_voice_is_advertised():
+    names = {item["function"]["name"] for item in tools_module.TOOL_DEFINITIONS}
+
+    assert "isolate_voice" in names
+    assert "isolate_voice" in tools_module._EXECUTOR_MAP
+
+
+def test_tool_refuses_without_audio(monkeypatch):
+    _plain_locale(monkeypatch)
+    monkeypatch.setattr(v, "available", lambda force=False: True)
+    monkeypatch.setattr(tools_module, "_message_audio_attachment", lambda *args: None)
+
+    result = tools_module._exec_isolate_voice(_ctx())
+
+    assert result.startswith("⚠️ ")
+
+
+def test_tool_refuses_without_a_message_id(monkeypatch):
+    _plain_locale(monkeypatch)
+    monkeypatch.setattr(v, "available", lambda force=False: True)
+
+    result = tools_module._exec_isolate_voice(_ctx(current_message_id=None))
+
+    assert result.startswith("⚠️ ")
+
+
+def test_tool_refuses_when_the_sidecar_is_down(monkeypatch):
+    _plain_locale(monkeypatch)
+    monkeypatch.setattr(v, "available", lambda force=False: False)
+    context = _ctx()
+
+    result = tools_module._exec_isolate_voice(context)
+
+    assert result.startswith("⚠️ ")
+    assert context["app"].request_queue.calls == []
+
+
+def test_tool_enqueues_voice_isolate(monkeypatch):
+    _plain_locale(monkeypatch)
+    monkeypatch.setattr(v, "available", lambda force=False: True)
+    monkeypatch.setattr(
+        tools_module,
+        "_message_audio_attachment",
+        lambda *args: {
+            "file_path": "session-1/a.webm",
+            "file_data": None,
+            "file_name": "note.webm",
+            "file_type": "audio/webm",
+        },
+    )
+    context = _ctx()
+
+    result = tools_module._exec_isolate_voice(context)
+
+    assert result and not result.startswith("⚠️ ")
+    call = context["app"].request_queue.calls[0]
+    assert call["task_type"] == "voice_isolate"
+    assert call["data"]["type"] == "voice_isolate"
+    assert call["data"]["file_path"] == "session-1/a.webm"
+    assert call["data"]["file_name"] == "note.webm"
+
+
+def test_voice_isolate_rides_the_cpu_lane():
+    queue = RedisRequestQueue.__new__(RedisRequestQueue)
+
+    assert queue._classify_task({"type": "voice_isolate", "data": {"type": "voice_isolate"}}) == "crawl"
+    assert queue._classify_task({"data": {"type": "voice_isolate"}}) == "crawl"
+
+
+def _task_queue(tmp_path, monkeypatch, cleaned=b"RIFF-clean"):
+    queue = RedisRequestQueue.__new__(RedisRequestQueue)
+    queue.logger = logging.getLogger("test.queue")
+    queue.app = type("App", (), {})()
+    queue.app.config = {"UPLOAD_FOLDER": str(tmp_path)}
+    queue.app.modules = {"base": _BaseModule()}
+    queue._is_task_cancelled = lambda task_id: False
+    queue.captured = {}
+    queue._build_error_response = lambda *args, **kwargs: {"status": "error"}
+
+    def _save_and_respond(session_id, text, model_name, process_time, **kwargs):
+        queue.captured.update(
+            session_id=session_id, text=text, model_name=model_name, process_time=process_time, **kwargs
+        )
+        return {"status": "completed", **kwargs}
+
+    queue._save_and_respond = _save_and_respond
+    monkeypatch.setattr(v, "isolate", lambda *args, **kwargs: cleaned)
+    return queue
+
+
+def _task(path="raw/note.webm"):
+    return {
+        "id": "task-1",
+        "session_id": "session-1",
+        "lang": "en",
+        "data": {
+            "type": "voice_isolate",
+            "text": "isolate the voice",
+            "file_path": path,
+            "file_name": "note.webm",
+            "file_type": "audio/webm",
+        },
+    }
+
+
+def test_task_writes_one_wav_and_one_message(tmp_path, monkeypatch):
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "raw" / "note.webm").write_bytes(b"RAW")
+    queue = _task_queue(tmp_path, monkeypatch)
+
+    result = queue._process_voice_isolate_task(_task())
+
+    assert result["file_type"] == "audio/wav"
+    written = tmp_path / "session-1" / result["file_name"]
+    assert written.read_bytes() == b"RIFF-clean"
+    payload = _json.loads(queue.captured["text"])
+    assert payload["text"] == "isolate the voice"
+    assert payload["prefix"].startswith("🎧")
+    assert queue.captured["file_path"] == f"session-1/{result['file_name']}"
+
+
+def test_task_answers_too_long_without_writing(tmp_path, monkeypatch):
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "raw" / "note.webm").write_bytes(b"RAW")
+    queue = _task_queue(tmp_path, monkeypatch)
+
+    def too_long(*args, **kwargs):
+        raise v.IsolationTooLongError("too long")
+
+    monkeypatch.setattr(v, "isolate", too_long)
+
+    assert queue._process_voice_isolate_task(_task()) == {"status": "error"}
+    assert list(tmp_path.glob("session-1/*")) == []
+
+
+def test_task_reports_a_missing_attachment(tmp_path, monkeypatch):
+    queue = _task_queue(tmp_path, monkeypatch)
+
+    assert queue._process_voice_isolate_task(_task("raw/gone.webm")) == {"status": "error"}
+    assert queue.captured == {}

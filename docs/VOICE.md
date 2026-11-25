@@ -68,6 +68,55 @@ model already running faster than real time, and Kokoro's 82M-parameter model
 synthesises a phrase in well under a second on CPU — the GPU would save
 milliseconds while taking VRAM the chat model needs.
 
+## Voice isolation
+
+Speech cleanup, both automatic and on request. The model is Inworld's
+**Voice Isolator v1** (64M parameters, 48 kHz, Apache-2.0) in the
+`services/voice-isolator` container: it removes what surrounds the voice — music,
+traffic, room noise, other voices — while the speaker's timbre, breaths and
+laughter stay.
+
+**Every transcription is cleaned first.** `AudioModule.transcribe()` sends the
+bytes through the isolator before Whisper, so a recording made next to a
+television is recognised from the voice alone. This has no switch: it is on
+whenever the container is up. Cleaning is an improvement on top of the
+transcript, never a precondition for it — no sidecar, a timeout, a failed request
+or a recording longer than `VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES` (10) leaves
+the audio exactly as it arrived, and Whisper transcribes the original.
+
+**The `[-VOICE-]` action** returns a file instead of a transcript. Ask to
+"isolate the voice", "remove the noise and the music" or "clean up this
+recording" and attach the audio: the answer is a new message with the cleaned
+recording as a 16-bit PCM WAV, 48 kHz mono, a player and a download link. The
+original file is never modified. The action accepts up to
+`VOICE_ISOLATION_MAX_MINUTES` (30) minutes and runs on the CPU lane, so it never
+waits for a model or takes the GPU.
+
+Input is any container Whisper accepts: the sidecar extracts the audio track with
+ffmpeg, so an `.mp4` attachment behaves like a `.webm` recording.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `VOICE_ISOLATION_URL` | empty | Sidecar address; empty disables the client |
+| `VOICE_ISOLATION_ENABLED` | `1` | Master switch for both paths |
+| `VOICE_ISOLATION_TIMEOUT_S` | `600` | One file, sidecar side |
+| `VOICE_ISOLATION_MAX_MB` | `100` | Largest upload |
+| `VOICE_ISOLATION_MAX_MINUTES` | `30` | Ceiling for the action |
+| `VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES` | `10` | Ceiling for the automatic cleaning; a longer recording is transcribed raw |
+| `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | How long an availability answer is trusted |
+
+The container starts with every voice profile (`with-voice-piper`,
+`with-voice-kokoro`, `with-whisper-cpu`, `with-whisper-gpu`), so an installation
+that can transcribe can also clean. It is CPU-only, limited to 2 CPUs and 2 GB,
+answers one request at a time and refuses a second with `503`. Weights are
+downloaded on the first request into `data/voice-isolator`; afterwards the stack
+needs no network.
+
+Isolation removes what surrounds the voice; it does not restore bandwidth the
+microphone never captured, and it does not choose between two talkers at the same
+level. The measured cost and its effect on recognition are added after the
+reference CPU run; this section states none until then.
+
 ## Piper TTS
 
 Uses ONNX Piper models for text-to-speech.

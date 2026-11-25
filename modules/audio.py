@@ -166,7 +166,7 @@ class AudioModule(TranslationMixin):
             cleaned = voice_isolation.isolate(
                 audio_bytes, audio_format, filename, max_minutes=max_minutes
             )
-        except voice_isolation.IsolationTooLong:
+        except voice_isolation.IsolationTooLongError:
             self.logger.info("Voice isolation skipped: audio longer than %s minutes", max_minutes)
             return audio_bytes
         except voice_isolation.IsolationError as exc:

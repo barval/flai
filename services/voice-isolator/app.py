@@ -17,7 +17,7 @@ before the model runs, so a video attachment works the same way as a recording.
 
 from __future__ import annotations
 
-import json
+import io
 import os
 import shutil
 import subprocess
@@ -125,7 +125,7 @@ def isolate():
             _state["ready"] = True
             _state["last_error"] = None
             return send_file(
-                __import__("io").BytesIO(frames),
+                io.BytesIO(frames),
                 mimetype="audio/wav",
                 as_attachment=False,
                 download_name="voice.wav",

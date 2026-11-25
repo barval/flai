@@ -39,7 +39,7 @@ class IsolationError(RuntimeError):
     """The sidecar could not produce a cleaned file."""
 
 
-class IsolationTooLong(IsolationError):
+class IsolationTooLongError(IsolationError):
     """The input exceeds the sidecar's duration limit."""
 
 
@@ -130,7 +130,7 @@ def isolate(
         raise IsolationError(f"voice isolator request failed: {exc}") from exc
 
     if response.status_code == 413:
-        raise IsolationTooLong("audio is longer than the isolation limit")
+        raise IsolationTooLongError("audio is longer than the isolation limit")
     if response.status_code != 200 or not response.content:
         with _lock:
             _state["last_error"] = f"isolate answered {response.status_code}"

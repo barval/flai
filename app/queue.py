@@ -740,6 +740,8 @@ class RedisRequestQueue:
         req_type = request_data.get("type", "text")
         if req_type == "crawl_task":
             return "crawl"  # Dedicated crawl executor — CPU-only, no GPU lock
+        if req_type == "voice_isolate":
+            return "crawl"  # CPU sidecar, no GPU lock — same lane as the crawler
         if req_type in ("index_document", "reindex_all_embeddings", "describe_document_image", "describe_document_pdf"):
             return "slow"  # Indexing can be slow
         if req_type == "doc_chat":
@@ -1358,10 +1360,11 @@ class RedisRequestQueue:
         self.app.logger.info("Slow worker stopped gracefully")
 
     def _worker_loop_crawl(self):
-        """Worker for the crawl queue (site study — HTTP crawl without the GPU lock).
+        """Worker for the CPU-only lane: site study and voice isolation.
 
-        The crawl itself never takes ``_gpu_lock`` — it must not block or wait for
-        models; only the indexing phase inside _process_crawl_task does.
+        Neither takes ``_gpu_lock`` — they must not block or wait for models; only
+        the indexing phase inside _process_crawl_task does. The lane is shared
+        instead of adding a fourth thread for one short sidecar call.
         """
         self.app.logger.info("Crawl worker started")
         while not self._shutdown_event.is_set():
@@ -3520,6 +3523,114 @@ class RedisRequestQueue:
                 "model_type": "music",
             },
             response_style=response_style,
+        )
+
+    def _process_voice_isolate_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Clean the audio attached to a message and answer with the file.
+
+        The sidecar is CPU-only, so this task never takes ``_gpu_lock``; it runs on
+        the crawler's lane, which exists for work that must not wait for a model.
+        """
+        import base64
+        from pathlib import Path
+
+        from app.config import setting
+        from modules import voice_isolation
+
+        data = task.get("data", {})
+        session_id = task["session_id"]
+        lang = task.get("lang", "ru")
+        base = self.app.modules["base"]
+        started = time.time()
+
+        if self._is_task_cancelled(task.get("id")):
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+
+        raw: bytes | None = None
+        relative = str(data.get("file_path") or "")
+        if relative:
+            try:
+                raw = (Path(self.app.config["UPLOAD_FOLDER"]) / relative).read_bytes()
+            except OSError as exc:
+                self.logger.warning(f"voice_isolate: cannot read the attachment: {exc}")
+        if not raw and data.get("file_data"):
+            try:
+                raw = base64.b64decode(data["file_data"])
+            except (TypeError, ValueError):
+                raw = None
+        if not raw:
+            return self._build_error_response(
+                session_id,
+                base._("There is no audio attached to this message. Attach the recording and ask again.", lang=lang),
+                0,
+                lang,
+            )
+
+        max_minutes = int(setting("VOICE_ISOLATION_MAX_MINUTES", 30) or 30)
+        try:
+            cleaned = voice_isolation.isolate(
+                raw,
+                str(data.get("file_type") or "application/octet-stream"),
+                str(data.get("file_name") or "audio"),
+                max_minutes=max_minutes,
+            )
+        except voice_isolation.IsolationTooLongError:
+            return self._build_error_response(
+                session_id,
+                base._(
+                    "The recording is longer than {minutes} minutes; attach a shorter one.", lang=lang
+                ).format(minutes=max_minutes),
+                time.time() - started,
+                lang,
+            )
+        except voice_isolation.IsolationError as exc:
+            self.logger.warning(f"voice_isolate: {exc}")
+            return self._build_error_response(
+                session_id,
+                base._("The voice could not be isolated from this recording.", lang=lang),
+                time.time() - started,
+                lang,
+            )
+
+        elapsed = round(time.time() - started, 1)
+        file_name = f"{uuid.uuid4().hex}.wav"
+        directory = Path(self.app.config["UPLOAD_FOLDER"]) / session_id
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / file_name).write_bytes(cleaned)
+        except OSError as exc:
+            self.logger.error(f"voice_isolate: cannot write the cleaned file: {exc}")
+            return self._build_error_response(
+                session_id,
+                base._("The voice could not be isolated from this recording.", lang=lang),
+                elapsed,
+                lang,
+            )
+
+        relative_out = os.path.join(session_id, file_name)
+        message_text = json.dumps(
+            {
+                "prefix": "🎧 " + base._("Voice isolated from the recording", lang=lang) + ": ",
+                "text": str(data.get("text") or ""),
+            },
+            ensure_ascii=False,
+        )
+        return self._save_and_respond(
+            session_id,
+            message_text,
+            "voice-isolation",
+            {"gen_time": elapsed},
+            file_type="audio/wav",
+            file_name=file_name,
+            file_path=relative_out,
+            extra={
+                "task_id": task.get("id"),
+                "file_path": relative_out,
+                "file_name": file_name,
+                "file_size": len(cleaned),
+                "file_type": "audio/wav",
+                "model_type": "whisper",
+            },
         )
 
     def _process_video_gen_task(
@@ -6840,6 +6951,8 @@ class RedisRequestQueue:
             return self._process_image_gen_request(task)
         if task_type == "music_gen":
             return self._process_music_request(task)
+        if task_type == "voice_isolate":
+            return self._process_voice_isolate_task(task)
         if task_type == "reasoning_task":
             return self._process_reasoning_request(task)
         if task_type == "rlm_analysis":

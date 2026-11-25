@@ -27,7 +27,7 @@
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v13.6](#-whats-new-in-v136)
+- [🆕 What's New in v13.7](#-whats-new-in-v137)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -78,44 +78,9 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v13.6
+## 🆕 What's New in v13.7
 
 Full history: [CHANGELOG.md](CHANGELOG.md).
-
-- **The assistant writes songs.** Ask for a song, or hand it your own lyrics, and it comes back
-  as an audio message with a player. ACE-Step 1.5 (MIT) runs in its own container under the
-  `with-music` profile: a 30 s Russian song takes 12–15 s on a 16 GB card and peaks at 7 GB.
-  Lyrics get `[verse]`/`[chorus]` automatically — measured, without that structure the same words
-  came back unintelligible. On a CPU host it takes 4–5 minutes per song and ~15 GB of RAM; the deploy script warns when the
-  host is close to that limit. Songs arrive as mp3 with the lyrics under the player, and the format is
-  a panel setting. → [MUSIC.md](docs/MUSIC.md)
-
-- **The assistant can change what it wrote — and draw.** A document it created can be edited in
-  place and rolled back to an earlier state: the last ten versions are kept, a restore is itself a
-  new version, and a repaired `.docx`, `.xlsx` or `.pdf` is re-rendered from the stored body
-  instead of being patched byte by byte. An uploaded file is still never edited in place — its
-  bytes may be shared — so a fix is answered by a new document built from it. `write_document`
-  also gained **SVG**: a diagram, chart or icon is stored as a document, validated before it is
-  saved (no scripts, event handlers, external references or animation) and previewed as an image.
-  A drawing the model starts printing into the answer no longer arrives as a wall of markup — the
-  block is validated and stored the same way, and the answer names the file instead.
-  → [DOCUMENTS.md](docs/DOCUMENTS.md)
-
-- **Skills: four bundled procedures, and an honest account of what the assistant can do.** Chat can
-  load `net-diagnostics` (the order of network checks, what counts as proof and when to say the
-  service is unavailable), `documents` (when an answer should become a file and which format fits)
-  and `svg-graphics` (layouts, charts and CSS-only animation) beside `web-research`. A skill whose
-  tools are absent from the installation is no longer offered at all, so the assistant cannot
-  promise diagnostics it cannot run. Its self-description grew from ten capabilities to eighteen:
-  page reading, crawling, reminders, file writing and rollback, deep analysis, background tasks and
-  memory were all missing from the answer to "what can you do?". → [SKILLS.md](docs/SKILLS.md)
-
-- **Schedules follow the agreement, not the moment.** "Every Tuesday and Thursday at 19:45" is now
-  one weekly item holding a **set** of days instead of a single day guessed from when the sentence
-  was written, so editing or deleting it cannot leave a second copy behind. An action is queued
-  ahead of time by the **median of its own last five runs** plus a margin, bounded by ten minutes
-  and half the interval: a four-minute check no longer runs late by design while a two-second probe
-  holds the queue. → [SCHEDULER.md](docs/SCHEDULER.md)
 
 ## 🖼 Demo
 

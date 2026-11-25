@@ -1,6 +1,22 @@
-## [v13.6] — 2026-11-20
+## [v13.7] — Unreleased
+
+## [v13.6] — 2026-11-24
 
 ### Changed
+
+- **The `[-MUSIC-]` marker is documented in both READMEs.** The readme-features gate
+  requires every router marker to appear in the request table, and the new category was
+  missing, so CI failed on a tree whose docs and code were otherwise consistent.
+
+- **Music on CPU is measured instead of asked.** The deploy script enabled music by itself
+  when the host had at least 30 GiB of RAM and 25 GB of free disk, instead of refusing until
+  a person remembered `MUSIC_ALLOW_CPU=1` — the numbers the guard quoted were already met.
+
+- **`--with-music` needs no extra flag.** That threshold still refused a host one gigabyte
+  short, and the same run then had to be repeated with an environment variable in front.
+  Music now starts whenever the flag is passed; the script measures RAM and free disk and
+  warns when either is below the working size, and always warns that video and music must not
+  run together. Both scripts, `MUSIC.md` and the READMEs say the same.
 
 - **Only an indexed document offers the graph.** The 🕸️ button was unconditional, so every
   generated SVG carried it while the graph API itself asks for `index_status = 'indexed'` — the

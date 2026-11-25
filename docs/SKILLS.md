@@ -1,4 +1,4 @@
-# Skills — FLAI v13.6
+# Skills — FLAI v13.7
 
 A skill is a folder of instructions the model can load **on demand**. The catalogue
 line — name and one description — sits in every system prompt; the body is read only

@@ -3566,7 +3566,7 @@ class RedisRequestQueue:
                 lang,
             )
 
-        max_minutes = int(setting("VOICE_ISOLATION_MAX_MINUTES", 30) or 30)
+        max_minutes = int(setting("VOICE_ISOLATION_ACTION_MAX_MINUTES", 1) or 1)
         try:
             cleaned = voice_isolation.isolate(
                 raw,

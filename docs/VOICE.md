@@ -70,52 +70,56 @@ milliseconds while taking VRAM the chat model needs.
 
 ## Voice isolation
 
-Speech cleanup, both automatic and on request. The model is Inworld's
-**Voice Isolator v1** (64M parameters, 48 kHz, Apache-2.0) in the
-`services/voice-isolator` container: it removes what surrounds the voice — music,
-traffic, room noise, other voices — while the speaker's timbre, breaths and
-laughter stay.
+Cleaning one recording on request. The model is Inworld's **Voice Isolator v1**
+(64M parameters, 48 kHz, Apache-2.0) in the `services/voice-isolator` container:
+it removes what surrounds the voice — music, traffic, room noise, other voices —
+while the speaker's timbre, breaths and laughter stay. Ask to "isolate the
+voice", "remove the noise and the music" or "clean up this recording" and attach
+the audio: the answer is a new message with the cleaned recording as 16-bit PCM
+WAV, 48 kHz mono, a player and a download. The original file is never modified.
 
-**Every transcription is cleaned first.** `AudioModule.transcribe()` sends the
-bytes through the isolator before Whisper, so a recording made next to a
-television is recognised from the voice alone. This has no switch: it is on
-whenever the container is up. Cleaning is an improvement on top of the
-transcript, never a precondition for it — no sidecar, a timeout, a failed request
-or a recording longer than `VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES` (10) leaves
-the audio exactly as it arrived, and Whisper transcribes the original.
+**It is not a step in front of recognition.** Measured with `large-v3-turbo` on
+the reference CPU host: the vendor's noisy sample and a speech-plus-music mix
+were transcribed correctly from the raw audio, while the cleaned copies differed
+by words ("street" → "streets", "alive" → "allied"); a speech-plus-heavy-noise
+mix, still mostly readable raw, degraded further after cleaning ("from the
+time…", "dumb creation…"). Whisper already ignores what surrounds the voice, so
+cleaning belongs to playback and archiving, not to transcription — and no
+transcription waits for it.
 
-**The `[-VOICE-]` action** returns a file instead of a transcript. Ask to
-"isolate the voice", "remove the noise and the music" or "clean up this
-recording" and attach the audio: the answer is a new message with the cleaned
-recording as a 16-bit PCM WAV, 48 kHz mono, a player and a download link. The
-original file is never modified. The action accepts up to
-`VOICE_ISOLATION_MAX_MINUTES` (30) minutes and runs on the CPU lane, so it never
-waits for a model or takes the GPU.
+**CPU only.** Measured on the reference CPU host, a recording costs roughly
+12–20× its own length: 27–38 s for 5 s of audio and 130–220 s for 10.8 s. The
+same file on a 16 GB card took 3 s of model time (6 s end to end), but the
+isolator needs about 1.7 GB and does not fit next to a 13 GB chat model, so using
+the card would evict the assistant before every request. The container therefore
+declares no GPU and runs beside the other voice services.
 
 Input is any container Whisper accepts: the sidecar extracts the audio track with
-ffmpeg, so an `.mp4` attachment behaves like a `.webm` recording.
+ffmpeg, so an `.mp4` attachment behaves like a `.webm` recording. One request
+runs at a time and a second is refused with `503`; the weights (245 MB) are
+downloaded on the first request into `data/voice-isolator`, after which the stack
+needs no network.
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `VOICE_ISOLATION_URL` | empty | Sidecar address; empty disables the client |
-| `VOICE_ISOLATION_ENABLED` | `1` | Master switch for both paths |
-| `VOICE_ISOLATION_TIMEOUT_S` | `600` | One file, sidecar side |
+| `VOICE_ISOLATION_ENABLED` | `1` | Master switch |
+| `VOICE_ISOLATION_TIMEOUT_S` | `1800` | One file, sidecar side |
 | `VOICE_ISOLATION_MAX_MB` | `100` | Largest upload |
-| `VOICE_ISOLATION_MAX_MINUTES` | `30` | Ceiling for the action |
-| `VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES` | `10` | Ceiling for the automatic cleaning; a longer recording is transcribed raw |
+| `VOICE_ISOLATION_MAX_MINUTES` | `30` | Hard ceiling of the sidecar |
+| `VOICE_ISOLATION_ACTION_MAX_MINUTES` | `1` | Longest recording the action accepts; a minute already costs 15–20 minutes of CPU |
 | `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | How long an availability answer is trusted |
 
 The container starts with every voice profile (`with-voice-piper`,
 `with-voice-kokoro`, `with-whisper-cpu`, `with-whisper-gpu`), so an installation
-that can transcribe can also clean. It is CPU-only, limited to 2 CPUs and 2 GB,
-answers one request at a time and refuses a second with `503`. Weights are
-downloaded on the first request into `data/voice-isolator`; afterwards the stack
-needs no network.
+that can transcribe can also clean. It is limited to 2 CPUs and 8 GB: peak RSS
+is about 7 GB for a 10.8 s file (the peak follows the 8-second render chunk),
+and 2 GB and 4 GB ceilings were killed by the runtime. The limit is a ceiling,
+not a reservation — an idle container holds about 50 MB.
 
 Isolation removes what surrounds the voice; it does not restore bandwidth the
 microphone never captured, and it does not choose between two talkers at the same
-level. The measured cost and its effect on recognition are added after the
-reference CPU run; this section states none until then.
+level.
 
 ## Piper TTS
 

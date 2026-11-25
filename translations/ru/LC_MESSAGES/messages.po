@@ -6535,8 +6535,8 @@ msgstr "К сообщению не приложено аудио. Приложи
 msgid "Voice isolation is not available right now."
 msgstr "Выделение голоса сейчас недоступно."
 
-msgid "The recording is being cleaned and will arrive as a separate message. Do not say it is ready yet."
-msgstr "Запись очищается и придёт отдельным сообщением. Не говорите, что она уже готова."
+msgid "The recording is being cleaned and will arrive as a separate message. Cleaning runs on the CPU and takes several times the length of the recording, so tell the person how long to expect. Do not say it is ready."
+msgstr "Запись очищается и придёт отдельным сообщением. Очистка идёт на CPU и длится в несколько раз дольше самой записи — скажите человеку, сколько ждать. Не говорите, что уже готово."
 
 msgid "The recording is longer than {minutes} minutes; attach a shorter one."
 msgstr "Запись длиннее {minutes} минут; приложите более короткую."

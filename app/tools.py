@@ -1791,7 +1791,11 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
     )
     with force_locale(language):
         return str(
-            _("The recording is being cleaned and will arrive as a separate message. Do not say it is ready yet.")
+            _(
+                "The recording is being cleaned and will arrive as a separate message. "
+                "Cleaning runs on the CPU and takes several times the length of the recording, "
+                "so tell the person how long to expect. Do not say it is ready."
+            )
         )
 
 

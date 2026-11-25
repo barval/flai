@@ -1,9 +1,19 @@
 # Voice isolation sidecar
 
-Speech cleanup before recognition. FLAI posts an audio (or video) file here and
+Cleans one recording on request. FLAI posts an audio (or video) file here and
 receives the same recording with everything around the voice removed — music,
 traffic, other voices, the room tail — while the speaker's timbre, level, breaths
 and laughter stay.
+
+It is not a step in front of recognition: measured with Whisper large-v3-turbo,
+cleaning did not improve a transcript and made it worse in every tested case.
+FLAI calls this container only for the explicit "isolate the voice" action.
+
+CPU-only by measurement: a recording costs about 12–20× its own length here
+(5 s → 27–38 s, 10.8 s → 130–220 s with two threads). Peak RSS is ~7 GB for a
+10.8 s file — the peak follows the 8-second render chunk, not the length — so
+the compose ceiling is 8 GB. On a 16 GB card the model takes 3 s, but it needs
+~1.7 GB and does not fit beside a 13 GB chat model.
 
 The model is Inworld's **Voice Isolator v1** (64M parameters, 48 kHz, Apache-2.0).
 It removes what surrounds the voice; it does not restore bandwidth the microphone

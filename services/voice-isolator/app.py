@@ -66,7 +66,12 @@ def _to_wav(source: str, target: str) -> None:
 
 def _isolate(source: str, target: str) -> None:
     """Run the package CLI on a 48 kHz mono WAV and keep the isolated track."""
-    result = _run(["voice-isolate", source, target], timeout=CALL_TIMEOUT_S)
+    # --no-background: the removed track is not part of the contract, and writing
+    # it costs an extra file per request. --device cpu: this image has no CUDA.
+    result = _run(
+        ["voice-isolate", source, target, "--no-background", "--device", "cpu"],
+        timeout=CALL_TIMEOUT_S,
+    )
     if result.returncode != 0 or not os.path.exists(target):
         raise RuntimeError((result.stderr or b"").decode()[:400] or "voice-isolate failed")
 
@@ -117,15 +122,19 @@ def isolate():
             final = os.path.join(work, "out.wav")
             _to_wav(cleaned, final)
             with wave.open(final, "rb") as handle:
-                frames = handle.readframes(handle.getnframes())
                 rate, channels, width = handle.getframerate(), handle.getnchannels(), handle.getsampwidth()
             if (rate, channels, width) != (48000, 1, 2):
                 raise RuntimeError(f"unexpected output format {rate}/{channels}/{width}")
 
+            # The whole file, header included: sending the frames alone answers
+            # audio/wav with raw PCM, and every player calls it corrupt.
+            with open(final, "rb") as handle:
+                payload = handle.read()
+
             _state["ready"] = True
             _state["last_error"] = None
             return send_file(
-                io.BytesIO(frames),
+                io.BytesIO(payload),
                 mimetype="audio/wav",
                 as_attachment=False,
                 download_name="voice.wav",

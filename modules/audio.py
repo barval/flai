@@ -5,9 +5,7 @@ import os
 
 import requests
 
-from app.config import setting
 from app.mixins import TranslationMixin
-from modules import voice_isolation
 
 
 def whisper_service_url(gpu: bool) -> str:
@@ -153,28 +151,6 @@ class AudioModule(TranslationMixin):
         self.available = False
         return False
 
-    def _isolate_voice(self, audio_bytes, audio_format, filename):
-        """Return cleaned bytes when the optional isolator is up, else the input.
-
-        Cleaning is an improvement on top of the transcript, never a precondition
-        for it: any failure here returns the bytes that arrived.
-        """
-        max_minutes = int(setting("VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES", 10) or 10)
-        try:
-            if not voice_isolation.available():
-                return audio_bytes
-            cleaned = voice_isolation.isolate(
-                audio_bytes, audio_format, filename, max_minutes=max_minutes
-            )
-        except voice_isolation.IsolationTooLongError:
-            self.logger.info("Voice isolation skipped: audio longer than %s minutes", max_minutes)
-            return audio_bytes
-        except voice_isolation.IsolationError as exc:
-            self.logger.warning("Voice isolation failed, using the raw audio: %s", exc)
-            return audio_bytes
-        self.logger.info("Voice isolated: %s -> %s bytes", len(audio_bytes), len(cleaned))
-        return cleaned
-
     def transcribe(self, audio_data, audio_format="audio/webm", filename="audio.webm", lang="ru"):
         """
         Transcribe audio via Whisper API
@@ -199,7 +175,6 @@ class AudioModule(TranslationMixin):
 
         try:
             audio_bytes = base64.b64decode(audio_data)
-            audio_bytes = self._isolate_voice(audio_bytes, audio_format, filename)
             files = {"audio_file": (filename, audio_bytes, audio_format)}
             params = {
                 "output": "json",

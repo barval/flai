@@ -138,7 +138,13 @@ def test_status_reports_the_last_outcome(monkeypatch):
     assert state["last_error"]
 
 
-# --- Task 2: the seam inside AudioModule.transcribe() -------------------------
+# --- Task 9: recognition is measured, and the seam is gone --------------------
+#
+# Measured on the reference CPU host with Whisper large-v3-turbo: cleaning a
+# recording before recognition did not improve the transcript and made it worse
+# in every case (a noisy sample lost "street" -> "streets" and "alive" ->
+# "allied"; a heavy pink-noise mix degraded further). The automatic path was
+# removed, so this test guards against it coming back unnoticed.
 
 import base64
 import logging
@@ -177,51 +183,17 @@ def _capture_asr(monkeypatch):
     return sent
 
 
-def test_transcribe_sends_cleaned_bytes(monkeypatch, audio_module):
+def test_transcribe_sends_the_audio_as_it_arrived(monkeypatch, audio_module):
     monkeypatch.setattr(v, "available", lambda force=False: True)
-    monkeypatch.setattr(v, "isolate", lambda data, mime, name, **kw: b"CLEAN")
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("transcription must not wait for the isolator")
+
+    monkeypatch.setattr(v, "isolate", refuse)
     sent = _capture_asr(monkeypatch)
 
     audio_module.transcribe(base64.b64encode(b"RAW").decode(), "audio/webm", "v.webm")
 
-    assert sent["files"]["audio_file"][1] == b"CLEAN"
-
-
-def test_transcribe_keeps_raw_bytes_when_isolation_fails(monkeypatch, audio_module):
-    def boom(*args, **kwargs):
-        raise v.IsolationError("sidecar down")
-
-    monkeypatch.setattr(v, "available", lambda force=False: True)
-    monkeypatch.setattr(v, "isolate", boom)
-    sent = _capture_asr(monkeypatch)
-
-    audio_module.transcribe(base64.b64encode(b"RAW").decode(), "audio/webm", "v.webm")
-
-    assert sent["files"]["audio_file"][1] == b"RAW"
-
-
-def test_transcribe_keeps_raw_bytes_when_too_long(monkeypatch, audio_module):
-    def too_long(*args, **kwargs):
-        raise v.IsolationTooLongError("too long")
-
-    monkeypatch.setattr(v, "available", lambda force=False: True)
-    monkeypatch.setattr(v, "isolate", too_long)
-    sent = _capture_asr(monkeypatch)
-
-    audio_module.transcribe(base64.b64encode(b"RAW").decode(), "audio/webm", "v.webm")
-
-    assert sent["files"]["audio_file"][1] == b"RAW"
-
-
-def test_transcribe_skips_isolation_when_unavailable(monkeypatch, audio_module):
-    called = []
-    monkeypatch.setattr(v, "available", lambda force=False: False)
-    monkeypatch.setattr(v, "isolate", lambda *a, **k: called.append(1))
-    sent = _capture_asr(monkeypatch)
-
-    audio_module.transcribe(base64.b64encode(b"RAW").decode(), "audio/webm", "v.webm")
-
-    assert called == []
     assert sent["files"]["audio_file"][1] == b"RAW"
 
 
@@ -240,12 +212,13 @@ def test_voice_settings_group(app):
         "VOICE_ISOLATION_TIMEOUT_S",
         "VOICE_ISOLATION_MAX_MB",
         "VOICE_ISOLATION_MAX_MINUTES",
-        "VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES",
+        "VOICE_ISOLATION_ACTION_MAX_MINUTES",
         "VOICE_ISOLATION_HEALTH_TTL_S",
     } <= set(keys)
     with app.app_context():
-        assert setting("VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES") == 10
+        assert setting("VOICE_ISOLATION_ACTION_MAX_MINUTES") == 1
         assert setting("VOICE_ISOLATION_MAX_MINUTES") == 30
+        assert setting("VOICE_ISOLATION_TIMEOUT_S") == 1800
 
 
 # --- Task 7: the tool, the lane and the task ---------------------------------
@@ -445,3 +418,64 @@ def test_task_reports_a_missing_attachment(tmp_path, monkeypatch):
 
     assert queue._process_voice_isolate_task(_task("raw/gone.webm")) == {"status": "error"}
     assert queue.captured == {}
+
+
+# --- The sidecar's own contract (services/voice-isolator/app.py) --------------
+#
+# The HTTP answer used to carry the decoded frames without a RIFF header: the
+# task then stored a file every player calls corrupt. Measured on the reference
+# host, the 200 response began with PCM samples, not "RIFF".
+
+import importlib.util
+import io as _io
+import wave as _wave
+from pathlib import Path as _Path
+
+
+def _sidecar_module():
+    path = _Path(__file__).resolve().parent.parent / "services" / "voice-isolator" / "app.py"
+    spec = importlib.util.spec_from_file_location("voice_isolator_sidecar", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _write_silence(target, seconds=0.1):
+    with _wave.open(target, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(48000)
+        handle.writeframes(b"\x00\x00" * int(48000 * seconds))
+
+
+def test_sidecar_answers_a_playable_wav(monkeypatch):
+    module = _sidecar_module()
+    monkeypatch.setattr(module, "_duration_s", lambda path: 10.0)
+    monkeypatch.setattr(module, "_to_wav", lambda source, target: _write_silence(target))
+    monkeypatch.setattr(module, "_isolate", lambda source, target: _write_silence(target))
+
+    response = module.app.test_client().post(
+        "/isolate?max_minutes=1",
+        data={"file": (_io.BytesIO(b"raw-bytes"), "note.webm")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert response.mimetype == "audio/wav"
+    assert response.data[:4] == b"RIFF"
+    with _wave.open(_io.BytesIO(response.data), "rb") as handle:
+        assert (handle.getframerate(), handle.getnchannels(), handle.getsampwidth()) == (48000, 1, 2)
+
+
+def test_sidecar_refuses_a_recording_over_the_limit(monkeypatch):
+    module = _sidecar_module()
+    monkeypatch.setattr(module, "_duration_s", lambda path: 120.0)
+
+    response = module.app.test_client().post(
+        "/isolate?max_minutes=1",
+        data={"file": (_io.BytesIO(b"raw-bytes"), "note.webm")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 413
+    assert response.get_json()["reason"] == "too_long"

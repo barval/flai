@@ -296,9 +296,11 @@ services:
   # ============================================================
   # VOICE ISOLATION (Inworld Voice Isolator v1, CPU)
   # ============================================================
-  # Cleans speech before recognition. It declares the same profiles as whisper,
-  # so an install that can transcribe can also clean. CPU only: no gpus key, and
-  # the web app treats an absent container as "feature off".
+  # Cleans one recording on request. It declares the same profiles as whisper,
+  # so an install that can transcribe can also clean. CPU only on purpose: the
+  # model needs ~1.7 GB and does not co-reside with a 13 GB chat model on a
+  # 16 GB card, and cleaning does not improve recognition enough to justify
+  # evicting it. The web app treats an absent container as "feature off".
   voice-isolator:
     build: ./services/voice-isolator
     image: flai-voice-isolator:cpu
@@ -321,7 +323,10 @@ services:
       resources:
         limits:
           cpus: '2.0'
-          memory: 2G
+          # Measured: peak RSS 7 GB on a 10.8 s recording (the peak follows
+          # the 8 s chunk, not the length); 2 GB and 4 GB were SIGKILLed.
+          # A ceiling, not a reservation — an idle container holds ~50 MB.
+          memory: 8G
     logging:
       driver: "json-file"
       options:

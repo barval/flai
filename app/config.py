@@ -159,11 +159,13 @@ def load_config(app):
     app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
         "1", "true", "yes", "on"
     )
-    app.config["VOICE_ISOLATION_TIMEOUT_S"] = int(os.getenv("VOICE_ISOLATION_TIMEOUT_S", 600))
+    app.config["VOICE_ISOLATION_TIMEOUT_S"] = int(os.getenv("VOICE_ISOLATION_TIMEOUT_S", 1800))
     app.config["VOICE_ISOLATION_MAX_MB"] = int(os.getenv("VOICE_ISOLATION_MAX_MB", 100))
     app.config["VOICE_ISOLATION_MAX_MINUTES"] = int(os.getenv("VOICE_ISOLATION_MAX_MINUTES", 30))
-    app.config["VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES"] = int(
-        os.getenv("VOICE_ISOLATION_TRANSCRIBE_MAX_MINUTES", 10)
+    # The action runs on the CPU sidecar and costs about 17-20x the recording
+    # length (measured), so one minute is already a ten-minute wait.
+    app.config["VOICE_ISOLATION_ACTION_MAX_MINUTES"] = int(
+        os.getenv("VOICE_ISOLATION_ACTION_MAX_MINUTES", 1)
     )
     app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
     app.config["WAN_VIDEO_CPU_TIME_BUDGET_S"] = int(os.getenv("WAN_VIDEO_CPU_TIME_BUDGET_S", "0"))

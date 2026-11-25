@@ -212,6 +212,10 @@ enable_env_features() {
     else
         set_env_key_value MUSIC_URL ""
     fi
+    # Очистка речи идёт с любым голосовым профилем: если установка умеет
+    # распознавать, она умеет и чистить. Пустое значение — запасной вариант.
+    set_env_key_value VOICE_ISOLATION_URL http://flai-voice-isolator:8002
+    info "Очистка речи включена (Inworld Voice Isolator, flai-voice-isolator)"
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan

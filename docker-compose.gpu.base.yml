@@ -293,6 +293,47 @@ services:
   # ============================================================
   # WHISPER (Optional - Speech Recognition)
   # ============================================================
+  # ============================================================
+  # VOICE ISOLATION (Inworld Voice Isolator v1, CPU)
+  # ============================================================
+  # Cleans speech before recognition. It declares the same profiles as whisper,
+  # so an install that can transcribe can also clean. CPU only: no gpus key, and
+  # the web app treats an absent container as "feature off".
+  voice-isolator:
+    build: ./services/voice-isolator
+    image: flai-voice-isolator:cpu
+    container_name: flai-voice-isolator
+    environment:
+      - VOICE_ISOLATOR_MAX_MB=100
+      - VOICE_ISOLATOR_MAX_MINUTES=30
+    volumes:
+      - ./data/voice-isolator:/models
+    networks:
+      - flai_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - with-voice
+      - with-voice-piper
+      - with-voice-kokoro
+      - with-whisper-cpu
+      - with-whisper-gpu
+
   whisper:
     image: onerahmet/openai-whisper-asr-webservice:v1.10.0
     container_name: flai-whisper

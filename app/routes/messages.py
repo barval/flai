@@ -471,6 +471,9 @@ def send_message():
 
         request_data = {
             "type": "transcribe_audio",
+            # The chat task that answers the transcript must know which message
+            # carried the audio: the isolate tool reads the attachment by id.
+            "current_message_id": user_message_id,
             "audios": audios,
             "text": message_text,
             "file_data": first_audio.get("data"),

@@ -7635,6 +7635,11 @@ class RedisRequestQueue:
                 "stream": True,
             }
 
+        # The audio message id survives the requeue, so a tool that runs in the
+        # answering turn can still reach the attachment it belongs to.
+        requeue_request_data.setdefault(
+            "current_message_id", (task.get("data") or {}).get("current_message_id")
+        )
         new_request_id, _ = self.app.request_queue.add_request(
             user_id, session_id, requeue_request_data, user_class, lang=lang
         )

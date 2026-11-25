@@ -1,0 +1,146 @@
+"""Voice isolation sidecar.
+
+One CPU-only Flask app around Inworld's Voice Isolator. The web application never
+imports the model: it posts a file here and receives a 16-bit PCM WAV back.
+
+Contract
+--------
+GET  /health                    -> {"ok": true, "model": str, "ready": bool}
+POST /isolate?max_minutes=N     -> audio/wav (16-bit PCM, 48 kHz, mono)
+                                   413 {"ok": false, "reason": "too_long"}
+                                   413 {"ok": false, "reason": "too_large"}
+                                   503 {"ok": false, "reason": "busy"}
+
+Any input container is accepted: ffmpeg extracts and normalises the audio track
+before the model runs, so a video attachment works the same way as a recording.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import wave
+
+from flask import Flask, jsonify, request, send_file
+
+MODEL_NAME = os.environ.get("VOICE_ISOLATOR_MODEL", "voice-isolator-v1")
+MAX_MB = int(os.environ.get("VOICE_ISOLATOR_MAX_MB", "100"))
+MAX_MINUTES = int(os.environ.get("VOICE_ISOLATOR_MAX_MINUTES", "30"))
+CALL_TIMEOUT_S = int(os.environ.get("VOICE_ISOLATOR_CALL_TIMEOUT_S", "1800"))
+MODELS_DIR = os.environ.get("VOICE_ISOLATOR_MODELS", "/models")
+
+app = Flask(__name__)
+_lock = threading.Lock()
+_state = {"ready": False, "last_error": None}
+
+
+def _run(args: list[str], timeout: int) -> subprocess.CompletedProcess:
+    return subprocess.run(args, capture_output=True, timeout=timeout, check=False)
+
+
+def _duration_s(path: str) -> float:
+    result = _run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", path],
+        timeout=60,
+    )
+    try:
+        return float((result.stdout or b"").decode().strip())
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _to_wav(source: str, target: str) -> None:
+    result = _run(
+        ["ffmpeg", "-y", "-v", "error", "-i", source, "-vn", "-ac", "1", "-ar", "48000",
+         "-c:a", "pcm_s16le", target],
+        timeout=600,
+    )
+    if result.returncode != 0:
+        raise RuntimeError((result.stderr or b"").decode()[:400] or "ffmpeg failed")
+
+
+def _isolate(source: str, target: str) -> None:
+    """Run the package CLI on a 48 kHz mono WAV and keep the isolated track."""
+    result = _run(["voice-isolate", source, target], timeout=CALL_TIMEOUT_S)
+    if result.returncode != 0 or not os.path.exists(target):
+        raise RuntimeError((result.stderr or b"").decode()[:400] or "voice-isolate failed")
+
+
+@app.get("/health")
+def health():
+    return jsonify(
+        ok=True,
+        model=MODEL_NAME,
+        ready=bool(_state["ready"]),
+        last_error=_state["last_error"],
+        ffmpeg=bool(shutil.which("ffmpeg")),
+        cli=bool(shutil.which("voice-isolate")),
+    )
+
+
+@app.post("/isolate")
+def isolate():
+    upload = request.files.get("file")
+    if upload is None:
+        return jsonify(ok=False, reason="no_file"), 400
+    try:
+        max_minutes = int(request.args.get("max_minutes", MAX_MINUTES))
+    except ValueError:
+        max_minutes = MAX_MINUTES
+    max_minutes = max(1, min(max_minutes, MAX_MINUTES))
+
+    upload.stream.seek(0, os.SEEK_END)
+    size = upload.stream.tell()
+    upload.stream.seek(0)
+    if size > MAX_MB * 1024 * 1024:
+        return jsonify(ok=False, reason="too_large"), 413
+    if not _lock.acquire(blocking=False):
+        return jsonify(ok=False, reason="busy"), 503
+    try:
+        with tempfile.TemporaryDirectory() as work:
+            raw = os.path.join(work, "input.bin")
+            upload.save(raw)
+            seconds = _duration_s(raw)
+            if seconds and seconds > max_minutes * 60:
+                return jsonify(ok=False, reason="too_long", duration_s=round(seconds, 1)), 413
+            normalised = os.path.join(work, "input.wav")
+            _to_wav(raw, normalised)
+            cleaned = os.path.join(work, "clean.wav")
+            _isolate(normalised, cleaned)
+
+            # The CLI writes its own sample format; re-encode so the contract holds.
+            final = os.path.join(work, "out.wav")
+            _to_wav(cleaned, final)
+            with wave.open(final, "rb") as handle:
+                frames = handle.readframes(handle.getnframes())
+                rate, channels, width = handle.getframerate(), handle.getnchannels(), handle.getsampwidth()
+            if (rate, channels, width) != (48000, 1, 2):
+                raise RuntimeError(f"unexpected output format {rate}/{channels}/{width}")
+
+            _state["ready"] = True
+            _state["last_error"] = None
+            return send_file(
+                __import__("io").BytesIO(frames),
+                mimetype="audio/wav",
+                as_attachment=False,
+                download_name="voice.wav",
+            )
+    except subprocess.TimeoutExpired:
+        _state["last_error"] = "timeout"
+        return jsonify(ok=False, reason="timeout"), 504
+    except Exception as exc:  # noqa: BLE001 - the reason must reach the caller
+        _state["last_error"] = str(exc)[:200]
+        app.logger.exception("voice isolation failed")
+        return jsonify(ok=False, reason="failed", detail=str(exc)[:200]), 500
+    finally:
+        _lock.release()
+
+
+if __name__ == "__main__":
+    os.makedirs(MODELS_DIR, exist_ok=True)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "8002")), threaded=True)

@@ -6,7 +6,13 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-- *Nothing right now.* The queue prioritisation that sat here shipped in v13.4 — see `CHANGELOG.md`.
+- **Voice Isolator — clean speech before Whisper hears it** (v13.7, in progress). Inworld's 48 kHz
+  denoiser (Apache 2.0, 64M offline and 58M realtime, runs on CPU) removes music, traffic and other
+  voices while keeping the speaker's timbre, breaths and laughter. Three applications: every voice
+  message and every uploaded audio file is isolated before transcription, and a new "isolate voice"
+  action returns the cleaned recording as an audio file the person can play and save. The model runs
+  as an optional CPU sidecar behind its own profile, like the network tools and the crawler; when the
+  sidecar is absent the pipeline falls back to the raw audio.
 
 ## 📅 Planned
 
@@ -67,6 +73,19 @@ This list is not a commitment. Items move when their priority changes, and an it
   not move:** both builds are `cu128`, so an RTX 3060 on a CUDA 12.2+ driver keeps working exactly as it
   does today (minor-version compatibility plus `NVIDIA_DISABLE_REQUIRE`, the same mechanism the rest of the
   stack already relies on).
+- **Video understanding with WeMM-Video** — FLAI generates video but cannot watch it. Tencent's
+  WeMM-Video family (Apache 2.0) reads frames and the original soundtrack together and answers in
+  text; the 2B and 4B checkpoints ship as GGUF Q4_K_M and run on CPU or a 6–8 GB card. The work is
+  a new slow-worker task type, a video attachment in chat, and a two-step answer: the model describes
+  in English, the chat model answers in the user's language.
+
+- **SenseNova Loop 9B as a compact universal model** — a 9B checkpoint that executes its middle block
+  twice (32 physical layers, 56 executions), accepts text and images, holds 512K tokens and is
+  released under Apache 2.0; the 4-bit weights are 4.9 GB. It is a candidate for the `universal` role
+  on 8–12 GB cards, where Qwen3.6-35B does not fit. Three things must be answered before integration:
+  llama.cpp support for the looped block, the missing `mmproj` artefact, and a measured token rate on
+  our cards — an independent probe reported 2.25–3.0 tok/s on an unoptimised loader.
+
 ## Documented behaviour worth knowing
 
 These are not roadmap items — they are current behaviour that surprises people often enough to be worth stating here:

@@ -174,6 +174,8 @@ def send_message():
                 limit_mb = current_app.config["MAX_AUDIO_SIZE_MB"]
                 if part_size > limit_mb * 1024 * 1024:
                     return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
+                if part_type.startswith("video/") and current_app.modules["audio"].is_audio_file(part_type, part_name):
+                    part_type = "audio/" + part_type.split("/", 1)[1]
                 audio_parts.append({"data": part_data, "type": part_type, "name": part_name, "size": part_size})
                 # The first audio keeps the legacy single-slot semantics
                 if file_data is None:
@@ -225,6 +227,13 @@ def send_message():
                     return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
                 voice_file_data = base64.b64encode(vbytes).decode("utf-8")
                 voice_file_type = vfile.content_type or mimetypes.guess_type(vfile.filename)[0] or "audio/webm"
+                # A microphone recording arrives as video/webm (MediaRecorder's
+                # default container) although it carries no video track; stored
+                # as-is, the chat drew a narrow <video> instead of the player.
+                if voice_file_type.startswith("video/") and current_app.modules["audio"].is_audio_file(
+                    voice_file_type, vfile.filename
+                ):
+                    voice_file_type = "audio/" + voice_file_type.split("/", 1)[1]
                 voice_file_name = vfile.filename
 
         # One voice message plus audio files, this many audio items in total:

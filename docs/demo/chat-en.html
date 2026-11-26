@@ -2958,6 +2958,14 @@ video {
     margin: 0;
 }
 
+/* A wrapped flex line has no definite width, so the audio's percentage width
+   resolved to its intrinsic 300 px and the attachment player stayed narrow.
+   A basis of 100% gives it a line of its own at full width. */
+.extra-attachments audio {
+    flex: 1 1 100%;
+    width: 100%;
+}
+
 /* A scheduler chat says "new" with its own mark (the bell), not with an envelope: there is
    nobody to answer in a delivery channel. Slow enough to read, not to nag. */
 .session-title-mark {
@@ -8728,6 +8736,14 @@ video {
 
 .extra-attachments .image-container {
     margin: 0;
+}
+
+/* A wrapped flex line has no definite width, so the audio's percentage width
+   resolved to its intrinsic 300 px and the attachment player stayed narrow.
+   A basis of 100% gives it a line of its own at full width. */
+.extra-attachments audio {
+    flex: 1 1 100%;
+    width: 100%;
 }
 
 /* A scheduler chat says "new" with its own mark (the bell), not with an envelope: there is
@@ -20593,7 +20609,7 @@ function onMessageNew(data) {
                     msg.role, msg.content, msg.file_data, msg.file_type, msg.file_name, msg.file_path,
                     msg.timestamp, responseTime, msg.model_name,
                     msg.mm_time, msg.gen_time, msg.mm_model, msg.gen_model, msg.id,
-                    msg.response_style, msg.completion_tokens, null, msg.model_type, msg.prompt_tokens,
+                    msg.response_style, msg.completion_tokens, msg.file_size, msg.model_type, msg.prompt_tokens,
                     msg.scheduler_kind
                 );
             }
@@ -20632,7 +20648,7 @@ function onMessageNew(data) {
                         msg.role, msg.content, msg.file_data, msg.file_type, msg.file_name, msg.file_path,
                         msg.timestamp, responseTime, msg.model_name,
                         msg.mm_time, msg.gen_time, msg.mm_model, msg.gen_model, msg.id,
-                        msg.response_style, msg.completion_tokens, null, msg.model_type, msg.prompt_tokens,
+                        msg.response_style, msg.completion_tokens, msg.file_size, msg.model_type, msg.prompt_tokens,
                         msg.scheduler_kind
                     );
                     if (sessionsData[data.session_id]) {

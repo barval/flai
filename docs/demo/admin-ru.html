@@ -2958,6 +2958,14 @@ video {
     margin: 0;
 }
 
+/* A wrapped flex line has no definite width, so the audio's percentage width
+   resolved to its intrinsic 300 px and the attachment player stayed narrow.
+   A basis of 100% gives it a line of its own at full width. */
+.extra-attachments audio {
+    flex: 1 1 100%;
+    width: 100%;
+}
+
 /* A scheduler chat says "new" with its own mark (the bell), not with an envelope: there is
    nobody to answer in a delivery channel. Slow enough to read, not to nag. */
 .session-title-mark {
@@ -8729,6 +8737,14 @@ video {
 
 .extra-attachments .image-container {
     margin: 0;
+}
+
+/* A wrapped flex line has no definite width, so the audio's percentage width
+   resolved to its intrinsic 300 px and the attachment player stayed narrow.
+   A basis of 100% gives it a line of its own at full width. */
+.extra-attachments audio {
+    flex: 1 1 100%;
+    width: 100%;
 }
 
 /* A scheduler chat says "new" with its own mark (the bell), not with an envelope: there is
@@ -14974,6 +14990,7 @@ window.CAMERA_ROOMS = [{"code": "bal", "created_at": "Tue, 09 Jun 2026 22:57:03 
     'Longest recording the isolate action accepts (seconds)': "\u041d\u0430\u0438\u0431\u043e\u043b\u044c\u0448\u0430\u044f \u0434\u043b\u0438\u0442\u0435\u043b\u044c\u043d\u043e\u0441\u0442\u044c \u0437\u0430\u043f\u0438\u0441\u0438 \u0434\u043b\u044f \u0432\u044b\u0434\u0435\u043b\u0435\u043d\u0438\u044f \u0433\u043e\u043b\u043e\u0441\u0430 (\u0441\u0435\u043a\u0443\u043d\u0434\u044b)",
     'How long an availability answer is trusted (seconds)': "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0441\u0435\u043a\u0443\u043d\u0434 \u0434\u043e\u0432\u0435\u0440\u044f\u0442\u044c \u043e\u0442\u0432\u0435\u0442\u0443 \u043e \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e\u0441\u0442\u0438",
     'VRAM the isolation call reserves on a card (MB)': "VRAM, \u043a\u043e\u0442\u043e\u0440\u044b\u0439 \u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u0443\u0435\u0442 \u043e\u0447\u0438\u0441\u0442\u043a\u0430 \u043d\u0430 \u043a\u0430\u0440\u0442\u0435 (\u041c\u0411)",
+    'Format of the cleaned file: mp3 or wav': "\u0424\u043e\u0440\u043c\u0430\u0442 \u043e\u0447\u0438\u0449\u0435\u043d\u043d\u043e\u0433\u043e \u0444\u0430\u0439\u043b\u0430: mp3 \u0438\u043b\u0438 wav",
     'SuperLocalMemory service URL': "\u0410\u0434\u0440\u0435\u0441 \u0441\u0435\u0440\u0432\u0438\u0441\u0430 SuperLocalMemory",
     'Automatic fact extraction mode (auto, on, off)': "\u0420\u0435\u0436\u0438\u043c \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0433\u043e \u0438\u0437\u0432\u043b\u0435\u0447\u0435\u043d\u0438\u044f \u0444\u0430\u043a\u0442\u043e\u0432 (auto, on, off)",
     'Minimum recall score for non-profile facts': "\u041c\u0438\u043d\u0438\u043c\u0430\u043b\u044c\u043d\u044b\u0439 \u0431\u0430\u043b\u043b recall \u0434\u043b\u044f \u0444\u0430\u043a\u0442\u043e\u0432, \u043a\u0440\u043e\u043c\u0435 \u043f\u0440\u043e\u0444\u0438\u043b\u044f",
@@ -16825,7 +16842,7 @@ function onMessageNew(data) {
                     msg.role, msg.content, msg.file_data, msg.file_type, msg.file_name, msg.file_path,
                     msg.timestamp, responseTime, msg.model_name,
                     msg.mm_time, msg.gen_time, msg.mm_model, msg.gen_model, msg.id,
-                    msg.response_style, msg.completion_tokens, null, msg.model_type, msg.prompt_tokens,
+                    msg.response_style, msg.completion_tokens, msg.file_size, msg.model_type, msg.prompt_tokens,
                     msg.scheduler_kind
                 );
             }
@@ -16864,7 +16881,7 @@ function onMessageNew(data) {
                         msg.role, msg.content, msg.file_data, msg.file_type, msg.file_name, msg.file_path,
                         msg.timestamp, responseTime, msg.model_name,
                         msg.mm_time, msg.gen_time, msg.mm_model, msg.gen_model, msg.id,
-                        msg.response_style, msg.completion_tokens, null, msg.model_type, msg.prompt_tokens,
+                        msg.response_style, msg.completion_tokens, msg.file_size, msg.model_type, msg.prompt_tokens,
                         msg.scheduler_kind
                     );
                     if (sessionsData[data.session_id]) {

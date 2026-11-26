@@ -2958,6 +2958,14 @@ video {
     margin: 0;
 }
 
+/* A wrapped flex line has no definite width, so the audio's percentage width
+   resolved to its intrinsic 300 px and the attachment player stayed narrow.
+   A basis of 100% gives it a line of its own at full width. */
+.extra-attachments audio {
+    flex: 1 1 100%;
+    width: 100%;
+}
+
 /* A scheduler chat says "new" with its own mark (the bell), not with an envelope: there is
    nobody to answer in a delivery channel. Slow enough to read, not to nag. */
 .session-title-mark {
@@ -8729,6 +8737,14 @@ video {
 
 .extra-attachments .image-container {
     margin: 0;
+}
+
+/* A wrapped flex line has no definite width, so the audio's percentage width
+   resolved to its intrinsic 300 px and the attachment player stayed narrow.
+   A basis of 100% gives it a line of its own at full width. */
+.extra-attachments audio {
+    flex: 1 1 100%;
+    width: 100%;
 }
 
 /* A scheduler chat says "new" with its own mark (the bell), not with an envelope: there is
@@ -14974,6 +14990,7 @@ window.CAMERA_ROOMS = [{"code": "bal", "created_at": "Tue, 09 Jun 2026 22:57:03 
     'Longest recording the isolate action accepts (seconds)': "Longest recording the isolate action accepts (seconds)",
     'How long an availability answer is trusted (seconds)': "How long an availability answer is trusted (seconds)",
     'VRAM the isolation call reserves on a card (MB)': "VRAM the isolation call reserves on a card (MB)",
+    'Format of the cleaned file: mp3 or wav': "Format of the cleaned file: mp3 or wav",
     'SuperLocalMemory service URL': "SuperLocalMemory service URL",
     'Automatic fact extraction mode (auto, on, off)': "Automatic fact extraction mode (auto, on, off)",
     'Minimum recall score for non-profile facts': "Minimum recall score for non-profile facts",
@@ -16825,7 +16842,7 @@ function onMessageNew(data) {
                     msg.role, msg.content, msg.file_data, msg.file_type, msg.file_name, msg.file_path,
                     msg.timestamp, responseTime, msg.model_name,
                     msg.mm_time, msg.gen_time, msg.mm_model, msg.gen_model, msg.id,
-                    msg.response_style, msg.completion_tokens, null, msg.model_type, msg.prompt_tokens,
+                    msg.response_style, msg.completion_tokens, msg.file_size, msg.model_type, msg.prompt_tokens,
                     msg.scheduler_kind
                 );
             }
@@ -16864,7 +16881,7 @@ function onMessageNew(data) {
                         msg.role, msg.content, msg.file_data, msg.file_type, msg.file_name, msg.file_path,
                         msg.timestamp, responseTime, msg.model_name,
                         msg.mm_time, msg.gen_time, msg.mm_model, msg.gen_model, msg.id,
-                        msg.response_style, msg.completion_tokens, null, msg.model_type, msg.prompt_tokens,
+                        msg.response_style, msg.completion_tokens, msg.file_size, msg.model_type, msg.prompt_tokens,
                         msg.scheduler_kind
                     );
                     if (sessionsData[data.session_id]) {

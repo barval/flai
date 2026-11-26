@@ -21,6 +21,7 @@ import pendulum
 from flask_babel import force_locale
 from flask_babel import gettext as _
 
+from app.app_types import current_flai_app
 from app.config import setting
 from app.mcp_client import NAMESPACE_PREFIX
 
@@ -808,9 +809,7 @@ def net_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
 def _camera_available() -> bool:
     """Is the camera module registered and reachable? Unknown counts as no."""
     try:
-        from flask import current_app
-
-        cam = current_app.modules.get("cam")
+        cam = current_flai_app().modules.get("cam")
     except Exception:  # noqa: BLE001 — no app context means not configured
         return False
     return bool(cam is not None and getattr(cam, "available", False))
@@ -1532,7 +1531,7 @@ def _exec_net_trace(ctx: dict[str, Any], **kw: Any) -> str:
 
 def _exec_net_ports(ctx: dict[str, Any], **kw: Any) -> str:
     host = _ground_target(str(kw.get("host", "")).strip(), str(ctx.get("message_text") or ""))
-    payload = {"host": host}
+    payload: dict[str, Any] = {"host": host}
     if kw.get("services"):
         payload["service_version"] = True
     return _run_net_tool("net_ports", "ports", ctx, payload, host)
@@ -1779,10 +1778,8 @@ def _message_audio_attachment(session_id: str, message_id: Any) -> dict[str, Any
 
 def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
     """Queue speech cleaning for the audio attached to this message."""
-    from flask import current_app
-
     language = str(ctx.get("lang") or "ru")
-    app = ctx.get("app") or current_app
+    app = ctx.get("app") or current_flai_app()
 
     def _refusal(text: str) -> str:
         with force_locale(language):
@@ -1888,11 +1885,10 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
 
 def _exec_generate_music(ctx: dict[str, Any], **kw: Any) -> str:
     """Queue a song and answer with a sentence the model can repeat."""
-    from flask import current_app
     from flask_babel import force_locale
 
     language = str(ctx.get("lang") or "ru")
-    app = ctx.get("app") or current_app
+    app = ctx.get("app") or current_flai_app()
     module = (getattr(app, "modules", {}) or {}).get("music")
     if module is None:
         with force_locale(language):

@@ -176,7 +176,8 @@ def tool_definitions(
 
 def resolve(name: str) -> tuple[McpServer, str] | None:
     """The server and tool behind an advertised name, or None."""
-    return _cache["resolved"].get(name)
+    resolved: dict[str, tuple[McpServer, str]] = _cache["resolved"]
+    return resolved.get(name)
 
 
 def call(name: str, arguments: dict[str, Any] | None = None) -> str:

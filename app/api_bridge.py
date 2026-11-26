@@ -273,7 +273,8 @@ def enqueue_image_generation(
             upload_folder=current_app.config["UPLOAD_FOLDER"],
             user_id=api_user["login"],
         )
-        ref["file_path"] = path
+        if path is not None:
+            ref["file_path"] = path
         saved_refs.append(ref)
     message_id = save_message(
         session_id,

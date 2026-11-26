@@ -29,7 +29,9 @@ def _morph():
 
 @lru_cache(maxsize=200_000)
 def _lemma(word: str) -> str:
-    return _morph().parse(word)[0].normal_form
+    # pymorphy3 has no stubs; the dictionary form is always the string we return.
+    normal_form: str = _morph().parse(word)[0].normal_form
+    return normal_form
 
 
 # English has no analyser in this stack (pymorphy is Russian), so the graph

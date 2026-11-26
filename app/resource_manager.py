@@ -936,7 +936,7 @@ class ResourceManager:
                     pass
 
                 if models:
-                    unexpected = [m.get("name") for m in models if m.get("name") not in keep]
+                    unexpected = [str(m.get("name") or "") for m in models if m.get("name") not in keep]
                     # Anything in /running that we did not keep was spawned by an
                     # external actor (watchdog, dry-load) AFTER our unload — it
                     # will not go away on its own, and the POST is idempotent.
@@ -1267,7 +1267,7 @@ class ResourceManager:
           3. Compute from local filesystem (if /app/models is mounted)
           4. Env var LTX_VIDEO_VRAM_MB fallback (default 8500)
         """
-        if (backend or os.getenv("VIDEO_BACKEND", "ltx")).strip().lower() == "wan":
+        if str(backend or os.getenv("VIDEO_BACKEND", "ltx")).strip().lower() == "wan":
             from app.vram_estimate import wan_video_vram_mb
 
             total = self.hardware.total_vram_mb
@@ -1339,7 +1339,7 @@ class ResourceManager:
             response = requests.get(f"{url}/running", timeout=3)
             if response.status_code != 200:
                 return None
-            running = response.json().get("running", [])
+            running: list[dict[str, Any]] = response.json().get("running", [])
         except Exception:
             return None
         if len(running) != 1:

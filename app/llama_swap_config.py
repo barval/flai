@@ -623,7 +623,7 @@ class LlamaSwapConfigGenerator:
         #   the chat model even when both fit.
         # - CPU: there is no VRAM accounting, so llama-swap's one-at-a-time swap
         #   is the only guard against loading two models into RAM.
-        groups = {
+        groups: dict[str, dict[str, Any]] = {
             "llm_fast": {
                 "swap": self._cpu_swap_enabled(),
                 "exclusive": False,
@@ -645,7 +645,7 @@ class LlamaSwapConfigGenerator:
 
         lines.append("groups:")
         for group_name, group_config in groups.items():
-            models_list = ", ".join(group_config["models"])  # type: ignore[arg-type]
+            models_list = ", ".join(group_config["models"])
             if not group_config.get("swap", True):
                 lines.append(f"  {group_name}:")
                 lines.append("    swap: false")

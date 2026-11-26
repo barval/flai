@@ -223,7 +223,7 @@ def _autofit_context(
     """
     from app.resource_manager import KV_PER_TOKEN_MB
 
-    arch_max = meta.get("arch_max_ctx")
+    arch_max: int | None = meta.get("arch_max_ctx")
     # The vision module needs at least 16384 context for full image token counts.
     floor = 16384 if module == "multimodal" else _GPU_CTX_STEPS[3]
     candidates = [g for g in (goal, *_GPU_CTX_STEPS) if floor <= g <= goal and (arch_max is None or g <= arch_max)]

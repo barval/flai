@@ -379,7 +379,7 @@ def canonical_predicate(predicate: str) -> str:
     return best if best_hits else cleaned
 
 
-def build_extraction_prompt(chunk_text: str, lang: str = "ru", context_before: str = "", context_after: str = "") -> str:
+def build_extraction_prompt(chunk_text: str, lang: str = "ru", context_before: str = "", context_after: str = "") -> str | None:
     """Render the extraction instruction for one chunk."""
     from app.utils import format_prompt
 

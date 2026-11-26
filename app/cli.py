@@ -828,6 +828,8 @@ def rag_eval(
         overrides["BREADTH_SHARE"] = breadth_share
 
     def search(query: str, limit: int) -> list[dict]:
+        chunks: list[dict]
+        _scores: list[float]
         chunks, _scores = rag.search(
             user,
             query,

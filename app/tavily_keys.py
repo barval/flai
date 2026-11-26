@@ -249,7 +249,8 @@ def cached_tavily_usage(
             cached = None
         if cached:
             try:
-                return json.loads(cached)
+                parsed: dict = json.loads(cached)
+                return parsed
             except (TypeError, ValueError):
                 logger.warning("Ignoring malformed Tavily usage cache entry")
 

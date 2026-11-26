@@ -134,9 +134,6 @@ exclude = ["tests/", "venv/", "translations/"]
 # this list can only shrink.
 [[tool.mypy.overrides]]
 module = [
-    "app.routes.admin",
-    "app.routes.messages",
-    "app.tasks.answer_images",
     "modules.history",
     "modules.rag",
     "modules.sd_cpp",

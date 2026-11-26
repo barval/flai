@@ -114,11 +114,11 @@ def describe_answer_images(app, task: dict, step_id: str, images: list[dict[str,
             from app.tasks.audio_transcribe import is_transcribing
             from app.tasks.events import publish_task_update
 
-            current = get_task(task_id)
+            task_row = get_task(task_id)
             if (
-                current is not None
-                and current.get("status") == "frozen"
-                and current.get("abort_reason") == "answer_images"
+                task_row is not None
+                and task_row.get("status") == "frozen"
+                and task_row.get("abort_reason") == "answer_images"
                 and not is_transcribing(task_id)
             ):
                 update_task(task_id, status="awaiting_user", abort_reason=None)

@@ -703,7 +703,9 @@ _SCRIPT_BLOCK_RE = re.compile(r"(<script\b[^>]*>)(.*?)(</script>)", re.IGNORECAS
 
 def _rewrite_three_imports(match: re.Match) -> str:
     """Bare-alias the CDN URLs inside an inline script, never in a src attribute."""
-    opening, body, closing = match.group(1), match.group(2), match.group(3)
+    opening: str = match.group(1)
+    body: str = match.group(2)
+    closing: str = match.group(3)
     if re.search(r"\bsrc\s*=", opening, re.IGNORECASE):
         return opening + body + closing
     body = _THREE_BUILD_URL_RE.sub("three", body)

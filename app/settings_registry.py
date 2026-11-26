@@ -571,7 +571,7 @@ DESCRIPTIONS: dict[str, str] = {
     "MUSIC_DEFAULT_DURATION_S": "Song length when the lyrics do not decide it (seconds)",
     "MUSIC_MAX_DURATION_S": "Longest accepted song (seconds)",
     "MUSIC_FORMAT": "Output format: wav, mp3, flac, opus or aac",
-    "VOICE_ISOLATION_ENABLED": "Clean speech before recognition",
+    "VOICE_ISOLATION_ENABLED": "Clean a recording on request",
     "VOICE_ISOLATION_URL": "Address of the voice-isolation sidecar (empty disables it)",
     "VOICE_ISOLATION_TIMEOUT_S": "Time budget for one isolated file (seconds)",
     "VOICE_ISOLATION_MAX_MB": "Largest file the sidecar accepts (MB)",

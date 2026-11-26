@@ -1754,23 +1754,26 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
     language = str(ctx.get("lang") or "ru")
     app = ctx.get("app") or current_app
 
-    def _refusal(msgid: str) -> str:
+    def _refusal(text: str) -> str:
         with force_locale(language):
-            return "⚠️ " + str(_(msgid))
+            return "⚠️ " + text
 
     login = str(ctx.get("user_id") or "")
     session_id = str(ctx.get("current_session_id") or "")
     if not login or not session_id or not ctx.get("current_message_id"):
-        return _refusal("There is no audio attached to this message. Attach the recording and ask again.")
+        with force_locale(language):
+            return _refusal(str(_("There is no audio attached to this message. Attach the recording and ask again.")))
 
     from modules import voice_isolation
 
     if not voice_isolation.available():
-        return _refusal("Voice isolation is not available right now.")
+        with force_locale(language):
+            return _refusal(str(_("Voice isolation is not available right now.")))
 
     attachment = _message_audio_attachment(session_id, ctx.get("current_message_id"))
     if not attachment:
-        return _refusal("There is no audio attached to this message. Attach the recording and ask again.")
+        with force_locale(language):
+            return _refusal(str(_("There is no audio attached to this message. Attach the recording and ask again.")))
 
     display = str(ctx.get("message_text") or "").strip() or str(attachment.get("file_name") or "")
     app.request_queue.add_request(

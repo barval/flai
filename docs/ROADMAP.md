@@ -6,13 +6,8 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-- **Voice Isolator — clean speech before Whisper hears it** (v13.7, in progress). Inworld's 48 kHz
-  denoiser (Apache 2.0, 64M offline and 58M realtime, runs on CPU) removes music, traffic and other
-  voices while keeping the speaker's timbre, breaths and laughter. Three applications: every voice
-  message and every uploaded audio file is isolated before transcription, and a new "isolate voice"
-  action returns the cleaned recording as an audio file the person can play and save. The model runs
-  as an optional CPU sidecar behind its own profile, like the network tools and the crawler; when the
-  sidecar is absent the pipeline falls back to the raw audio.
+Nothing is in progress: v13.7 shipped the last item, and the next cycle is chosen before the next
+release.
 
 ## 📅 Planned
 

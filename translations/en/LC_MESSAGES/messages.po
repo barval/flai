@@ -6491,6 +6491,27 @@ msgstr "The voice could not be isolated from this recording."
 msgid "Voice isolated from the recording"
 msgstr "Voice isolated from the recording"
 
+msgid "Address of the voice-isolation sidecar (empty disables it)"
+msgstr "Address of the voice-isolation sidecar (empty disables it)"
+
+msgid "Clean a recording on request"
+msgstr "Clean a recording on request"
+
+msgid "Time budget for one isolated file (seconds)"
+msgstr "Time budget for one isolated file (seconds)"
+
+msgid "Largest file the sidecar accepts (MB)"
+msgstr "Largest file the sidecar accepts (MB)"
+
+msgid "Hard ceiling of the sidecar (minutes)"
+msgstr "Hard ceiling of the sidecar (minutes)"
+
+msgid "Longest recording the isolate action accepts (minutes)"
+msgstr "Longest recording the isolate action accepts (minutes)"
+
+msgid "How long an availability answer is trusted (seconds)"
+msgstr "How long an availability answer is trusted (seconds)"
+
 msgid "Music needs the lyrics to sing"
 msgstr "Music needs the lyrics to sing"
 

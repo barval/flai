@@ -6547,6 +6547,27 @@ msgstr "Не удалось выделить голос из этой запис
 msgid "Voice isolated from the recording"
 msgstr "Голос выделен из записи"
 
+msgid "Address of the voice-isolation sidecar (empty disables it)"
+msgstr "Адрес сайдкара изоляции голоса (пусто отключает его)"
+
+msgid "Clean a recording on request"
+msgstr "Очищать запись по просьбе"
+
+msgid "Time budget for one isolated file (seconds)"
+msgstr "Бюджет времени на один очищенный файл (секунды)"
+
+msgid "Largest file the sidecar accepts (MB)"
+msgstr "Наибольший файл, который принимает сайдкар (МБ)"
+
+msgid "Hard ceiling of the sidecar (minutes)"
+msgstr "Жёсткий потолок сайдкара (минуты)"
+
+msgid "Longest recording the isolate action accepts (minutes)"
+msgstr "Наибольшая длительность записи для выделения голоса (минуты)"
+
+msgid "How long an availability answer is trusted (seconds)"
+msgstr "Сколько секунд доверять ответу о доступности"
+
 msgid "Music needs the lyrics to sing"
 msgstr "Для песни нужен текст"
 

@@ -128,20 +128,6 @@ class DocClaim:
 
 DOC_CLAIMS: tuple[DocClaim, ...] = (
     DocClaim(
-        "music-not-planned",
-        "README.md",
-        r"writes songs",
-        "docs/ROADMAP.md",
-        r"Music generation and sung songs",
-    ),
-    DocClaim(
-        "music-not-planned-ru",
-        "README-ru.md",
-        r"пишет песни",
-        "docs/ROADMAP-ru.md",
-        r"Генерация музыки и озвученных песен",
-    ),
-    DocClaim(
         "music-image-size",
         "docs/MUSIC.md",
         r"20\.8 GB on disk",

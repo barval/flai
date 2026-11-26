@@ -42,12 +42,12 @@
   started" before the length was known and the task then failed, so the tool now
   asks the sidecar for the duration (`POST /duration`) and refuses over the
   limit with the actual length. Whisper's credit-line hallucination over music
-  ("Субтитры сделал DimaTorzok") is filtered out of every transcript.
+  and silence is filtered out of every transcript.
 
   The ceiling is 300 seconds (`VOICE_ISOLATION_ACTION_MAX_SECONDS`), the
   timeout 7200 s, and the answer states the measured estimate for the active
-  device: about fifteen times the recording on the CPU, about a quarter plus the
-  model swap on a card. On the NVIDIA stack the sidecar is built with CUDA and
+  device: about fifteen times the recording on the CPU, about a third plus ten
+  seconds on a card — in seconds below a minute. On the NVIDIA stack the sidecar is built with CUDA and
   the task evicts the chat model under the global GPU lock; CPU-only and
   AMD/Intel installations keep the CPU image.
 

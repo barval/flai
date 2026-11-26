@@ -96,8 +96,8 @@ model, so the task takes the global GPU lock, evicts the chat model through
 `ensure_vram_for()`, and the next answer reloads it (about 15 s). CPU-only and
 AMD/Intel installations keep the CPU image and the same code path. Before
 queueing, the tool asks the sidecar for the length and states the estimate for
-the active device: about a quarter of the recording on a card, fifteen times on
-the CPU.
+the active device: a third of the recording plus ten seconds on a card, fifteen
+times its length on the CPU — in seconds until a minute, in minutes above it.
 
 A run can be cancelled while it is going: the task announces an "Isolating the
 voice..." stage, the chat shows its stop button while that stage lasts, and the

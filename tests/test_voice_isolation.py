@@ -648,3 +648,22 @@ def test_cancelling_the_task_ends_the_sidecar_run(tmp_path, monkeypatch):
 
     assert queue._process_voice_isolate_task(_task()) == {"status": "error"}
     assert stopped == [1]
+
+
+def test_tool_states_seconds_for_a_short_recording(tmp_path, monkeypatch):
+    """A 10 s file took seconds; the reply used to round it up to a minute."""
+    _plain_locale(monkeypatch)
+    monkeypatch.setattr(v, "available", lambda force=False: True)
+    monkeypatch.setattr(v, "device", lambda: "cuda")
+    monkeypatch.setattr(tools_module, "_message_audio_attachment", lambda *args: {
+        "file_path": "session-1/a.mp3", "file_data": None, "file_name": "a.mp3", "file_type": "audio/mpeg",
+    })
+    monkeypatch.setattr(tools_module, "_attachment_bytes", lambda *args: b"bytes")
+    monkeypatch.setattr(v, "duration", lambda *args, **kwargs: 10.0)
+    context = _ctx()
+    context["app"].config = {"UPLOAD_FOLDER": str(tmp_path)}
+
+    result = tools_module._exec_isolate_voice(context)
+
+    assert "seconds" in result
+    assert "13" in result

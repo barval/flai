@@ -6538,6 +6538,9 @@ msgstr "Выделение голоса сейчас недоступно."
 msgid "The recording is being cleaned and will arrive as a separate message."
 msgstr "Запись очищается и придёт отдельным сообщением."
 
+msgid "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {seconds} seconds."
+msgstr "Запись очищается и придёт отдельным сообщением. На этой машине это займёт около {seconds} с."
+
 msgid "The recording is longer than {minutes} minutes; attach a shorter one."
 msgstr "Запись длиннее {minutes} минут; приложите более короткую."
 

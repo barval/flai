@@ -6482,6 +6482,9 @@ msgstr "Voice isolation is not available right now."
 msgid "The recording is being cleaned and will arrive as a separate message."
 msgstr "The recording is being cleaned and will arrive as a separate message."
 
+msgid "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {seconds} seconds."
+msgstr "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {seconds} seconds."
+
 msgid "The recording is longer than {minutes} minutes; attach a shorter one."
 msgstr "The recording is longer than {minutes} minutes; attach a shorter one."
 

@@ -1851,21 +1851,30 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
         language,
         task_type="voice_isolate",
     )
-    # Measured: ~0.3x the recording plus the process and the model swap on a
-    # card; 15x on the CPU. The person is told the number, not "some minutes".
-    if on_gpu:
-        wait_minutes = max(1, round((seconds * 0.3 + 20) / 60)) if seconds else 1
-    else:
-        wait_minutes = max(1, round(seconds * _CPU_COST_FACTOR / 60)) if seconds else 0
+    # Measured: ~0.3x the recording on a card plus ~10 s for the process and the
+    # model swap; 15x on the CPU. Short recordings used to be rounded up to a
+    # whole minute, which promised 60 s for a 7 s file that took 5.
+    wait_seconds = 0
+    if seconds:
+        wait_seconds = (
+            int(round(seconds * 0.3 + 10)) if on_gpu else int(round(seconds * _CPU_COST_FACTOR))
+        )
 
     with force_locale(language):
-        if wait_minutes:
+        if 0 < wait_seconds < 60:
+            return str(
+                _(
+                    "The recording is being cleaned and will arrive as a separate message. "
+                    "On this machine it takes about {seconds} seconds."
+                )
+            ).format(seconds=max(5, wait_seconds))
+        if wait_seconds:
             return str(
                 _(
                     "The recording is being cleaned and will arrive as a separate message. "
                     "On this machine it takes about {minutes} minutes."
                 )
-            ).format(minutes=wait_minutes)
+            ).format(minutes=max(1, round(wait_seconds / 60)))
         return str(
             _("The recording is being cleaned and will arrive as a separate message.")
         )

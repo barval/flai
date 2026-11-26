@@ -1637,7 +1637,7 @@ class TaskExecutor:
     """One global daemon thread: select → gate → run steps → terminal states."""
 
     def __init__(self, app: FlaiApp | None = None, redis_client=None):
-        self.app: FlaiApp = cast(FlaiApp, app)
+        self.app: FlaiApp | None = app
         self._redis = redis_client
         self._shutdown = threading.Event()
         self._thread: threading.Thread | None = None
@@ -1680,7 +1680,10 @@ class TaskExecutor:
         poll = max(0.1, float(self._cfg("TASK_POLL_INTERVAL_S", TASK_POLL_INTERVAL_S)))
         while not self._shutdown.is_set():
             try:
-                with self.app.app_context():
+                app = self.app
+                if app is None:
+                    raise RuntimeError("TaskExecutor has no app bound")
+                with app.app_context():
                     if not self._restart_sweep_done:
                         self._mark_interrupted_by_restart()
                         self._restart_sweep_done = True

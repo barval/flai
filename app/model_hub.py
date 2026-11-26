@@ -156,7 +156,7 @@ def _persist_arch_cache() -> None:
     path = _hub_arch_cache_path()
     if not path:
         return
-    data = {"arch": {}, "gguf": {}}
+    data: dict[str, dict[str, dict | None]] = {"arch": {}, "gguf": {}}
     with _cache_lock:
         data["arch"] = dict(_arch_cache)
     with _gguf_arch_cache_lock:
@@ -605,11 +605,11 @@ def _parse_gguf_arch(data: bytes) -> dict | None:
         if value_type in fixed_sizes:
             return position + fixed_sizes[value_type]
         if value_type == 8:
-            length = struct.unpack_from("<Q", data, position)[0]
+            length: int = struct.unpack_from("<Q", data, position)[0]
             return position + 8 + length
         if value_type == 9:
-            element_type = struct.unpack_from("<I", data, position)[0]
-            count = struct.unpack_from("<Q", data, position + 4)[0]
+            element_type: int = struct.unpack_from("<I", data, position)[0]
+            count: int = struct.unpack_from("<Q", data, position + 4)[0]
             position += 12
             if element_type == 8:
                 for _ in range(count):
@@ -666,8 +666,6 @@ def _parse_gguf_arch(data: bytes) -> dict | None:
     return result
 
 
-_MISS = object()
-
 # A repo whose first GGUF header reads came back without block_count gets up
 # to this many further HTTP attempts (one per model file) before sibling files
 # stop re-downloading headers; a real repo rarely needs more than 2 hits.
@@ -675,17 +673,20 @@ _GGUF_NEG_TRIES_LIMIT = 3
 _gguf_arch_neg_attempts: dict[str, int] = {}
 
 
-def _gguf_arch_cached(repo: str, file_path: str) -> dict | None | object:
-    """Short lookups under the cache lock (never performs I/O) — distingishes
-    an explicit negative (-) from a cache miss, so a failed first header read
-    is not repeated as a blind bulk over every sibling file."""
+def _gguf_arch_cached(repo: str, file_path: str) -> tuple[dict | None, bool]:
+    """Short lookups under the cache lock (never performs I/O); ``(entry, found)``
+    tells an explicit negative (a stored ``None``) apart from a cache miss, so
+    a failed first header read is not repeated as a blind bulk over every other
+    sibling file."""
     key = (repo, file_path)
     with _gguf_arch_cache_lock:
         if key in _gguf_arch_cache:
             value = _gguf_arch_cache[key]
-            return dict(value) if value else None
+            return (dict(value) if value else None), True
         repo_wide = _gguf_arch_cache.get((repo, None))
-        return dict(repo_wide) if repo_wide else _MISS
+        if repo_wide:
+            return (dict(repo_wide), True)
+    return None, False
 
 
 def _gguf_arch(repo: str, file_path: str) -> dict | None:
@@ -701,8 +702,8 @@ def _gguf_arch(repo: str, file_path: str) -> dict | None:
     lock (double-checked), so concurrent fit computations across repos are
     genuinely parallel.
     """
-    cached = _gguf_arch_cached(repo, file_path)
-    if cached is not _MISS:
+    cached, found = _gguf_arch_cached(repo, file_path)
+    if found:
         return cached
 
     with _gguf_arch_cache_lock:
@@ -735,7 +736,8 @@ def _gguf_arch(repo: str, file_path: str) -> dict | None:
 
     with _gguf_arch_cache_lock:
         if key in _gguf_arch_cache:
-            return dict(_gguf_arch_cache[key]) if _gguf_arch_cache[key] else None
+            value = _gguf_arch_cache[key]
+            return dict(value) if value else None
         _gguf_arch_cache[key] = result
         if result:
             _gguf_arch_cache[(repo, None)] = result
@@ -1147,7 +1149,7 @@ def cancel_job(job_id: str) -> bool:
 
 
 def _models_dir(models_dir: str | None) -> str:
-    return models_dir or os.getenv("MODELS_DIR", "/models")
+    return models_dir if models_dir else os.getenv("MODELS_DIR", "/models")
 
 
 def installed_basenames(models_dir: str | None = None) -> list[str]:

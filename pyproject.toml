@@ -144,7 +144,6 @@ module = [
     "app.lemmatizer",
     "app.llama_swap_config",
     "app.mcp_registry",
-    "app.model_hub",
     "app.rag_eval",
     "app.resource_manager",
     "app.routes.admin",

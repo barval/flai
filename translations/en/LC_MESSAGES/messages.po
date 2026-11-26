@@ -6476,6 +6476,9 @@ msgstr "Music generated from request: {query}"
 msgid "There is no audio attached to this message. Attach the recording and ask again."
 msgstr "There is no audio attached to this message. Attach the recording and ask again."
 
+msgid "No cleaning was requested for this message."
+msgstr "No cleaning was requested for this message."
+
 msgid "Voice isolation is not available right now."
 msgstr "Voice isolation is not available right now."
 

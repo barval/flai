@@ -1805,6 +1805,12 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
         with force_locale(language):
             return _refusal(str(_("There is no audio attached to this message. Attach the recording and ask again.")))
 
+    # A dictated voice message carries a transcript, not a request to clean it:
+    # the kernel still names the tool, and the model then calls it on its own.
+    if not str(ctx.get("display_text") or "").strip():
+        with force_locale(language):
+            return _refusal(str(_("No cleaning was requested for this message.")))
+
     # Refuse before promising anything: the task used to answer "cleaning has
     # started" and only then fail with the length error, which reads as two
     # contradictory messages.

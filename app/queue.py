@@ -6168,6 +6168,10 @@ class RedisRequestQueue:
             if (expose_tools if expose_tools is not None else include_tools)
             else None
         )
+        # A dictated message has no typed request, and the kernel still names the
+        # cleaning tool for it — offered alone, the model calls it. Hide it there.
+        if tools and not str((task.get("data") or {}).get("display_text") or "").strip():
+            tools = [item for item in tools if item["function"]["name"] != "isolate_voice"] or None
         # A skill the request kernel selected is loaded before the first round:
         # the body arrives as a tool result, exactly as if the model had called
         # `activate_skill` itself, so the instructions are in the transcript and

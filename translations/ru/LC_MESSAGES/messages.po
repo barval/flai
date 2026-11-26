@@ -6532,6 +6532,9 @@ msgstr "Музыка создана по запросу: {query}"
 msgid "There is no audio attached to this message. Attach the recording and ask again."
 msgstr "К сообщению не приложено аудио. Приложите запись и повторите просьбу."
 
+msgid "No cleaning was requested for this message."
+msgstr "Для этого сообщения очистка не запрашивалась."
+
 msgid "Voice isolation is not available right now."
 msgstr "Выделение голоса сейчас недоступно."
 

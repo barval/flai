@@ -128,20 +128,6 @@ disallow_incomplete_defs = false
 ignore_missing_imports = true
 exclude = ["tests/", "venv/", "translations/"]
 
-# The check runs and blocks CI, but the backlog is real: these modules still carry the errors
-# it found the day it was switched on. Removing a line is how a module gets fixed — the
-# release gate (check_mypy_ratchet.py) rejects an entry that no longer reports anything, so
-# this list can only shrink.
-[[tool.mypy.overrides]]
-module = [
-    "modules.history",
-    "modules.rag",
-    "modules.sd_cpp",
-    "modules.search",
-    "modules.video",
-]
-ignore_errors = true
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

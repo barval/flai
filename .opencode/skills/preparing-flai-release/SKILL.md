@@ -430,9 +430,42 @@ time. This is not optional — two tests had been red since v13.5 and no gate ev
 because the short list was written when the project was smaller.
 
 - Add the test files for changed areas.
-- Run the printed list before the gate, one file per command. A file that fails is fixed
-  (or reported as a pre-existing failure with the commit that broke it), never skipped.
+- Run the printed list before the gate, **one file per `pytest` command**:
+
+  ```bash
+  DATABASE_URL="postgresql://flai:flai_password@172.23.0.16:5432/flai_test" \
+    .venv/bin/python -m pytest tests/test_voice_isolation.py -q
+  ```
+
+  The repository's `flai-guards` hook refuses anything that looks like a whole-suite run, and
+  a `for` loop over many files is refused as one: `⛔ flai-guards: the command runs the whole
+  suite; select one file or a ::/-k slice`. The loop this section used to print therefore never
+  ran; at v13.7 thirty-two files were run one at a time. Do not compose a loop, do not
+  background a run, and do not read a batch command as one file.
+- A file that fails is fixed (or reported as a pre-existing failure with the commit that broke
+  it), never skipped. A green gate over stale tests is the normal case: v13.7 added a refusal
+  to a tool, its tests still built a context without the field, and only the printed list
+  caught it.
 - The full suite is a CI/merge-gate decision. Locally run only the narrow set; state what was not run.
+
+### Frontend changes: first paint and reload
+
+The frontend guards (`test_multi_attachment_ui.py`, `test_js_signatures.py`,
+`test_crawl_ui.py`) read the shipped source. They prove that a string exists, not that the
+browser built that element, and every one of them passed while v13.7 shipped a broken player.
+
+For every user-facing rendering change, open the running page and compare two states:
+
+- the **first paint** — the optimistic message, the streaming placeholder, the event-driven
+  render, built by the JS that runs while the page is open;
+- **after a reload** — the same message rebuilt from the stored row.
+
+A difference between the two is a defect in the live path, not in the CSS: the live element is
+built from browser-side data (a `File.type`, an in-flight payload) while the reload reads what
+the server stored. Measured v13.7: a `.webm` picked from disk is `video/webm` to the browser and
+`audio/webm` in the database, so the first paint drew a `<video>` at its intrinsic 300 px and
+only a reload produced the player; three rounds of width rules were applied to an element that
+was never built. Compare the **element type**, not only its size.
 
 ### API docs
 
@@ -455,6 +488,13 @@ It checks what the tests do not:
 - every spec path is described in `docs/API.md` **and** `docs/API-ru.md`, and every templated `/v1` path those documents mention exists in the spec;
 - `docs/openapi.yaml` still carries its staleness disclaimer;
 - with `--live`, the served `/v1/openapi.json` matches the file and `/v1/docs` answers `200`.
+
+`--live` reads the spec the **container** serves, and `docs/` is baked into the image — `./app`,
+`./modules`, `./prompts`, `./skills` and `./translations` are the mounted trees. A release that
+changed `docs/openapi-v1.yaml` therefore fails `--live` against a container built before it
+(measured v13.7: `live spec differs from the file: -['/v1/audio/isolations']`). Rebuild
+(`docker compose -f docker-compose.gpu.yml --profile with-voice-piper build web`, then `up -d
+web`) and re-run. A passing non-live check is not evidence about the running instance.
 
 What still needs a human eye is the content of a changed endpoint:
 
@@ -774,13 +814,14 @@ Check and record evidence:
 | Deploy scripts and compose entries | `docker compose -f … config`, key review | PASS / FAIL |
 | Baked-in services rebuilt and verified | `docker compose build <svc>`, then the change observed live | PASS / NOT VERIFIED |
 | Demo pages current | `python -m demo.build --check`, `tests/test_demo_pages.py` | PASS / FAIL |
+| User-facing rendering seen in the running app | first paint vs reload, element type compared | PASS / NOT VERIFIED |
 | Roadmap reconciled | delivered items removed, next cycle listed | PASS / FAIL |
 | README TOC resolves | `check_readme_toc.py` | PASS / FAIL |
 | What's New | audit: every bullet traces to this release; no leftover, no minor fixes, no missing user-facing change | PASS / FAIL |
 | Focused tests | `pytest ...` | PASS / NOT VERIFIED |
 | API docs (paths) | `tests/test_api_docs.py` | PASS / FAIL |
 | API contract (methods) | `tests/test_api_inventory.py` | PASS / FAIL |
-| API prose, spec structure, served spec | `check_api_docs.py` (with `--live` when the instance runs) | PASS / FAIL |
+| API prose, spec structure, served spec | `check_api_docs.py` (with `--live` after rebuilding the image the instance runs) | PASS / FAIL |
 | Schema changes documented and inspected | `check_schema_changes.py`, backup + row count + second start | PASS / FAIL |
 | Release tests run | `list_release_tests.py`, one file per command | PASS / NOT VERIFIED |
 | Skills resolve against the repository | `check_skill_claims.py` | PASS / FAIL |
@@ -833,6 +874,8 @@ Commit and push only with approval. Commit messages are English. Push to `origin
 | "The README says it, so it is the product truth." | The README is a document like any other. When it contradicts `docs/` or the code, the code wins and both documents are fixed together. |
 | "`init_db()` is just an `ALTER`; the tests will catch it." | The tests build their own schema from scratch. A `DROP COLUMN` in `init_db()` deletes real data on the first boot, and only a restored backup shows how much. Run `check_schema_changes.py`. |
 | "The gate runs five test files, so the changed code is covered." | That list was written when the project was smaller. Two tests were red for a whole release because no gate ran them. `list_release_tests.py` names the set from the diff. |
+| "The UI guard passed, so the element renders." | It asserts a string in a source file. v13.7 passed it three times while the live message built a `<video>`; only a reload showed the `<audio>` the CSS described. Watch the first paint and a reload. |
+| "The poll says completed, so the file is downloadable." | The content endpoint has its own lookup. v13.7 answered `202`, then `completed`, then `404` on the download, because the lookup filtered the message type out. A media feature is signed off by downloading the file. |
 | "It compiles locally, so the image will start." | The image is `python:3.11-slim` and the venv is newer. Compile with `python3.11`. |
 | "The profile is in the compose file, so it is documented." | The reverse check had no guard: `with-tts-kokoro` started a container and appeared in no document. Run `check_compose_profiles.py`. |
 | "The feature works in the UI, so it ships." | The public API is a separate surface with its own reachability: serve it by `/v1` or name it web-only in both API documents. `check_api_parity.py` is the comparison. |

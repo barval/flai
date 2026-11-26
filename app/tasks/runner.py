@@ -468,7 +468,7 @@ def wait_for_documents_indexed(app: FlaiApp, user_id: str, doc_ids: list[str], c
     bound = app.config.get("OCR_TIME_BUDGET_S", 1800) or 1800
     deadline = _time.monotonic() + bound
     repaired = set()
-    queue = RedisRequestQueue(app, start_workers=False) if hasattr(RedisRequestQueue, "__init__") else None
+    queue = RedisRequestQueue(app, start_workers=False)
     while pending and _time.monotonic() < deadline:
         if cancel_check is not None and cancel_check():
             raise StepAborted("step cancelled while waiting for document indexing")
@@ -482,6 +482,8 @@ def wait_for_documents_indexed(app: FlaiApp, user_id: str, doc_ids: list[str], c
         to_repair = []
         for d in list(pending):
             dd = doc_map.get(d)
+            if not isinstance(dd, dict):
+                continue
             if dd and dd.get("index_status") == INDEX_STATUS_INDEXED:
                 pending.discard(d)
                 continue
@@ -520,7 +522,7 @@ def wait_for_documents_indexed(app: FlaiApp, user_id: str, doc_ids: list[str], c
                     ext = _os.path.splitext(full_path)[1].lower()
                     if ext in (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".pdf"):
                         # treat image/pdf as needing description/indexing
-                        rq = {
+                        rq: dict[str, Any] = {
                             "id": str(__import__("uuid").uuid4()),
                             "session_id": str(__import__("uuid").uuid4()),
                             "user_id": user_id,
@@ -587,9 +589,10 @@ def _run_rag_step(
     filtered = [(c, s) for c, s in zip(chunks, scores, strict=False) if s >= threshold or c.get("coverage")]
     if not filtered:
         with force_locale(lang):
-            return _("No relevant documents found for query: {query}").format(query=query)
+            template: str = _("No relevant documents found for query: {query}")
+        return template.format(query=query)
     with force_locale(lang):
-        source_label = _("Source")
+        source_label: str = _("Source")
     parts = []
     semantic_seen = 0
     for chunk, _score in filtered:
@@ -624,7 +627,8 @@ def _run_search_step(app: FlaiApp, step: dict[str, Any], user_id: str, lang: str
     )
     base = app.modules.get("base")
     max_chars = base.get_search_context_limit() if base and hasattr(base, "get_search_context_limit") else 10000
-    return search.format_results_context(results or [], lang=lang, max_chars=max_chars)
+    context: str = search.format_results_context(results or [], lang=lang, max_chars=max_chars)
+    return context
 
 
 def _run_history_step(app: FlaiApp, step: dict[str, Any], user_id: str, lang: str) -> str:
@@ -656,10 +660,11 @@ def _run_history_step(app: FlaiApp, step: dict[str, Any], user_id: str, lang: st
         history_context = format_history_context(fragments, max_chars=max_chars)
     if not history_context:
         overview = get_history_overview(user_id, max_chars=max_chars)
-        history_context = format_history_context(overview, max_chars=max_chars)
+        history_context = overview
     if not history_context:
         with force_locale(lang):
-            return _("No previous conversations found on topic: {topic}").format(topic=query or "-")
+            template: str = _("No previous conversations found on topic: {topic}")
+        return template.format(topic=query or "-")
     return history_context
 
 
@@ -1034,9 +1039,12 @@ def _parse_verdict(reply: str) -> dict[str, Any]:
     # score ranks the candidates when every attempt fails (best effort).
     parsed["repairable"] = data.get("repairable") is True
     raw_score = data.get("score")
-    try:
-        parsed["score"] = max(0, min(100, int(raw_score)))
-    except (TypeError, ValueError):
+    if isinstance(raw_score, (int, float, str)):
+        try:
+            parsed["score"] = max(0, min(100, int(raw_score)))
+        except (TypeError, ValueError):
+            parsed["score"] = None
+    else:
         parsed["score"] = None
     # Third verdict: user data missing — the question goes to the user and the
     # step re-runs with the answer. Only honored on a failed verdict (the

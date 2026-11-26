@@ -3566,14 +3566,37 @@ class RedisRequestQueue:
                 lang,
             )
 
-        max_minutes = int(setting("VOICE_ISOLATION_ACTION_MAX_MINUTES", 1) or 1)
-        try:
-            cleaned = voice_isolation.isolate(
+        max_minutes = int(setting("VOICE_ISOLATION_ACTION_MAX_MINUTES", 5) or 5)
+
+        def _isolate() -> bytes:
+            return voice_isolation.isolate(
                 raw,
                 str(data.get("file_type") or "application/octet-stream"),
                 str(data.get("file_name") or "audio"),
                 max_minutes=max_minutes,
             )
+
+        try:
+            if voice_isolation.device() == "cuda":
+                # The card usually holds the chat model: evict it under the
+                # global lock so the sidecar cannot collide with a model load,
+                # and let the post-task warm-up bring the model back.
+                with self._gpu_lock:
+                    from app.resource_manager import get_resource_manager
+
+                    needed = int(setting("VOICE_ISOLATION_VRAM_MB", 1800) or 1800)
+                    if not get_resource_manager().ensure_vram_for(
+                        "voice_isolation", needed_mb=needed, timeout=180
+                    ):
+                        return self._build_error_response(
+                            session_id,
+                            base._("GPU memory unavailable. Try again in a moment.", lang=lang),
+                            time.time() - started,
+                            lang,
+                        )
+                    cleaned = _isolate()
+            else:
+                cleaned = _isolate()
         except voice_isolation.IsolationTooLongError:
             return self._build_error_response(
                 session_id,
@@ -7693,6 +7716,15 @@ class RedisRequestQueue:
             transcript_label = self.app.modules["base"]._("Transcribed from the voice message", lang)
         labelled = f"{transcript_label}: {transcribed_text}"
         question = f"{typed}\n\n{labelled}" if typed else labelled
+        # The chat model sees text only: without a name it reads the transcript
+        # and answers that no recording is attached (observed live: "выдели
+        # голос" plus an mp3 came back as "в сообщении нет приложенного
+        # аудиофайла", and the tool was never called).
+        names = [str(item.get("name") or "") for item in audios if item.get("name")]
+        if names:
+            with force_locale(lang):
+                attached = self.app.modules["base"]._("The message carries an attached audio file", lang)
+            question = f"{question}\n\n{attached}: {', '.join(names)}"
         preview = (
             (transcribed_text[:50] + "...")
             if transcribed_text

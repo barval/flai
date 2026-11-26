@@ -18,7 +18,11 @@ ENV PYTHONUNBUFFERED=1 \
 # Torch from the CPU index: the PyPI wheel for Linux bundles CUDA libraries this
 # container can never use, and it costs two gigabytes of image. The package's own
 # requirement (torch>=2.1) is already satisfied by this build, so pip keeps it.
-RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+# The NVIDIA overlay builds the same file with TORCH_INDEX_URL pointing at
+# PyPI, where the Linux wheel bundles CUDA; every other target keeps the CPU
+# wheel, which is two gigabytes smaller and cannot use a card anyway.
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir --index-url ${TORCH_INDEX_URL} \
       "torch>=2.1" "torchaudio>=2.1" \
  && pip install --no-cache-dir flask inworld-voice-isolation
 

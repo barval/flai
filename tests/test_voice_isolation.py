@@ -213,12 +213,14 @@ def test_voice_settings_group(app):
         "VOICE_ISOLATION_MAX_MB",
         "VOICE_ISOLATION_MAX_MINUTES",
         "VOICE_ISOLATION_ACTION_MAX_MINUTES",
+        "VOICE_ISOLATION_VRAM_MB",
         "VOICE_ISOLATION_HEALTH_TTL_S",
     } <= set(keys)
     with app.app_context():
-        assert setting("VOICE_ISOLATION_ACTION_MAX_MINUTES") == 1
+        assert setting("VOICE_ISOLATION_ACTION_MAX_MINUTES") == 5
         assert setting("VOICE_ISOLATION_MAX_MINUTES") == 30
-        assert setting("VOICE_ISOLATION_TIMEOUT_S") == 1800
+        assert setting("VOICE_ISOLATION_TIMEOUT_S") == 7200
+        assert setting("VOICE_ISOLATION_VRAM_MB") == 1800
 
 
 # --- Task 7: the tool, the lane and the task ---------------------------------
@@ -479,3 +481,89 @@ def test_sidecar_refuses_a_recording_over_the_limit(monkeypatch):
 
     assert response.status_code == 413
     assert response.get_json()["reason"] == "too_long"
+
+
+# --- The attachment is visible to the chat model ------------------------------
+
+def test_isolate_voice_survives_a_narrowed_catalogue():
+    """The kernel may pick another tool; losing this one loses the whole action."""
+    from app import tools as tools_module
+
+    names = {item["function"]["name"] for item in tools_module.select_tool_definitions(("calculator",))}
+
+    assert "isolate_voice" in names
+
+
+def test_the_attachment_helper_takes_a_video(monkeypatch):
+    import app.database as database
+    from app import tools as tools_module
+
+    row = {
+        "content": '[{"type": "text", "text": "выдели голос"}, '
+        '{"type": "video", "file_type": "video/mp4", "file_name": "clip.mp4", "file_path": "s/clip.mp4"}]',
+        "file_type": "video/mp4",
+        "file_name": "clip.mp4",
+        "file_path": "s/clip.mp4",
+        "file_data": None,
+    }
+
+    class _Cursor:
+        def execute(self, *args, **kwargs):
+            return None
+
+        def fetchone(self):
+            return row
+
+    class _Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def cursor(self):
+            return _Cursor()
+
+    monkeypatch.setattr(database, "get_db", lambda: _Conn())
+
+    found = tools_module._message_audio_attachment("session-1", 7)
+
+    assert found["file_path"] == "s/clip.mp4"
+    assert found["file_type"] == "video/mp4"
+
+
+def test_tool_refuses_before_promising_when_the_recording_is_too_long(tmp_path, monkeypatch):
+    """The chat promised "cleaning has started" and the task then failed on the limit."""
+    _plain_locale(monkeypatch)
+    monkeypatch.setattr(v, "available", lambda force=False: True)
+    monkeypatch.setattr(tools_module, "_message_audio_attachment", lambda *args: {
+        "file_path": "session-1/a.mp3", "file_data": None, "file_name": "a.mp3", "file_type": "audio/mpeg",
+    })
+    monkeypatch.setattr(tools_module, "_attachment_bytes", lambda *args: b"bytes")
+    monkeypatch.setattr(v, "duration", lambda *args, **kwargs: 400.0)
+    context = _ctx()
+    context["app"].config = {"UPLOAD_FOLDER": str(tmp_path)}
+
+    result = tools_module._exec_isolate_voice(context)
+
+    assert result.startswith("⚠️ ")
+    assert "6.7" in result
+    assert context["app"].request_queue.calls == []
+
+
+def test_tool_promises_the_measured_wait(tmp_path, monkeypatch):
+    _plain_locale(monkeypatch)
+    monkeypatch.setattr(v, "available", lambda force=False: True)
+    monkeypatch.setattr(tools_module, "_message_audio_attachment", lambda *args: {
+        "file_path": "session-1/a.mp3", "file_data": None, "file_name": "a.mp3", "file_type": "audio/mpeg",
+    })
+    monkeypatch.setattr(tools_module, "_attachment_bytes", lambda *args: b"bytes")
+    monkeypatch.setattr(v, "duration", lambda *args, **kwargs: 30.0)
+    context = _ctx()
+    context["app"].config = {"UPLOAD_FOLDER": str(tmp_path)}
+
+    result = tools_module._exec_isolate_voice(context)
+
+    assert not result.startswith("⚠️ ")
+    assert "8" in result
+    assert context["app"].request_queue.calls

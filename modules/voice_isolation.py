@@ -32,6 +32,7 @@ _state: dict[str, Any] = {
     "checked_at": 0.0,
     "last_error": None,
     "last_ok_at": None,
+    "device": "cpu",
 }
 
 
@@ -84,9 +85,13 @@ def available(force: bool = False) -> bool:
     error: str | None = None
     try:
         response = _get(f"{base}/health", timeout=_PROBE_TIMEOUT_S)
-        ok = response.status_code == 200 and bool((response.json() or {}).get("ok"))
+        payload = response.json() or {}
+        ok = response.status_code == 200 and bool(payload.get("ok"))
         if not ok:
             error = f"health answered {response.status_code}"
+        else:
+            with _lock:
+                _state["device"] = str(payload.get("device") or "cpu")
     except (requests.RequestException, OSError, ValueError) as exc:
         error = str(exc) or exc.__class__.__name__
 
@@ -136,6 +141,33 @@ def isolate(
             _state["last_error"] = f"isolate answered {response.status_code}"
         raise IsolationError(f"voice isolator answered {response.status_code}")
     return response.content
+
+
+def device() -> str:
+    """Which device the sidecar uses, as its last /health answer said."""
+    with _lock:
+        return str(_state.get("device") or "cpu")
+
+
+def duration(audio_bytes: bytes, mime: str, filename: str, *, timeout: float | None = None) -> float:
+    """Length of a file in seconds, asked of the sidecar before any promise."""
+    base = _url()
+    if not base:
+        raise IsolationError("voice isolator is not configured")
+    try:
+        response = _post(
+            f"{base}/duration",
+            files={"file": (filename or "audio", audio_bytes, mime or "application/octet-stream")},
+            timeout=timeout or _PROBE_TIMEOUT_S * 5,
+        )
+    except (requests.RequestException, OSError) as exc:
+        raise IsolationError(f"voice isolator request failed: {exc}") from exc
+    if response.status_code != 200:
+        raise IsolationError(f"voice isolator answered {response.status_code}")
+    try:
+        return float((response.json() or {}).get("seconds") or 0.0)
+    except (TypeError, ValueError) as exc:
+        raise IsolationError("voice isolator returned no duration") from exc
 
 
 def status() -> dict[str, Any]:

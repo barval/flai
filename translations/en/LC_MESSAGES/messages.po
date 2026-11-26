@@ -6491,6 +6491,21 @@ msgstr "The voice could not be isolated from this recording."
 msgid "Voice isolated from the recording"
 msgstr "Voice isolated from the recording"
 
+msgid "The message carries an attached audio file"
+msgstr "The message carries an attached audio file"
+
+msgid "The message carries an attached video file"
+msgstr "The message carries an attached video file"
+
+msgid "The recording is {minutes} minutes long; the limit is {limit} minutes."
+msgstr "The recording is {minutes} minutes long; the limit is {limit} minutes."
+
+msgid "VRAM the isolation call reserves on a card (MB)"
+msgstr "VRAM the isolation call reserves on a card (MB)"
+
+msgid "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {minutes} minutes - tell the person. Do not say it is ready."
+msgstr "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {minutes} minutes - tell the person. Do not say it is ready."
+
 msgid "Address of the voice-isolation sidecar (empty disables it)"
 msgstr "Address of the voice-isolation sidecar (empty disables it)"
 

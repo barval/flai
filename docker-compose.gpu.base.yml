@@ -303,7 +303,8 @@ services:
   # evicting it. The web app treats an absent container as "feature off".
   voice-isolator:
     build: ./services/voice-isolator
-    image: flai-voice-isolator:cpu
+    # No image tag here: compose include keeps the first scalar, so the
+    # entry file names it — :cpu for the CPU stack, :cuda in the NVIDIA overlay.
     container_name: flai-voice-isolator
     environment:
       - VOICE_ISOLATOR_MAX_MB=100

@@ -8,17 +8,20 @@ Tools are available to the chat model for direct responses.
 from __future__ import annotations
 
 import ast
+import base64
 import json
 import logging
 import math
 import operator
 import time
+from pathlib import Path
 from typing import Any
 
 import pendulum
 from flask_babel import force_locale
 from flask_babel import gettext as _
 
+from app.config import setting
 from app.mcp_client import NAMESPACE_PREFIX
 
 logger = logging.getLogger(__name__)
@@ -1699,8 +1702,33 @@ def _exec_schedule_action(ctx: dict[str, Any], **kw: Any) -> str:
     return _exec_schedule(ctx, "action", **kw)
 
 
+ISOLATE_VOICE_TOOL = "isolate_voice"
+
+# Measured on the reference CPU host: cleaning costs 12-20x the length of the
+# recording. 15 is the middle of that range and is used only to tell the person
+# how long to expect; the real time is whatever the sidecar takes.
+_CPU_COST_FACTOR = 15
+
+
+def _attachment_bytes(app: Any, attachment: dict[str, Any]) -> bytes | None:
+    """The attachment's bytes, from disk or the legacy base64 payload."""
+    path = str(attachment.get("file_path") or "")
+    if path:
+        try:
+            return (Path(app.config["UPLOAD_FOLDER"]) / path).read_bytes()
+        except (OSError, KeyError, AttributeError, TypeError):
+            return None
+    data = str(attachment.get("file_data") or "")
+    if not data:
+        return None
+    try:
+        return base64.b64decode(data)
+    except (TypeError, ValueError):
+        return None
+
+
 def _message_audio_attachment(session_id: str, message_id: Any) -> dict[str, Any] | None:
-    """The first audio part of one message, or None.
+    """The first audio or video part of one message, or None.
 
     Every attachment part carries its own ``file_path``, written before the row;
     the row-level columns are the legacy shape a single attachment used. The
@@ -1725,7 +1753,9 @@ def _message_audio_attachment(session_id: str, message_id: Any) -> dict[str, Any
     row = dict(row)
 
     def _is_audio(part: dict[str, Any]) -> bool:
-        return str(part.get("type") or "") == "audio" or str(part.get("file_type") or "").startswith("audio/")
+        kind = str(part.get("type") or "")
+        mime = str(part.get("file_type") or "")
+        return kind in ("audio", "video") or mime.startswith(("audio/", "video/"))
 
     parts: list[dict[str, Any]] = []
     try:
@@ -1775,6 +1805,30 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
         with force_locale(language):
             return _refusal(str(_("There is no audio attached to this message. Attach the recording and ask again.")))
 
+    # Refuse before promising anything: the task used to answer "cleaning has
+    # started" and only then fail with the length error, which reads as two
+    # contradictory messages.
+    max_minutes = int(setting("VOICE_ISOLATION_ACTION_MAX_MINUTES", 5) or 5)
+    on_gpu = voice_isolation.device() == "cuda"
+    seconds = 0.0
+    audio_bytes = _attachment_bytes(app, attachment)
+    if audio_bytes:
+        try:
+            seconds = voice_isolation.duration(
+                audio_bytes,
+                str(attachment.get("file_type") or "application/octet-stream"),
+                str(attachment.get("file_name") or "audio"),
+            )
+        except voice_isolation.IsolationError as exc:
+            logger.info("Voice isolation duration unknown: %s", exc)
+    if seconds > max_minutes * 60:
+        with force_locale(language):
+            return _refusal(
+                str(_("The recording is {minutes} minutes long; the limit is {limit} minutes.")).format(
+                    minutes=round(seconds / 60, 1), limit=max_minutes
+                )
+            )
+
     display = str(ctx.get("message_text") or "").strip() or str(attachment.get("file_name") or "")
     app.request_queue.add_request(
         login,
@@ -1792,7 +1846,22 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
         language,
         task_type="voice_isolate",
     )
+    # Measured: ~0.3x the recording plus the process and the model swap on a
+    # card; 15x on the CPU. The person is told the number, not "some minutes".
+    if on_gpu:
+        wait_minutes = max(1, round((seconds * 0.3 + 20) / 60)) if seconds else 1
+    else:
+        wait_minutes = max(1, round(seconds * _CPU_COST_FACTOR / 60)) if seconds else 0
+
     with force_locale(language):
+        if wait_minutes:
+            return str(
+                _(
+                    "The recording is being cleaned and will arrive as a separate message. "
+                    "On this machine it takes about {minutes} minutes - tell the person. "
+                    "Do not say it is ready."
+                )
+            ).format(minutes=wait_minutes)
         return str(
             _(
                 "The recording is being cleaned and will arrive as a separate message. "
@@ -2105,10 +2174,12 @@ def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") 
         WRITE_DOCUMENT_TOOL,
         EDIT_DOCUMENT_TOOL,
         RESTORE_DOCUMENT_VERSION_TOOL,
+        ISOLATE_VOICE_TOOL,
         *SCHEDULER_TOOLS,
     ):
-        # Both survive narrowing: a turn that picked any other tool would otherwise
-        # lose the skill loader, or the only way to hand the user a file.
+        # They survive narrowing: a turn that picked any other tool would otherwise
+        # lose the skill loader, the only way to hand the user a file, or the only
+        # way to clean an attached recording.
         if not any(item["function"]["name"] == keep for item in chosen):
             chosen += [item for item in definitions if item["function"]["name"] == keep]
     return chosen

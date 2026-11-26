@@ -33,6 +33,21 @@ MAX_MINUTES = int(os.environ.get("VOICE_ISOLATOR_MAX_MINUTES", "30"))
 CALL_TIMEOUT_S = int(os.environ.get("VOICE_ISOLATOR_CALL_TIMEOUT_S", "1800"))
 MODELS_DIR = os.environ.get("VOICE_ISOLATOR_MODELS", "/models")
 
+
+def _device() -> str:
+    """The device the CLI will use: the configured one, else CUDA when present."""
+    configured = os.environ.get("VOICE_ISOLATOR_DEVICE", "").strip().lower()
+    if configured in ("cpu", "cuda", "mps"):
+        return configured
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return "cuda"
+    except Exception:  # noqa: BLE001 - a missing torch is the CPU build
+        pass
+    return "cpu"
+
 app = Flask(__name__)
 _lock = threading.Lock()
 _state = {"ready": False, "last_error": None}
@@ -67,13 +82,32 @@ def _to_wav(source: str, target: str) -> None:
 def _isolate(source: str, target: str) -> None:
     """Run the package CLI on a 48 kHz mono WAV and keep the isolated track."""
     # --no-background: the removed track is not part of the contract, and writing
-    # it costs an extra file per request. --device cpu: this image has no CUDA.
+    # it costs an extra file per request. The device follows the image: the CUDA
+    # build reports cuda in /health and the web app takes the GPU gate for it.
     result = _run(
-        ["voice-isolate", source, target, "--no-background", "--device", "cpu"],
+        ["voice-isolate", source, target, "--no-background", "--device", _device()],
         timeout=CALL_TIMEOUT_S,
     )
     if result.returncode != 0 or not os.path.exists(target):
         raise RuntimeError((result.stderr or b"").decode()[:400] or "voice-isolate failed")
+
+
+@app.post("/duration")
+def duration():
+    """The length of an upload, so the caller can refuse before promising work."""
+    upload = request.files.get("file")
+    if upload is None:
+        return jsonify(ok=False, reason="no_file"), 400
+    upload.stream.seek(0, os.SEEK_END)
+    size = upload.stream.tell()
+    upload.stream.seek(0)
+    if size > MAX_MB * 1024 * 1024:
+        return jsonify(ok=False, reason="too_large"), 413
+    with tempfile.TemporaryDirectory() as work:
+        raw = os.path.join(work, "input.bin")
+        upload.save(raw)
+        seconds = _duration_s(raw)
+    return jsonify(ok=True, seconds=round(seconds, 3))
 
 
 @app.get("/health")
@@ -81,6 +115,7 @@ def health():
     return jsonify(
         ok=True,
         model=MODEL_NAME,
+        device=_device(),
         ready=bool(_state["ready"]),
         last_error=_state["last_error"],
         ffmpeg=bool(shutil.which("ffmpeg")),

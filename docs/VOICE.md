@@ -87,12 +87,17 @@ time…", "dumb creation…"). Whisper already ignores what surrounds the voice,
 cleaning belongs to playback and archiving, not to transcription — and no
 transcription waits for it.
 
-**CPU only.** Measured on the reference CPU host, a recording costs roughly
-12–20× its own length: 27–38 s for 5 s of audio and 130–220 s for 10.8 s. The
-same file on a 16 GB card took 3 s of model time (6 s end to end), but the
-isolator needs about 1.7 GB and does not fit next to a 13 GB chat model, so using
-the card would evict the assistant before every request. The container therefore
-declares no GPU and runs beside the other voice services.
+**Cost depends on the device, and the answer says which.** Measured on the
+reference CPU host, a recording costs 12–20× its own length (5 s → 27–38 s,
+10.8 s → 130–220 s). The same file on a 16 GB card took 3 s of model time — 6 s
+end to end. The NVIDIA stack therefore builds the sidecar with CUDA and gives it
+the card: the model needs about 1.7 GB and does not fit beside a 13 GB chat
+model, so the task takes the global GPU lock, evicts the chat model through
+`ensure_vram_for()`, and the next answer reloads it (about 15 s). CPU-only and
+AMD/Intel installations keep the CPU image and the same code path. Before
+queueing, the tool asks the sidecar for the length and states the estimate for
+the active device: about a quarter of the recording on a card, fifteen times on
+the CPU.
 
 Input is any container Whisper accepts: the sidecar extracts the audio track with
 ffmpeg, so an `.mp4` attachment behaves like a `.webm` recording. One request
@@ -104,11 +109,12 @@ needs no network.
 |---|---|---|
 | `VOICE_ISOLATION_URL` | empty | Sidecar address; empty disables the client |
 | `VOICE_ISOLATION_ENABLED` | `1` | Master switch |
-| `VOICE_ISOLATION_TIMEOUT_S` | `1800` | One file, sidecar side |
+| `VOICE_ISOLATION_TIMEOUT_S` | `7200` | One file, sidecar side |
 | `VOICE_ISOLATION_MAX_MB` | `100` | Largest upload |
 | `VOICE_ISOLATION_MAX_MINUTES` | `30` | Hard ceiling of the sidecar |
-| `VOICE_ISOLATION_ACTION_MAX_MINUTES` | `1` | Longest recording the action accepts; a minute already costs 15–20 minutes of CPU |
+| `VOICE_ISOLATION_ACTION_MAX_MINUTES` | `5` | Longest recording the action accepts |
 | `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | How long an availability answer is trusted |
+| `VOICE_ISOLATION_VRAM_MB` | `1800` | VRAM reserved on a card before the call |
 
 The container starts with every voice profile (`with-voice-piper`,
 `with-voice-kokoro`, `with-whisper-cpu`, `with-whisper-gpu`), so an installation

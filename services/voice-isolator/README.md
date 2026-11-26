@@ -9,7 +9,9 @@ It is not a step in front of recognition: measured with Whisper large-v3-turbo,
 cleaning did not improve a transcript and made it worse in every tested case.
 FLAI calls this container only for the explicit "isolate the voice" action.
 
-CPU-only by measurement: a recording costs about 12–20× its own length here
+Two builds: the default installs the CPU torch wheel, the NVIDIA overlay builds the
+same file with `TORCH_INDEX_URL=https://pypi.org/simple` (the CUDA wheel) and reports
+`device: cuda` in `/health`. CPU: a recording costs about 12–20× its own length here
 (5 s → 27–38 s, 10.8 s → 130–220 s with two threads). Peak RSS is ~7 GB for a
 10.8 s file — the peak follows the 8-second render chunk, not the length — so
 the compose ceiling is 8 GB. On a 16 GB card the model takes 3 s, but it needs
@@ -44,6 +46,7 @@ modified — the cleaned recording is a new one.
 | `VOICE_ISOLATOR_MAX_MINUTES` | `30` | Hard duration ceiling, whatever the caller asks |
 | `VOICE_ISOLATOR_CALL_TIMEOUT_S` | `1800` | One model call |
 | `VOICE_ISOLATOR_MODELS` | `/models` | Weight cache; mount a volume here so the stack stays offline after the first download |
+| `VOICE_ISOLATOR_DEVICE` | unset | `cpu` or `cuda`; unset picks CUDA when the image can see a card |
 
 ## Run it alone
 

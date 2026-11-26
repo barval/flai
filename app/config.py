@@ -159,14 +159,16 @@ def load_config(app):
     app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
         "1", "true", "yes", "on"
     )
-    app.config["VOICE_ISOLATION_TIMEOUT_S"] = int(os.getenv("VOICE_ISOLATION_TIMEOUT_S", 1800))
+    app.config["VOICE_ISOLATION_TIMEOUT_S"] = int(os.getenv("VOICE_ISOLATION_TIMEOUT_S", 7200))
     app.config["VOICE_ISOLATION_MAX_MB"] = int(os.getenv("VOICE_ISOLATION_MAX_MB", 100))
     app.config["VOICE_ISOLATION_MAX_MINUTES"] = int(os.getenv("VOICE_ISOLATION_MAX_MINUTES", 30))
-    # The action runs on the CPU sidecar and costs about 17-20x the recording
-    # length (measured), so one minute is already a ten-minute wait.
+    # The ceiling is a policy choice, not a cost estimate: 5 minutes is the
+    # longest recording people send. The cost is measured (12-20x on CPU,
+    # ~0.3x on a card) and the tool states the estimate for the active device.
     app.config["VOICE_ISOLATION_ACTION_MAX_MINUTES"] = int(
-        os.getenv("VOICE_ISOLATION_ACTION_MAX_MINUTES", 1)
+        os.getenv("VOICE_ISOLATION_ACTION_MAX_MINUTES", 5)
     )
+    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 1800))
     app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
     app.config["WAN_VIDEO_CPU_TIME_BUDGET_S"] = int(os.getenv("WAN_VIDEO_CPU_TIME_BUDGET_S", "0"))
 

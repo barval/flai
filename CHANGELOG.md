@@ -30,6 +30,27 @@
   response carried decoded PCM without a RIFF header, so every delivered file
   was unplayable.
 
+### Fixed
+
+- **The voice action is reachable, honest about its cost, and survives long
+  recordings.** Three defects met on the first real request. Chat history hides
+  every non-text attachment part, so a message with an mp3 reached the model as
+  text only and it answered "there is no audio" without calling the tool — the
+  question now names the attachment, and `isolate_voice` also survives the
+  request kernel narrowing the catalogue. The tool promised "cleaning has
+  started" before the length was known and the task then failed, so the tool now
+  asks the sidecar for the duration (`POST /duration`) and refuses over the
+  limit with the actual length. Whisper's credit-line hallucination over music
+  ("Субтитры сделал DimaTorzok") is filtered out of every transcript.
+
+  The ceiling is five minutes (`VOICE_ISOLATION_ACTION_MAX_MINUTES`), the
+  timeout 7200 s, and the answer states the measured estimate for the active
+  device: about fifteen times the recording on the CPU, about a quarter plus the
+  model swap on a card. On the NVIDIA stack the sidecar is built with CUDA and
+  the task evicts the chat model under the global GPU lock; CPU-only and
+  AMD/Intel installations keep the CPU image. Tests: `test_voice_isolation`
+  28, `test_audio_module` 14.
+
 ## [v13.6] — 2026-11-24
 
 ### Changed

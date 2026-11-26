@@ -6553,6 +6553,9 @@ msgstr "Не удалось выделить голос из этой запис
 msgid "Voice isolated from the recording"
 msgstr "Голос выделен из записи"
 
+msgid "Voice isolated from the recording on request"
+msgstr "Голос выделен из записи по запросу"
+
 msgid "The message carries an attached audio file"
 msgstr "К сообщению приложен аудиофайл"
 

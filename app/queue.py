@@ -3678,7 +3678,7 @@ class RedisRequestQueue:
         relative_out = os.path.join(session_id, file_name)
         message_text = json.dumps(
             {
-                "prefix": "🎧 " + base._("Voice isolated from the recording", lang=lang) + ": ",
+                "prefix": "🎧 " + base._("Voice isolated from the recording on request", lang=lang) + ": ",
                 "text": str(data.get("display_text") or data.get("text") or ""),
             },
             ensure_ascii=False,
@@ -3691,6 +3691,9 @@ class RedisRequestQueue:
             file_type=mime_out,
             file_name=file_name,
             file_path=relative_out,
+            # The sentence is fixed, so a style emoji would claim a style the
+            # text does not follow.
+            response_style="",
             extra={
                 "task_id": task.get("id"),
                 "file_path": relative_out,
@@ -6170,8 +6173,12 @@ class RedisRequestQueue:
         )
         # A dictated message has no typed request, and the kernel still names the
         # cleaning tool for it — offered alone, the model calls it. Hide it there.
-        if tools and not str((task.get("data") or {}).get("display_text") or "").strip():
-            tools = [item for item in tools if item["function"]["name"] != "isolate_voice"] or None
+        if not str((task.get("data") or {}).get("display_text") or "").strip():
+            # Rebuild from the whole catalogue instead of filtering: narrowing to
+            # the cleaning tool and then removing it left only the always-kept
+            # document tools, and the model saved the transcript as a file.
+            full = select_tool_definitions(None, lang) or []
+            tools = [item for item in full if item["function"]["name"] != "isolate_voice"] or None
         # A skill the request kernel selected is loaded before the first round:
         # the body arrives as a tool result, exactly as if the model had called
         # `activate_skill` itself, so the instructions are in the transcript and

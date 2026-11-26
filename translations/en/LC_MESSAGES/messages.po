@@ -6497,6 +6497,9 @@ msgstr "The voice could not be isolated from this recording."
 msgid "Voice isolated from the recording"
 msgstr "Voice isolated from the recording"
 
+msgid "Voice isolated from the recording on request"
+msgstr "Voice isolated from the recording on request"
+
 msgid "The message carries an attached audio file"
 msgstr "The message carries an attached audio file"
 

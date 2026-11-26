@@ -85,6 +85,7 @@ VOICE_ISOLATION_MAX_MB=100        # наибольший загружаемый 
 VOICE_ISOLATION_MAX_MINUTES=30    # жёсткий потолок сайдкара
 VOICE_ISOLATION_ACTION_MAX_SECONDS=300  # наибольшая длительность для действия
 VOICE_ISOLATION_VRAM_MB=2500      # резервируется на карте перед вызовом
+VOICE_ISOLATION_FORMAT=mp3        # готовый файл: mp3 или wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # сколько доверять ответу о доступности
 ```
 Контейнер занимает около 7 ГБ RSS в пике (один восьмисекундный блок рендера), в compose ограничен

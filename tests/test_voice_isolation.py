@@ -99,7 +99,7 @@ def test_isolate_posts_the_file_and_returns_wav(monkeypatch):
 
     assert out == b"RIFF-clean"
     assert seen["url"] == "http://iso:8002/isolate"
-    assert seen["params"] == {"max_minutes": 10}
+    assert seen["params"] == {"max_minutes": 10, "format": "wav"}
     name, payload, mime = seen["files"]["file"]
     assert (name, payload, mime) == ("voice.webm", b"raw-bytes", "audio/webm")
 
@@ -385,14 +385,14 @@ def _task(path="raw/note.webm"):
     }
 
 
-def test_task_writes_one_wav_and_one_message(tmp_path, monkeypatch):
+def test_task_writes_one_file_and_one_message(tmp_path, monkeypatch):
     (tmp_path / "raw").mkdir()
     (tmp_path / "raw" / "note.webm").write_bytes(b"RAW")
     queue = _task_queue(tmp_path, monkeypatch)
 
     result = queue._process_voice_isolate_task(_task())
 
-    assert result["file_type"] == "audio/wav"
+    assert result["file_type"] == "audio/mpeg"
     written = tmp_path / "session-1" / result["file_name"]
     assert written.read_bytes() == b"RIFF-clean"
     payload = _json.loads(queue.captured["text"])

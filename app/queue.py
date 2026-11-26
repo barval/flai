@@ -3574,12 +3574,19 @@ class RedisRequestQueue:
         cap_seconds = int(setting("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300) or 300)
         max_minutes = max(1, cap_seconds // 60)
 
+        output_format = str(setting("VOICE_ISOLATION_FORMAT", "mp3") or "mp3").strip().lower()
+        if output_format not in ("mp3", "wav"):
+            output_format = "mp3"
+        extension = ".mp3" if output_format == "mp3" else ".wav"
+        mime_out = "audio/mpeg" if output_format == "mp3" else "audio/wav"
+
         def _isolate() -> bytes:
             return voice_isolation.isolate(
                 raw,
                 str(data.get("file_type") or "application/octet-stream"),
                 str(data.get("file_name") or "audio"),
                 max_minutes=max_minutes,
+                output_format=output_format,
             )
 
         def _isolate_cancellable() -> bytes | None:
@@ -3654,7 +3661,7 @@ class RedisRequestQueue:
             )
 
         elapsed = round(time.time() - started, 1)
-        file_name = f"{uuid.uuid4().hex}.wav"
+        file_name = f"{uuid.uuid4().hex}{extension}"
         directory = Path(self.app.config["UPLOAD_FOLDER"]) / session_id
         try:
             directory.mkdir(parents=True, exist_ok=True)
@@ -3681,7 +3688,7 @@ class RedisRequestQueue:
             message_text,
             "voice-isolation",
             {"gen_time": elapsed},
-            file_type="audio/wav",
+            file_type=mime_out,
             file_name=file_name,
             file_path=relative_out,
             extra={
@@ -3689,7 +3696,7 @@ class RedisRequestQueue:
                 "file_path": relative_out,
                 "file_name": file_name,
                 "file_size": len(cleaned),
-                "file_type": "audio/wav",
+                "file_type": mime_out,
                 "model_type": "whisper",
             },
         )
@@ -5827,9 +5834,14 @@ class RedisRequestQueue:
                 # decision instead of asking for it again.
                 from app.tools import execute_tool
 
-                if "isolate_voice" in tuple(router_result.get("tools") or ()):
-                    current = task or effective_task
-                    data = current.get("data") or {}
+                # Only a typed instruction can ask for cleaning. A voice message
+                # has no typed text, and the kernel still names the tool for it —
+                # running it there isolated a recording nobody asked to clean.
+                current = task or effective_task
+                data = current.get("data") or {}
+                if "isolate_voice" in tuple(router_result.get("tools") or ()) and str(
+                    data.get("display_text") or ""
+                ).strip():
                     answer = execute_tool(
                         "isolate_voice",
                         {},

@@ -6509,6 +6509,9 @@ msgstr "'file' is required"
 msgid "VRAM the isolation call reserves on a card (MB)"
 msgstr "VRAM the isolation call reserves on a card (MB)"
 
+msgid "Format of the cleaned file: mp3 or wav"
+msgstr "Format of the cleaned file: mp3 or wav"
+
 msgid "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {minutes} minutes."
 msgstr "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {minutes} minutes."
 

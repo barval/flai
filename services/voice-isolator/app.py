@@ -117,6 +117,16 @@ def _to_wav(source: str, target: str) -> None:
         raise RuntimeError((result.stderr or b"").decode()[:400] or "ffmpeg failed")
 
 
+def _to_mp3(source: str, target: str) -> None:
+    result = _run(
+        ["ffmpeg", "-y", "-v", "error", "-i", source, "-vn", "-ac", "1", "-ar", "48000",
+         "-c:a", "libmp3lame", "-b:a", "192k", target],
+        timeout=600,
+    )
+    if result.returncode != 0:
+        raise RuntimeError((result.stderr or b"").decode()[:400] or "ffmpeg failed")
+
+
 def _isolate(source: str, target: str) -> None:
     """Run the package CLI on a 48 kHz mono WAV and keep the isolated track."""
     # --no-background: the removed track is not part of the contract, and writing
@@ -206,6 +216,19 @@ def isolate():
 
             # The whole file, header included: sending the frames alone answers
             # audio/wav with raw PCM, and every player calls it corrupt.
+            # mp3 keeps the delivered file small; wav stays available.
+            output_format = (request.args.get("format") or "wav").strip().lower()
+            if output_format == "mp3":
+                mp3 = os.path.join(work, "out.mp3")
+                _to_mp3(final, mp3)
+                with open(mp3, "rb") as handle:
+                    payload = handle.read()
+                return send_file(
+                    io.BytesIO(payload),
+                    mimetype="audio/mpeg",
+                    as_attachment=False,
+                    download_name="voice.mp3",
+                )
             with open(final, "rb") as handle:
                 payload = handle.read()
 

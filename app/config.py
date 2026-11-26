@@ -173,6 +173,8 @@ def load_config(app):
     # with CUDA OOM, because the gate does not count the context.
     app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 2500))
     app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
+    # mp3 keeps a delivered recording small; wav is lossless and larger.
+    app.config["VOICE_ISOLATION_FORMAT"] = os.getenv("VOICE_ISOLATION_FORMAT", "mp3").strip().lower()
     app.config["WAN_VIDEO_CPU_TIME_BUDGET_S"] = int(os.getenv("WAN_VIDEO_CPU_TIME_BUDGET_S", "0"))
 
     # VRAM and RAM policy. These used to be read with ``os.getenv`` from deep

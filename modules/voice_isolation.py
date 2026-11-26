@@ -115,6 +115,7 @@ def isolate(
     *,
     max_minutes: int,
     timeout: float | None = None,
+    output_format: str = "wav",
 ) -> bytes:
     """Return a cleaned WAV for ``audio_bytes``; raise ``IsolationError`` otherwise."""
     base = _url()
@@ -126,7 +127,7 @@ def isolate(
         response = _post(
             f"{base}/isolate",
             files={"file": (filename or "audio", audio_bytes, mime or "application/octet-stream")},
-            params={"max_minutes": int(max_minutes)},
+            params={"max_minutes": int(max_minutes), "format": str(output_format or "wav")},
             timeout=wait,
         )
     except (requests.RequestException, OSError) as exc:

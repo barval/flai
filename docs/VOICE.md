@@ -75,8 +75,8 @@ Cleaning one recording on request. The model is Inworld's **Voice Isolator v1**
 it removes what surrounds the voice — music, traffic, room noise, other voices —
 while the speaker's timbre, breaths and laughter stay. Ask to "isolate the
 voice", "remove the noise and the music" or "clean up this recording" and attach
-the audio: the answer is a new message with the cleaned recording as 16-bit PCM
-WAV, 48 kHz mono, a player and a download. The original file is never modified.
+the audio: the answer is a new message with the cleaned recording as mp3 by default — a panel setting, and wav keeps it
+lossless — with a player and a download. The original file is never modified.
 
 **It is not a step in front of recognition.** Measured with `large-v3-turbo` on
 the reference CPU host: the vendor's noisy sample and a speech-plus-music mix
@@ -122,6 +122,7 @@ needs no network.
 | `VOICE_ISOLATION_ACTION_MAX_SECONDS` | `300` | Longest recording the action accepts |
 | `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | How long an availability answer is trusted |
 | `VOICE_ISOLATION_VRAM_MB` | `2500` | VRAM reserved on a card before the call |
+| `VOICE_ISOLATION_FORMAT` | `mp3` | Format of the delivered file: `mp3` or `wav` |
 
 The container starts with every voice profile (`with-voice-piper`,
 `with-voice-kokoro`, `with-whisper-cpu`, `with-whisper-gpu`), so an installation

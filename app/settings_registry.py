@@ -290,6 +290,7 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
             "VOICE_ISOLATION_ACTION_MAX_SECONDS",
             "VOICE_ISOLATION_HEALTH_TTL_S",
             "VOICE_ISOLATION_VRAM_MB",
+            "VOICE_ISOLATION_FORMAT",
         ],
     ),
     "memory": (
@@ -580,6 +581,7 @@ DESCRIPTIONS: dict[str, str] = {
     "VOICE_ISOLATION_ACTION_MAX_SECONDS": "Longest recording the isolate action accepts (seconds)",
     "VOICE_ISOLATION_HEALTH_TTL_S": "How long an availability answer is trusted (seconds)",
     "VOICE_ISOLATION_VRAM_MB": "VRAM the isolation call reserves on a card (MB)",
+    "VOICE_ISOLATION_FORMAT": "Format of the cleaned file: mp3 or wav",
     "TASKS_ENABLED": "Enable background tasks",
     "TASK_TOTAL_BUDGET_S": "Pure execution budget per task (seconds)",
     "TASK_MAX_STEPS": "Hard ceiling on the plan length",

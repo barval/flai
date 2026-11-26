@@ -163,7 +163,7 @@ def action_lead_minutes(item: dict, configured: int | None = None) -> int:
 
 def is_due_now(item: dict, moment: datetime, max_lead: int) -> bool:
     """Whether this item has reached its firing window, given its own lead."""
-    scheduled = item.get("next_run_at")
+    scheduled: datetime | None = item.get("next_run_at")
     if scheduled is None:
         return True
     if str(item.get("kind") or "reminder") == "action":
@@ -287,8 +287,10 @@ def session_title(kind: str, language: str) -> str:
 
     with force_locale(language):
         if kind == "action":
-            return gettext("🛠️ Scheduler: actions")
-        return gettext("🔔 Scheduler: reminders")
+            title: str = gettext("🛠️ Scheduler: actions")
+        else:
+            title = gettext("🔔 Scheduler: reminders")
+    return title
 
 
 def _publisher(app):
@@ -352,11 +354,11 @@ def scheduler_session(app, user_id: str, kind: str) -> str:
         )
         row = c.fetchone()
     if row:
-        return row["id"]
+        return str(row["id"])
 
     language = _user_language(user_id)
     title = session_title(kind, language)
-    session_id = db.create_session(user_id, title=title, lang=language)
+    session_id: str = db.create_session(user_id, title=title, lang=language)
     with get_db() as conn:
         conn.cursor().execute(
             "UPDATE chat_sessions SET scheduler_kind = %s WHERE id = %s", (kind, session_id)
@@ -382,10 +384,10 @@ def deliver_message(app, item: dict, text: str) -> int:
     """
     from app import db
 
-    user_id = item.get("user_id")
+    user_id: str = item["user_id"]
     kind = str(item.get("kind") or "reminder")
     session_id = scheduler_session(app, user_id, kind)
-    message_id = db.save_message(
+    message_id: int = db.save_message(
         session_id,
         "assistant",
         text,
@@ -407,7 +409,7 @@ def deliver_message(app, item: dict, text: str) -> int:
                     "text": text,
                     "session_id": session_id,
                     "message_id": message_id,
-                    "fired_at": fired_at.isoformat() if hasattr(fired_at, "isoformat") else None,
+                    "fired_at": fired_at.isoformat() if isinstance(fired_at, datetime) else None,
                 },
             )
     return message_id
@@ -432,7 +434,7 @@ def enqueue_run(app, item: dict, target: datetime) -> str | None:
         logger.info(f"scheduler: run for {item_id} skipped, the previous one is still open")
         return None
 
-    user_id = item.get("user_id")
+    user_id: str = item["user_id"]
     run_id = scheduler_runs.create_run(item_id, user_id, target)
 
     service_class = 2

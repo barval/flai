@@ -1,0 +1,144 @@
+"""Client for the optional voice-isolator sidecar.
+
+The container is optional: when it is absent, disabled or failing, every caller
+falls back to the untouched audio. Availability is checked, never assumed — the
+same rule ``modules/crawler.py`` and ``app/netdiag.py`` follow.
+
+The sidecar answers ``POST /isolate`` with a 16-bit PCM WAV, converts any input
+container through ffmpeg, and refuses a file longer than ``max_minutes`` with
+``413``. This module never imports the model: it only speaks HTTP.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from typing import Any
+
+import requests
+
+from app.config import setting
+
+logger = logging.getLogger(__name__)
+
+_DEFAULT_HEALTH_TTL_S = 60.0
+_PROBE_TIMEOUT_S = 3.0
+_DEFAULT_TIMEOUT_S = 600.0
+
+_lock = threading.Lock()
+_state: dict[str, Any] = {
+    "available": None,
+    "checked_at": 0.0,
+    "last_error": None,
+    "last_ok_at": None,
+}
+
+
+class IsolationError(RuntimeError):
+    """The sidecar could not produce a cleaned file."""
+
+
+class IsolationTooLongError(IsolationError):
+    """The input exceeds the sidecar's duration limit."""
+
+
+def _url() -> str:
+    return str(setting("VOICE_ISOLATION_URL", "") or "").rstrip("/")
+
+
+def _enabled() -> bool:
+    return bool(setting("VOICE_ISOLATION_ENABLED", True))
+
+
+def _get(url: str, **kwargs: Any) -> requests.Response:
+    return requests.get(url, **kwargs)
+
+
+def _post(url: str, **kwargs: Any) -> requests.Response:
+    return requests.post(url, **kwargs)
+
+
+def reset_availability_cache() -> None:
+    with _lock:
+        _state.update({"available": None, "checked_at": 0.0})
+
+
+def available(force: bool = False) -> bool:
+    """Whether the sidecar can isolate a file right now."""
+    base = _url()
+    if not base or not _enabled():
+        with _lock:
+            _state["available"] = False
+            _state["checked_at"] = time.monotonic()
+        return False
+
+    ttl = float(setting("VOICE_ISOLATION_HEALTH_TTL_S", _DEFAULT_HEALTH_TTL_S) or _DEFAULT_HEALTH_TTL_S)
+    with _lock:
+        cached = _state["available"]
+        fresh = cached is not None and (time.monotonic() - float(_state["checked_at"])) < ttl
+    if fresh and not force:
+        return bool(cached)
+
+    ok = False
+    error: str | None = None
+    try:
+        response = _get(f"{base}/health", timeout=_PROBE_TIMEOUT_S)
+        ok = response.status_code == 200 and bool((response.json() or {}).get("ok"))
+        if not ok:
+            error = f"health answered {response.status_code}"
+    except (requests.RequestException, OSError, ValueError) as exc:
+        error = str(exc) or exc.__class__.__name__
+
+    with _lock:
+        _state["available"] = ok
+        _state["checked_at"] = time.monotonic()
+        if ok:
+            _state["last_ok_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            _state["last_error"] = None
+        else:
+            _state["last_error"] = error or "unavailable"
+    if not ok:
+        logger.warning("Voice isolator unavailable: %s", error or "unknown reason")
+    return ok
+
+
+def isolate(
+    audio_bytes: bytes,
+    mime: str,
+    filename: str,
+    *,
+    max_minutes: int,
+    timeout: float | None = None,
+) -> bytes:
+    """Return a cleaned WAV for ``audio_bytes``; raise ``IsolationError`` otherwise."""
+    base = _url()
+    if not base:
+        raise IsolationError("voice isolator is not configured")
+
+    wait = float(timeout or setting("VOICE_ISOLATION_TIMEOUT_S", _DEFAULT_TIMEOUT_S) or _DEFAULT_TIMEOUT_S)
+    try:
+        response = _post(
+            f"{base}/isolate",
+            files={"file": (filename or "audio", audio_bytes, mime or "application/octet-stream")},
+            params={"max_minutes": int(max_minutes)},
+            timeout=wait,
+        )
+    except (requests.RequestException, OSError) as exc:
+        with _lock:
+            _state["last_error"] = str(exc) or exc.__class__.__name__
+        raise IsolationError(f"voice isolator request failed: {exc}") from exc
+
+    if response.status_code == 413:
+        raise IsolationTooLongError("audio is longer than the isolation limit")
+    if response.status_code != 200 or not response.content:
+        with _lock:
+            _state["last_error"] = f"isolate answered {response.status_code}"
+        raise IsolationError(f"voice isolator answered {response.status_code}")
+    return response.content
+
+
+def status() -> dict[str, Any]:
+    """Last known availability and outcome, for /health and diagnostics."""
+    with _lock:
+        return dict(_state)

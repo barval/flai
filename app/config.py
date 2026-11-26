@@ -151,6 +151,23 @@ def load_config(app):
     # ACE-Step writes wav, mp3, flac, opus or aac. mp3 is the default (~1.4 MB
     # per minute); wav is lossless and larger (~11.5 MB per minute).
     app.config["MUSIC_FORMAT"] = os.getenv("MUSIC_FORMAT", "mp3").strip().lower()
+
+    # Voice isolation (Inworld Voice Isolator v1, Apache-2.0). A CPU-only sidecar
+    # that starts with the voice profiles; an empty URL disables the client and every
+    # transcription uses the audio exactly as it arrived.
+    app.config["VOICE_ISOLATION_URL"] = os.getenv("VOICE_ISOLATION_URL", "").strip()
+    app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
+        "1", "true", "yes", "on"
+    )
+    app.config["VOICE_ISOLATION_TIMEOUT_S"] = int(os.getenv("VOICE_ISOLATION_TIMEOUT_S", 1800))
+    app.config["VOICE_ISOLATION_MAX_MB"] = int(os.getenv("VOICE_ISOLATION_MAX_MB", 100))
+    app.config["VOICE_ISOLATION_MAX_MINUTES"] = int(os.getenv("VOICE_ISOLATION_MAX_MINUTES", 30))
+    # The action runs on the CPU sidecar and costs about 17-20x the recording
+    # length (measured), so one minute is already a ten-minute wait.
+    app.config["VOICE_ISOLATION_ACTION_MAX_MINUTES"] = int(
+        os.getenv("VOICE_ISOLATION_ACTION_MAX_MINUTES", 1)
+    )
+    app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
     app.config["WAN_VIDEO_CPU_TIME_BUDGET_S"] = int(os.getenv("WAN_VIDEO_CPU_TIME_BUDGET_S", "0"))
 
     # VRAM and RAM policy. These used to be read with ``os.getenv`` from deep

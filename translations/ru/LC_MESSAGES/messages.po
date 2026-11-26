@@ -6529,6 +6529,24 @@ msgstr "Не удалось создать музыку"
 msgid "Music generated from request: {query}"
 msgstr "Музыка создана по запросу: {query}"
 
+msgid "There is no audio attached to this message. Attach the recording and ask again."
+msgstr "К сообщению не приложено аудио. Приложите запись и повторите просьбу."
+
+msgid "Voice isolation is not available right now."
+msgstr "Выделение голоса сейчас недоступно."
+
+msgid "The recording is being cleaned and will arrive as a separate message. Cleaning runs on the CPU and takes several times the length of the recording, so tell the person how long to expect. Do not say it is ready."
+msgstr "Запись очищается и придёт отдельным сообщением. Очистка идёт на CPU и длится в несколько раз дольше самой записи — скажите человеку, сколько ждать. Не говорите, что уже готово."
+
+msgid "The recording is longer than {minutes} minutes; attach a shorter one."
+msgstr "Запись длиннее {minutes} минут; приложите более короткую."
+
+msgid "The voice could not be isolated from this recording."
+msgstr "Не удалось выделить голос из этой записи."
+
+msgid "Voice isolated from the recording"
+msgstr "Голос выделен из записи"
+
 msgid "Music needs the lyrics to sing"
 msgstr "Для песни нужен текст"
 

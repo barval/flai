@@ -172,6 +172,24 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "isolate_voice",
+            "description": (
+                "Clean a voice recording: remove music, traffic, room noise and other "
+                "voices while keeping the speaker's timbre, breaths and laughter. Use when "
+                "the person asks to isolate the voice, remove the noise or the music from an "
+                "attached recording, or to clean up audio. The audio must already be attached "
+                "to the message."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "generate_music",
             "description": (
                 "Create a song, or instrumental music when no lyrics are given. Use when the "
@@ -1681,6 +1699,106 @@ def _exec_schedule_action(ctx: dict[str, Any], **kw: Any) -> str:
     return _exec_schedule(ctx, "action", **kw)
 
 
+def _message_audio_attachment(session_id: str, message_id: Any) -> dict[str, Any] | None:
+    """The first audio part of one message, or None.
+
+    Every attachment part carries its own ``file_path``, written before the row;
+    the row-level columns are the legacy shape a single attachment used. The
+    bytes are read by the task, so only a path or a base64 payload is returned.
+    """
+    try:
+        numeric_id = int(message_id)
+    except (TypeError, ValueError):
+        return None
+    from app.database import get_db
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT content, file_type, file_name, file_path, file_data "
+            "FROM messages WHERE id = %s AND session_id = %s",
+            (numeric_id, session_id),
+        )
+        row = cursor.fetchone()
+    if not row:
+        return None
+    row = dict(row)
+
+    def _is_audio(part: dict[str, Any]) -> bool:
+        return str(part.get("type") or "") == "audio" or str(part.get("file_type") or "").startswith("audio/")
+
+    parts: list[dict[str, Any]] = []
+    try:
+        parsed = json.loads(row.get("content") or "[]")
+        if isinstance(parsed, list):
+            parts = [part for part in parsed if isinstance(part, dict) and _is_audio(part)]
+    except (TypeError, ValueError):
+        parts = []
+    if not parts and _is_audio(row):
+        parts = [row]
+    if not parts:
+        return None
+    part = parts[0]
+    return {
+        "file_path": part.get("file_path") or row.get("file_path"),
+        "file_data": None if part.get("file_path") else row.get("file_data"),
+        "file_name": part.get("file_name") or row.get("file_name") or "audio",
+        "file_type": part.get("file_type") or row.get("file_type") or "audio/webm",
+    }
+
+
+def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
+    """Queue speech cleaning for the audio attached to this message."""
+    from flask import current_app
+
+    language = str(ctx.get("lang") or "ru")
+    app = ctx.get("app") or current_app
+
+    def _refusal(msgid: str) -> str:
+        with force_locale(language):
+            return "⚠️ " + str(_(msgid))
+
+    login = str(ctx.get("user_id") or "")
+    session_id = str(ctx.get("current_session_id") or "")
+    if not login or not session_id or not ctx.get("current_message_id"):
+        return _refusal("There is no audio attached to this message. Attach the recording and ask again.")
+
+    from modules import voice_isolation
+
+    if not voice_isolation.available():
+        return _refusal("Voice isolation is not available right now.")
+
+    attachment = _message_audio_attachment(session_id, ctx.get("current_message_id"))
+    if not attachment:
+        return _refusal("There is no audio attached to this message. Attach the recording and ask again.")
+
+    display = str(ctx.get("message_text") or "").strip() or str(attachment.get("file_name") or "")
+    app.request_queue.add_request(
+        login,
+        session_id,
+        {
+            "type": "voice_isolate",
+            "text": display,
+            "file_path": attachment.get("file_path"),
+            "file_data": attachment.get("file_data"),
+            "file_name": attachment.get("file_name"),
+            "file_type": attachment.get("file_type"),
+            "preview": (display[:50] + "...") if display else "Voice",
+        },
+        int(ctx.get("user_class") or 2),
+        language,
+        task_type="voice_isolate",
+    )
+    with force_locale(language):
+        return str(
+            _(
+                "The recording is being cleaned and will arrive as a separate message. "
+                "Cleaning runs on the CPU and takes several times the length of the recording, "
+                "so tell the person how long to expect. Do not say it is ready."
+            )
+        )
+
+
 def _exec_generate_music(ctx: dict[str, Any], **kw: Any) -> str:
     """Queue a song and answer with a sentence the model can repeat."""
     from flask import current_app
@@ -1739,6 +1857,7 @@ _EXECUTOR_MAP: dict[str, Any] = {
     "get_current_time": lambda ctx, **kw: _exec_get_current_time(ctx),
     "calculator": lambda ctx, **kw: _exec_calculator(ctx, kw.get("expression", "")),
     "generate_music": lambda ctx, **kw: _exec_generate_music(ctx, **kw),
+    "isolate_voice": lambda ctx, **kw: _exec_isolate_voice(ctx),
     "web_search": lambda ctx, **kw: _exec_web_search(ctx, kw.get("query", ""), kw.get("lang", "ru")),
     "read_page": lambda ctx, **kw: _exec_read_page(ctx, kw.get("url", "")),
     "rag_search": lambda ctx, **kw: _exec_rag_search(ctx, kw.get("query", ""), kw.get("top_k", 5)),

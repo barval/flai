@@ -16,7 +16,7 @@
 
 - **Everything runs on your hardware.** Chat, reasoning, image and video generation, voice, document search and web search — no cloud service on the processing path (the only exception is optional web search through Tavily).
 - **One GPU queue, strictly serialized.** VRAM is cleaned unconditionally between GPU tasks; a model is loaded only after the previous one is gone.
-- **An LLM router decides what happens.** Every message is classified into one of fourteen categories — there is no keyword routing anywhere in the code.
+- **An LLM router decides what happens.** Every message is classified into one of fifteen categories — there is no keyword routing anywhere in the code.
 - **Multimodal, multilingual, persistent.** Images and scanned PDFs are read by a vision model, the UI is English/Russian, and long-term memory survives across sessions.
 - **A public OpenAI-compatible API.** `/v1/chat/completions`, embeddings, media, audio, files and RLM, with per-user keys and an interactive reference at `/v1/docs`. Multi-image chat, deep analysis with images and «draw something similar» references work through the API exactly like in the web chat.
 - **GPU or CPU.** 8 GB of VRAM runs the core stack; larger models and full-resolution video need more VRAM. CPU-only mode runs the same features, slower, with automatic downscaling for media.
@@ -244,6 +244,7 @@ Every message is classified by the router model into one of these categories. Th
 | `[-NET-]` | **Network diagnostics** | One typed `net_*` tool through the sidecar (dig, whois, ping, mtr, nmap, iperf3) — no shell | Tool result + SLM + history |
 | `[-SCHEDULE-]` | **Reminder or scheduled action** | Ordinary chat with `schedule_reminder` / `schedule_action` | The tool's confirmation naming the stored moment |
 | `[-WRITE-]` | **Create a document** | Ordinary chat with `write_document` | The tool's confirmation naming the file |
+| `[-VOICE-]` | **Isolate a voice from a recording** | Ordinary chat with `isolate_voice` over the attached audio | Audio message with the cleaned file, a player and a download |
 | `[-MUSIC-]` | **Song or instrumental music** | Ordinary chat with `generate_music` (lyrics are optional: empty means instrumental) | Audio message with the player, the lyrics and the file |
 | `none` | **Chat with tools** | Multimodal model + native tool calling | Tool results + SLM + history |
 

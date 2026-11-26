@@ -209,6 +209,10 @@ enable_env_features() {
     else
         set_env_key_value MUSIC_URL ""
     fi
+    # Every voice profile starts the isolator, so an install that can transcribe
+    # can also clean. An empty value is the fallback for a stack without it.
+    set_env_key_value VOICE_ISOLATION_URL http://flai-voice-isolator:8002
+    info "Voice isolation enabled (Inworld Voice Isolator, flai-voice-isolator)"
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan

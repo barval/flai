@@ -1,5 +1,35 @@
 ## [v13.7] — Unreleased
 
+### Added
+
+- **A recording can be cleaned on request, and that is all it is for.** A CPU
+  sidecar (`services/voice-isolator`, Inworld Voice Isolator v1, 64M, 48 kHz,
+  Apache-2.0) removes music, traffic, room noise and other voices while the
+  speaker's timbre, breaths and laughter stay. The `[-VOICE-]` category answers
+  `none`, the chat loop calls `isolate_voice`, and the `voice_isolate` task runs
+  on the crawler's CPU lane and delivers a 16-bit PCM 48 kHz mono WAV with a
+  player and a download; the original file is never modified. The container
+  declares every voice profile, so an installation that can transcribe can also
+  clean, and weights (245 MB) are cached on the first request.
+
+  The first design put the isolator in front of every transcription. The
+  reference CPU run rejected it: a 10.8 s recording took 130–220 s (12–20× real
+  time), and — measured with `large-v3-turbo` — cleaning did not improve the
+  transcript at all: the vendor's noisy sample and a speech-plus-music mix
+  transcribed correctly raw and lost words after cleaning, while a heavy
+  pink-noise mix degraded further. Whisper already ignores what surrounds the
+  voice. The seam was removed, and a test keeps it removed. The same file on a
+  16 GB card took 3 s of model time, but the model needs ~1.7 GB and does not
+  fit beside a 13 GB chat model, so the sidecar stays on the CPU and the action
+  is capped at `VOICE_ISOLATION_ACTION_MAX_MINUTES` (1).
+
+  The run also fixed what only a container shows: the image never installed
+  Flask; the peak RSS of 7 GB per render chunk killed 2 GB and 4 GB ceilings;
+  the bind-mounted weights directory was root-owned while the service ran as
+  uid 10001 (`entrypoint.sh` hands it over and drops privileges); and the
+  response carried decoded PCM without a RIFF header, so every delivered file
+  was unplayable.
+
 ## [v13.6] — 2026-11-24
 
 ### Changed

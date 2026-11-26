@@ -111,6 +111,12 @@ After the marker — the user's request as written.
 NOT 8: this is not code writing, it is a file — a tool creates it.
 NOT 6: a search engine creates no files.
 
+## 15. ISOLATING A VOICE — [-VOICE-] and the request
+The user attached a recording or an audio file and asks to keep only the voice: "isolate the voice", "remove the noise and the music", "clean up this recording", "pull the speech out of this file".
+After the marker — the whole request: the tool is chosen from the user's words.
+NOT 8.5: this is not music generation.
+NOT 8: this is not reasoning, it is an action on attached audio.
+
 # INPUT DATA
 
 {camera_section}

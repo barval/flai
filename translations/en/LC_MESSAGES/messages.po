@@ -6473,6 +6473,24 @@ msgstr "Music generation failed"
 msgid "Music generated from request: {query}"
 msgstr "Music generated from request: {query}"
 
+msgid "There is no audio attached to this message. Attach the recording and ask again."
+msgstr "There is no audio attached to this message. Attach the recording and ask again."
+
+msgid "Voice isolation is not available right now."
+msgstr "Voice isolation is not available right now."
+
+msgid "The recording is being cleaned and will arrive as a separate message. Cleaning runs on the CPU and takes several times the length of the recording, so tell the person how long to expect. Do not say it is ready."
+msgstr "The recording is being cleaned and will arrive as a separate message. Cleaning runs on the CPU and takes several times the length of the recording, so tell the person how long to expect. Do not say it is ready."
+
+msgid "The recording is longer than {minutes} minutes; attach a shorter one."
+msgstr "The recording is longer than {minutes} minutes; attach a shorter one."
+
+msgid "The voice could not be isolated from this recording."
+msgstr "The voice could not be isolated from this recording."
+
+msgid "Voice isolated from the recording"
+msgstr "Voice isolated from the recording"
+
 msgid "Music needs the lyrics to sing"
 msgstr "Music needs the lyrics to sing"
 

@@ -38,6 +38,8 @@ import threading
 from datetime import UTC, datetime
 from typing import Any
 
+from app.app_types import FlaiApp
+
 logger = logging.getLogger(__name__)
 
 # The freeze reason the route sets and the executor skips.
@@ -54,7 +56,7 @@ def is_transcribing(task_id: str) -> bool:
         return task_id in _ACTIVE
 
 
-def start_task_audio_transcription(app: Any, task_id: str) -> None:
+def start_task_audio_transcription(app: FlaiApp, task_id: str) -> None:
     """Spawn the background transcription thread (one per task, de-duplicated).
 
     Returns immediately: the HTTP response is not held for Whisper.
@@ -74,7 +76,7 @@ def start_task_audio_transcription(app: Any, task_id: str) -> None:
     threading.Thread(target=_worker, name=f"task-audio-{task_id[:8]}", daemon=True).start()
 
 
-def transcribe_task_audio(app: Any, task_id: str) -> None:
+def transcribe_task_audio(app: FlaiApp, task_id: str) -> None:
     """Transcribe the task's pending audio and feed the transcripts into it.
 
     The core of the background thread (tests call it directly).
@@ -202,7 +204,7 @@ def _fail_task(task_id: str, lang: str) -> None:
     logger.error(f"task {task_id} failed: no audio transcript")
 
 
-def _publish(app: Any, task_id: str) -> None:
+def _publish(app: FlaiApp, task_id: str) -> None:
     from app.tasks.events import publish_task_update
     from app.tasks.store import get_task
 

@@ -16,6 +16,8 @@ import time
 from collections import deque
 from typing import Any
 
+from app.app_types import FlaiApp
+
 logger = logging.getLogger(__name__)
 
 WATCHDOG_INTERVAL_S = 60
@@ -40,7 +42,7 @@ def is_gpu_busy() -> bool:
         return False
 
 
-def _queue_gpu_busy(app: Any) -> bool:
+def _queue_gpu_busy(app: FlaiApp) -> bool:
     """True while a worker holds the queue's GPU lock.
 
     Covers plain model tasks that do NOT set the ResourceManager busy flags
@@ -185,7 +187,7 @@ def get_unhealthy_modules() -> list[str]:
         return sorted(_unhealthy)
 
 
-def _stop_event_for(app: Any) -> threading.Event:
+def _stop_event_for(app: FlaiApp) -> threading.Event:
     """Return the app's watchdog stop event, creating it on first use.
 
     The event lives on the app so a process that builds several apps (a test
@@ -198,7 +200,7 @@ def _stop_event_for(app: Any) -> threading.Event:
     return event
 
 
-def _watchdog_loop(app: Any) -> None:
+def _watchdog_loop(app: FlaiApp) -> None:
     """Main watchdog loop.  Polls /running + health-checks each model."""
     swap_url = os.getenv("LLAMA_SWAP_URL", "http://flai-llamaswap:8080")
     stop = _stop_event_for(app)
@@ -260,7 +262,7 @@ def _watchdog_loop(app: Any) -> None:
             return
 
 
-def start_watchdog(app: Any) -> None:
+def start_watchdog(app: FlaiApp) -> None:
     """Start the watchdog thread.  Safe to call once at app startup."""
     _stop_event_for(app).clear()
     thread = threading.Thread(
@@ -274,7 +276,7 @@ def start_watchdog(app: Any) -> None:
     logger.info("Watchdog started: crash loop detection enabled")
 
 
-def stop_watchdog(app: Any, timeout: float = 5) -> bool:
+def stop_watchdog(app: FlaiApp, timeout: float = 5) -> bool:
     """Stop the watchdog thread of ``app``.  True when it is no longer running.
 
     The loop waits on its stop event instead of sleeping, so a stop request is

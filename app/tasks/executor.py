@@ -50,10 +50,9 @@ import re
 import threading
 import time
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
-from flask import Flask
-
+from app.app_types import FlaiApp
 from app.database import get_db
 from app.llamacpp_client import _tr
 from app.model_config import get_model_config
@@ -719,7 +718,7 @@ def _get_request_queue():
     try:
         from flask import current_app
 
-        return current_app.request_queue
+        return cast(FlaiApp, current_app).request_queue
     except RuntimeError:
         with _executor_lock:
             executor = _EXECUTOR
@@ -1472,7 +1471,7 @@ def write_plan_tool() -> dict[str, Any]:
     }
 
 
-def _run_planner(app: Flask, prompt: str, cancel_check, lang: str, status_callback=None) -> str:
+def _run_planner(app: FlaiApp, prompt: str, cancel_check, lang: str, status_callback=None) -> str:
     """One reasoning-model call for the plan phase (text only).
 
     Uses the runner's private streaming helper on purpose (the brief allows
@@ -1521,7 +1520,7 @@ def _run_planner(app: Flask, prompt: str, cancel_check, lang: str, status_callba
     return text
 
 
-def _run_replan(app: Flask, prompt: str, cancel_check, lang: str, status_callback=None) -> str:
+def _run_replan(app: FlaiApp, prompt: str, cancel_check, lang: str, status_callback=None) -> str:
     """One reasoning-model call for the plan review (text only).
 
     Same JIT-loaded call as the planner; greedy decoding, because the answer is
@@ -1545,7 +1544,7 @@ def _run_replan(app: Flask, prompt: str, cancel_check, lang: str, status_callbac
 
 
 def _run_planner_full(
-    app: Flask,
+    app: FlaiApp,
     prompt: str,
     cancel_check,
     lang: str,
@@ -1580,7 +1579,7 @@ def _planner_usage() -> dict[str, int]:
     return {k: int(v) for k, v in totals.items() if isinstance(v, (int, float)) and v > 0}
 
 
-def _run_final_summary(app: Flask, task: dict, meta_out: dict[str, Any] | None = None) -> str | None:
+def _run_final_summary(app: FlaiApp, task: dict, meta_out: dict[str, Any] | None = None) -> str | None:
     """Reasoning call over the accumulated results (task_final.template).
 
     Returns the cleaned final text, or None when generation fails (the caller
@@ -1637,8 +1636,8 @@ def _run_final_summary(app: Flask, task: dict, meta_out: dict[str, Any] | None =
 class TaskExecutor:
     """One global daemon thread: select → gate → run steps → terminal states."""
 
-    def __init__(self, app: Flask | None = None, redis_client=None):
-        self.app = app
+    def __init__(self, app: FlaiApp | None = None, redis_client=None):
+        self.app: FlaiApp = cast(FlaiApp, app)
         self._redis = redis_client
         self._shutdown = threading.Event()
         self._thread: threading.Thread | None = None
@@ -4670,7 +4669,7 @@ _EXECUTOR: TaskExecutor | None = None
 _executor_lock = threading.Lock()
 
 
-def get_task_executor(app: Flask | None = None) -> TaskExecutor:
+def get_task_executor(app: FlaiApp | None = None) -> TaskExecutor:
     """Module-level singleton accessor (app required on the first call)."""
     global _EXECUTOR
     with _executor_lock:

@@ -20,8 +20,8 @@ import threading
 import time
 
 import requests
-from flask import Flask
 
+from app.app_types import FlaiApp
 from app.config import setting
 
 logger = logging.getLogger(__name__)
@@ -103,7 +103,7 @@ def load_chat_model(timeout: int = WARMUP_TIMEOUT_S) -> bool:
     return False
 
 
-def warm_up_chat_model(app: Flask, timeout: int = WARMUP_TIMEOUT_S) -> bool:
+def warm_up_chat_model(app: FlaiApp, timeout: int = WARMUP_TIMEOUT_S) -> bool:
     """Make the multimodal model resident, going through the VRAM gate first."""
     from app.resource_manager import get_resource_manager
 
@@ -114,7 +114,7 @@ def warm_up_chat_model(app: Flask, timeout: int = WARMUP_TIMEOUT_S) -> bool:
     return load_chat_model(timeout=timeout)
 
 
-def schedule_chat_model_warmup(app: Flask, delay: float = 0.0) -> threading.Thread | None:
+def schedule_chat_model_warmup(app: FlaiApp, delay: float = 0.0) -> threading.Thread | None:
     """Start the warm-up in a daemon thread; return it (None when not applicable).
 
     Only a server process warms anything: a CLI process must not load a model,

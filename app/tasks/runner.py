@@ -32,8 +32,7 @@ from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from typing import Any
 
-from flask import Flask
-
+from app.app_types import FlaiApp
 from app.model_config import get_model_config
 from app.utils import begin_usage_account, finish_usage_account, format_chunk_entry
 
@@ -61,7 +60,7 @@ def _result_to_str(raw: Any) -> str:
     return raw if isinstance(raw, str) else str(raw)
 
 
-def recall_slm_facts(app: Flask, query: str, user_id: str, lang: str, limit: int | None = None) -> str:
+def recall_slm_facts(app: FlaiApp, query: str, user_id: str, lang: str, limit: int | None = None) -> str:
     """Recall the user's long-term memory facts for ``query`` (Tasks ↔ SLM, v12.6).
 
     Mirrors the chat's ``BaseModule._get_context_for_model`` recall exactly: the
@@ -107,7 +106,7 @@ def recall_slm_facts(app: Flask, query: str, user_id: str, lang: str, limit: int
 
 
 def _reasoning_chat(
-    app: Flask,
+    app: FlaiApp,
     messages: list[dict],
     lang: str = "ru",
     temperature: float | None = None,
@@ -141,7 +140,7 @@ def _reasoning_chat(
 
 
 def _call_reasoning(
-    app: Flask,
+    app: FlaiApp,
     prompt: str,
     cancel_check: Callable[[], bool],
     lang: str = "ru",
@@ -250,7 +249,7 @@ def _is_gpu_busy_text(text: str) -> bool:
     return isinstance(text, str) and text.startswith(_GPU_BUSY_PREFIXES)
 
 
-def _gpu_wait_budget(app: Flask) -> float:
+def _gpu_wait_budget(app: FlaiApp) -> float:
     """How long ONE reasoning call may wait for the GPU (``TASK_VRAM_WAIT_S``)."""
     try:
         return float(app.config.get("TASK_VRAM_WAIT_S", 600))
@@ -278,7 +277,7 @@ def _is_error_text(text: str) -> bool:
 
 
 def _run_llm_step(
-    app: Flask,
+    app: FlaiApp,
     step: dict[str, Any],
     context_digest: str,
     cancel_check: Callable[[], bool],
@@ -308,7 +307,7 @@ def _run_llm_step(
 
 
 def build_step_prompt(
-    app: Flask,
+    app: FlaiApp,
     step: dict[str, Any],
     context_digest: str,
     lang: str,
@@ -346,7 +345,7 @@ def build_step_prompt(
 
 
 def _run_continuity_step(
-    app: Flask,
+    app: FlaiApp,
     step: dict[str, Any],
     context_digest: str,
     cancel_check: Callable[[], bool],
@@ -456,7 +455,7 @@ def _doc_needs_repair(doc: dict, app=None) -> bool:
     return False
 
 
-def wait_for_documents_indexed(app: Flask, user_id: str, doc_ids: list[str], cancel_check=None) -> None:
+def wait_for_documents_indexed(app: FlaiApp, user_id: str, doc_ids: list[str], cancel_check=None) -> None:
     """Block until every attached document is indexed (or fails after a single repair)."""
     import time as _time
 
@@ -555,7 +554,7 @@ def wait_for_documents_indexed(app: Flask, user_id: str, doc_ids: list[str], can
 
 
 def _run_rag_step(
-    app: Flask,
+    app: FlaiApp,
     step: dict[str, Any],
     user_id: str,
     lang: str,
@@ -604,7 +603,7 @@ def _run_rag_step(
     return "\n\n".join(parts)
 
 
-def _run_search_step(app: Flask, step: dict[str, Any], user_id: str, lang: str) -> str:
+def _run_search_step(app: FlaiApp, step: dict[str, Any], user_id: str, lang: str) -> str:
     """Web-search runner: query from step extra (fallback: goal), formatted context out.
 
     Mirrors ``RedisRequestQueue._process_search_task``: the per-user Tavily key
@@ -628,7 +627,7 @@ def _run_search_step(app: Flask, step: dict[str, Any], user_id: str, lang: str) 
     return search.format_results_context(results or [], lang=lang, max_chars=max_chars)
 
 
-def _run_history_step(app: Flask, step: dict[str, Any], user_id: str, lang: str) -> str:
+def _run_history_step(app: FlaiApp, step: dict[str, Any], user_id: str, lang: str) -> str:
     """Conversation-history runner: past-dialogue fragments matching the query.
 
     Mirrors ``RedisRequestQueue._process_history_task`` retrieval (CPU-only
@@ -731,7 +730,7 @@ def _extract_math_expression(text: str) -> str:
 class DirectStepContext:
     """Everything a direct runner may need, assembled once per step."""
 
-    app: Flask
+    app: FlaiApp
     step: dict[str, Any]
     context_digest: str
     cancel_check: Callable[[], bool]
@@ -885,7 +884,7 @@ ERROR_TEXT_TOOLS = frozenset({"calculate", "continuity", "chat_tool", "document"
 
 
 def run_direct_step(
-    app: Flask,
+    app: FlaiApp,
     step: dict[str, Any],
     context_digest: str,
     cancel_check: Callable[[], bool],
@@ -1154,7 +1153,7 @@ def localize_checkpoint_explanation(explanation: str, lang: str = "ru") -> str:
     return explanation
 
 
-def run_checkpoint(app: Flask, step: dict[str, Any], result: str, lang: str = "ru") -> dict[str, Any]:
+def run_checkpoint(app: FlaiApp, step: dict[str, Any], result: str, lang: str = "ru") -> dict[str, Any]:
     """Judge a step result against its readiness criterion (short reasoning call).
 
     Returns ``{"verdict": bool, "explanation": str, "exec_seconds": float}``.
@@ -1206,7 +1205,7 @@ def run_checkpoint(app: Flask, step: dict[str, Any], result: str, lang: str = "r
 
 
 def run_media_checkpoint(
-    app: Flask,
+    app: FlaiApp,
     step: dict[str, Any],
     *,
     expected_reference: str,

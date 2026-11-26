@@ -155,7 +155,6 @@ module = [
     "app.routes.messages",
     "app.settings_store",
     "app.tasks.answer_images",
-    "app.tasks.events",
     "app.tavily_keys",
     "app.tools",
     "app.universal_mode",

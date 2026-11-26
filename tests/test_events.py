@@ -198,3 +198,38 @@ def test_events_publisher_integration(test_app):
     publisher = test_app.events_publisher
     assert publisher is not None
     assert isinstance(publisher, EventsPublisher)
+
+
+# ── task_update payload (queue position badge) ─────────────────────────
+
+
+class TestTaskEventPayload:
+    """Unit tests for ``_task_event_payload`` (the ``task_update`` payload).
+
+    A plain function call: the step-token totals are read through the test
+    app's patched DB connection, so no HTTP client is involved.
+    """
+
+    def test_queued_task_payload_carries_queue_position(self, test_app):
+        """A queued task gets its ⏳ badge from the executor, not ``app.database``."""
+        from app.tasks.events import _task_event_payload
+
+        with patch(
+            "app.tasks.executor.get_queued_task_positions",
+            return_value={"t7": 2},
+        ):
+            payload = _task_event_payload({"id": "t7", "status": "queued"})
+
+        assert payload["queue_position"] == 2
+
+    def test_task_payload_omits_queue_position_when_not_queued(self, test_app):
+        """A task that is not queued never carries a queue_position key."""
+        from app.tasks.events import _task_event_payload
+
+        with patch(
+            "app.tasks.executor.get_queued_task_positions",
+            return_value={"t7": 2},
+        ):
+            payload = _task_event_payload({"id": "t7", "status": "running"})
+
+        assert "queue_position" not in payload

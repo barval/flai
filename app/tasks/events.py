@@ -36,7 +36,7 @@ def _task_event_payload(task: dict) -> dict:
     }
     # Add queue position for queued tasks (the list renders the ⏳ position badge)
     if task.get("status") == "queued":
-        from app.database import get_queued_task_positions
+        from app.tasks.executor import get_queued_task_positions
 
         positions = get_queued_task_positions()
         if positions:

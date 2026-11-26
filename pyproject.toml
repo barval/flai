@@ -155,7 +155,6 @@ module = [
     "app.routes.admin",
     "app.routes.messages",
     "app.routes.scheduler",
-    "app.routes.tasks",
     "app.scheduler",
     "app.scheduler_tools",
     "app.settings_store",

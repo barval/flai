@@ -20,6 +20,7 @@ from flask import Blueprint, current_app, jsonify, request, session
 from flask_babel import force_locale
 from flask_babel import gettext as _
 
+from app.app_types import current_flai_app
 from app.database import get_db
 from app.db import update_user_storage
 from app.tasks.events import publish_task_update
@@ -180,7 +181,7 @@ def _save_task_documents(uploads: list[Any], task_id: str) -> tuple[list[str] | 
             file_path=os.path.join(user_id, safe_filename),
         )
         db.update_document_index_status(doc_id, db.INDEX_STATUS_PENDING)
-        current_app.request_queue.add_request(
+        current_flai_app().request_queue.add_request(
             user_id=user_id,
             session_id="",  # Document indexing does not belong to a chat session
             request_data={"type": "index_document", "doc_id": doc_id, "file_path": file_path},
@@ -211,7 +212,7 @@ def _save_task_audio(
 
     user_id = session["login"]
     lang = session.get("language", "ru")
-    audio_module = current_app.modules.get("audio")
+    audio_module = current_flai_app().modules.get("audio")
     # One voice message plus audio files, this many audio items per submit
     # (chat parity): the excess is refused instead of silently dropped.
     max_audio = current_app.config.get("MAX_CHAT_AUDIO", 4)
@@ -321,7 +322,8 @@ def _plan_update_message(task: dict, rev: dict) -> dict:
     """
     total = int(rev.get("total") or 0)
     upto = int(rev.get("upto") or 0)
-    plan = task.get("step_plan") if isinstance(task.get("step_plan"), dict) else {}
+    plan_raw = task.get("step_plan")
+    plan: dict[str, Any] = plan_raw if isinstance(plan_raw, dict) else {}
     meta = ((plan.get("revision_meta") or {}).get(str(upto)) or {})
     if not isinstance(meta, dict):
         meta = {}
@@ -417,7 +419,8 @@ def _add_plan_usage(task: dict, totals: dict[str, int]) -> dict[str, int]:
     ``step_plan.plan_meta`` and each accepted rewrite in
     ``step_plan.revision_meta``, so a step-only sum under-reported the task.
     """
-    plan = task.get("step_plan") if isinstance(task.get("step_plan"), dict) else {}
+    plan_raw = task.get("step_plan")
+    plan: dict[str, Any] = plan_raw if isinstance(plan_raw, dict) else {}
     metas = [plan.get("plan_meta")]
     revision_meta = plan.get("revision_meta")
     if isinstance(revision_meta, dict):
@@ -512,7 +515,7 @@ def _localized_attempt_reason(reason: Any) -> str:
     """
     text = str(reason or "")
     if text.startswith(("Polish this illustration.", "Repair this illustration.")):
-        return _("Minor defects corrected by a follow-up edit.")
+        return str(_("Minor defects corrected by a follow-up edit."))
     return text
 
 
@@ -709,7 +712,8 @@ def _render_messages(task: dict) -> list[dict]:
         # The plan message carries the same chat-style header as a step
         # (model + real tokens + duration of the planner call), stored with
         # the plan itself.
-        plan_meta = task.get("step_plan").get("plan_meta") if isinstance(task.get("step_plan"), dict) else None
+        plan_raw = task.get("step_plan")
+        plan_meta = plan_raw.get("plan_meta") if isinstance(plan_raw, dict) else None
         plan_extra = plan_meta if isinstance(plan_meta, dict) else {}
         messages.append(
             {
@@ -733,7 +737,7 @@ def _render_messages(task: dict) -> list[dict]:
     steps_by_seq = {int(r.get("seq") or 0): r for r in steps}
     by_id = {r["id"]: r for r in steps}
 
-    def _chrono_key(row: dict) -> tuple[float, int]:
+    def _chrono_key(row: dict) -> tuple[int, int]:
         """Chronological anchor for sorting: a clarifying question and its
         answer belong to the step that asked them (the runtime question points
         at the direct step via ``parent_step_id``, the answer at the question),
@@ -1133,7 +1137,7 @@ def _cancel_inflight_subtasks(task_id: str) -> None:
     Best effort: a failure here never blocks the stop/delete itself.
     """
     try:
-        queue = current_app.request_queue
+        queue = current_flai_app().request_queue
         for row in get_task_steps(task_id):
             if str(row.get("status") or "") not in ("subtask_queued", "subtask_running"):
                 continue

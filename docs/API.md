@@ -411,7 +411,8 @@ not persist the transcript into chat.
 ## `POST /v1/audio/isolations`
 
 Removes music, traffic and other voices from a recording and returns the cleaned
-speech as 16-bit PCM WAV (48 kHz, mono). The job is queued like image and video
+speech as mp3 by default (`VOICE_ISOLATION_FORMAT`; `wav` is the lossless choice).
+The job is queued like image and video
 generation, so the endpoint answers `202` and the file is downloaded from
 `GET /v1/flai/tasks/{task_id}/content` after the task completes.
 

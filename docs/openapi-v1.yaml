@@ -365,7 +365,8 @@ paths:
       summary: Isolate a voice from a recording
       description: |
         Removes music, traffic and other voices from an uploaded recording and
-        returns the cleaned speech as 16-bit PCM WAV (48 kHz, mono). The job is
+        returns the cleaned speech as mp3 by default (`VOICE_ISOLATION_FORMAT`;
+        `wav` is the lossless choice). The job is
         queued like image and video generation: the endpoint answers `202` with a
         poll URL, and the WAV is downloaded from
         `GET /v1/flai/tasks/{task_id}/content` once the task is completed.

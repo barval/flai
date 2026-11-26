@@ -82,7 +82,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 - **Isolate a voice from a recording.** Attach an audio or video file and ask to isolate the voice:
   music, traffic and other voices go while the speaker's timbre, breaths and laughter stay. The answer
-  is a new WAV message with a player and a download, and the original file is never touched. It runs on
+  is a new mp3 message (a panel setting; wav is available) with a player and a download, and the original file is never touched. It runs on
   the sidecar that every voice profile starts, is capped at five minutes per request, and tells you how
   long it will take — seconds on a card, about fifteen times the recording on the CPU. A running clean
   can be stopped from the chat header, the limit is a panel setting in seconds, and the same job is

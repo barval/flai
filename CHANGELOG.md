@@ -33,6 +33,12 @@
 
 ### Fixed
 
+- **Redis 8.4.7 → 8.4.8.** The 8.4 patch closes a heap overflow when a `PUBLISH`/`SPUBLISH` larger
+  than 4 GB crosses the cluster bus; FLAI runs a standalone instance, so it was never reachable and
+  the bump is hygiene. The image was pinned at 8.4.7 only because the `-alpine` variant the stack
+  uses was missing; it exists now, and so do alpine images for 8.8, 8.10 and 8.12, which makes the
+  line jump a queue test rather than a tag edit (`docs/ROADMAP.md`).
+
 - **The voice action is reachable, honest about its cost, and survives long
   recordings.** Three defects met on the first real request. Chat history hides
   every non-text attachment part, so a message with an mp3 reached the model as

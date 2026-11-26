@@ -161,7 +161,6 @@ module = [
     "app.settings_store",
     "app.tasks.answer_images",
     "app.tasks.events",
-    "app.tasks.executor",
     "app.tasks.runner",
     "app.tavily_keys",
     "app.tools",

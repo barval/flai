@@ -663,7 +663,7 @@ def add_user_input_step(task_id: str, question_seq: int, answer: str) -> str:
     parent_id = qrow["id"] if qrow else None
     step_id = add_step(task_id=task_id, seq=max_seq + 1, kind="user_input", parent_step_id=parent_id)
     update_step(step_id, result=answer, started_at=_now_iso())
-    return step_id
+    return str(step_id)
 
 
 def add_final_step(task_id: str, result_text: str, status: str = "passed", meta: dict[str, Any] | None = None) -> str:
@@ -693,7 +693,7 @@ def add_final_step(task_id: str, result_text: str, status: str = "passed", meta:
             extra=extra,
             exec_seconds=float(extra.get("exec_seconds") or 0.0),
         )
-        return existing["id"]
+        return str(existing["id"])
     step_id = add_step(task_id=task_id, seq=max_seq + 1, kind="final")
     update_step(
         step_id,
@@ -918,7 +918,7 @@ def _attachments_section(task: dict, lang: str) -> str:
                 )
             )
         if not lines:
-            return _("No files are attached to the task.")
+            return str(_("No files are attached to the task."))
     return "\n".join(lines)
 
 
@@ -1105,7 +1105,7 @@ def _tail_signature(step: dict) -> tuple[frozenset[str], str, str, bool, int | N
     if isinstance(source, bool) or not source:
         source = None
     return (
-        goal_signature(step.get("goal")),
+        goal_signature(str(step.get("goal") or "")),
         str(step.get("tool") or ""),
         str(step.get("checkpoint_criteria") or ""),
         bool(step.get("user_input_expected")),
@@ -1205,7 +1205,7 @@ def _parse_replan(raw: str, prefix_len: int) -> dict | None:
         # worse than running the plan that is already there.
         logger.warning("re-planner: changed=true without a reason — applying with 'unspecified'")
         reason = "unspecified"
-    steps = []
+    steps: list[dict[str, Any]] = []
     for i, s in enumerate(raw_steps):
         if not isinstance(s, dict):
             return None
@@ -1231,8 +1231,9 @@ def _parse_replan(raw: str, prefix_len: int) -> dict | None:
     for pos, entry in enumerate(steps):
         entry["seq"] = prefix_len + pos + 1
     for entry in steps:
-        src = entry.get("source_step")
-        if src is not None and not (1 <= src < entry["seq"]):
+        src: int | None = entry.get("source_step")
+        seq: int = entry["seq"]
+        if src is not None and not (1 <= src < seq):
             entry["source_step"] = None
     return {"changed": True, "steps": steps, "reason": reason, "reason_explicit": reason_explicit}
 
@@ -1275,7 +1276,7 @@ def _parse_plan(raw: str) -> dict | None:
         if tool not in known_tools:
             logger.warning("planner: unknown tool %r in step %d — plan rejected", tool, i + 1)
             return None
-        entry = {
+        entry: dict[str, Any] = {
             "seq": seq,
             "goal": str(s.get("goal", "")),
             "tool": tool,
@@ -1292,8 +1293,9 @@ def _parse_plan(raw: str) -> dict | None:
     for pos, entry in enumerate(steps):
         entry["seq"] = pos + 1
     for entry in steps:
-        src = entry.get("source_step")
-        if src is not None and not (1 <= src < entry["seq"]):
+        src: int | None = entry.get("source_step")
+        step_seq: int = entry["seq"]
+        if src is not None and not (1 <= src < step_seq):
             entry["source_step"] = None
     raw_skills = data.get("skills") if isinstance(data, dict) else None
     skills = [item for item in (raw_skills or []) if isinstance(item, str) and item.strip()][:2]
@@ -1700,6 +1702,7 @@ class TaskExecutor:
         'subtask_queued'/'subtask_running' — the queue request died with the
         worker, and without the marker such a step sat until the poll budget
         expired its result instead of re-running."""
+        app = self._require_app()
         try:
             orphans = get_all_running_steps()
         except Exception as e:
@@ -1720,10 +1723,10 @@ class TaskExecutor:
                 # queued/awaiting here would hand the planner an empty request.
                 from app.tasks.audio_transcribe import start_task_audio_transcription
 
-                start_task_audio_transcription(self.app, t["id"])
+                start_task_audio_transcription(app, t["id"])
         # The pointer SET died with the old process too — rebuild it empty.
         try:
-            redis_client = self._redis or self.app.request_queue.redis
+            redis_client = self._redis or app.request_queue.redis
             redis_client.delete(RUNNING_STEPS_SET)
         except Exception as e:
             logger.warning(f"running-steps SET reset failed: {e}")
@@ -1732,9 +1735,16 @@ class TaskExecutor:
 
     # ── Config / gate ─────────────────────────────────────────────────
 
+    def _require_app(self) -> FlaiApp:
+        app = self.app
+        if app is None:
+            raise RuntimeError("TaskExecutor has no app bound")
+        return app
+
     def _cfg(self, key: str, default: Any) -> Any:
+        app = self._require_app()
         try:
-            value = self.app.config.get(key, default)
+            value = app.config.get(key, default)
             return default if value is None else value
         except Exception:
             return default
@@ -1759,8 +1769,9 @@ class TaskExecutor:
 
     def _redis_flag(self, key: str) -> bool:
         """Read a Redis flag (step cancel / task cancel); failure ⇒ False."""
+        app = self._require_app()
         try:
-            redis_client = self._redis or self.app.request_queue.redis
+            redis_client = self._redis or app.request_queue.redis
             return bool(redis_client.get(key))
         except Exception:
             return False
@@ -1770,8 +1781,9 @@ class TaskExecutor:
 
         Best effort: Redis failure must never break step execution.
         """
+        app = self._require_app()
         try:
-            redis_client = self._redis or self.app.request_queue.redis
+            redis_client = self._redis or app.request_queue.redis
             pipe = redis_client.pipeline()
             pipe.set(f"{RUNNING_STEP_KEY_PREFIX}{task_id}", step_id)
             pipe.sadd(RUNNING_STEPS_SET, task_id)
@@ -1782,8 +1794,9 @@ class TaskExecutor:
     def _clear_running_step(self, task_id: str) -> None:
         """Retract the in-flight pointer once the step left ``running`` (or the
         task reached a terminal state)."""
+        app = self._require_app()
         try:
-            redis_client = self._redis or self.app.request_queue.redis
+            redis_client = self._redis or app.request_queue.redis
             pipe = redis_client.pipeline()
             pipe.delete(f"{RUNNING_STEP_KEY_PREFIX}{task_id}")
             pipe.srem(RUNNING_STEPS_SET, task_id)
@@ -1797,18 +1810,20 @@ class TaskExecutor:
         Best effort (Tasks panel live status, spec §5); a publish failure never
         breaks the cycle.
         """
+        app = self._require_app()
         try:
             from app.tasks.events import publish_task_update
 
-            publish_task_update(self.app, get_task(task_id))
+            publish_task_update(app, get_task(task_id))
         except Exception as e:
             logger.warning(f"task-update publish failed (task {task_id}): {e}")
 
     def _clear_cancel_flag(self, step_id: str) -> None:
         """Consumer-clears rule: the flag is removed once the abort is processed
         (and before every re-run, so a stale flag cannot abort a fresh attempt)."""
+        app = self._require_app()
         try:
-            redis_client = self._redis or self.app.request_queue.redis
+            redis_client = self._redis or app.request_queue.redis
             redis_client.delete(f"{CANCEL_KEY_PREFIX}{step_id}")
         except Exception as e:
             logger.warning(f"cancel-flag clear failed (step {step_id}): {e}")
@@ -2015,9 +2030,10 @@ class TaskExecutor:
             self._publish_task_update(task_id)
 
         while True:
-            task = get_task(task_id)
-            if task is None or task["status"] not in ("active", "frozen"):
+            current = get_task(task_id)
+            if current is None or current["status"] not in ("active", "frozen"):
                 break  # awaiting / cancelled / terminal — stop the loop
+            task = current
             plan = task.get("step_plan") or {}
             steps = plan.get("steps", []) if isinstance(plan, dict) else plan
             idx = int(task.get("next_step_index") or 0)
@@ -2152,8 +2168,9 @@ class TaskExecutor:
         Each part carries the image's own type — the stored ``file_type``, else
         the type of the file name — so a PNG is never sent as a JPEG.
         """
+        app = self._require_app()
         parts: list[dict[str, str]] = []
-        upload_folder = str(self.app.config.get("UPLOAD_FOLDER") or "")
+        upload_folder = str(app.config.get("UPLOAD_FOLDER") or "")
         for img in task.get("images") or []:
             if not isinstance(img, dict):
                 continue
@@ -2179,8 +2196,9 @@ class TaskExecutor:
 
     def _read_media_bytes(self, media: dict) -> dict | None:
         """Re-read a stored media dict from disk (``_bytes`` filled, None on failure)."""
+        app = self._require_app()
         rel = str(media.get("file_path") or "")
-        upload_folder = str(self.app.config.get("UPLOAD_FOLDER") or "")
+        upload_folder = str(app.config.get("UPLOAD_FOLDER") or "")
         if not rel or not upload_folder:
             return None
         path = os.path.realpath(os.path.join(upload_folder, rel))
@@ -2200,8 +2218,9 @@ class TaskExecutor:
         The file was counted against the user's storage quota when it was saved;
         removing it here releases exactly the same number of bytes.
         """
+        app = self._require_app()
         rel = str(media.get("file_path") or "")
-        upload_folder = str(self.app.config.get("UPLOAD_FOLDER") or "")
+        upload_folder = str(app.config.get("UPLOAD_FOLDER") or "")
         if not rel or not upload_folder:
             return
         path = os.path.realpath(os.path.join(upload_folder, rel))
@@ -2356,7 +2375,7 @@ class TaskExecutor:
         ``None`` when no such artifact exists (the caller decides: a bound
         media step is skipped, image_edit without a binding fails, an unbound
         video_gen falls back to text-to-video)."""
-        best: tuple[int, str] | None = None
+        best: tuple[int, dict[str, Any]] | None = None
         for r in get_task_steps(task_id):
             seq = int(r.get("seq") or 0)
             if seq > idx or (source_seq is not None and seq != source_seq):
@@ -2371,7 +2390,8 @@ class TaskExecutor:
         if best is None:
             return None
         media = dict(best[1])
-        upload_folder = str(self.app.config.get("UPLOAD_FOLDER") or "")
+        app = self._require_app()
+        upload_folder = str(app.config.get("UPLOAD_FOLDER") or "")
         if not upload_folder:
             return None
         path = os.path.realpath(os.path.join(upload_folder, str(media.get("file_path") or "")))
@@ -2415,7 +2435,7 @@ class TaskExecutor:
         seq = int(row.get("seq") or 0)
         # ``source_step`` is a PLAN field: the step row does not carry it.
         plan = self._plan_dict(task)
-        plan_step = next(
+        plan_step: dict[str, Any] = next(
             (s for s in plan.get("steps") or [] if int(s.get("seq") or 0) == seq),
             {},
         )
@@ -2451,7 +2471,8 @@ class TaskExecutor:
         """
         if source_seq is None:
             return ""
-        cap = int(self.app.config.get("MEDIA_CONTEXT_CHARS") or 16000)
+        app = self._require_app()
+        cap = int(app.config.get("MEDIA_CONTEXT_CHARS") or 16000)
         for r in get_task_steps(task_id):
             if int(r.get("seq") or 0) != source_seq:
                 continue
@@ -2470,7 +2491,8 @@ class TaskExecutor:
 
     def _describe_source_artifact(self, task_id: str, inspector, media: dict, lang: str) -> str:
         """Describe a source step's artifact and charge the verifier budget."""
-        description, seconds = inspector(self.app, media, lang, preview_data="")
+        app = self._require_app()
+        description, seconds = inspector(app, media, lang, preview_data="")
         if seconds:
             self._add_budget(task_id, seconds)
         return str(description or "").strip()
@@ -2483,12 +2505,14 @@ class TaskExecutor:
         registry (``app.tasks.artifacts``), keyed by step type, so a new
         artifact type is a registry entry rather than a branch here.
         """
-        return describe_image_artifact(self.app, media, lang, preview_data)
+        app = self._require_app()
+        return describe_image_artifact(app, media, lang, preview_data)
 
     def _camera_rooms(self, task: dict) -> list[str]:
         """The user's accessible camera room names (empty when cameras are off)."""
+        app = self._require_app()
         try:
-            cam = self.app.modules.get("cam")
+            cam = app.modules.get("cam")
             if cam is None or not getattr(cam, "available", False):
                 return []
             rooms = cam.get_available_rooms(task.get("user_id") or "")
@@ -2517,6 +2541,7 @@ class TaskExecutor:
         """
         if not _plan_needs_audit(task, plan):
             return plan, None
+        app = self._require_app()
         task_id = task.get("id") or ""
         from app.utils import format_prompt
 
@@ -2532,9 +2557,9 @@ class TaskExecutor:
             "document_tool_rule": _document_tool_rule_and_note(task, lang)[0],
             "response_language": _response_language_name(lang),
             "plan_text": _render_plan_for_audit(plan),
-            "current_time": get_current_time_in_timezone(self.app) or "",
+            "current_time": get_current_time_in_timezone(app) or "",
         }
-        with self.app.app_context():
+        with app.app_context():
             prompt = format_prompt("task_plan_audit.template", audit_params, lang=lang)
         if not prompt:
             logger.warning(f"task {task_id}: plan audit template unavailable — plan kept")
@@ -2543,7 +2568,7 @@ class TaskExecutor:
         start = time.monotonic()
         try:
             raw, usage = _run_planner_full(
-                self.app, prompt, cancel_check, lang, temperature=0, status_callback=status_callback
+                app, prompt, cancel_check, lang, temperature=0, status_callback=status_callback
             )
         except StepAborted:
             raise
@@ -2565,7 +2590,7 @@ class TaskExecutor:
 
         reason = verdict.get("reason") or "the plan enumerates document items without reading the document"
         logger.info(f"task {task_id}: plan audit rejected the plan: {reason[:300]}")
-        with self.app.app_context():
+        with app.app_context():
             audit_section = (
                 format_prompt(
                     "task_plan_audit_retry.template",
@@ -2591,7 +2616,7 @@ class TaskExecutor:
         retry_start = time.monotonic()
         try:
             raw2, usage2 = _run_planner_full(
-                self.app, retry_prompt, cancel_check, lang, temperature=0, status_callback=status_callback
+                app, retry_prompt, cancel_check, lang, temperature=0, status_callback=status_callback
             )
         except StepAborted:
             raise
@@ -2629,6 +2654,7 @@ class TaskExecutor:
 
     def _run_plan_phase(self, task: dict) -> str:
         """Planner call → parse → step rows. Returns "ok" or "failed"."""
+        app = self._require_app()
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         document_tool_rule, deep_note = _document_tool_rule_and_note(task, lang)
@@ -2642,18 +2668,18 @@ class TaskExecutor:
                 has_images=bool(task.get("images")),
                 lang=lang,
             ),
-            "slm_facts": recall_slm_facts(self.app, request_text, task.get("user_id") or "", lang),
+            "slm_facts": recall_slm_facts(app, request_text, task.get("user_id") or "", lang),
             "response_language": _response_language_name(lang),
             "deep_analysis_note": deep_note,
             "document_tool_rule": document_tool_rule,
-            "current_time": get_current_time_in_timezone(self.app) or "",
+            "current_time": get_current_time_in_timezone(app) or "",
             "attachments_section": attachments,
             "plan_audit_section": "",
             "skills_catalog": _skills_catalog(lang),
         }
         from app.utils import format_prompt
 
-        with self.app.app_context():
+        with app.app_context():
             prompt = format_prompt("task_plan.template", params, lang=lang)
         if not prompt:
             self._fail_task(task_id, lang, _MSG_PLAN_TEMPLATE_UNAVAILABLE)
@@ -2668,18 +2694,18 @@ class TaskExecutor:
 
         def _on_model_loaded(phase: str) -> None:
             if phase == "generating":
-                publish_task_stage(self.app, task, "making_plan")
+                publish_task_stage(app, task, "making_plan")
 
         cancel_check = lambda: self._redis_flag(f"task:cancelled:{task_id}")  # noqa: E731
         if not _model_ready("reasoning"):
-            publish_task_stage(self.app, task, _load_stage())
+            publish_task_stage(app, task, _load_stage())
         start = time.monotonic()
         try:
             plan = None
             raw, usage = "", {}
             attempts = 0
             for _attempt in range(2):
-                raw = _run_planner(self.app, prompt, cancel_check, lang, status_callback=_on_model_loaded)
+                raw = _run_planner(app, prompt, cancel_check, lang, status_callback=_on_model_loaded)
                 usage = _planner_usage()
                 attempts = _attempt + 1
                 plan = _parse_plan(raw)
@@ -2705,7 +2731,7 @@ class TaskExecutor:
                     usage = _merge_usage(usage, audit_meta["usage"]) or usage
             if plan is not None:
                 plan = _sanitize_media_plan_goals(plan, lang)
-            planner_meta = {
+            planner_meta: dict[str, Any] = {
                 "exec_seconds": round(time.monotonic() - start, 2),
                 "usage": {
                     "prompt_tokens": int(usage.get("prompt_tokens") or 0),
@@ -2719,10 +2745,10 @@ class TaskExecutor:
                     "retried": bool(audit_meta.get("retried")),
                 }
         finally:
-            publish_task_stage(self.app, task, None)
+            publish_task_stage(app, task, None)
         # The planner is a real model call (tens of seconds on a JIT load); its
         # seconds belong in the task total, not only in the plan message header.
-        self._add_budget(task_id, planner_meta["exec_seconds"])
+        self._add_budget(task_id, float(planner_meta["exec_seconds"]))
         if plan is None:
             # Diagnostic: without the raw reply there is no way to tell a
             # genuinely unusable answer from one mangled by the output filters
@@ -2793,6 +2819,7 @@ class TaskExecutor:
         and the JSON it returns share one numbering (an empty block means the
         plan is exhausted — the reviewer may still add work).
         """
+        app = self._require_app()
         plan = task.get("step_plan") or {}
         steps = plan.get("steps", []) if isinstance(plan, dict) else (plan or [])
         tail = [s for s in (steps or [])[idx:] if isinstance(s, dict)]
@@ -2815,7 +2842,7 @@ class TaskExecutor:
             "attachments_section": _attachments_section(task, lang),
             "document_tool_rule": document_tool_rule,
             "deep_analysis_note": deep_note,
-            "current_time": get_current_time_in_timezone(self.app) or "",
+            "current_time": get_current_time_in_timezone(app) or "",
         }
 
     def _review_due(self, task: dict, idx: int, replanned: int) -> bool:
@@ -2826,7 +2853,7 @@ class TaskExecutor:
         ``TASK_REPLAN_EVERY_N`` steps — reviewing after every step was the main
         source of endless «Plan updated» notices.
         """
-        plan = task.get("step_plan") if isinstance(task.get("step_plan"), dict) else {}
+        plan = self._plan_dict(task)
         steps = plan.get("steps") or []
         if idx >= len(steps):
             return True
@@ -2886,10 +2913,10 @@ class TaskExecutor:
         # grew the plan and regenerated the same pictures.
         from app.tasks.continuity import goal_signature
 
-        seen = {(goal_signature(s.get("goal")), str(s.get("tool") or "")) for s in steps[:idx]}
+        seen = {(goal_signature(str(s.get("goal") or "")), str(s.get("tool") or "")) for s in steps[:idx]}
         deduped: list[dict] = []
         for s in todo:
-            key = (goal_signature(s.get("goal")), str(s.get("tool") or ""))
+            key = (goal_signature(str(s.get("goal") or "")), str(s.get("tool") or ""))
             if key in seen:
                 logger.info("task %s: replan dropped a duplicate of an executed step: %s", task_id, s.get("goal"))
                 continue
@@ -3028,6 +3055,7 @@ class TaskExecutor:
         the task runs on. ``StepAborted`` (a user stop inside the streaming call)
         propagates to the caller, which cancels the task.
         """
+        app = self._require_app()
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         revisions = list(self._plan_dict(task).get("revisions") or [])
@@ -3043,7 +3071,7 @@ class TaskExecutor:
         params = self._replan_params(task, idx, lang)
         from app.utils import format_prompt
 
-        with self.app.app_context():
+        with app.app_context():
             prompt = format_prompt("task_replan.template", params, lang=lang)
         if not prompt:
             logger.warning(f"task {task_id}: re-planner template unavailable — plan kept")
@@ -3053,14 +3081,14 @@ class TaskExecutor:
 
         def _on_model_loaded(phase: str) -> None:
             if phase == "generating":
-                publish_task_stage(self.app, task, "making_plan")
+                publish_task_stage(app, task, "making_plan")
 
         cancel_check = lambda: self._redis_flag(f"task:cancelled:{task_id}")  # noqa: E731
         if not _model_ready("reasoning"):
-            publish_task_stage(self.app, task, _load_stage())
+            publish_task_stage(app, task, _load_stage())
         start = time.monotonic()
         try:
-            raw = _run_replan(self.app, prompt, cancel_check, lang, status_callback=_on_model_loaded)
+            raw = _run_replan(app, prompt, cancel_check, lang, status_callback=_on_model_loaded)
         except StepAborted:
             raise
         except Exception as e:
@@ -3068,7 +3096,7 @@ class TaskExecutor:
             logger.warning(f"task {task_id}: re-planner call failed ({e}) — plan kept")
             raw = ""
         finally:
-            publish_task_stage(self.app, task, None)
+            publish_task_stage(app, task, None)
         self._add_budget(task_id, round(time.monotonic() - start, 2))
 
         parsed = _parse_replan(raw, idx)
@@ -3203,6 +3231,7 @@ class TaskExecutor:
 
         Returns "continue" (move to the next step) or "stop" (abort → frozen).
         """
+        app = self._require_app()
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         row = self._step_row_for(task_id, idx, step)
@@ -3210,6 +3239,9 @@ class TaskExecutor:
         plan_text = _plan_text(task.get("step_plan"))
         user_answers = self._user_answers_text(task_id)
         corrective_note = ""  # checkpoint mismatch carried into the retry digest
+
+        def _step_cancel_check() -> bool:
+            return self._redis_flag(f"{CANCEL_KEY_PREFIX}{row['id']}")
 
         while True:
             attempts = int(row.get("attempts") or 0)
@@ -3257,10 +3289,10 @@ class TaskExecutor:
             start = time.monotonic()
             try:
                 outcome = run_direct_step(
-                    self.app,
+                    app,
                     row,
                     digest,
-                    lambda step_id=row["id"]: self._redis_flag(f"{CANCEL_KEY_PREFIX}{step_id}"),
+                    _step_cancel_check,
                     user_id=task.get("user_id") or "",
                     lang=lang,
                     response_style=task.get("response_style") or "neutral",
@@ -3458,8 +3490,9 @@ class TaskExecutor:
         """Clear the current task_stage banner for a completed subtask."""
         from app.tasks.events import publish_task_stage
 
+        app = self._require_app()
         if task:
-            publish_task_stage(self.app, task, None)
+            publish_task_stage(app, task, None)
 
     def _log_attempt(self, step_id: str, attempt: int, ok: bool, reason: str = "") -> None:
         """Record one verification attempt in the step's ``extra`` (UI log).
@@ -3608,11 +3641,12 @@ class TaskExecutor:
         step's ``extra.existing_sheet`` — the template then demands existing
         ids/looks kept verbatim, style unchanged.
         """
+        app = self._require_app()
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         from app.tasks.events import publish_task_stage
 
-        publish_task_stage(self.app, task, "continuity")
+        publish_task_stage(app, task, "continuity")
         existing = task.get("visual_bible") or {}
         existing_sheet = existing if (merge and _bible_has_content(existing)) else None
         steps = list(self._plan_dict(task).get("steps") or [])
@@ -3642,7 +3676,7 @@ class TaskExecutor:
                 }
                 try:
                     raw = _continuity_extraction_call(
-                        self.app,
+                        app,
                         row,
                         digest,
                         lambda: self._redis_flag(f"task:cancelled:{task_id}"),
@@ -3694,10 +3728,11 @@ class TaskExecutor:
     def _continuity_give_up(self, task: dict, lang: str) -> None:
         """Spec §3 give-up: stamp the flag (re-armed by replan/manual rebuild)
         and publish the localized give-up notice + a task update."""
+        app = self._require_app()
         update_task(task["id"], visual_bible_attempted=True)
         from app.tasks.events import publish_task_stage
 
-        publish_task_stage(self.app, task, "continuity_failed")
+        publish_task_stage(app, task, "continuity_failed")
         self._publish_task_update(task["id"])
         logger.warning(f"task {task['id']}: visual continuity extraction gave up — continuing without a sheet")
 
@@ -3727,9 +3762,10 @@ class TaskExecutor:
         dies ``interrupted`` (``chat``) and re-executes on resume. Returns
         False when the wait was preempted, True when the documents settled.
         """
+        app = self._require_app()
         try:
             wait_for_documents_indexed(
-                self.app,
+                app,
                 str(task.get("user_id") or ""),
                 [str(d) for d in (task.get("doc_ids") or [])],
                 lambda: not self._gate_value(gate_open),
@@ -3765,6 +3801,7 @@ class TaskExecutor:
 
         Task 8 adds completion polling; the step loop breaks after enqueueing.
         """
+        app = self._require_app()
         task_id = task["id"]
         tool = str(step.get("tool", ""))
         row = self._step_row_for(task_id, idx, step)
@@ -3794,7 +3831,7 @@ class TaskExecutor:
         # (e.g. the searched course value, the generated image description)
         # to produce the correct output — without it image_gen draws "USD"
         # instead of "83,62" because it never saw the search result.
-        cap = int(self.app.config.get("MEDIA_CONTEXT_CHARS") or 16000)
+        cap = int(app.config.get("MEDIA_CONTEXT_CHARS") or 16000)
         source_text = self._source_step_text(task_id, source_step, lang=lang)[: max(0, cap - 4000)]
         previous = self._context_digest(
             task_id,
@@ -3993,7 +4030,7 @@ class TaskExecutor:
             "video_gen": "generating_video",
         }
         task_stage = stage_map.get(tool, "generating_image")
-        publish_task_stage(self.app, task, task_stage)
+        publish_task_stage(app, task, task_stage)
 
         # The attempt is counted when the work is handed to the queue (the same
         # point a direct step counts it) — so a step rejected by its checkpoint
@@ -4069,7 +4106,8 @@ class TaskExecutor:
         or None while the result is absent/queued. Test seam.
         """
         try:
-            return _get_request_queue().check_result(queue_id)
+            result = _get_request_queue().check_result(queue_id)
+            return result if isinstance(result, dict) else None
         except Exception as e:
             logger.warning(f"subtask result peek failed ({queue_id}): {e}")
             return None
@@ -4251,6 +4289,7 @@ class TaskExecutor:
         the media refs in extra["media"]; a rejected verification fails the
         step and the task continues.
         """
+        app = self._require_app()
         task = get_task(task_id) or {}
         # Re-read the row: the poller may hand over the copy from before the
         # enqueue, which still says the previous attempt kind (a repair edit
@@ -4265,7 +4304,8 @@ class TaskExecutor:
         }
         elapsed = self._subtask_seconds(row)
         self._add_budget(task_id, elapsed)
-        result_data = stored.get("result") if isinstance(stored.get("result"), dict) else {}
+        raw_result = stored.get("result")
+        result_data: dict[str, Any] = raw_result if isinstance(raw_result, dict) else {}
         error_text = str(stored.get("error") or result_data.get("error") or "")
         is_error = stored.get("status") == "error" or bool(error_text)
 
@@ -4390,7 +4430,7 @@ class TaskExecutor:
             goal = str(row.get("goal") or "").strip()
             if reference or goal:
                 checkpoint = run_media_checkpoint(
-                    self.app,
+                    app,
                     step,
                     expected_reference=reference,
                     generation_prompt=str(merged_extra.get("backend_prompt") or ""),
@@ -4404,7 +4444,7 @@ class TaskExecutor:
                         "completion_tokens": int(checkpoint["usage"].get("completion_tokens") or 0),
                     }
         if not artifact_step and str(step.get("checkpoint_criteria", "") or "").strip():
-            checkpoint = run_checkpoint(self.app, step, checkpoint_input, lang=task.get("lang") or "ru")
+            checkpoint = run_checkpoint(app, step, checkpoint_input, lang=task.get("lang") or "ru")
             self._add_budget(task_id, float(checkpoint.get("exec_seconds") or 0.0))
             if checkpoint.get("usage"):
                 merged_extra["checkpoint_usage"] = {
@@ -4569,10 +4609,11 @@ class TaskExecutor:
         model is never loaded mid-conversation. Error fallbacks (the localized
         ⚠️ notice) and short texts are not memories.
         """
+        app = self._require_app()
         text = str(text or "")
         if not text.strip() or len(text) <= 20 or text.strip().startswith("⚠️"):
             return
-        queue = getattr(self.app, "request_queue", None)
+        queue = getattr(app, "request_queue", None)
         schedule = getattr(queue, "add_memory_extract_task", None)
         if not callable(schedule):
             return
@@ -4602,10 +4643,11 @@ class TaskExecutor:
         Order (M3): generate → persist the final step → terminal status, so a
         crash between steps cannot lose the summary.
         """
+        app = self._require_app()
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         final_meta: dict[str, Any] = {}
-        text = _run_final_summary(self.app, task, meta_out=final_meta)
+        text = _run_final_summary(app, task, meta_out=final_meta)
         # The final answer is itself a reasoning call — its seconds count into
         # the task total even when the text is reused from the last step.
         self._add_budget(task_id, float(final_meta.get("exec_seconds") or 0.0))
@@ -4633,10 +4675,11 @@ class TaskExecutor:
 
         Order (M3): summary persisted BEFORE the terminal status write.
         """
+        app = self._require_app()
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         final_meta: dict[str, Any] = {}
-        text = _run_final_summary(self.app, task, meta_out=final_meta)
+        text = _run_final_summary(app, task, meta_out=final_meta)
         if not text:
             from app.llamacpp_client import _tr
 

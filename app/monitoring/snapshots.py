@@ -31,7 +31,7 @@ def write_snapshot(now: datetime | None = None) -> int:
             """,
             {"taken_at": _current_hour(now)},
         )
-        return cursor.rowcount
+        return int(cursor.rowcount)
 
 
 def storage_series(

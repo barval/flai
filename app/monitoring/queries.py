@@ -52,7 +52,8 @@ def _params(logins: list[str], since: datetime, until: datetime, tz: str) -> dic
 
 def _fetch(cursor, sql: str, params: dict) -> list[dict]:
     cursor.execute(sql, params)
-    return cursor.fetchall()
+    rows: list[dict] = cursor.fetchall()
+    return rows
 
 
 def build_payload(logins: list[str], range_key: str, now: datetime | None = None) -> dict:

@@ -18,6 +18,7 @@ import threading
 import time
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from typing import TypedDict
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,17 @@ SYSTEM_RETENTION_DAYS = 30
 
 _previous: dict[str, float | None] = {"ts": None, "idle": None, "total": None}
 _previous_lock = threading.Lock()
+
+
+class SystemSeries(TypedDict):
+    """What ``system_series`` returns: per-bucket averages plus the newest pair.
+
+    ``series`` holds one list of samples per chart, ``None`` meaning "no sample
+    in this bucket"; ``latest`` is the newest used/total pair for the labels.
+    """
+
+    series: dict[str, list[float | None]]
+    latest: dict[str, object]
 
 
 def parse_cpu_line(line: str) -> tuple[int, int]:
@@ -181,11 +193,11 @@ def prune_samples(days: int = SYSTEM_RETENTION_DAYS) -> int:
         return int(cursor.rowcount or 0)
 
 
-def system_series(starts: list[datetime], size_seconds: int) -> dict[str, list]:
+def system_series(starts: list[datetime], size_seconds: int) -> SystemSeries:
     """Per-bucket averages plus the newest used/total pair for the value labels."""
     from app.database import get_db
 
-    empty = {
+    empty: dict[str, list[float | None]] = {
         "cpu_pct": [None] * len(starts),
         "ram_pct": [None] * len(starts),
         "gpu_pct": [None] * len(starts),

@@ -85,6 +85,11 @@ exclude = [
     ".venv",
     "translations",
     "*.js",
+    # Downloaded or cloned trees: the music weights ship their own modelling
+    # code, and the camera service is a nested clone. Neither is our source.
+    "services/music/models",
+    "services/ltx_video/models",
+    "services/room-snapshot-api/room-snapshot-api",
 ]
 
 [tool.ruff.lint]

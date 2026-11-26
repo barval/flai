@@ -52,9 +52,47 @@ app = Flask(__name__)
 _lock = threading.Lock()
 _state = {"ready": False, "last_error": None}
 
+# The process the current request is waiting on, so /cancel can end it. One
+# request runs at a time (_lock), so one slot is enough.
+_proc_lock = threading.Lock()
+_active: subprocess.Popen | None = None
+_cancelled = threading.Event()
+
 
 def _run(args: list[str], timeout: int) -> subprocess.CompletedProcess:
-    return subprocess.run(args, capture_output=True, timeout=timeout, check=False)
+    """Run a child and remember it, so /cancel can terminate it from another thread."""
+    global _active
+    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    with _proc_lock:
+        _active = proc
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, err = proc.communicate()
+        raise
+    finally:
+        with _proc_lock:
+            if _active is proc:
+                _active = None
+    return subprocess.CompletedProcess(args, proc.returncode, out, err)
+
+
+@app.post("/cancel")
+def cancel():
+    """End the running child. Safe to call when nothing is running."""
+    _cancelled.set()
+    with _proc_lock:
+        proc = _active
+    if proc is None or proc.poll() is not None:
+        return jsonify(ok=True, cancelled=False)
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
+    return jsonify(ok=True, cancelled=True)
 
 
 def _duration_s(path: str) -> float:
@@ -141,6 +179,7 @@ def isolate():
         return jsonify(ok=False, reason="too_large"), 413
     if not _lock.acquire(blocking=False):
         return jsonify(ok=False, reason="busy"), 503
+    _cancelled.clear()
     try:
         with tempfile.TemporaryDirectory() as work:
             raw = os.path.join(work, "input.bin")
@@ -178,6 +217,9 @@ def isolate():
         _state["last_error"] = "timeout"
         return jsonify(ok=False, reason="timeout"), 504
     except Exception as exc:  # noqa: BLE001 - the reason must reach the caller
+        if _cancelled.is_set():
+            _state["last_error"] = "cancelled"
+            return jsonify(ok=False, reason="cancelled"), 499
         _state["last_error"] = str(exc)[:200]
         app.logger.exception("voice isolation failed")
         return jsonify(ok=False, reason="failed", detail=str(exc)[:200]), 500

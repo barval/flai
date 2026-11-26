@@ -8,6 +8,44 @@ from flask_babel import gettext as _
 bp = Blueprint("queue", __name__, url_prefix="/api/queue")
 
 
+@bp.route("/voice/cancel", methods=["POST"])
+def cancel_voice():
+    """Stop this user's running voice isolation, wherever it sits.
+
+    The chat stop button cancels the request it knows; a voice task is queued by
+    the tool, so the caller has no id. The flag is the same one the workers
+    poll, and the task then tells the sidecar to kill its child.
+    """
+    login = session.get("user_id") or session.get("login")
+    if not login:
+        return jsonify({"error": _("Not authenticated")}), 401
+    queue = current_app.request_queue
+    try:
+        raw_ids = queue.redis.smembers(f"{queue.user_requests_key}:{login}") or set()
+    except Exception:  # noqa: BLE001 - a Redis hiccup must not 500 the stop button
+        return jsonify({"ok": False, "cancelled": []}), 503
+    keys = (
+        queue.queue_key,
+        queue.slow_queue_key,
+        queue.background_queue_key,
+        queue.crawl_queue_key,
+        queue.processing_key,
+        queue.slow_processing_key,
+        queue.background_processing_key,
+        queue.crawl_processing_key,
+    )
+    cancelled = []
+    for raw in raw_ids:
+        task_id = raw.decode() if isinstance(raw, bytes) else str(raw)
+        for key in keys:
+            payload = queue.redis.hget(key, task_id)
+            if payload and '"voice_isolate"' in str(payload):
+                queue.redis.setex(f"task:cancel:{task_id}", 3600, "1")
+                cancelled.append(task_id)
+                break
+    return jsonify({"ok": True, "cancelled": cancelled})
+
+
 @bp.route("/internal/sd_preview", methods=["POST"])
 def api_sd_preview():
     """Internal endpoint for sd-wrapper to publish image preview via SSE.

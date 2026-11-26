@@ -143,6 +143,18 @@ def isolate(
     return response.content
 
 
+def cancel(*, timeout: float = 10.0) -> bool:
+    """Ask the sidecar to end the running file. True when a process was killed."""
+    base = _url()
+    if not base:
+        return False
+    try:
+        response = _post(f"{base}/cancel", timeout=timeout)
+        return response.status_code == 200 and bool((response.json() or {}).get("cancelled"))
+    except (requests.RequestException, OSError, ValueError):
+        return False
+
+
 def device() -> str:
     """Which device the sidecar uses, as its last /health answer said."""
     with _lock:

@@ -3576,6 +3576,34 @@ class RedisRequestQueue:
                 max_minutes=max_minutes,
             )
 
+        def _isolate_cancellable() -> bytes | None:
+            """Run the sidecar call while polling the cancel flag; None = cancelled.
+
+            The call itself is one blocking HTTP request, so it runs in a helper
+            thread and the flag is checked every second. On cancel the sidecar is
+            told to kill its child, which ends the request and the thread.
+            """
+            outcome: dict[str, Any] = {}
+
+            def _work() -> None:
+                try:
+                    outcome["data"] = _isolate()
+                except BaseException as exc:  # noqa: BLE001 - re-raised below
+                    outcome["error"] = exc
+
+            worker = threading.Thread(target=_work, daemon=True)
+            worker.start()
+            while worker.is_alive():
+                if self._is_task_cancelled(task.get("id")):
+                    voice_isolation.cancel()
+                    worker.join(timeout=30)
+                    return None
+                worker.join(timeout=1.0)
+            error = outcome.get("error")
+            if error is not None:
+                raise error
+            return outcome.get("data")
+
         try:
             if voice_isolation.device() == "cuda":
                 # The card usually holds the chat model: evict it under the
@@ -3594,9 +3622,13 @@ class RedisRequestQueue:
                             time.time() - started,
                             lang,
                         )
-                    cleaned = _isolate()
+                    cleaned = _isolate_cancellable()
             else:
-                cleaned = _isolate()
+                cleaned = _isolate_cancellable()
+            if cleaned is None:
+                return self._build_error_response(
+                    session_id, base._("Task cancelled", lang=lang), time.time() - started, lang
+                )
         except voice_isolation.IsolationTooLongError:
             return self._build_error_response(
                 session_id,

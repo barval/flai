@@ -567,3 +567,84 @@ def test_tool_promises_the_measured_wait(tmp_path, monkeypatch):
     assert not result.startswith("⚠️ ")
     assert "8" in result
     assert context["app"].request_queue.calls
+
+
+# --- Cancellation: the flag ends the sidecar's process -----------------------
+
+def test_sidecar_cancel_terminates_the_running_child(monkeypatch):
+    module = _sidecar_module()
+
+    class _Proc:
+        def __init__(self):
+            self.terminated = False
+
+        def poll(self):
+            return None
+
+        def terminate(self):
+            self.terminated = True
+
+        def wait(self, timeout=None):
+            return 0
+
+        def kill(self):
+            self.terminated = True
+
+    proc = _Proc()
+    monkeypatch.setattr(module, "_active", proc)
+    module._cancelled.clear()
+
+    response = module.app.test_client().post("/cancel")
+
+    assert response.status_code == 200
+    assert response.get_json()["cancelled"] is True
+    assert proc.terminated is True
+
+
+def test_sidecar_answers_cancelled_when_the_child_was_killed(monkeypatch):
+    module = _sidecar_module()
+    monkeypatch.setattr(module, "_duration_s", lambda path: 10.0)
+    monkeypatch.setattr(module, "_to_wav", lambda source, target: None)
+
+    def killed(source, target):
+        module._cancelled.set()
+        raise RuntimeError("voice-isolate failed")
+
+    monkeypatch.setattr(module, "_isolate", killed)
+
+    response = module.app.test_client().post(
+        "/isolate?max_minutes=5",
+        data={"file": (_io.BytesIO(b"raw-bytes"), "note.webm")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 499
+    assert response.get_json()["reason"] == "cancelled"
+
+
+def test_client_cancel_reports_a_killed_process(monkeypatch):
+    _settings(monkeypatch, VOICE_ISOLATION_URL="http://iso:8002", VOICE_ISOLATION_ENABLED=True)
+    monkeypatch.setattr(v, "_post", lambda *args, **kwargs: _Resp(200, {"ok": True, "cancelled": True}))
+
+    assert v.cancel() is True
+
+
+def test_cancelling_the_task_ends_the_sidecar_run(tmp_path, monkeypatch):
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "raw" / "note.webm").write_bytes(b"RAW")
+    queue = _task_queue(tmp_path, monkeypatch)
+    flags = iter([False, True])
+    queue._is_task_cancelled = lambda task_id: next(flags, True)
+    stopped = []
+    monkeypatch.setattr(v, "cancel", lambda: stopped.append(1) or True)
+
+    def slow(*args, **kwargs):
+        import time as _time
+
+        _time.sleep(2)
+        return b"RIFF-clean"
+
+    monkeypatch.setattr(v, "isolate", slow)
+
+    assert queue._process_voice_isolate_task(_task()) == {"status": "error"}
+    assert stopped == [1]

@@ -27,9 +27,11 @@ never captured, and it does not choose between two talkers at a similar level.
 |---|---|
 | `GET /health` | `{"ok": true, "model": "voice-isolator-v1", "ready": bool, "ffmpeg": bool, "cli": bool}` |
 | `POST /isolate?max_minutes=N` | `audio/wav` — 16-bit PCM, 48 kHz, mono |
+| `POST /cancel` | `{"ok": true, "cancelled": bool}` — terminates the running child |
 | | `413 {"reason": "too_long"}` — longer than `max_minutes` |
 | | `413 {"reason": "too_large"}` — larger than `VOICE_ISOLATOR_MAX_MB` |
 | | `503 {"reason": "busy"}` — one request at a time |
+| | `499 {"reason": "cancelled"}` — `/cancel` killed the run |
 | | `504 {"reason": "timeout"}` — the model did not answer in time |
 
 Any input container is accepted: ffmpeg extracts the audio track, so an `.mp4`

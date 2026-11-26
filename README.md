@@ -85,8 +85,9 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
   is a new WAV message with a player and a download, and the original file is never touched. It runs on
   the sidecar that every voice profile starts, is capped at five minutes per request, and tells you how
   long it will take — seconds on a card, about fifteen times the recording on the CPU. A running clean
-  can be stopped from the chat header. It is deliberately not applied before recognition: measured
-  with `large-v3-turbo`, cleaning did not improve the transcript. → [VOICE.md](docs/VOICE.md)
+  can be stopped from the chat header, the limit is a panel setting in seconds, and the same job is
+  available as `POST /v1/audio/isolations`. It is deliberately not applied before recognition:
+  measured with `large-v3-turbo`, cleaning did not improve the transcript. → [VOICE.md](docs/VOICE.md)
 
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
@@ -118,7 +119,7 @@ on; every button answers with a notice instead of doing anything. → [DEMO.md](
 - **Image editing** — upload an image and ask for changes: colors, removed objects, new styles.
 - **Video generation — two backends.** LTX-Video 2B (fast, up to 10 s) or Wan 2.2 TI2V 5B (slower, 5 s, better motion; **recommended from 24 GB VRAM**), both from a text or image+text prompt. → [VIDEO.md](docs/VIDEO.md)
 - **Music and songs** — ACE-Step 1.5 (MIT) in its own `with-music` container: ask for a song and it writes the lyrics, or hand it your own text; ask for music without words and it renders an instrumental piece. Songs arrive as mp3 with the lyrics under the player, the format and every model parameter are panel settings, and the GPU queue evicts the chat model for the duration. On a CPU host the same `--with-music` flag runs it, with a warning when RAM or disk is tight. → [MUSIC.md](docs/MUSIC.md)
-- **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is a WAV with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), and can be stopped while it runs. → [VOICE.md](docs/VOICE.md)
+- **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is a WAV with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. → [VOICE.md](docs/VOICE.md)
 
 ### 🧩 Background tasks
 - **Agentic tasks** — a request is planned as steps and executed with checkpoints: web search, document and history search, camera snapshots, image analysis, site study, deep analysis, image/video generation. The planner records its plan as a `write_plan` tool call, a `research` step can search, open pages and refine its own query before answering, and chat always preempts a task. → [TASKS.md](docs/TASKS.md)

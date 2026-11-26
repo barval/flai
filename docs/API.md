@@ -48,6 +48,7 @@ endpoint list and are kept in sync by `tests/test_api_docs.py`.
 | Identity and capabilities | `GET /v1/flai/me` | Shipped |
 | Speech synthesis | `POST /v1/audio/speech` | Shipped |
 | Audio transcription | `POST /v1/audio/transcriptions` | Shipped |
+| Voice isolation | `POST /v1/audio/isolations` | Shipped |
 | Task list/status/cancel/delete | `/v1/flai/tasks*` | Shipped |
 | Task media download | `GET /v1/flai/tasks/{task_id}/content` | Shipped |
 | Files and documents | `/v1/files*`, `/v1/flai/documents*` | Shipped |

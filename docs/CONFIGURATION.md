@@ -83,8 +83,8 @@ VOICE_ISOLATION_ENABLED=1         # master switch
 VOICE_ISOLATION_TIMEOUT_S=7200    # one file, sidecar side; CPU work is 12-20x the recording
 VOICE_ISOLATION_MAX_MB=100        # largest upload
 VOICE_ISOLATION_MAX_MINUTES=30    # hard ceiling of the sidecar
-VOICE_ISOLATION_ACTION_MAX_MINUTES=5  # longest recording the action accepts
-VOICE_ISOLATION_VRAM_MB=1800      # reserved on a card before the call
+VOICE_ISOLATION_ACTION_MAX_SECONDS=300  # longest recording the action accepts
+VOICE_ISOLATION_VRAM_MB=2500      # reserved on a card before the call
 VOICE_ISOLATION_HEALTH_TTL_S=60   # how long an availability answer is trusted
 ```
 The container peaks at about 7 GB of RSS (one 8-second render chunk) and is limited to 2 CPUs and

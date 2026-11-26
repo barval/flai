@@ -13,6 +13,7 @@ EXPECTED_ENDPOINTS = {
     "/v1/embeddings": {"POST", "OPTIONS"},
     "/v1/audio/speech": {"POST", "OPTIONS"},
     "/v1/audio/transcriptions": {"POST", "OPTIONS"},
+    "/v1/audio/isolations": {"POST", "OPTIONS"},
     "/v1/images/generations": {"POST", "OPTIONS"},
     "/v1/images/edits": {"POST", "OPTIONS"},
     "/v1/videos": {"POST", "OPTIONS"},

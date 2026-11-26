@@ -63,6 +63,18 @@ UI поставляется вместе с сервером, поэтому с�
 
 ---
 
+## Недоступно через API
+
+API повторяет ассистента, а не панель. Это только веб-интерфейс, по решению:
+
+- **админ-панель** — пользователи, настройки, бэкапы, Model Hub, мониторинг и логи;
+- **папки документов и общий доступ** (`folders`, выдача доступа, переключатель индексации);
+- прикрепление документа к одному вопросу: загрузите его как документ `/v1/files`, и ассистент найдёт его поиском;
+- тема, голос TTS и прочие переключатели профиля.
+
+Навык, которого нет ни здесь, ни в разделах эндпоинтов выше, — дефект: гейт
+релиза сравнивает два списка (`check_api_parity.py`).
+
 ## Аутентификация
 
 Аутентификация — это ключ API отдельного пользователя, передаваемый как Bearer-токен.
@@ -392,6 +404,33 @@ curl http://localhost:5000/v1/audio/transcriptions \
 
 ---
 
+## `POST /v1/audio/isolations`
+
+Убирает музыку, шум улицы и другие голоса из записи и возвращает очищенную речь
+в WAV 16 бит (48 кГц, моно). Задача ставится в очередь, как генерация изображений
+и видео: эндпоинт отвечает `202`, а файл скачивается через
+`GET /v1/flai/tasks/{task_id}/content` после завершения.
+
+```bash
+TASK=$(curl -s http://localhost:5000/v1/audio/isolations \
+  -H "Authorization: Bearer flai_xxxxxxxxxxxxxxxxxxxx" \
+  -F "file=@recording.mp3" | python -c "import json,sys; print(json.load(sys.stdin)['id'])")
+# опрашивайте GET /v1/flai/tasks/$TASK до status=completed, затем
+curl -L http://localhost:5000/v1/flai/tasks/$TASK/content \
+  -H "Authorization: Bearer flai_xxxxxxxxxxxxxxxxxxxx" -o clean.wav
+```
+
+| Параметр | Смысл |
+|---|---|
+| `file` | Обязательная multipart-загрузка аудио или видео; ffmpeg извлекает дорожку, поэтому `.mp4` ведёт себя как `.webm`. |
+| `session_id` | Необязательное расширение FLAI: сессия, принадлежащая API, для непрерывности с прошлыми задачами. |
+
+Длительность ограничена `VOICE_ISOLATION_ACTION_MAX_SECONDS` (300 с по
+умолчанию, меняется в Admin → Settings → Voice); более длинный файл отклоняется
+с `413 file_too_long` до постановки в очередь. Неподнятый сайдкар отвечает
+`503 voice_isolation_unavailable`. На GPU-хосте вызов выгружает модель чата на
+время работы; на CPU ожидание — около пятнадцати длительностей записи.
+
 ## Статус и отмена асинхронных задач
 
 Долгие операции ПЛИИ можно опрашивать через реестр задач с проверкой владельца.
@@ -702,6 +741,7 @@ curl -X DELETE http://localhost:5000/v1/flai/sessions/{session_id} \
     "embeddings": true,
     "audio_speech": true,
     "audio_transcriptions": true,
+    "audio_isolations": true,
     "images": true,
     "videos": true,
     "documents": true,

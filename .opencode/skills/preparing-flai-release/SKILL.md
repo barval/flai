@@ -42,6 +42,8 @@ python3 .opencode/skills/preparing-flai-release/scripts/check_skill_claims.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_compose_profiles.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_feature_wiring.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_env_parity.py
+python3 .opencode/skills/preparing-flai-release/scripts/check_env_defaults.py
+python3 .opencode/skills/preparing-flai-release/scripts/check_api_parity.py
 python3 .opencode/skills/opening-flai-release/scripts/check_version_markers.py \
   --version "${REL#v}" --previous "${PREV#v}" --released
 python3 .opencode/skills/preparing-flai-release/scripts/check_schema_changes.py --base "$PREV"
@@ -104,7 +106,16 @@ container and was named in no README, no `AGENTS.md` and no `docs/` page.
 
 `check_env_parity.py` compares the keys `app/config.py` reads with `.env.example`,
 excluding panel settings (they live in the database, so the template correctly omits
-them). The `.env`/`.env.example` diff below catches a key added to a deployment but not
+them). `check_env_defaults.py` compares the **numeric values** both files carry: a
+release that raises a timeout in the code and forgets the template teaches a fresh
+installation the old number. Measured: the voice isolation timeout became 7200 s in the
+code and stayed 1800 s in the configuration guide.
+
+`check_api_parity.py` compares the product with the public API. Every capability in its
+registry needs a `/v1` route, and a web-only capability must be listed under "Not
+available through the API" in both `docs/API.md` files. Measured: the voice action
+shipped as a chat tool with no API attachment path, and every other gate passed because
+nothing compared the two surfaces. The `.env`/`.env.example` diff below catches a key added to a deployment but not
 to the template; this catches the opposite — a key added to the code and forgotten.
 
 `check_version_markers.py` is the opening skill's script, run here with `--released`. It
@@ -191,6 +202,15 @@ For every feature added in the range, walk this list by hand, then add one entry
    `CONFIGURATION`, `ARCHITECTURE`, `FAQ`.
 5. **Capability list.** `prompts/{en,ru}/skills.txt` names it (the skills-coverage gate
    fails otherwise) — and the phrase must be true, not decoration.
+6. **Public API.** A user-facing capability is either served by `/v1` or declared
+   web-only in both API documents, with `check_api_parity.py` carrying the entry. A
+   feature that needs an attachment or a UI action the API cannot express belongs in the
+   web-only list with its reason, not in silence.
+7. **Live, not mocked.** A capability that depends on a sidecar, a card or a deployed
+   container cannot be signed off from unit tests: run one real request against the
+   running installation (the real file through the VRAM gate, the real output format) and
+   record the evidence. Measured: the voice task passed every test while the VRAM budget
+   was too small for the CUDA context, and the live run died with OOM.
 
 Run `check_feature_wiring.py` after adding the entry; it is the ratchet that keeps these
 places from drifting apart again.
@@ -766,6 +786,8 @@ Check and record evidence:
 | Skills resolve against the repository | `check_skill_claims.py` | PASS / FAIL |
 | Compose profiles documented both ways | `check_compose_profiles.py` | PASS / FAIL |
 | Code/environment parity | `check_env_parity.py` | PASS / FAIL |
+| Numeric defaults match the template | `check_env_defaults.py` | PASS / FAIL |
+| Every capability is reachable by API or declared web-only | `check_api_parity.py` | PASS / FAIL |
 | Release strings agree | `check_version_markers.py --released --previous` | PASS / FAIL |
 | Tools compile on the image's Python | `python3.11 -m compileall -q app modules` | PASS / FAIL |
 | Tree clean | `git status --short`, `git diff --check` | PASS / FAIL |
@@ -813,6 +835,8 @@ Commit and push only with approval. Commit messages are English. Push to `origin
 | "The gate runs five test files, so the changed code is covered." | That list was written when the project was smaller. Two tests were red for a whole release because no gate ran them. `list_release_tests.py` names the set from the diff. |
 | "It compiles locally, so the image will start." | The image is `python:3.11-slim` and the venv is newer. Compile with `python3.11`. |
 | "The profile is in the compose file, so it is documented." | The reverse check had no guard: `with-tts-kokoro` started a container and appeared in no document. Run `check_compose_profiles.py`. |
+| "The feature works in the UI, so it ships." | The public API is a separate surface with its own reachability: serve it by `/v1` or name it web-only in both API documents. `check_api_parity.py` is the comparison. |
+| "The tests are green, so the feature works." | A sidecar, a GPU budget and a deployed container fail in ways mocks cannot see. Run one real request and check the artifact. |
 | "The flag works, so it is documented." | A key is parsed in `deploy.sh`, described in the usage text and named in the deployment skill — three places that drift. `--with-search` worked and appeared in neither usage text. Run `check_deploy_keys.py`. |
 | "A skill is prose; it cannot rot." | A skill is instructions an agent obeys. A renamed flag in `SKILL.md` makes the agent run a command that does not exist. Run `check_skill_claims.py`. |
 | "The version strings were grepped, so they agree." | A dozen places, one grep chain, no assertions. `check_version_markers.py --released` reads all of them — the same script the opening skill used. |

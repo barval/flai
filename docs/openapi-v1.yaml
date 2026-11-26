@@ -359,6 +359,52 @@ paths:
         '500': {$ref: '#/components/responses/ServerError'}
         '503': {$ref: '#/components/responses/ApiDisabled'}
 
+  /v1/audio/isolations:
+    post:
+      tags: [Audio]
+      summary: Isolate a voice from a recording
+      description: |
+        Removes music, traffic and other voices from an uploaded recording and
+        returns the cleaned speech as 16-bit PCM WAV (48 kHz, mono). The job is
+        queued like image and video generation: the endpoint answers `202` with a
+        poll URL, and the WAV is downloaded from
+        `GET /v1/flai/tasks/{task_id}/content` once the task is completed.
+
+        The length is capped by `VOICE_ISOLATION_ACTION_MAX_SECONDS` (300 s by
+        default); a longer file is refused with `413 file_too_long` before it is
+        queued. The sidecar runs on the card when the installation has one (the
+        chat model is evicted for the call) and on the CPU otherwise, where the
+        wait is about fifteen times the recording length.
+      operationId: createVoiceIsolation
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary, description: Audio or video upload; ffmpeg extracts the track.}
+                session_id: {type: string, description: Optional API-owned session for continuity.}
+      responses:
+        '202':
+          description: Task queued; poll `poll_url` and download from `content_url`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string}
+                  object: {type: string, example: flai.task}
+                  status: {type: string, example: queued}
+                  poll_url: {type: string}
+                  output_format: {type: string, example: url}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/ServerError'}
+        '503': {$ref: '#/components/responses/ApiDisabled'}
   /v1/audio/transcriptions:
     post:
       tags: [Audio]

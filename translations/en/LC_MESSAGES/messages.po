@@ -6500,8 +6500,11 @@ msgstr "The message carries an attached video file"
 msgid "🎧 Isolating the voice..."
 msgstr "🎧 Isolating the voice..."
 
-msgid "The recording is {minutes} minutes long; the limit is {limit} minutes."
-msgstr "The recording is {minutes} minutes long; the limit is {limit} minutes."
+msgid "The recording is {seconds} seconds long; the limit is {limit} seconds."
+msgstr "The recording is {seconds} seconds long; the limit is {limit} seconds."
+
+msgid "'file' is required"
+msgstr "'file' is required"
 
 msgid "VRAM the isolation call reserves on a card (MB)"
 msgstr "VRAM the isolation call reserves on a card (MB)"
@@ -6524,8 +6527,8 @@ msgstr "Largest file the sidecar accepts (MB)"
 msgid "Hard ceiling of the sidecar (minutes)"
 msgstr "Hard ceiling of the sidecar (minutes)"
 
-msgid "Longest recording the isolate action accepts (minutes)"
-msgstr "Longest recording the isolate action accepts (minutes)"
+msgid "Longest recording the isolate action accepts (seconds)"
+msgstr "Longest recording the isolate action accepts (seconds)"
 
 msgid "How long an availability answer is trusted (seconds)"
 msgstr "How long an availability answer is trusted (seconds)"

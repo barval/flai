@@ -212,15 +212,15 @@ def test_voice_settings_group(app):
         "VOICE_ISOLATION_TIMEOUT_S",
         "VOICE_ISOLATION_MAX_MB",
         "VOICE_ISOLATION_MAX_MINUTES",
-        "VOICE_ISOLATION_ACTION_MAX_MINUTES",
+        "VOICE_ISOLATION_ACTION_MAX_SECONDS",
         "VOICE_ISOLATION_VRAM_MB",
         "VOICE_ISOLATION_HEALTH_TTL_S",
     } <= set(keys)
     with app.app_context():
-        assert setting("VOICE_ISOLATION_ACTION_MAX_MINUTES") == 5
+        assert setting("VOICE_ISOLATION_ACTION_MAX_SECONDS") == 300
         assert setting("VOICE_ISOLATION_MAX_MINUTES") == 30
         assert setting("VOICE_ISOLATION_TIMEOUT_S") == 7200
-        assert setting("VOICE_ISOLATION_VRAM_MB") == 1800
+        assert setting("VOICE_ISOLATION_VRAM_MB") == 2500
 
 
 # --- Task 7: the tool, the lane and the task ---------------------------------
@@ -547,7 +547,7 @@ def test_tool_refuses_before_promising_when_the_recording_is_too_long(tmp_path, 
     result = tools_module._exec_isolate_voice(context)
 
     assert result.startswith("⚠️ ")
-    assert "6.7" in result
+    assert "400" in result
     assert context["app"].request_queue.calls == []
 
 

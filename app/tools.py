@@ -1808,7 +1808,7 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
     # Refuse before promising anything: the task used to answer "cleaning has
     # started" and only then fail with the length error, which reads as two
     # contradictory messages.
-    max_minutes = int(setting("VOICE_ISOLATION_ACTION_MAX_MINUTES", 5) or 5)
+    cap_seconds = int(setting("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300) or 300)
     on_gpu = voice_isolation.device() == "cuda"
     seconds = 0.0
     audio_bytes = _attachment_bytes(app, attachment)
@@ -1821,11 +1821,11 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
             )
         except voice_isolation.IsolationError as exc:
             logger.info("Voice isolation duration unknown: %s", exc)
-    if seconds > max_minutes * 60:
+    if seconds > cap_seconds:
         with force_locale(language):
             return _refusal(
-                str(_("The recording is {minutes} minutes long; the limit is {limit} minutes.")).format(
-                    minutes=round(seconds / 60, 1), limit=max_minutes
+                str(_("The recording is {seconds} seconds long; the limit is {limit} seconds.")).format(
+                    seconds=round(seconds), limit=cap_seconds
                 )
             )
 

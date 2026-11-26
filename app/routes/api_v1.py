@@ -32,6 +32,7 @@ from app.api_bridge import (
     enqueue_image_generation,
     enqueue_transcription,
     enqueue_video_generation,
+    enqueue_voice_isolation,
     get_api_task_message,
     get_api_task_owner,
     list_api_tasks,
@@ -57,6 +58,7 @@ from app.utils import (
     save_uploaded_file,
     validate_session_ownership,
 )
+from modules import voice_isolation
 
 API_PREFIX = "/v1"
 DEFAULT_API_RATE_LIMIT = "60 per minute;1000 per hour"
@@ -306,6 +308,7 @@ def api_me():
                 "audio_transcriptions": bool(
                     current_app.modules.get("audio") and current_app.modules["audio"].available
                 ),
+                "audio_isolations": bool(voice_isolation.available()),
                 "images": bool(
                     current_app.modules.get("image")
                     and current_app.modules["image"].available
@@ -1129,6 +1132,63 @@ def audio_speech():
         mimetype=mime_type,
         headers={"Content-Disposition": f'attachment; filename="speech.{ext}"'},
     )
+
+
+@bp.route("/audio/isolations", methods=["POST"])
+@api_token_required
+@limiter.limit(_api_rate_limit, key_func=_api_rate_key)
+def audio_isolations():
+    """Queue voice isolation of an uploaded recording; poll for the WAV."""
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return api_error(400, "invalid_request_error", "invalid_request", _("'file' is required"))
+    raw = upload.read()
+    limit_mb = int(current_app.config.get("MAX_DOCUMENT_SIZE_MB", 25))
+    if len(raw) > limit_mb * 1024 * 1024:
+        return api_error(
+            413,
+            "invalid_request_error",
+            "file_too_large",
+            _("Maximum file size {max_size} MB").format(max_size=limit_mb),
+        )
+    from modules import voice_isolation as voice_isolation_module
+
+    if not voice_isolation_module.available():
+        return api_error(
+            503,
+            "service_unavailable",
+            "voice_isolation_unavailable",
+            _("Voice isolation is not available right now."),
+        )
+    mime = upload.mimetype or "application/octet-stream"
+    seconds = 0.0
+    try:
+        seconds = voice_isolation_module.duration(raw, mime, upload.filename)
+    except voice_isolation_module.IsolationError:
+        seconds = 0.0
+    cap = int(current_app.config.get("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300))
+    if seconds > cap:
+        return api_error(
+            413,
+            "invalid_request_error",
+            "file_too_long",
+            _("The recording is {seconds} seconds long; the limit is {limit} seconds.").format(
+                seconds=round(seconds), limit=cap
+            ),
+        )
+    requested = request.form.get("session_id")
+    session_id = _resolve_media_session({"metadata": {"session_id": requested}} if requested else {})
+    if not isinstance(session_id, str):
+        return session_id
+    import base64 as _base64
+
+    task_id, _queue_info = enqueue_voice_isolation(
+        g.api_user, session_id, _base64.b64encode(raw).decode("ascii"), mime, upload.filename
+    )
+    register_api_task(g.api_user, task_id, session_id, "/v1/audio/isolations")
+    response, status = _async_task_response(task_id, f"/v1/flai/tasks/{task_id}", output_format="url")
+    response.headers["Location"] = f"/v1/flai/tasks/{task_id}"
+    return response, status
 
 
 @bp.route("/audio/transcriptions", methods=["POST"])

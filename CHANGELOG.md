@@ -44,7 +44,7 @@
   limit with the actual length. Whisper's credit-line hallucination over music
   ("Субтитры сделал DimaTorzok") is filtered out of every transcript.
 
-  The ceiling is five minutes (`VOICE_ISOLATION_ACTION_MAX_MINUTES`), the
+  The ceiling is 300 seconds (`VOICE_ISOLATION_ACTION_MAX_SECONDS`), the
   timeout 7200 s, and the answer states the measured estimate for the active
   device: about fifteen times the recording on the CPU, about a quarter plus the
   model swap on a card. On the NVIDIA stack the sidecar is built with CUDA and
@@ -61,7 +61,7 @@
 
   **Migration:** an existing `.env` keeps what it had, and the environment
   beats the code default. For the new behaviour set
-  `VOICE_ISOLATION_ACTION_MAX_MINUTES=5` and `VOICE_ISOLATION_TIMEOUT_S=7200`
+  `VOICE_ISOLATION_ACTION_MAX_SECONDS=300` and `VOICE_ISOLATION_TIMEOUT_S=7200`
   (plus `VOICE_ISOLATION_VRAM_MB=1800`), or change the same values in Admin →
   Settings → Voice, which overrides `.env`. A CPU-only install needs no change
   beyond the two numbers; the CUDA image is built by the NVIDIA compose file.

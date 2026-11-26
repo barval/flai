@@ -111,9 +111,9 @@ CPU-хосте: запись стоит 12–20 раз больше своей �
 | `VOICE_ISOLATION_TIMEOUT_S` | `7200` | Один файл, на стороне сайдкара |
 | `VOICE_ISOLATION_MAX_MB` | `100` | Наибольший загружаемый файл |
 | `VOICE_ISOLATION_MAX_MINUTES` | `30` | Жёсткий потолок сайдкара |
-| `VOICE_ISOLATION_ACTION_MAX_MINUTES` | `5` | Наибольшая длительность для действия |
+| `VOICE_ISOLATION_ACTION_MAX_SECONDS` | `300` | Наибольшая длительность для действия |
 | `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | Сколько доверять ответу о доступности |
-| `VOICE_ISOLATION_VRAM_MB` | `1800` | Сколько VRAM резервируется на карте перед вызовом |
+| `VOICE_ISOLATION_VRAM_MB` | `2500` | Сколько VRAM резервируется на карте перед вызовом |
 
 Контейнер поднимается с любым голосовым профилем (`with-voice-piper`,
 `with-voice-kokoro`, `with-whisper-cpu`, `with-whisper-gpu`), поэтому установка,

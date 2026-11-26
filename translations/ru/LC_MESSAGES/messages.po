@@ -6556,8 +6556,11 @@ msgstr "К сообщению приложен видеофайл"
 msgid "🎧 Isolating the voice..."
 msgstr "🎧 Очищаю голос..."
 
-msgid "The recording is {minutes} minutes long; the limit is {limit} minutes."
-msgstr "Запись длится {minutes} мин; предел — {limit} мин."
+msgid "The recording is {seconds} seconds long; the limit is {limit} seconds."
+msgstr "Запись длится {seconds} с; предел — {limit} с."
+
+msgid "'file' is required"
+msgstr "Требуется 'file'"
 
 msgid "VRAM the isolation call reserves on a card (MB)"
 msgstr "VRAM, который резервирует очистка на карте (МБ)"
@@ -6580,8 +6583,8 @@ msgstr "Наибольший файл, который принимает сай�
 msgid "Hard ceiling of the sidecar (minutes)"
 msgstr "Жёсткий потолок сайдкара (минуты)"
 
-msgid "Longest recording the isolate action accepts (minutes)"
-msgstr "Наибольшая длительность записи для выделения голоса (минуты)"
+msgid "Longest recording the isolate action accepts (seconds)"
+msgstr "Наибольшая длительность записи для выделения голоса (секунды)"
 
 msgid "How long an availability answer is trusted (seconds)"
 msgstr "Сколько секунд доверять ответу о доступности"

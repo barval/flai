@@ -162,13 +162,16 @@ def load_config(app):
     app.config["VOICE_ISOLATION_TIMEOUT_S"] = int(os.getenv("VOICE_ISOLATION_TIMEOUT_S", 7200))
     app.config["VOICE_ISOLATION_MAX_MB"] = int(os.getenv("VOICE_ISOLATION_MAX_MB", 100))
     app.config["VOICE_ISOLATION_MAX_MINUTES"] = int(os.getenv("VOICE_ISOLATION_MAX_MINUTES", 30))
-    # The ceiling is a policy choice, not a cost estimate: 5 minutes is the
+    # The ceiling is a policy choice, not a cost estimate: 300 s is the
     # longest recording people send. The cost is measured (12-20x on CPU,
     # ~0.3x on a card) and the tool states the estimate for the active device.
-    app.config["VOICE_ISOLATION_ACTION_MAX_MINUTES"] = int(
-        os.getenv("VOICE_ISOLATION_ACTION_MAX_MINUTES", 5)
+    app.config["VOICE_ISOLATION_ACTION_MAX_SECONDS"] = int(
+        os.getenv("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300)
     )
-    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 1800))
+    # Measured: the CLI peaks at ~1.7 GB of PyTorch allocations and needs the
+    # CUDA context on top. 1800 MB was satisfied by 1984 MB free and then died
+    # with CUDA OOM, because the gate does not count the context.
+    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 2500))
     app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
     app.config["WAN_VIDEO_CPU_TIME_BUDGET_S"] = int(os.getenv("WAN_VIDEO_CPU_TIME_BUDGET_S", "0"))
 

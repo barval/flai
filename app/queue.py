@@ -3570,7 +3570,9 @@ class RedisRequestQueue:
                 lang,
             )
 
-        max_minutes = int(setting("VOICE_ISOLATION_ACTION_MAX_MINUTES", 5) or 5)
+        # The sidecar counts minutes; the panel counts seconds.
+        cap_seconds = int(setting("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300) or 300)
+        max_minutes = max(1, cap_seconds // 60)
 
         def _isolate() -> bytes:
             return voice_isolation.isolate(

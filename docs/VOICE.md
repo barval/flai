@@ -119,9 +119,9 @@ needs no network.
 | `VOICE_ISOLATION_TIMEOUT_S` | `7200` | One file, sidecar side |
 | `VOICE_ISOLATION_MAX_MB` | `100` | Largest upload |
 | `VOICE_ISOLATION_MAX_MINUTES` | `30` | Hard ceiling of the sidecar |
-| `VOICE_ISOLATION_ACTION_MAX_MINUTES` | `5` | Longest recording the action accepts |
+| `VOICE_ISOLATION_ACTION_MAX_SECONDS` | `300` | Longest recording the action accepts |
 | `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | How long an availability answer is trusted |
-| `VOICE_ISOLATION_VRAM_MB` | `1800` | VRAM reserved on a card before the call |
+| `VOICE_ISOLATION_VRAM_MB` | `2500` | VRAM reserved on a card before the call |
 
 The container starts with every voice profile (`with-voice-piper`,
 `with-voice-kokoro`, `with-whisper-cpu`, `with-whisper-gpu`), so an installation

@@ -83,8 +83,8 @@ VOICE_ISOLATION_ENABLED=1         # общий выключатель
 VOICE_ISOLATION_TIMEOUT_S=7200    # один файл на стороне сайдкара; на CPU это 12-20x длительности записи
 VOICE_ISOLATION_MAX_MB=100        # наибольший загружаемый файл
 VOICE_ISOLATION_MAX_MINUTES=30    # жёсткий потолок сайдкара
-VOICE_ISOLATION_ACTION_MAX_MINUTES=5  # наибольшая длительность для действия
-VOICE_ISOLATION_VRAM_MB=1800      # резервируется на карте перед вызовом
+VOICE_ISOLATION_ACTION_MAX_SECONDS=300  # наибольшая длительность для действия
+VOICE_ISOLATION_VRAM_MB=2500      # резервируется на карте перед вызовом
 VOICE_ISOLATION_HEALTH_TTL_S=60   # сколько доверять ответу о доступности
 ```
 Контейнер занимает около 7 ГБ RSS в пике (один восьмисекундный блок рендера), в compose ограничен

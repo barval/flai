@@ -208,3 +208,28 @@ class TestSendJsonErrors:
         assert "data.error.trim()" in CHAT_INIT
         assert "rawError.startsWith('⚠️')" in CHAT_INIT
         assert 'orphan.remove()' in CHAT_INIT
+
+
+class TestOptimisticAttachmentType:
+    """The optimistic render classifies the file the way the server does.
+
+    A .webm picked from disk is reported as video/webm by the browser while the
+    server stores it as audio/webm (AudioModule.is_audio_file). Rendered from the
+    browser's type, the first message built a <video> that only a page reload —
+    which re-reads the stored audio type — replaced with the player.
+    """
+
+    def test_helper_exists_and_lists_audio_containers(self):
+        assert "function displayFileType(file)" in CHAT_INIT
+        assert "const AUDIO_CONTAINER_EXTENSIONS = [" in CHAT_INIT
+        line = next(ln for ln in CHAT_INIT.split("\n") if ln.startswith("const AUDIO_CONTAINER_EXTENSIONS"))
+        for ext in ("'webm'", "'mp4'", "'ogg'"):
+            assert ext in line
+        helper = CHAT_INIT[CHAT_INIT.index("function displayFileType(file)"):]
+        helper = helper[: helper.index("\n}\n")]
+        assert "startsWith('video/')" in helper
+        assert "'audio/' + type.split('/')[1]" in helper
+
+    def test_optimistic_render_uses_the_helper(self):
+        assert "fileType = displayFileType(tempAttachedFile);" in CHAT_INIT
+        assert "fileType = tempAttachedFile.type;" not in CHAT_INIT

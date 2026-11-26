@@ -21037,6 +21037,22 @@ function isAudioTypeFile(f) {
     return !!f && !!f.type && f.type.startsWith('audio/');
 }
 
+// The browser reports a .webm (or .mp4, .ogg) picked from disk as video/*, even
+// when the file carries only a microphone track — measured 2026-11-26: the upload
+// arrived as video/webm, and the server stored it as audio/webm. The optimistic
+// message must classify the attachment the same way the server does, otherwise the
+// first render builds a <video> that a reload replaces with the player.
+const AUDIO_CONTAINER_EXTENSIONS = ['webm', 'ogg', 'oga', 'mp4', 'm4a', 'wav', 'mp3', 'aac', 'flac', 'mov', 'mkv', 'avi'];
+
+function displayFileType(file) {
+    const type = (file && file.type) || '';
+    if (!type.startsWith('video/')) return type;
+    const name = (file && file.name) || '';
+    const dot = name.lastIndexOf('.');
+    const ext = dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
+    return AUDIO_CONTAINER_EXTENSIONS.includes(ext) ? 'audio/' + type.split('/')[1] : type;
+}
+
 function isDocumentFile(f) {
     return !!f && !isImageFile(f) && !isAudioTypeFile(f);
 }
@@ -21813,7 +21829,7 @@ async function sendMessage() {
 
             try {
                 fileData = e.target.result.split(',')[1];
-                fileType = tempAttachedFile.type;
+                fileType = displayFileType(tempAttachedFile);
                 fileName = tempAttachedFile.name;
 
                 dlog('File attached:', fileName, 'Type:', fileType, 'isAudioFile:', isAudioFile);

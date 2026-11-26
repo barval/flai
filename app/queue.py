@@ -3718,7 +3718,9 @@ class RedisRequestQueue:
         generation_options: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Handle video generation from text (router action_type='video')."""
-        data = (task or {}).get("data") or {}
+        if task is None:
+            raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
+        data = task.get("data") or {}
         if "video" not in self.app.modules:
             return self._build_error_response(
                 session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang
@@ -3917,7 +3919,9 @@ class RedisRequestQueue:
         task: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Handle video generation from image + text ([-VIDEO-] marker route)."""
-        data = (task or {}).get("data") or {}
+        if task is None:
+            raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
+        data = task.get("data") or {}
         if "video" not in self.app.modules:
             return self._build_error_response(
                 session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang
@@ -8525,7 +8529,7 @@ class RedisRequestQueue:
     def _publish_stream_event(self, task: dict[str, Any] | None, event_type: str, extra: dict | None = None) -> None:
         """Publish a streaming lifecycle event (e.g. stream_cancelled)."""
         if task is None:
-            raise AttributeError("_publish_stream_event called with no task")
+            raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
         user_id = task.get("user_id")
         if not user_id:
             return

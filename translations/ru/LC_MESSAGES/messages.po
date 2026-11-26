@@ -6535,8 +6535,8 @@ msgstr "К сообщению не приложено аудио. Приложи
 msgid "Voice isolation is not available right now."
 msgstr "Выделение голоса сейчас недоступно."
 
-msgid "The recording is being cleaned and will arrive as a separate message. Cleaning runs on the CPU and takes several times the length of the recording, so tell the person how long to expect. Do not say it is ready."
-msgstr "Запись очищается и придёт отдельным сообщением. Очистка идёт на CPU и длится в несколько раз дольше самой записи — скажите человеку, сколько ждать. Не говорите, что уже готово."
+msgid "The recording is being cleaned and will arrive as a separate message."
+msgstr "Запись очищается и придёт отдельным сообщением."
 
 msgid "The recording is longer than {minutes} minutes; attach a shorter one."
 msgstr "Запись длиннее {minutes} минут; приложите более короткую."
@@ -6565,8 +6565,8 @@ msgstr "Требуется 'file'"
 msgid "VRAM the isolation call reserves on a card (MB)"
 msgstr "VRAM, который резервирует очистка на карте (МБ)"
 
-msgid "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {minutes} minutes - tell the person. Do not say it is ready."
-msgstr "Запись очищается и придёт отдельным сообщением. На этой машине это займёт около {minutes} мин — скажите человеку. Не говорите, что уже готово."
+msgid "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {minutes} minutes."
+msgstr "Запись очищается и придёт отдельным сообщением. На этой машине это займёт около {minutes} мин."
 
 msgid "Address of the voice-isolation sidecar (empty disables it)"
 msgstr "Адрес сайдкара изоляции голоса (пусто отключает его)"

@@ -3672,7 +3672,7 @@ class RedisRequestQueue:
         message_text = json.dumps(
             {
                 "prefix": "🎧 " + base._("Voice isolated from the recording", lang=lang) + ": ",
-                "text": str(data.get("text") or ""),
+                "text": str(data.get("display_text") or data.get("text") or ""),
             },
             ensure_ascii=False,
         )
@@ -5814,9 +5814,48 @@ class RedisRequestQueue:
                 )
             # Simple query: chat model with tool calling support
             if action_type == "none":
+                # The router echoes the request after its marker and can truncate
+                # the tail. For an audio message that tail carries the transcript
+                # and the attachment marker: a request was answered with "there is
+                # no attached audio" twice because the chat never saw them.
+                chat_query = query
+                original = str(((task or effective_task).get("data") or {}).get("text") or "")
+                if original and len(original) > len(chat_query):
+                    chat_query = original
+                # The kernel picked the tool; a model that then "answers" without
+                # calling it produced "there is no attached audio" twice. Run the
+                # decision instead of asking for it again.
+                from app.tools import execute_tool
+
+                if "isolate_voice" in tuple(router_result.get("tools") or ()):
+                    current = task or effective_task
+                    data = current.get("data") or {}
+                    answer = execute_tool(
+                        "isolate_voice",
+                        {},
+                        {
+                            "app": self.app,
+                            "user_id": user_id,
+                            "lang": lang,
+                            "message_text": data.get("text", ""),
+                            "user_class": current.get("class", current.get("user_class", 100)),
+                            "current_message_id": data.get("current_message_id"),
+                            "current_session_id": session_id,
+                            "display_text": data.get("display_text"),
+                        },
+                    )
+                    # The sentence is fixed, so the style does not shape it: an
+                    # emoji in the header would claim a style the text ignores.
+                    return self._save_and_respond(
+                        session_id,
+                        answer,
+                        self._get_model_name("multimodal") or "system",
+                        router_time,
+                        response_style="",
+                    )
                 return self._process_chat_with_tools(
                     task or effective_task,
-                    query,
+                    chat_query,
                     current_time_str,
                     session_id,
                     user_id,
@@ -6024,6 +6063,7 @@ class RedisRequestQueue:
                 "user_class": task.get("class", task.get("user_class", 100)),
                 "current_message_id": (task.get("data") or {}).get("current_message_id"),
                 "current_session_id": task.get("session_id"),
+                "display_text": (task.get("data") or {}).get("display_text"),
             }
             tool_result = execute_tool(tool_name, arguments, tool_context)
             last_tool_result = tool_result
@@ -7813,6 +7853,7 @@ class RedisRequestQueue:
             requeue_request_data = {
                 "type": "text",
                 "text": question,
+                "display_text": typed,
                 "preview": preview,
                 "response_style": response_style,
                 "stream": True,

@@ -123,7 +123,11 @@ def _isolate(source: str, target: str) -> None:
     # it costs an extra file per request. The device follows the image: the CUDA
     # build reports cuda in /health and the web app takes the GPU gate for it.
     result = _run(
-        ["voice-isolate", source, target, "--no-background", "--device", _device()],
+        [
+            "voice-isolate", source, target, "--no-background", "--device", _device(),
+            # auto runs bf16 on a card; the offline model then pumps the level.
+            "--precision", "fp32",
+        ],
         timeout=CALL_TIMEOUT_S,
     )
     if result.returncode != 0 or not os.path.exists(target):

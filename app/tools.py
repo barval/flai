@@ -1829,13 +1829,18 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
                 )
             )
 
-    display = str(ctx.get("message_text") or "").strip() or str(attachment.get("file_name") or "")
+    display = (
+        str(ctx.get("display_text") or "").strip()
+        or str(ctx.get("message_text") or "").strip()
+        or str(attachment.get("file_name") or "")
+    )
     app.request_queue.add_request(
         login,
         session_id,
         {
             "type": "voice_isolate",
             "text": display,
+            "display_text": display,
             "file_path": attachment.get("file_path"),
             "file_data": attachment.get("file_data"),
             "file_name": attachment.get("file_name"),
@@ -1858,16 +1863,11 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
             return str(
                 _(
                     "The recording is being cleaned and will arrive as a separate message. "
-                    "On this machine it takes about {minutes} minutes - tell the person. "
-                    "Do not say it is ready."
+                    "On this machine it takes about {minutes} minutes."
                 )
             ).format(minutes=wait_minutes)
         return str(
-            _(
-                "The recording is being cleaned and will arrive as a separate message. "
-                "Cleaning runs on the CPU and takes several times the length of the recording, "
-                "so tell the person how long to expect. Do not say it is ready."
-            )
+            _("The recording is being cleaned and will arrive as a separate message.")
         )
 
 

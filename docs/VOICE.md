@@ -134,6 +134,13 @@ Isolation removes what surrounds the voice; it does not restore bandwidth the
 microphone never captured, and it does not choose between two talkers at the same
 level.
 
+**A song is the hard case, and often beyond it.** Measured on a vocal mixed with
+music at a comparable level: the output kept 11–19 % of the input level and about
+three quarters of the timeline came out near-silent — the model removes the vocal
+together with the music. The streaming variant behaves the same way, so this is
+the model, not the pipeline; v1 is a denoiser, not a source separator. When the
+person says the result sounds incomplete, that is the reason.
+
 ## Piper TTS
 
 Uses ONNX Piper models for text-to-speech.

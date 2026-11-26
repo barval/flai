@@ -149,7 +149,6 @@ module = [
     "app.monitoring.queries",
     "app.monitoring.snapshots",
     "app.monitoring.system",
-    "app.queue",
     "app.rag_eval",
     "app.resource_manager",
     "app.routes.admin",

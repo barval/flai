@@ -1600,7 +1600,7 @@ class RedisRequestQueue:
         extra: dict | None = None,
     ) -> dict[str, Any]:
         """Build a standardized success response dict."""
-        result = {
+        result: dict[str, Any] = {
             "response": response,
             "session_id": session_id,
             "model_used": model_used,
@@ -1924,13 +1924,14 @@ class RedisRequestQueue:
         except Exception:
             refusal = {}
         if refusal.get("code") == "ram_short":
-            message = base._(
+            message: str = base._(
                 "Not enough RAM for the model layers left on the CPU: {needed} MB needed, "
                 "{available} MB available.",
                 lang=lang,
             )
             return message.format(needed=refusal.get("needed_mb"), available=refusal.get("available_mb"))
-        return base._(fallback or "GPU memory unavailable. Try again in a moment.", lang=lang)
+        fallback_message: str = base._(fallback or "GPU memory unavailable. Try again in a moment.", lang=lang)
+        return fallback_message
 
     def _unload_llamacpp_models(self):
         """Unload all llama.cpp models via llama-swap proxy.
@@ -2113,6 +2114,8 @@ class RedisRequestQueue:
         task: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Handle image editing request (image uploaded + edit comment)."""
+        data = (task or {}).get("data") or {}
+
         # Pre-operation monitoring and VRAM cleanup
         self._log_gpu_state_before_op("sd-edit", 8000)
 
@@ -2120,7 +2123,7 @@ class RedisRequestQueue:
         self._unload_llamacpp_models()
         self._unload_video_pipeline()
 
-        self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})  # type: ignore[arg-type]
+        self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})
 
         if task and self._is_task_cancelled(task["id"]):
             self._publish_stream_event(task, "stream_cancelled")
@@ -2143,17 +2146,17 @@ class RedisRequestQueue:
         # Corrective retry: append the verifier's reason to the edit prompt only,
         # never to `message_text` itself (the media envelope below echoes it).
         edit_prompt = message_text
-        corrective_note = str((task.get("data") or {}).get("corrective_note") or "").strip()
+        corrective_note = str(data.get("corrective_note") or "").strip()
         if corrective_note:
             from app.llamacpp_client import _tr
 
             with force_locale(lang):
                 corrective_label = _tr("Fix the stated problem and redo this step.", lang)
             edit_prompt = f"{message_text}\n\n{corrective_note}. {corrective_label}"
-        task_context = str((task.get("data") or {}).get("task_context") or "").strip()
+        task_context = str(data.get("task_context") or "").strip()
         if task_context:
             edit_prompt = f"{edit_prompt}\n\nContext so far:\n{task_context}"
-        continuity_sheet = str((task.get("data") or {}).get("visual_bible") or "").strip()
+        continuity_sheet = str(data.get("visual_bible") or "").strip()
         if continuity_sheet:
             edit_prompt = f"{continuity_sheet}\n\n{edit_prompt}"
         # Prompt hygiene (spec §9a): the same source-marker strip as image_gen
@@ -2170,14 +2173,13 @@ class RedisRequestQueue:
             return self._build_error_response(session_id, error, mm_time, lang)
         # Repair mode: keep the edit local (low strength) so the rest of the
         # illustration survives; a full-strength edit would redraw the scene.
-        if bool((task.get("data") or {}).get("repair")) and isinstance(edit_data, dict):
+        if bool(data.get("repair")) and isinstance(edit_data, dict):
             try:
                 strength = float(edit_data.get("strength") or 0.42)
             except (TypeError, ValueError):
                 strength = 0.42
             edit_data["strength"] = min(0.5, max(0.35, strength))
         if isinstance(edit_data, dict):
-            data = (task or {}).get("data") or {}
             if data.get("repair"):
                 # Repair/polish edits must keep the source's exposure/contrast;
                 # sd_cpp corrects the model's global lightening after the run.
@@ -2347,6 +2349,7 @@ class RedisRequestQueue:
         each one is described by the multimodal model and the descriptions are
         prepended to the SD prompt as reference examples. SD itself still
         receives text only."""
+        data = (task or {}).get("data") or {}
         if "image" not in self.app.modules:
             return self._build_error_response(
                 session_id, self.app.modules["base"]._("Image generation module unavailable", lang=lang), 0, lang
@@ -2369,7 +2372,7 @@ class RedisRequestQueue:
         self._unload_llamacpp_models()
         self._unload_video_pipeline()
 
-        self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})  # type: ignore[arg-type]
+        self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})
 
         if task and self._is_task_cancelled(task["id"]):
             self._publish_stream_event(task, "stream_cancelled")
@@ -2406,19 +2409,19 @@ class RedisRequestQueue:
         # its reason into the SD prompt so the generator fixes the issue. It is
         # appended to the PROMPT only (generation_query), never to `query` —
         # the media envelope echoes `query` and would leak it into the step.
-        corrective_note = str((task.get("data") or {}).get("corrective_note") or "").strip()
+        corrective_note = str(data.get("corrective_note") or "").strip()
         if corrective_note:
             from app.llamacpp_client import _tr
 
             with force_locale(lang):
                 corrective_label = _tr("Fix the stated problem and redo this step.", lang)
             generation_query = f"{generation_query}\n\n{corrective_note}. {corrective_label}"
-        task_context = str((task.get("data") or {}).get("task_context") or "").strip()
+        task_context = str(data.get("task_context") or "").strip()
         if task_context:
             generation_query = f"{generation_query}\n\nContext so far:\n{task_context}"
         # Continuity sheet injection (Task 5) — rendered by the executor and
         # carried in the queued request's ``data``; already includes its header.
-        continuity_sheet = str((task.get("data") or {}).get("visual_bible") or "").strip()
+        continuity_sheet = str(data.get("visual_bible") or "").strip()
         if continuity_sheet:
             generation_query = f"{continuity_sheet}\n\n{generation_query}"
         # Prompt hygiene (spec §9a): source-reference markers (document line
@@ -3113,7 +3116,7 @@ class RedisRequestQueue:
             query, session_id, user_id, lang, response_style, task=task, images=request_data.get("images")
         )
 
-    def _collect_reference_examples(self, images: list[str], lang: str) -> list[str]:
+    def _collect_reference_examples(self, images: list[str] | None, lang: str) -> list[str]:
         """Describe each attached reference image («draw something similar») and
         append its real aspect ratio so the SD prompt can match the example format."""
         sections: list[str] = []
@@ -3150,7 +3153,7 @@ class RedisRequestQueue:
                     orientation = _("vertical")
                 else:
                     orientation = _("square")
-                pattern = _("Aspect ratio: {width}×{height} ({orientation})")
+                pattern: str = _("Aspect ratio: {width}×{height} ({orientation})")
             return pattern.format(width=width, height=height, orientation=orientation)
         except RuntimeError:
             return f"{width}×{height}"
@@ -3547,7 +3550,7 @@ class RedisRequestQueue:
         # it for every task_progress event, and the button cancels this task id.
         self._publish_stream_event(task, "task_progress", {"stage": "voice_isolating"})
 
-        if self._is_task_cancelled(task.get("id")):
+        if self._is_task_cancelled(str(task.get("id"))):
             return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
 
         raw: bytes | None = None
@@ -3607,7 +3610,7 @@ class RedisRequestQueue:
             worker = threading.Thread(target=_work, daemon=True)
             worker.start()
             while worker.is_alive():
-                if self._is_task_cancelled(task.get("id")):
+                if self._is_task_cancelled(str(task.get("id"))):
                     voice_isolation.cancel()
                     worker.join(timeout=30)
                     return None
@@ -3715,6 +3718,7 @@ class RedisRequestQueue:
         generation_options: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Handle video generation from text (router action_type='video')."""
+        data = (task or {}).get("data") or {}
         if "video" not in self.app.modules:
             return self._build_error_response(
                 session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang
@@ -3744,14 +3748,14 @@ class RedisRequestQueue:
             # Corrective retry: append the verifier's reason to the video prompt
             # only, never to `query` (the media envelope below echoes it).
             video_prompt = query
-            corrective_note = str((task.get("data") or {}).get("corrective_note") or "").strip()
+            corrective_note = str(data.get("corrective_note") or "").strip()
             if corrective_note:
                 from app.llamacpp_client import _tr
 
                 with force_locale(lang):
                     corrective_label = _tr("Fix the stated problem and redo this step.", lang)
                 video_prompt = f"{query}\n\n{corrective_note}. {corrective_label}"
-            task_context = str((task.get("data") or {}).get("task_context") or "").strip()
+            task_context = str(data.get("task_context") or "").strip()
             if task_context:
                 video_prompt = f"{video_prompt}\n\nContext so far:\n{task_context}"
             prompt_data, error = self.app.modules["multimodal"].generate_video_params(
@@ -3913,6 +3917,7 @@ class RedisRequestQueue:
         task: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Handle video generation from image + text ([-VIDEO-] marker route)."""
+        data = (task or {}).get("data") or {}
         if "video" not in self.app.modules:
             return self._build_error_response(
                 session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang
@@ -3942,14 +3947,14 @@ class RedisRequestQueue:
             # Corrective retry: append the verifier's reason to the video prompt
             # only, never to `query` (the media envelope below echoes it).
             video_prompt = query
-            corrective_note = str((task.get("data") or {}).get("corrective_note") or "").strip()
+            corrective_note = str(data.get("corrective_note") or "").strip()
             if corrective_note:
                 from app.llamacpp_client import _tr
 
                 with force_locale(lang):
                     corrective_label = _tr("Fix the stated problem and redo this step.", lang)
                 video_prompt = f"{query}\n\n{corrective_note}. {corrective_label}"
-            task_context = str((task.get("data") or {}).get("task_context") or "").strip()
+            task_context = str(data.get("task_context") or "").strip()
             if task_context:
                 video_prompt = f"{video_prompt}\n\nContext so far:\n{task_context}"
             prompt_data, error = (
@@ -4542,7 +4547,7 @@ class RedisRequestQueue:
         room_display = str(camera_result.get("room_name") or room_name)
 
         def _ask_mm(q: str) -> tuple[str | None, str | None]:
-            return mm.process_image_with_text(
+            result: tuple[str | None, str | None] = mm.process_image_with_text(
                 camera_result["image_data"],
                 q,
                 current_time_str,
@@ -4551,6 +4556,7 @@ class RedisRequestQueue:
                 response_style=str(data.get("response_style") or "neutral"),
                 mode="camera",
             )
+            return result
 
         # Analysis framing, never the raw planner goal ("Take a snapshot…"
         # reads as an image-generation request and the multimodal classifier
@@ -4597,10 +4603,10 @@ class RedisRequestQueue:
             )
         snapshot_label = str(base._("Camera snapshot: {room_name}", lang)) if base else "Camera snapshot: {room_name}"
         text = snapshot_label.replace("{room_name}", room_display) + "\n" + bot_reply
-        envelope: dict[str, Any] = {"status": "completed", "session_id": session_id, "response": text}
+        result_envelope: dict[str, Any] = {"status": "completed", "session_id": session_id, "response": text}
         # Chat-style header: the snapshot analysis runs on the multimodal model
         # — the step header shows its name and the real token totals.
-        envelope.update(
+        result_envelope.update(
             self._subtask_model_meta(self._get_model_name("multimodal") or "", "multimodal", with_usage=True)
         )
         # The snapshot itself rides the envelope as media refs so the executor
@@ -4618,11 +4624,11 @@ class RedisRequestQueue:
                 user_id=user_id,
             )
             if file_path:
-                envelope["file_path"] = file_path
-                envelope["file_name"] = camera_result["file_name"]
-                envelope["file_type"] = camera_result.get("image_type")
-                envelope["file_size"] = camera_result.get("file_size")
-        return envelope
+                result_envelope["file_path"] = file_path
+                result_envelope["file_name"] = camera_result["file_name"]
+                result_envelope["file_type"] = camera_result.get("image_type")
+                result_envelope["file_size"] = camera_result.get("file_size")
+        return result_envelope
 
     def _process_vision_subtask(self, task: dict[str, Any]) -> dict[str, Any]:
         """Vision step of a Tasks-subsystem plan: extract data from the images.
@@ -5267,7 +5273,7 @@ class RedisRequestQueue:
                 limit = int(base.get_search_context_limit())
             except (TypeError, ValueError):
                 limit = 10000
-        parts: list[dict] = []
+        parts: list[str] = []
         total = 0
         for page in pages:
             header = f"## {page.get('url', '')}\n\n"
@@ -6770,7 +6776,7 @@ class RedisRequestQueue:
             "data": {"doc_id": doc_id, "chunk_index": int(chunk_index)},
         }
         self._enqueue_ready(self.background_queue_key, self._serialize(task))
-        return task["id"]
+        return str(task["id"])
 
     def _process_graph_extract(self, task: dict[str, Any]) -> dict[str, Any]:
         """Extract one chunk's entities and relations into the graph.
@@ -7208,7 +7214,7 @@ class RedisRequestQueue:
                 return None, error
             sections.append(f"{idx}. {description}")
         corpus = "\n\n".join(sections)
-        return multimodal.process_image_with_text(
+        result: tuple[str | None, str | None] = multimodal.process_image_with_text(
             "",  # no image: answer from text descriptions only
             f"{message_text}\n\n{corpus}",
             current_time_str,
@@ -7216,6 +7222,7 @@ class RedisRequestQueue:
             session_id=session_id,
             response_style=response_style,
         )
+        return result
 
     def _process_image_chat_task(
         self,
@@ -8515,8 +8522,10 @@ class RedisRequestQueue:
         with contextlib.suppress(Exception):
             self.redis.delete(f"task_progress:{task_id}")
 
-    def _publish_stream_event(self, task: dict[str, Any], event_type: str, extra: dict | None = None) -> None:
+    def _publish_stream_event(self, task: dict[str, Any] | None, event_type: str, extra: dict | None = None) -> None:
         """Publish a streaming lifecycle event (e.g. stream_cancelled)."""
+        if task is None:
+            raise AttributeError("_publish_stream_event called with no task")
         user_id = task.get("user_id")
         if not user_id:
             return

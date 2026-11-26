@@ -41,6 +41,7 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 | llama.cpp | b12407 | v1.0.0 (2026-11-13) | The v1.0.0 tag itself is b12359 and no llama-swap image carries it; b12407 is the build the v273 image bundles, the closest published one. Moves only with that image |
 | Whisper ASR | v1.10.0 | v1.10.0 | Up to date; the deploy now prefetches `large-v3-turbo`, the model the container actually loads |
 | Crawl4AI | 0.9.5 | 0.9.5 | Up to date |
+| Voice isolator | `inworld-voice-isolation` 1.0.0 (Apache-2.0) on the torch CPU or CUDA wheel | 1.0.0 | New in v13.7; 245 MB of weights from the Hub, cached in `data/voice-isolator` |
 | SearXNG | `2026.11.6-ac11e14c5` + digest | 2026.11.6 | Pinned by dated tag and digest since 2026-11-07 (was a three-month-old digest) |
 | stable-diffusion.cpp | `be48649` | — | Pinned on purpose; moves only with a measured reason |
 | LTX-Video base | `pytorch/pytorch:2.5.0-cuda12.4` base, but the image force-installs nightly `2.12.0.dev+cu128` (sm_120) | stable `2.11.0+cu128` | Stable cu128 wheels stop at 2.11.0, so moving off the nightly is a downgrade in exchange for reproducible builds; needs a rebuild and one measured clip |

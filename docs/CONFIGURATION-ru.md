@@ -80,15 +80,18 @@ MUSIC_FORMAT=mp3                  # mp3 | wav | flac | opus | aac
 ```bash
 VOICE_ISOLATION_URL=http://flai-voice-isolator:8002  # пусто — действие выключено (профили with-voice-* поднимают его)
 VOICE_ISOLATION_ENABLED=1         # общий выключатель
-VOICE_ISOLATION_TIMEOUT_S=1800    # один файл на стороне сайдкара; на CPU это 12-20x длительности записи
+VOICE_ISOLATION_TIMEOUT_S=7200    # один файл на стороне сайдкара; на CPU это 12-20x длительности записи
 VOICE_ISOLATION_MAX_MB=100        # наибольший загружаемый файл
 VOICE_ISOLATION_MAX_MINUTES=30    # жёсткий потолок сайдкара
-VOICE_ISOLATION_ACTION_MAX_MINUTES=1  # наибольшая длительность для действия
+VOICE_ISOLATION_ACTION_MAX_MINUTES=5  # наибольшая длительность для действия
+VOICE_ISOLATION_VRAM_MB=1800      # резервируется на карте перед вызовом
 VOICE_ISOLATION_HEALTH_TTL_S=60   # сколько доверять ответу о доступности
 ```
 Контейнер занимает около 7 ГБ RSS в пике (один восьмисекундный блок рендера), в compose ограничен
-2 ядрами и 8 ГБ. Перед распознаванием очистка не выполняется: измерено, что расшифровку она не
-улучшает. Подробнее — [VOICE-ru.md](VOICE-ru.md).
+2 ядрами и 8 ГБ. В NVIDIA-стеке он собирается с CUDA, и задача выгружает модель чата перед
+вызовом; установки только на CPU и на AMD/Intel оставляют CPU-образ. Перед распознаванием
+очистка не выполняется: измерено, что расшифровку она не улучшает. Подробнее —
+[VOICE-ru.md](VOICE-ru.md).
 
 Лимиты на стороне контейнеров: `WAN_CLI_TIMEOUT` (1800 с на GPU, 7200 с на CPU),
 `WAN_OFFLOAD_BELOW_VRAM_MB` (12000 — ниже этого порога энкодер umt5 стримится из RAM),

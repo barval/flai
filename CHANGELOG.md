@@ -20,8 +20,9 @@
   pink-noise mix degraded further. Whisper already ignores what surrounds the
   voice. The seam was removed, and a test keeps it removed. The same file on a
   16 GB card took 3 s of model time, but the model needs ~1.7 GB and does not
-  fit beside a 13 GB chat model, so the sidecar stays on the CPU and the action
-  is capped at `VOICE_ISOLATION_ACTION_MAX_MINUTES` (1).
+  fit beside a 13 GB chat model, so that first iteration kept the sidecar on the
+  CPU and capped the action at one minute. The Fixed entry below replaced both:
+  the NVIDIA stack builds it with CUDA and the ceiling is five minutes.
 
   The run also fixed what only a container shows: the image never installed
   Flask; the peak RSS of 7 GB per render chunk killed 2 GB and 4 GB ceilings;
@@ -57,6 +58,13 @@
   answering the request with `499 cancelled`. `POST
   /api/queue/voice/cancel` does the same for a caller without a task id.
   Tests: `test_voice_isolation` 32, `test_audio_module` 14.
+
+  **Migration:** an existing `.env` keeps what it had, and the environment
+  beats the code default. For the new behaviour set
+  `VOICE_ISOLATION_ACTION_MAX_MINUTES=5` and `VOICE_ISOLATION_TIMEOUT_S=7200`
+  (plus `VOICE_ISOLATION_VRAM_MB=1800`), or change the same values in Admin →
+  Settings → Voice, which overrides `.env`. A CPU-only install needs no change
+  beyond the two numbers; the CUDA image is built by the NVIDIA compose file.
 
 ## [v13.6] — 2026-11-24
 

@@ -701,6 +701,12 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                 audio.controls = true;
                 audio.src = fileUrl;
                 audio.preload = 'metadata';
+                // The primary attachment renders here, not in the extras row;
+                // the stylesheet alone left it at its intrinsic 300 px on the
+                // first live render.
+                audio.style.width = '100%';
+                audio.style.minWidth = '100%';
+                audio.style.display = 'block';
                 msgDiv.appendChild(audio);
             } else if (fileType && fileType.startsWith('video/')) {
                 const video = document.createElement('video');

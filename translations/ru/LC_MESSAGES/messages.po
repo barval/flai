@@ -6553,6 +6553,9 @@ msgstr "К сообщению приложен аудиофайл"
 msgid "The message carries an attached video file"
 msgstr "К сообщению приложен видеофайл"
 
+msgid "🎧 Isolating the voice..."
+msgstr "🎧 Очищаю голос..."
+
 msgid "The recording is {minutes} minutes long; the limit is {limit} minutes."
 msgstr "Запись длится {minutes} мин; предел — {limit} мин."
 

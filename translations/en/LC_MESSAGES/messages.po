@@ -6497,6 +6497,9 @@ msgstr "The message carries an attached audio file"
 msgid "The message carries an attached video file"
 msgstr "The message carries an attached video file"
 
+msgid "🎧 Isolating the voice..."
+msgstr "🎧 Isolating the voice..."
+
 msgid "The recording is {minutes} minutes long; the limit is {limit} minutes."
 msgstr "The recording is {minutes} minutes long; the limit is {limit} minutes."
 

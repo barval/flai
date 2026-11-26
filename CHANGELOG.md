@@ -50,12 +50,13 @@
   the task evicts the chat model under the global GPU lock; CPU-only and
   AMD/Intel installations keep the CPU image.
 
-  A run can be cancelled while it is going: `POST /api/queue/voice/cancel`
-  flags the caller's voice task, the task polls the flag every second around
-  the blocking call, and the sidecar's `POST /cancel` terminates the running
-  CLI child, answering the request with `499 cancelled`. The chat UI has no
-  button for it yet; the endpoint is the hook. Tests: `test_voice_isolation`
-  32, `test_audio_module` 14.
+  A run can be cancelled while it is going: the task announces an "Isolating
+  the voice..." stage, the chat shows its stop button for it, and the button
+  flags the task. The task polls the flag every second around the blocking
+  call, and the sidecar's `POST /cancel` terminates the running CLI child,
+  answering the request with `499 cancelled`. `POST
+  /api/queue/voice/cancel` does the same for a caller without a task id.
+  Tests: `test_voice_isolation` 32, `test_audio_module` 14.
 
 ## [v13.6] — 2026-11-24
 

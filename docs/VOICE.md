@@ -99,10 +99,12 @@ queueing, the tool asks the sidecar for the length and states the estimate for
 the active device: about a quarter of the recording on a card, fifteen times on
 the CPU.
 
-A run can be cancelled while it is going: `POST /api/queue/voice/cancel` flags
-the caller's voice task, the web app calls the sidecar's `POST /cancel`, and the
-sidecar terminates the CLI process. The chat then reports the cancellation
-instead of a half-written file.
+A run can be cancelled while it is going: the task announces an "Isolating the
+voice..." stage, the chat shows its stop button while that stage lasts, and the
+button flags the task. The web app then calls the sidecar's `POST /cancel`, which
+terminates the CLI process, and the chat reports the cancellation instead of a
+half-written file. `POST /api/queue/voice/cancel` does the same for a caller that
+has no task id.
 
 Input is any container Whisper accepts: the sidecar extracts the audio track with
 ffmpeg, so an `.mp4` attachment behaves like a `.webm` recording. One request

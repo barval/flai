@@ -3543,6 +3543,10 @@ class RedisRequestQueue:
         base = self.app.modules["base"]
         started = time.time()
 
+        # The stage is what puts the stop button on screen: onTaskProgress shows
+        # it for every task_progress event, and the button cancels this task id.
+        self._publish_stream_event(task, "task_progress", {"stage": "voice_isolating"})
+
         if self._is_task_cancelled(task.get("id")):
             return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
 

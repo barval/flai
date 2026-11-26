@@ -340,6 +340,15 @@ def _publish_message_event(session_id, message_id, role, user_id=None):
                     msg_data["content"] = _strip_content_attachment_payload(
                         msg_data.get("content"), msg_data.get("file_path")
                     )
+                    # The live chip shows the size only when the event carries it;
+                    # the history loader computed it from disk, the event did not.
+                    if msg_data.get("file_path"):
+                        full = os.path.join(
+                            current_app.config.get("UPLOAD_FOLDER", "data/uploads"),
+                            msg_data["file_path"],
+                        )
+                        with contextlib.suppress(OSError):
+                            msg_data["file_size"] = os.path.getsize(full)
 
             publisher.publish(
                 user_id,

@@ -1742,8 +1742,10 @@ class TaskExecutor:
         return app
 
     def _cfg(self, key: str, default: Any) -> Any:
-        app = self._require_app()
         try:
+            app = self.app
+            if app is None:
+                raise AttributeError("TaskExecutor has no app bound")
             value = app.config.get(key, default)
             return default if value is None else value
         except Exception:
@@ -1769,9 +1771,13 @@ class TaskExecutor:
 
     def _redis_flag(self, key: str) -> bool:
         """Read a Redis flag (step cancel / task cancel); failure ⇒ False."""
-        app = self._require_app()
         try:
-            redis_client = self._redis or app.request_queue.redis
+            redis_client = self._redis
+            if redis_client is None:
+                app = self.app
+                if app is None:
+                    raise AttributeError("TaskExecutor has no app bound")
+                redis_client = app.request_queue.redis
             return bool(redis_client.get(key))
         except Exception:
             return False
@@ -1781,9 +1787,13 @@ class TaskExecutor:
 
         Best effort: Redis failure must never break step execution.
         """
-        app = self._require_app()
         try:
-            redis_client = self._redis or app.request_queue.redis
+            redis_client = self._redis
+            if redis_client is None:
+                app = self.app
+                if app is None:
+                    raise AttributeError("TaskExecutor has no app bound")
+                redis_client = app.request_queue.redis
             pipe = redis_client.pipeline()
             pipe.set(f"{RUNNING_STEP_KEY_PREFIX}{task_id}", step_id)
             pipe.sadd(RUNNING_STEPS_SET, task_id)
@@ -1794,9 +1804,13 @@ class TaskExecutor:
     def _clear_running_step(self, task_id: str) -> None:
         """Retract the in-flight pointer once the step left ``running`` (or the
         task reached a terminal state)."""
-        app = self._require_app()
         try:
-            redis_client = self._redis or app.request_queue.redis
+            redis_client = self._redis
+            if redis_client is None:
+                app = self.app
+                if app is None:
+                    raise AttributeError("TaskExecutor has no app bound")
+                redis_client = app.request_queue.redis
             pipe = redis_client.pipeline()
             pipe.delete(f"{RUNNING_STEP_KEY_PREFIX}{task_id}")
             pipe.srem(RUNNING_STEPS_SET, task_id)
@@ -1810,10 +1824,12 @@ class TaskExecutor:
         Best effort (Tasks panel live status, spec §5); a publish failure never
         breaks the cycle.
         """
-        app = self._require_app()
         try:
             from app.tasks.events import publish_task_update
 
+            app = self.app
+            if app is None:
+                raise AttributeError("TaskExecutor has no app bound")
             publish_task_update(app, get_task(task_id))
         except Exception as e:
             logger.warning(f"task-update publish failed (task {task_id}): {e}")
@@ -1821,9 +1837,13 @@ class TaskExecutor:
     def _clear_cancel_flag(self, step_id: str) -> None:
         """Consumer-clears rule: the flag is removed once the abort is processed
         (and before every re-run, so a stale flag cannot abort a fresh attempt)."""
-        app = self._require_app()
         try:
-            redis_client = self._redis or app.request_queue.redis
+            redis_client = self._redis
+            if redis_client is None:
+                app = self.app
+                if app is None:
+                    raise AttributeError("TaskExecutor has no app bound")
+                redis_client = app.request_queue.redis
             redis_client.delete(f"{CANCEL_KEY_PREFIX}{step_id}")
         except Exception as e:
             logger.warning(f"cancel-flag clear failed (step {step_id}): {e}")
@@ -2510,8 +2530,10 @@ class TaskExecutor:
 
     def _camera_rooms(self, task: dict) -> list[str]:
         """The user's accessible camera room names (empty when cameras are off)."""
-        app = self._require_app()
         try:
+            app = self.app
+            if app is None:
+                raise AttributeError("TaskExecutor has no app bound")
             cam = app.modules.get("cam")
             if cam is None or not getattr(cam, "available", False):
                 return []
@@ -2853,7 +2875,8 @@ class TaskExecutor:
         ``TASK_REPLAN_EVERY_N`` steps — reviewing after every step was the main
         source of endless «Plan updated» notices.
         """
-        plan = self._plan_dict(task)
+        raw_plan = task.get("step_plan")
+        plan: dict[str, Any] = raw_plan if isinstance(raw_plan, dict) else {}
         steps = plan.get("steps") or []
         if idx >= len(steps):
             return True
@@ -3490,9 +3513,12 @@ class TaskExecutor:
         """Clear the current task_stage banner for a completed subtask."""
         from app.tasks.events import publish_task_stage
 
-        app = self._require_app()
-        if task:
-            publish_task_stage(app, task, None)
+        if not task:
+            return
+        app = self.app
+        if app is None:
+            return
+        publish_task_stage(app, task, None)
 
     def _log_attempt(self, step_id: str, attempt: int, ok: bool, reason: str = "") -> None:
         """Record one verification attempt in the step's ``extra`` (UI log).
@@ -3641,12 +3667,13 @@ class TaskExecutor:
         step's ``extra.existing_sheet`` — the template then demands existing
         ids/looks kept verbatim, style unchanged.
         """
-        app = self._require_app()
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         from app.tasks.events import publish_task_stage
 
-        publish_task_stage(app, task, "continuity")
+        app = self.app
+        if app is not None:
+            publish_task_stage(app, task, "continuity")
         existing = task.get("visual_bible") or {}
         existing_sheet = existing if (merge and _bible_has_content(existing)) else None
         steps = list(self._plan_dict(task).get("steps") or [])
@@ -3728,12 +3755,13 @@ class TaskExecutor:
     def _continuity_give_up(self, task: dict, lang: str) -> None:
         """Spec §3 give-up: stamp the flag (re-armed by replan/manual rebuild)
         and publish the localized give-up notice + a task update."""
-        app = self._require_app()
         update_task(task["id"], visual_bible_attempted=True)
         from app.tasks.events import publish_task_stage
 
-        publish_task_stage(app, task, "continuity_failed")
-        self._publish_task_update(task["id"])
+        app = self.app
+        if app is not None:
+            publish_task_stage(app, task, "continuity_failed")
+            self._publish_task_update(task["id"])
         logger.warning(f"task {task['id']}: visual continuity extraction gave up — continuing without a sheet")
 
     # ── Clarifying question / subtask / terminal states ───────────────
@@ -4609,10 +4637,10 @@ class TaskExecutor:
         model is never loaded mid-conversation. Error fallbacks (the localized
         ⚠️ notice) and short texts are not memories.
         """
-        app = self._require_app()
         text = str(text or "")
         if not text.strip() or len(text) <= 20 or text.strip().startswith("⚠️"):
             return
+        app = self.app
         queue = getattr(app, "request_queue", None)
         schedule = getattr(queue, "add_memory_extract_task", None)
         if not callable(schedule):

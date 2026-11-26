@@ -33,6 +33,17 @@
 
 ### Fixed
 
+- **The mypy backlog is gone.** All 38 modules that `pyproject.toml` silenced with
+  `ignore_errors` (204 findings at the start) now type-check clean, and the override block is
+  removed, so the check covers the whole project. Two of the findings were real defects, not
+  typing noise: `app/tasks/events.py` imported `get_queued_task_positions` from
+  `app.database`, where it does not exist — every queued-task SSE update raised `ImportError`
+  inside the best-effort publisher, so the hourglass queue-position badge never reached the
+  client; and `app/tasks/runner.py`'s history step passed the `get_history_overview()` string
+  to `format_history_context()`, which expects a fragment list — the fallback raised
+  `AttributeError` whenever the topic search found nothing. Everything else in the clearance
+  was type-only.
+
 - **Redis 8.4.7 → 8.4.8.** The 8.4 patch closes a heap overflow when a `PUBLISH`/`SPUBLISH` larger
   than 4 GB crosses the cluster bus; FLAI runs a standalone instance, so it was never reachable and
   the bump is hygiene. The image was pinned at 8.4.7 only because the `-alpine` variant the stack

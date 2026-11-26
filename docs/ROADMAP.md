@@ -11,13 +11,9 @@ release.
 
 ## 📅 Planned
 
-- **Burn down the mypy backlog** — the check now blocks CI, but 38 modules are still silenced by
-  `ignore_errors` (198 errors). Un-silencing one is small work: fix the finding, delete its line
-  from `[tool.mypy.overrides]`, and the release gate confirms the entry is gone. The first step
-  is shared infrastructure, not a file: a `Protocol` for the two Flask extensions
-  (`app.modules`, `app.request_queue`, 331 uses together), because most of the `attr-defined`
-  findings are that one missing declaration rather than 331 separate mistakes. The rest is
-  `Any` leaking from untyped dependencies and annotations that disagree with the code.
+- **Type the module registry as `dict[str, BaseModule]`** — `app/app_types.py` declares
+  `FlaiApp.modules` as `dict[str, Any]` deliberately: a stricter type opens findings in files
+  that are clean today, so the change needs those call sites typed in the same pass.
 
 - **Targeted edits inside a document** — replacing a whole document shipped in v13.6
   (`edit_document`, `restore_document_version`, versions and rollback). Changing **one

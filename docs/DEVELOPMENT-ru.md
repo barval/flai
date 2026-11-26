@@ -23,7 +23,7 @@
 
 ```bash
 ruff check .
-mypy app/ modules/               # блокирует CI; заглушённый бэклог — в pyproject.toml
+mypy app/ modules/               # блокирует CI; заглушённых модулей не осталось
 ```
 
 ## Зависимости и lock-файл

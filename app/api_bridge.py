@@ -175,7 +175,13 @@ def get_api_task_owner(task_id: str) -> dict[str, str] | None:
 
 
 def get_api_task_message(login: str, session_id: str, message_id: int) -> dict[str, Any] | None:
-    """Fetch generated media metadata through an owner-checked session join."""
+    """Fetch generated media metadata through an owner-checked session join.
+
+    ``whisper`` covers the cleaned recording of a voice isolation: it is stored
+    on a ``whisper``-typed message, and without it here the documented content
+    URL of ``/v1/audio/isolations`` answered 404 (measured live 2026-11-26).
+    A transcription row carries no ``file_path``, so the guard above keeps it out.
+    """
     if not session_id or message_id <= 0:
         return None
     from app.database import get_db
@@ -189,7 +195,7 @@ def get_api_task_message(login: str, session_id: str, message_id: int) -> dict[s
             JOIN chat_sessions AS cs ON cs.id = m.session_id
             WHERE m.id = %s AND m.session_id = %s AND cs.user_id = %s AND m.role = 'assistant'
               AND m.file_path IS NOT NULL AND m.file_path != ''
-              AND m.model_type IN ('image_gen', 'image_edit', 'video')
+              AND m.model_type IN ('image_gen', 'image_edit', 'video', 'whisper')
             LIMIT 1
             """,
             (message_id, session_id, login),

@@ -12292,7 +12292,8 @@ function updateChatModeForSession(sessionId) {
 }
 
 // A title that already carries its own mark — the scheduler's 🔔/⚙️ — keeps it.
-// Prefixing 📝 there reads as two icons for one thing ("📝 🔔 Планировщик").
+// Prefixing 📝 there reads as two icons for one thing (an envelope next to the
+// scheduler's bell).
 function sessionTitleMark(title) {
     const text = String(title || '');
     return /^\p{Extended_Pictographic}/u.test(text) ? '' : '📝 ';

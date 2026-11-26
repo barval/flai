@@ -7,6 +7,8 @@ ones that ship.
 
 from __future__ import annotations
 
+import pathlib
+
 import pytest
 
 from modules import voice_isolation as v
@@ -269,6 +271,9 @@ def _ctx(**overrides):
         "current_session_id": "session-1",
         "current_message_id": 41,
         "message_text": "isolate the voice",
+        # The typed text of the message, distinct from the transcript: the tool
+        # refuses a message that carries no typed request (a dictation).
+        "display_text": "isolate the voice",
     }
     context.update(overrides)
     return context
@@ -667,3 +672,36 @@ def test_tool_states_seconds_for_a_short_recording(tmp_path, monkeypatch):
 
     assert "seconds" in result
     assert "13" in result
+
+
+def test_tool_refuses_a_dictated_message(monkeypatch):
+    """A dictation carries a transcript, not a request to clean it.
+
+    The kernel still names isolate_voice for such a message, and the model once
+    called it on "how do you hear me"; the executor answers instead of queueing.
+    """
+    _plain_locale(monkeypatch)
+    monkeypatch.setattr(v, "available", lambda force=False: True)
+    monkeypatch.setattr(tools_module, "_message_audio_attachment", lambda *args: {
+        "file_path": "session-1/a.webm", "file_data": None, "file_name": "a.webm", "file_type": "audio/webm",
+    })
+    context = _ctx(display_text="")
+
+    result = tools_module._exec_isolate_voice(context)
+
+    assert result == "⚠️ No cleaning was requested for this message."
+    assert context["app"].request_queue.calls == []
+
+
+def test_a_dictated_turn_is_offered_the_whole_catalogue_without_cleaning():
+    """Removing the tool from the kernel's selection left only the document tools.
+
+    A dictated message has no typed text; the catalogue is rebuilt from the full
+    list minus isolate_voice so the model neither cleans nor saves the transcript.
+    """
+    source = pathlib.Path("app/queue.py").read_text(encoding="utf-8")
+    block = source[source.index('if not str((task.get("data") or {}).get("display_text") or "").strip():'):]
+    block = block[:900]
+
+    assert 'full = select_tool_definitions(None, lang) or []' in block
+    assert '"isolate_voice"' in block

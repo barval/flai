@@ -562,6 +562,7 @@ def _serialize_api_task(task_id: str, record: dict[str, str], result: dict[str, 
             "/v1/images/generations",
             "/v1/images/edits",
             "/v1/videos",
+            "/v1/audio/isolations",
         ):
             response["content_url"] = f"/v1/flai/tasks/{task_id}/content"
             if record.get("endpoint") == "/v1/videos":

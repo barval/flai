@@ -7818,9 +7818,9 @@ class RedisRequestQueue:
         labelled = f"{transcript_label}: {transcribed_text}"
         question = f"{typed}\n\n{labelled}" if typed else labelled
         # The chat model sees text only: without a name it reads the transcript
-        # and answers that no recording is attached (observed live: "выдели
-        # голос" plus an mp3 came back as "в сообщении нет приложенного
-        # аудиофайла", and the tool was never called).
+        # and answers that no recording is attached (observed live: an "isolate
+        # the voice" request plus an mp3 came back as "the message carries no
+        # attached audio file", and the tool was never called).
         names = [str(item.get("name") or "") for item in audios if item.get("name")]
         if names:
             with force_locale(lang):

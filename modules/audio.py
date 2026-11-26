@@ -8,10 +8,11 @@ import requests
 
 from app.mixins import TranslationMixin
 
-# Whisper invents a credit line when it hears music or silence. "Субтитры
-# сделал DimaTorzok" is the most common Russian one; the English set is the same
-# idea. A credit is dropped as a whole line, and as a tail on the last line when
-# the model put it right after the lyrics.
+# Whisper invents a credit line when it hears music or silence. The Russian
+# patterns below are the ones met most often (a thank-you and a channel plug
+# are the usual shapes); the English set is the same idea. A credit is dropped
+# as a whole line, and as a tail on the last line when the model put it right
+# after the lyrics.
 _CREDIT = (
     r"субтитры\s+(?:сделал|делал|подготовил|перев[её]л|создал|отредактировал)\b.*"
     r"|редактор\s+субтитров\b.*"

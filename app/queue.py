@@ -31,7 +31,7 @@ from .db import (
     save_message,
     update_document_index_status,
 )
-from .engine.loop import Turn, run_tool_loop
+from .engine.loop import LoopResult, Turn, run_tool_loop
 from .engine.session import ChatSession
 from .events import get_events_publisher
 from .leaked_calls import LeakedCallFilter, parse_leaked_tool_calls
@@ -6446,20 +6446,55 @@ class RedisRequestQueue:
                 round(time.time() - stream_start, 1),
                 lang,
             )
-        # A file name in the request is a promise: when the loop ends without the
-        # writer, the answer is "the data is ready" and nothing is in the library
-        # (measured 2026-11-27). The fix is a forced round; until then the trace
-        # says which tool ran, so the failure is not silent.
+        # A file name in the request is a promise: the loop twice ended with "the
+        # data is ready" and nothing in the library (measured 2026-11-27). One
+        # corrective round names the missing call explicitly; it costs a model call
+        # only when the writer really did not run.
+        # ``chat_query`` is what the person typed; ``data["text"]`` is empty for
+        # a request whose text travelled in another field (measured: the camera
+        # case never reached the corrective round because of it).
+        file_named = bool(_FILE_REQUEST.search(str(query or "")))
         if (
             not loop_result.error
             and not loop_result.cancelled
+            and file_named
             and "write_document" not in loop_result.tools_used
-            and _FILE_REQUEST.search(str((task.get("data") or {}).get("text") or ""))
         ):
-            self.logger.warning(
-                "chat: the request names a file but no document was written "
-                f"(tools={list(loop_result.tools_used)})"
+            self.logger.info(
+                f"chat: a file was named but not written (tools={list(loop_result.tools_used)}); "
+                "one corrective round"
             )
+            session.messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        "The user asked for a file and it does not exist yet. Call "
+                        "write_document with the full content now, then answer. Never say "
+                        "the data is ready instead of saving it."
+                    ),
+                }
+            )
+            correction = generate(None)
+            if correction.tool_calls and not correction.error:
+                names = tuple(
+                    str((call.get("function") or {}).get("name") or "")
+                    for call in correction.tool_calls
+                )
+                last_result = execute(correction.tool_calls, correction.text)
+                final = generate(None)
+                loop_result = LoopResult(
+                    text=final.text or last_result,
+                    last_tool_result=last_result,
+                    rounds=loop_result.rounds + 2,
+                    tools_used=tuple(loop_result.tools_used) + names,
+                )
+            elif correction.text and not correction.error:
+                loop_result = LoopResult(
+                    text=correction.text,
+                    last_tool_result=loop_result.last_tool_result,
+                    rounds=loop_result.rounds + 1,
+                    tools_used=loop_result.tools_used,
+                )
         full_response = strip_repetition_loop(loop_result.text)
         if len(full_response) < len(loop_result.text):
             self.logger.warning("Chat answer cut at a repetition loop after the stream")

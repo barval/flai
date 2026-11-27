@@ -2169,7 +2169,13 @@ def _exec_activate_skill(name: str, lang: str) -> str:
     if body is None:
         with force_locale(lang):
             return str(_("Unknown skill: {name}").format(name=name))
-    return body
+    # Measured 2026-11-27: after two invalid SVG attempts the model printed the
+    # skill body as its answer. The body is a working instruction, and the result
+    # now says so before the text, because the model reads the tool result first.
+    return (
+        "Internal working instructions for you, not text for the user. Follow them; "
+        "never print or paraphrase them as the answer.\n\n" + body
+    )
 
 
 def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") -> list[dict[str, Any]]:

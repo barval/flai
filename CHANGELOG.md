@@ -33,6 +33,10 @@
 
 ### Fixed
 
+- **A request that combines a lookup with saving a file is answered by the chat loop, not by the search path.** "Find the weather and save it to a file" was classified as `search`, and the search path has no tools: the answer promised the file and none appeared. The kernel rule now states that a request to create a file is `none` — never reasoning and never search — because the chat loop can search and then call `write_document` in the same turn.
+
+- **A task's document step gets a real file name and a composed text.** Measured 2026-11-27: the planner emitted a `document` step with an empty `extra`, so the file was named after the whole instruction and its suffix (`doc"`, with the closing quote) was not recognised, landing as `.md`; the step also saved the raw `search` output, including unrelated snippets. The plan template now requires the name and format in `extra` and a composing `llm` step as the source, the runner takes the name from the quoted file name of the request when the plan omits it, and the writer resolves a suffix that arrives with trailing punctuation.
+
 - **A requested `.doc` becomes a Word file, and inline emphasis is formatting, not asterisks.** A weather report asked for as `… .doc` was stored as `.md`: the writer honoured only a `.svg` suffix and everything else fell back to markdown, and the tool schema has no legacy format, so the model's own `.docx` name was the only reason the earlier file looked right. `.doc` is now an alias of `.docx` (the binary 97-2003 container is still not produced). The container renderer also left inline markup literal — a Word file showed ``**Date:**`` literally — so `**bold**`, `*italic*` and `code` are parsed into runs; in a PDF italic stays upright, because the image ships no oblique face.
 
 - **A recorded clip plays as audio on the first render, not as a blank video.** The browser

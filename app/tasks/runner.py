@@ -830,6 +830,21 @@ def _source_step_text(step: dict[str, Any]) -> str:
     return ""
 
 
+# A file name as a person writes it: inside quotes, with a known-looking suffix.
+QUOTED_FILE = re.compile(r"[\"«“„']([^\"»”'«]{1,140}?\.[A-Za-z0-9]{1,6})[\"»”']")
+
+
+def _quoted_file_name(text: str) -> str:
+    """The first quoted file name in ``text``, or an empty string.
+
+    A planner that omits ``extra.name`` leaves the whole goal as the only name, and the
+    goal is the instruction ("Write the forecast to \"weather.doc\""). Measured 2026-11-27:
+    that became a file called "Записать полученный прогноз … .doc".md, twice.
+    """
+    match = QUOTED_FILE.search(str(text or ""))
+    return match.group(1).strip() if match else ""
+
+
 def _run_document_step(context: DirectStepContext) -> Any:
     """Write a document, or append to one this assistant wrote.
 
@@ -843,10 +858,17 @@ def _run_document_step(context: DirectStepContext) -> Any:
     content = str(extra.get("content") or "")
     if not content:
         content = _source_step_text(context.step)
+    # The plan may omit the name (measured 2026-11-27: ``extra`` came empty), and the goal
+    # is an instruction, not a file name. The request names the file the person wants.
+    name = str(extra.get("name") or "").strip()
+    if not name:
+        name = _quoted_file_name(str(context.step.get("goal") or "")) or _quoted_file_name(
+            context.task_request
+        )
     try:
         written = write_document_file(
             context.user_id,
-            str(extra.get("name") or context.step.get("goal") or "document"),
+            name or str(context.step.get("goal") or "document"),
             content=content,
             # Empty means "derive from the name": forcing markdown here turned a
             # requested ".txt" into ".md" (measured 2026-11-27).

@@ -66,3 +66,8 @@ def test_an_unknown_name_suffix_still_falls_back_to_markdown():
 
 def test_an_unknown_explicit_format_is_left_for_the_caller_to_refuse():
     assert _resolve_format("report", "html") == "html"
+
+
+def test_a_quoted_suffix_still_resolves():
+    """A request written as "… 27.11.2026.doc" reached the writer as ``doc"``."""
+    assert _resolve_format('Нижний Новгород - погода 27.11.2026.doc"', "") == "docx"

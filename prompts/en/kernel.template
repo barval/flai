@@ -47,8 +47,10 @@ Choose exactly one:
   schedule: never none, and never search — a search engine cannot schedule anything. Put
   the whole request in "query".
 - A request to CREATE, SAVE or WRITE a file or document ("create тест.txt with the date",
-  "save this to a file", "make a report file") is none, never reasoning: the write_document
-  tool makes the file. Reasoning is code or prose that stays in the answer.
+  "save this to a file", "make a report file") is none — never reasoning, and never search,
+  even when the content must be found first ("find the weather and save it to a file"): the
+  chat loop searches and then calls write_document in the same turn. Reasoning is code or
+  prose that stays in the answer; a search engine cannot write a file.
 - A request that names a document format ("svg-документ", "an SVG file", ".pdf", ".csv",
   "как файл") is none with write_document, never image or video — even when it describes a
   picture, a character or a scene. image means a raster picture; a drawing made of shapes and

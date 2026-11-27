@@ -88,6 +88,10 @@ def _resolve_format(raw_name: str, raw_format: str) -> str:
         return FORMAT_ALIASES.get(explicit, explicit)
     name = str(raw_name or "").strip()
     suffix = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    # The suffix arrives with whatever followed it in the sentence: a request written
+    # as "… 27.11.2026.doc" reached the writer as "doc\"", was not recognised, and the
+    # file landed as markdown (measured 2026-11-27).
+    suffix = re.sub(r"[^a-z0-9]", "", suffix)
     suffix = FORMAT_ALIASES.get(suffix, suffix)
     return suffix if suffix in FORMAT_EXTENSIONS else "md"
 

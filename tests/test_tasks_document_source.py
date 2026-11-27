@@ -135,3 +135,25 @@ def test_the_step_does_not_force_markdown(test_app, capture):
 
     assert capture["name"] == "Кабинет.txt"
     assert capture["fmt"] == ""  # the writer derives it from the name
+
+
+def test_a_name_is_taken_from_the_request_when_the_plan_omits_it(test_app, capture):
+    """Measured 2026-11-27: ``extra`` came empty and the goal became the file name."""
+    step = {
+        "task_id": "t1",
+        "seq": 2,
+        "tool": "document",
+        "source_step": 1,
+        "extra": {},
+        "goal": 'Записать полученный прогноз в файл "Нижний Новгород - погода 27.11.2026.doc".',
+    }
+
+    runner._run_document_step(_context(test_app, step))
+
+    assert capture["name"] == "Нижний Новгород - погода 27.11.2026.doc"
+    assert capture["fmt"] == ""
+
+
+def test_a_quoted_file_name_is_not_taken_from_prose():
+    assert runner._quoted_file_name("сохрани описание в файл") == ""
+    assert runner._quoted_file_name('сохрани в файл "отчёт.pdf"') == "отчёт.pdf"

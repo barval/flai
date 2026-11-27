@@ -1,0 +1,106 @@
+"""A document step can save what an earlier step produced.
+
+Measured 2026-11-27: "look at the living room, describe it and save the
+description to Гостиная.txt" planned step 3 as `document` with
+`source_step: 2` and no content — the planner cannot paste text it has not
+produced yet — and the writer refused with "nothing to write", leaving the task
+with a failed third step.
+"""
+
+import pytest
+
+from app.tasks import runner
+
+pytestmark = pytest.mark.unit
+
+SOURCE_TEXT = "На снимке гостиная: серый угловой диван, два кресла-мешка, круглый стол."
+
+
+class _Written:
+    def __init__(self, filename: str, size: int) -> None:
+        self.filename = filename
+        self.size = size
+
+
+def _context(app, step: dict) -> runner.DirectStepContext:
+    return runner.DirectStepContext(
+        app=app,
+        step=step,
+        context_digest="",
+        cancel_check=lambda: False,
+        lang="ru",
+        response_style="neutral",
+        task_request="посмотри что в гостиной и сохрани описание",
+        plan_text="",
+        user_answers="",
+        user_id="valery",
+        doc_ids=None,
+    )
+
+
+@pytest.fixture
+def capture(monkeypatch):
+    calls: dict = {}
+
+    def fake_write(user_id, name, content, fmt, rows=None, append=False):
+        calls.update(name=name, content=content, fmt=fmt)
+        if not str(content).strip():
+            from app.documents_write import DocumentWriteError
+
+            raise DocumentWriteError("empty", "")
+        return _Written(name, len(content))
+
+    monkeypatch.setattr("app.documents_write.write_document_file", fake_write)
+    monkeypatch.setattr(
+        "app.tasks.executor.get_task_steps",
+        lambda task_id: [
+            {"seq": 1, "status": "passed", "result": "Снимок с камеры: гостиная"},
+            {"seq": 2, "status": "passed", "result": SOURCE_TEXT},
+            {"seq": 3, "status": "running", "result": ""},
+        ],
+    )
+    return calls
+
+
+def test_the_text_comes_from_the_source_step(test_app, capture):
+    step = {
+        "task_id": "t1",
+        "seq": 3,
+        "tool": "document",
+        "source_step": 2,
+        "extra": {"name": "Гостиная.txt", "format": "txt"},
+    }
+
+    out = runner._run_document_step(_context(test_app, step))
+
+    assert capture["content"] == SOURCE_TEXT
+    assert capture["name"] == "Гостиная.txt"
+    assert "Гостиная.txt" in out
+
+
+def test_an_explicit_content_wins_over_the_source_step(test_app, capture):
+    step = {
+        "task_id": "t1",
+        "seq": 3,
+        "tool": "document",
+        "source_step": 2,
+        "extra": {"name": "note.md", "format": "md", "content": "# Своя заметка"},
+    }
+
+    runner._run_document_step(_context(test_app, step))
+
+    assert capture["content"] == "# Своя заметка"
+
+
+def test_a_source_step_that_produced_nothing_still_refuses(test_app, capture):
+    step = {
+        "task_id": "t1",
+        "seq": 3,
+        "tool": "document",
+        # The source step has not passed yet: nothing to carry over.
+        "source_step": 3,
+        "extra": {"name": "empty.txt", "format": "txt"},
+    }
+
+    with pytest.raises(ValueError):
+        runner._run_document_step(_context(test_app, step))

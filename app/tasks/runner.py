@@ -801,6 +801,26 @@ def _run_continuity(context: DirectStepContext) -> Any:
 # ``direct``; tests/test_direct_runner_table.py asserts the two agree, so a
 # capability cannot be declared and silently un-runnable.
 
+def _source_step_text(step: dict[str, Any]) -> str:
+    """The text a step produced earlier, for a step that consumes it.
+
+    A plan says "save the description" as ``{"tool": "document", "source_step": 2}``
+    — the planner has no way to paste the description into ``extra.content``.
+    Measured 2026-11-27: the writer received an empty string, refused with "nothing
+    to write", and the task ended with a failed third step.
+    """
+    source = step.get("source_step")
+    task_id = step.get("task_id")
+    if not source or not task_id:
+        return ""
+    from app.tasks.executor import get_task_steps
+
+    for row in get_task_steps(str(task_id)):
+        if int(row.get("seq") or 0) == int(source) and str(row.get("status") or "") == "passed":
+            return str(row.get("result") or "")
+    return ""
+
+
 def _run_document_step(context: DirectStepContext) -> Any:
     """Write a document, or append to one this assistant wrote.
 
@@ -811,11 +831,14 @@ def _run_document_step(context: DirectStepContext) -> Any:
     from app.tools import _write_document_message
 
     extra = context.step.get("extra") or {}
+    content = str(extra.get("content") or "")
+    if not content:
+        content = _source_step_text(context.step)
     try:
         written = write_document_file(
             context.user_id,
             str(extra.get("name") or context.step.get("goal") or "document"),
-            content=str(extra.get("content") or ""),
+            content=content,
             fmt=str(extra.get("format") or "md"),
             rows=extra.get("rows") if isinstance(extra.get("rows"), list) else None,
             append=bool(extra.get("append")),

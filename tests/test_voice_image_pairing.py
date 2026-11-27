@@ -152,3 +152,87 @@ class TestProcessTranscribeUnit:
         assert captured["data"]["type"] == "text"
         assert "images" not in captured["data"]
         assert result["request_id"] == "new-id"
+
+
+class TestDictationRoutingText:
+    """The attachment note must not reach the router (regression 2026-11-27).
+
+    A dictated "Как дела на кухне?" arrived as "Transcribed from the voice
+    message: Как дела на кухне? + The message carries an attached audio file:
+    ….webm", the request kernel answered intent=none with confidence 0.95, and
+    the chat replied that it had no access to the audio instead of taking the
+    kitchen snapshot. The note belongs to the answering turn, not to routing.
+    """
+
+    def test_dictation_requeue_routes_on_the_transcript_alone(self, monkeypatch):
+        from tests.test_voice_image_pairing import TestProcessTranscribeUnit as H
+
+        captured, _result = H()._make_queue(
+            monkeypatch,
+            {
+                "type": "transcribe_audio",
+                "file_data": AUDIO_B64,
+                "file_type": "audio/webm",
+                "file_name": "20261127_101526.webm",
+                "voice_record": True,
+            },
+        )
+        assert captured["data"]["type"] == "text"
+        routing_text = captured["data"]["text"]
+        assert "attached audio file" not in routing_text
+        assert "20261127_101526.webm" not in routing_text
+        # The note survives for the answering turn.
+        assert "20261127_101526.webm" in captured["data"]["audio_note"]
+
+    def test_chat_query_carries_the_note_after_routing(self, monkeypatch):
+        import app.queue as queue_mod
+
+        q = queue_mod.RedisRequestQueue.__new__(queue_mod.RedisRequestQueue)
+        q.app = type("A", (), {})()
+        q.app.logger = type("L", (), {"info": staticmethod(lambda *a, **k: None)})()
+        q.app.modules = {
+            "base": type(
+                "B",
+                (),
+                {
+                    "process_message": staticmethod(
+                        lambda *a, **k: {"action": "none", "query": "Как дела на кухне?", "tools": []}
+                    ),
+                    "build_router_context": staticmethod(lambda *a, **k: ""),
+                    "KERNEL_ENABLED": True,
+                    "Transcribed": "Transcribed",
+                    "_": staticmethod(lambda s, loc="ru", lang="ru": s),
+                },
+            )(),
+        }
+
+        seen = {}
+        monkeypatch.setattr(q, "_process_chat_with_tools", lambda task, text, *a, **k: seen.update(text=text) or {})
+        monkeypatch.setattr(q, "_build_error_response", lambda *a, **k: {"error": "x"})
+        monkeypatch.setattr(q, "_save_and_respond", lambda *a, **k: {})
+        monkeypatch.setattr(q, "_get_model_name", lambda *a, **k: "m")
+        monkeypatch.setattr(q, "_publish_stream_event", lambda *a, **k: None)
+
+        task = {
+            "user_id": "u1",
+            "session_id": "s1",
+            "lang": "ru",
+            "data": {
+                "type": "text",
+                "text": "Transcribed from the voice message: Как дела на кухне?",
+                "audio_note": "The message carries an attached audio file: 1.webm",
+            },
+        }
+        q._route_text_action(
+            "Transcribed from the voice message: Как дела на кухне?",
+            "s1",
+            "u1",
+            "now",
+            "ru",
+            "neutral",
+            task=task,
+            stream=True,
+            user_class=2,
+        )
+        assert "Как дела на кухне?" in seen["text"]
+        assert "1.webm" in seen["text"]

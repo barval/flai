@@ -5842,6 +5842,11 @@ class RedisRequestQueue:
                 original = str(((task or effective_task).get("data") or {}).get("text") or "")
                 if original and len(original) > len(chat_query):
                     chat_query = original
+                # The audio attachment note is answering evidence; the router
+                # never sees it, so the intent still comes from the transcript.
+                audio_note = str(((task or effective_task).get("data") or {}).get("audio_note") or "")
+                if audio_note:
+                    chat_query = f"{chat_query}\n\n{audio_note}"
                 # The kernel picked the tool; a model that then "answers" without
                 # calling it produced "there is no attached audio" twice. Run the
                 # decision instead of asking for it again.
@@ -7832,11 +7837,16 @@ class RedisRequestQueue:
         # and answers that no recording is attached (observed live: an "isolate
         # the voice" request plus an mp3 came back as "the message carries no
         # attached audio file", and the tool was never called).
+        # The attachment sentence is evidence for the answering turn, never for
+        # the router: appended to the routing text it turned a dictated "How are
+        # things in the kitchen?" into intent=none (measured 2026-11-27), because
+        # the kernel reads the message as a statement about a file.
         names = [str(item.get("name") or "") for item in audios if item.get("name")]
+        audio_note = ""
         if names:
             with force_locale(lang):
                 attached = self.app.modules["base"]._("The message carries an attached audio file", lang)
-            question = f"{question}\n\n{attached}: {', '.join(names)}"
+            audio_note = f"{attached}: {', '.join(names)}"
         preview = (
             (transcribed_text[:50] + "...")
             if transcribed_text
@@ -7895,6 +7905,8 @@ class RedisRequestQueue:
 
         # The audio message id survives the requeue, so a tool that runs in the
         # answering turn can still reach the attachment it belongs to.
+        if audio_note:
+            requeue_request_data["audio_note"] = audio_note
         requeue_request_data.setdefault(
             "current_message_id", (task.get("data") or {}).get("current_message_id")
         )

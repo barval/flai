@@ -387,9 +387,11 @@ class SearchModule(TranslationMixin):
                 continue
             self.logger.warning(f"Tavily search returned HTTP {resp.status_code}: {query[:60]}...")
             return []
-        # Every exit from the retry loop above returns on a non-200 response, so
-        # a response that survives it is a 200; match the type to that invariant.
-        assert resp is not None
+        # Every exit from the retry loop above returns on a non-200 response, so a
+        # response that survives it is a 200. The guard states that for the type
+        # checker and stays effective where `assert` would be stripped (-O).
+        if resp is None:
+            return []
         try:
             body = resp.json() or {}
         except ValueError:

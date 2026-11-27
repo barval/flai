@@ -6,6 +6,7 @@ converted with ``AT TIME ZONE``, ``TIMESTAMPTZ`` columns are used as-is.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from flask import current_app
 
@@ -50,9 +51,9 @@ def _params(logins: list[str], since: datetime, until: datetime, tz: str) -> dic
     return {"logins": list(logins), "since": since, "until": until, "tz": tz}
 
 
-def _fetch(cursor, sql: str, params: dict) -> list[dict]:
+def _fetch(cursor, sql: str, params: dict) -> list[dict[str, Any]]:
     cursor.execute(sql, params)
-    rows: list[dict] = cursor.fetchall()
+    rows: list[dict[str, Any]] = cursor.fetchall()
     return rows
 
 

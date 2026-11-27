@@ -936,7 +936,8 @@ class ResourceManager:
                     pass
 
                 if models:
-                    unexpected = [str(m.get("name") or "") for m in models if m.get("name") not in keep]
+                    raw_names = [m.get("name") for m in models if m.get("name") not in keep]
+                    unexpected = [str(name or "") for name in raw_names]
                     # Anything in /running that we did not keep was spawned by an
                     # external actor (watchdog, dry-load) AFTER our unload — it
                     # will not go away on its own, and the POST is idempotent.
@@ -944,11 +945,11 @@ class ResourceManager:
                         if seen_empty:
                             logger.warning(
                                 f"ensure_vram_for [{model_type}]: models reappeared during VRAM wait "
-                                f"({unexpected}) — unloading again"
+                                f"({raw_names}) — unloading again"
                             )
                         else:
                             logger.debug(
-                                f"ensure_vram_for [{model_type}]: {unexpected} still active — re-issuing unload"
+                                f"ensure_vram_for [{model_type}]: {raw_names} still active — re-issuing unload"
                             )
                         for model_id in unexpected:
                             self.unload_llamacpp_model(llamacpp_url, model_id=model_id)

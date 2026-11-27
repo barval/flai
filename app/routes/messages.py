@@ -701,7 +701,7 @@ _THREE_ADDONS_URL_RE = re.compile(
 _SCRIPT_BLOCK_RE = re.compile(r"(<script\b[^>]*>)(.*?)(</script>)", re.IGNORECASE | re.DOTALL)
 
 
-def _rewrite_three_imports(match: re.Match) -> str:
+def _rewrite_three_imports(match: re.Match[str]) -> str:
     """Bare-alias the CDN URLs inside an inline script, never in a src attribute."""
     opening: str = match.group(1)
     body: str = match.group(2)

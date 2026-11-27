@@ -311,6 +311,12 @@ def _plan_revisions(task: dict) -> list[dict]:
     return [r for r in (plan.get("revisions") or []) if isinstance(r, dict)]
 
 
+def _task_plan(task: dict) -> dict[str, Any]:
+    """The task's ``step_plan`` when it is a mapping, otherwise an empty one."""
+    plan = task.get("step_plan")
+    return plan if isinstance(plan, dict) else {}
+
+
 def _plan_update_message(task: dict, rev: dict) -> dict:
     """One «Plan updated (N steps).» service notice.
 
@@ -322,8 +328,7 @@ def _plan_update_message(task: dict, rev: dict) -> dict:
     """
     total = int(rev.get("total") or 0)
     upto = int(rev.get("upto") or 0)
-    plan_raw = task.get("step_plan")
-    plan: dict[str, Any] = plan_raw if isinstance(plan_raw, dict) else {}
+    plan = _task_plan(task)
     meta = ((plan.get("revision_meta") or {}).get(str(upto)) or {})
     if not isinstance(meta, dict):
         meta = {}
@@ -419,8 +424,7 @@ def _add_plan_usage(task: dict, totals: dict[str, int]) -> dict[str, int]:
     ``step_plan.plan_meta`` and each accepted rewrite in
     ``step_plan.revision_meta``, so a step-only sum under-reported the task.
     """
-    plan_raw = task.get("step_plan")
-    plan: dict[str, Any] = plan_raw if isinstance(plan_raw, dict) else {}
+    plan = _task_plan(task)
     metas = [plan.get("plan_meta")]
     revision_meta = plan.get("revision_meta")
     if isinstance(revision_meta, dict):
@@ -712,8 +716,7 @@ def _render_messages(task: dict) -> list[dict]:
         # The plan message carries the same chat-style header as a step
         # (model + real tokens + duration of the planner call), stored with
         # the plan itself.
-        plan_raw = task.get("step_plan")
-        plan_meta = plan_raw.get("plan_meta") if isinstance(plan_raw, dict) else None
+        plan_meta = _task_plan(task).get("plan_meta")
         plan_extra = plan_meta if isinstance(plan_meta, dict) else {}
         messages.append(
             {
@@ -1181,7 +1184,7 @@ def task_continuity_rebuild(task_id):
     if task.get("status") not in ("active", "completed", "frozen", "awaiting_user"):
         return jsonify({"error": "⚠️ " + _("The visual continuity sheet can be rebuilt while the task runs or after completion")}), 409
     try:
-        redis_client = current_app.request_queue.redis
+        redis_client = current_flai_app().request_queue.redis
         if not redis_client.set(_CONTINUITY_JOB_KEY % task_id, "1", ex=_CONTINUITY_JOB_TTL_S, nx=True):
             return jsonify({"error": "⚠️ " + _("The visual continuity sheet is already being rebuilt")}), 409
     except Exception as e:  # noqa: BLE001 — the flag is best effort
@@ -1222,7 +1225,7 @@ def task_stop(task_id):
     # cancelled immediately (the executor never sees a flag for a queued task
     # whose plan phase has not started yet).
     try:
-        current_app.request_queue.redis.set(f"task:cancelled:{task_id}", "1", ex=_CANCEL_FLAG_TTL_S)
+        current_flai_app().request_queue.redis.set(f"task:cancelled:{task_id}", "1", ex=_CANCEL_FLAG_TTL_S)
     except Exception as e:  # noqa: BLE001 — the flag is best effort
         current_app.logger.warning(f"task cancel flag write failed ({task_id}): {e}")
     # A running step's own sub-task must die too, or it holds the GPU queue.
@@ -1264,7 +1267,7 @@ def task_delete(task_id):
         # The executor must never resume a deleted task: raise its cancel flag
         # and mark it cancelled before removing the rows.
         try:
-            current_app.request_queue.redis.set(f"task:cancelled:{task_id}", "1", ex=_CANCEL_FLAG_TTL_S)
+            current_flai_app().request_queue.redis.set(f"task:cancelled:{task_id}", "1", ex=_CANCEL_FLAG_TTL_S)
         except Exception as e:  # noqa: BLE001 — best effort
             current_app.logger.warning(f"task cancel flag write failed ({task_id}): {e}")
         update_task(task_id, status="cancelled")

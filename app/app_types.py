@@ -9,6 +9,7 @@ without subclassing at runtime or touching every caller.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
 from flask import Flask, current_app
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 class FlaiApp(Flask):
     modules: dict[str, Any]
     request_queue: RedisRequestQueue
-    wsgi_app: Any
+    wsgi_app: Callable[..., Any]
     _monitoring_stop_event: threading.Event
     _monitoring_thread: threading.Thread | None
     _last_task_time: float

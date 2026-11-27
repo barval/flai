@@ -37,7 +37,7 @@ class SystemSeries(TypedDict):
     """
 
     series: dict[str, list[float | None]]
-    latest: dict[str, object]
+    latest: dict[str, float | None]
 
 
 def parse_cpu_line(line: str) -> tuple[int, int]:
@@ -203,7 +203,12 @@ def system_series(starts: list[datetime], size_seconds: int) -> SystemSeries:
         "gpu_pct": [None] * len(starts),
         "vram_pct": [None] * len(starts),
     }
-    meta: dict[str, object] = {"ram_used_mb": None, "ram_total_mb": None, "vram_used_mb": None, "vram_total_mb": None}
+    meta: dict[str, float | None] = {
+        "ram_used_mb": None,
+        "ram_total_mb": None,
+        "vram_used_mb": None,
+        "vram_total_mb": None,
+    }
     if not starts:
         return {"series": empty, "latest": meta}
 

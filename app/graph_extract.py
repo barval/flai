@@ -380,7 +380,11 @@ def canonical_predicate(predicate: str) -> str:
 
 
 def build_extraction_prompt(chunk_text: str, lang: str = "ru", context_before: str = "", context_after: str = "") -> str | None:
-    """Render the extraction instruction for one chunk."""
+    """Render the extraction instruction for one chunk.
+
+    Returns ``None`` when the template cannot be loaded: the caller treats an
+    empty prompt as a failed chunk rather than sending nothing to the model.
+    """
     from app.utils import format_prompt
 
     kinds = ", ".join(ENTITY_KINDS)

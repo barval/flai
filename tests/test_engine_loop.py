@@ -35,7 +35,9 @@ def test_a_tool_round_is_executed_and_the_next_round_answers():
         on_final_round=lambda: pytest.fail("no tool call was refused"),
     )
 
-    assert result == LoopResult(text="the answer", last_tool_result="42", rounds=2)
+    assert result == LoopResult(
+        text="the answer", last_tool_result="42", rounds=2, tools_used=("calculator",)
+    )
     assert len(executed) == 1
     assert seen == [None, None]
 

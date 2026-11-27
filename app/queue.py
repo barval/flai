@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import re
+import re as _re
 import subprocess
 import tempfile
 import threading
@@ -68,6 +69,11 @@ from .utils import (
     get_current_time_in_timezone_for_db,
     get_image_dimensions,
     save_uploaded_file,
+)
+
+_FILE_REQUEST = _re.compile(
+    r"\b[\w\- .()]{1,60}\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc)\b",
+    _re.IGNORECASE,
 )
 
 # A chat edit that explicitly asks to change the picture's lighting or colour
@@ -6439,6 +6445,20 @@ class RedisRequestQueue:
                 loop_result.error,
                 round(time.time() - stream_start, 1),
                 lang,
+            )
+        # A file name in the request is a promise: when the loop ends without the
+        # writer, the answer is "the data is ready" and nothing is in the library
+        # (measured 2026-11-27). The fix is a forced round; until then the trace
+        # says which tool ran, so the failure is not silent.
+        if (
+            not loop_result.error
+            and not loop_result.cancelled
+            and "write_document" not in loop_result.tools_used
+            and _FILE_REQUEST.search(str((task.get("data") or {}).get("text") or ""))
+        ):
+            self.logger.warning(
+                "chat: the request names a file but no document was written "
+                f"(tools={list(loop_result.tools_used)})"
             )
         full_response = strip_repetition_loop(loop_result.text)
         if len(full_response) < len(loop_result.text):

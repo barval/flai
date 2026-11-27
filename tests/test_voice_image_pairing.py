@@ -179,9 +179,13 @@ class TestDictationRoutingText:
         )
         assert captured["data"]["type"] == "text"
         routing_text = captured["data"]["text"]
+        # The router reads the utterance, not a sentence about a transcript.
+        assert routing_text == "text"  # the fake transcriber's answer
+        assert "Transcribed from the voice message" not in routing_text
         assert "attached audio file" not in routing_text
         assert "20261127_101526.webm" not in routing_text
-        # The note survives for the answering turn.
+        # Both additions survive for the answering turn.
+        assert "Transcribed from the voice message" in captured["data"]["voice_context"]
         assert "20261127_101526.webm" in captured["data"]["audio_note"]
 
     def test_chat_query_carries_the_note_after_routing(self, monkeypatch):
@@ -220,6 +224,7 @@ class TestDictationRoutingText:
             "data": {
                 "type": "text",
                 "text": "Transcribed from the voice message: Как дела на кухне?",
+                "voice_context": "Transcribed from the voice message: Как дела на кухне?",
                 "audio_note": "The message carries an attached audio file: 1.webm",
             },
         }
@@ -235,4 +240,5 @@ class TestDictationRoutingText:
             user_class=2,
         )
         assert "Как дела на кухне?" in seen["text"]
+        assert "Transcribed from the voice message" in seen["text"]
         assert "1.webm" in seen["text"]

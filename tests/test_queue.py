@@ -440,6 +440,7 @@ class TestMultimodalStageProgress:
 
         queue._publish_stream_event.assert_any_call(task, "task_progress", {"stage": "analyzing_image"})
 
+    @pytest.mark.requires_db
     def test_chat_with_tools_stream_publishes_thinking(self, mock_app, mock_redis):
         """Streaming simple chat publishes 'reasoning_thinking' before generation."""
         base = Mock()
@@ -463,6 +464,7 @@ class TestMultimodalStageProgress:
 
         queue._publish_stream_event.assert_any_call(task, "task_progress", {"stage": "reasoning_thinking"})
 
+    @pytest.mark.requires_db
     def test_chat_with_tools_non_streaming_skips_thinking(self, mock_app, mock_redis):
         """Non-streaming chat must NOT publish a progress stage (no removal event)."""
         base = Mock()

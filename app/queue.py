@@ -71,6 +71,21 @@ from .utils import (
     save_uploaded_file,
 )
 
+_FILE_NAME_ONLY = _re.compile(
+    r"[^\s/\\]+\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc)\b",
+    _re.IGNORECASE,
+)
+
+
+def _requested_file_name(text: str) -> str:
+    """The file name a message asks to save, without the words around it."""
+    quoted = _re.search(r"[\"«“„']([^\"»”'«]{1,80})[\"»”']", str(text or ""))
+    if quoted and _FILE_NAME_ONLY.fullmatch(quoted.group(1).strip()):
+        return quoted.group(1).strip()
+    matches = _FILE_NAME_ONLY.findall(str(text or ""))
+    return matches[-1] if matches else ""
+
+
 _FILE_REQUEST = _re.compile(
     r"\b[\w\- .()]{1,60}\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc)\b",
     _re.IGNORECASE,
@@ -4178,6 +4193,25 @@ class RedisRequestQueue:
             # Reload multimodal model for next interaction
             self._preload_multimodal_sync()
 
+    def _save_camera_answer_as_document(
+        self, message_text: str, answer: str, user_id: str, lang: str
+    ) -> None:
+        """Write the camera answer to the file the request named, if it named one."""
+        requested = _requested_file_name(message_text)
+        if not answer.strip() or not requested:
+            return
+        try:
+            from app.tools import execute_tool
+
+            written = execute_tool(
+                "write_document",
+                {"name": requested, "content": answer},
+                {"app": self.app, "user_id": user_id, "lang": lang},
+            )
+            self.logger.info(f"camera answer saved as {requested!r}: {written[:120]}")
+        except Exception as exc:  # noqa: BLE001 - a failed save must not lose the answer
+            self.logger.warning(f"camera answer was not saved as a document: {exc}")
+
     def _process_camera_task(
         self,
         query: str,
@@ -4278,6 +4312,12 @@ class RedisRequestQueue:
             second["response_time"] = mm_time
             messages.append(second)
             answer = bot_reply
+
+            # The camera path never enters the tool loop, so "describe the room
+            # and save it to X.md" ended with the description in the chat and no
+            # file (measured 2026-11-27). The answer IS what the person asked to
+            # keep; write it once, here.
+            self._save_camera_answer_as_document(message_text, str(answer or ""), user_id, lang)
 
         return {"messages": messages, "session_id": session_id, "response": answer}
 
@@ -4880,6 +4920,7 @@ class RedisRequestQueue:
                 if base
                 else "Failed to process image request. Please try again."
             )
+        self._save_camera_answer_as_document(message_text, str(full_response or ""), user_id, lang)
         return self._save_and_respond(
             session_id,
             full_response,

@@ -1998,6 +1998,11 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
             "append_svg": _("An SVG cannot be appended to: write a new file or edit the existing one"),
             "svg_invalid": _("The SVG is not well-formed XML: {detail}"),
             "svg_unsafe": _("The SVG contains something unsafe: {detail}"),
+            "svg_smil": _(
+                "SMIL animation ({detail}) is refused in a document SVG. Animate with CSS instead: "
+                "a <style> block with @keyframes and a class that uses animation — it plays the same "
+                "in the preview and stays inside the file."
+            ),
             "too_large_binary": _("The document is too large to render ({detail} bytes)"),
             "pdf_font": _("The PDF renderer has no font with Cyrillic on this installation"),
             "too_many_sheets": _("Too many sheets in one workbook (max {detail})"),

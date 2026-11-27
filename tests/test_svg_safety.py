@@ -57,11 +57,29 @@ def test_an_internal_reference_passes():
         ('<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg/>', "svg_unsafe"),
         ('<!ENTITY x "y"><svg/>', "svg_unsafe"),
         ('<?xml-stylesheet href="https://example.test/x.css"?><svg/>', "svg_unsafe"),
-        ('<svg><animate attributeName="href" to="javascript:alert(1)"/></svg>', "svg_unsafe"),
-        ('<svg><set attributeName="onload" to="alert(1)"/></svg>', "svg_unsafe"),
+        ('<svg><animate attributeName="href" to="javascript:alert(1)"/></svg>', "svg_smil"),
+        ('<svg><set attributeName="onload" to="alert(1)"/></svg>', "svg_smil"),
     ],
 )
 def test_executable_or_external_content_is_refused(document, code):
     with pytest.raises(SvgValidationError) as exc:
         validate_svg(document)
     assert exc.value.code == code
+
+
+def test_smil_animation_is_refused_with_a_code_a_model_can_act_on():
+    """2026-11-27: `<animate>` came back as a bare "unsafe", the model answered
+    that animated SVG is impossible, and the drawing never became a document."""
+    with pytest.raises(SvgValidationError) as error:
+        validate_svg('<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"><animate attributeName="r" values="4;8;4" dur="2s"/></circle></svg>')
+
+    assert error.value.code == "svg_smil"
+    assert "animate" in error.value.detail
+
+
+def test_css_animation_is_still_accepted():
+    """The alternative the refusal points at must actually work."""
+    validate_svg(
+        '<svg xmlns="http://www.w3.org/2000/svg"><style>@keyframes spin { to { transform: rotate(360deg); } }'
+        ' .s { animation: spin 2s linear infinite; }</style><circle class="s" r="4"/></svg>'
+    )

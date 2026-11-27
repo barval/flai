@@ -6371,12 +6371,17 @@ class RedisRequestQueue:
                     # SVG inside an escaped parameter. The rest is noise the user must
                     # not watch, and stopping here is what ends the "hang".
                     break
-            if not leak_filter.leaked and not error_detected:
-                tail = leak_filter.flush()
-                if tail:
-                    tail = svg_filter.feed(tail)
+            if not error_detected:
+                if not leak_filter.leaked:
+                    tail = leak_filter.flush()
                     if tail:
-                        session.on_token(tail)
+                        tail = svg_filter.feed(tail)
+                        if tail:
+                            session.on_token(tail)
+                # The svg filter holds its last characters to catch a fence split
+                # across chunks. They must be released on every exit path: a leaked
+                # call left "Сейчас" on screen as "Сейча" while the tool ran
+                # (measured 2026-11-27).
                 rest = svg_filter.flush()
                 if rest:
                     session.on_token(rest)

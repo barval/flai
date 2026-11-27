@@ -13,6 +13,11 @@ from __future__ import annotations
 import re
 
 _BLOCK_RE = re.compile(r"```svg[ \t]*\r?\n(?P<body>.*?)```", re.DOTALL | re.IGNORECASE)
+# A drawing cut off by the token cap never closes its fence. Measured 2026-11-27:
+# an answer ended mid-tag, the block was not found, and the markup shipped as chat
+# text instead of becoming the document it already was.
+_OPEN_BLOCK_RE = re.compile(r"```svg[ \t]*\r?\n(?P<body>.*)$", re.DOTALL | re.IGNORECASE)
+_CLOSE_ROOT_RE = re.compile(r"</svg\s*>$", re.IGNORECASE)
 _TITLE_RE = re.compile(r"<title[^>]*>(?P<title>[^<]{1,120})</title>", re.IGNORECASE)
 _UNSAFE_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
@@ -20,9 +25,18 @@ _UNSAFE_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 def extract_svg_block(text: str) -> tuple[int, int, str] | None:
     """(start, end, markup) of the first fenced svg block, or None."""
     match = _BLOCK_RE.search(text or "")
-    if not match:
+    if match:
+        return match.start(), match.end(), match.group("body").strip()
+    open_match = _OPEN_BLOCK_RE.search(text or "")
+    if not open_match:
         return None
-    return match.start(), match.end(), match.group("body").strip()
+    body = open_match.group("body").strip()
+    if not _CLOSE_ROOT_RE.search(body):
+        # Drop the half-written tag the cap cut, then close the root so the
+        # drawing is still a document; validation decides if it is usable.
+        last_tag = body.rfind(">")
+        body = (body[: last_tag + 1] if last_tag != -1 else body) + "\n</svg>"
+    return open_match.start(), len(text), body
 
 
 def suggested_name(markup: str, fallback: str) -> str:

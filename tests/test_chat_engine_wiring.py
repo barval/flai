@@ -8,6 +8,10 @@ import pytest
 
 from app.queue import RedisRequestQueue
 
+# The chat turn writes through the usage account and the message store: the
+# in-memory mock does not answer those statements.
+pytestmark = pytest.mark.requires_db
+
 
 @pytest.fixture(autouse=True)
 def _no_workers():

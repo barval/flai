@@ -36,6 +36,13 @@ FORBIDDEN_ELEMENTS = frozenset(
         "mpath",
     }
 )
+# SMIL is refused for a reason a model can act on: CSS keyframes animate the same
+# way and stay inside the file. A separate code lets the refusal say that, instead
+# of a bare "unsafe" the model answered with "impossible" (measured 2026-11-27).
+SMIL_ELEMENTS = frozenset(
+    {"animate", "animatecolor", "animatetransform", "animatemotion", "set", "discard", "mpath"}
+)
+
 CSS_FORBIDDEN = re.compile(
     r"@import|@font-face|expression\s*\(|behavior\s*:|-moz-binding|javascript:|vbscript:|image-set\s*\(",
     re.IGNORECASE,
@@ -99,6 +106,8 @@ def validate_svg(text: str) -> None:
 
     for element in root.iter():
         name = _local(element.tag)
+        if name in SMIL_ELEMENTS:
+            raise SvgValidationError("svg_smil", name)
         if name in FORBIDDEN_ELEMENTS:
             raise SvgValidationError("svg_unsafe", name)
         for attribute, value in element.attrib.items():

@@ -1269,6 +1269,9 @@ msgstr "The SVG is not well-formed XML: {detail}"
 msgid "The SVG contains something unsafe: {detail}"
 msgstr "The SVG contains something unsafe: {detail}"
 
+msgid "SMIL animation ({detail}) is refused in a document SVG. Animate with CSS instead: a <style> block with @keyframes and a class that uses animation — it plays the same in the preview and stays inside the file."
+msgstr "SMIL animation ({detail}) is refused in a document SVG. Animate with CSS instead: a <style> block with @keyframes and a class that uses animation — it plays the same in the preview and stays inside the file."
+
 #: app/tools.py:1711
 #, python-brace-format
 msgid "The document is too large to render ({detail} bytes)"

@@ -33,6 +33,13 @@
 
 ### Fixed
 
+- **A recorded clip plays as audio on the first render, not as a blank video.** The browser
+  labels a `.webm` (and `.mp4`, `.ogg`) picked from disk as `video/*` even when the file carries
+  only a microphone track, while the server stores it as `audio/webm` — so the message drawn
+  while sending built a `<video>` at its intrinsic 300 px and only a reload replaced it with the
+  player. The optimistic render now classifies the attachment by container extension, as the
+  server already did.
+
 - **The mypy backlog is gone.** All 38 modules that `pyproject.toml` silenced with
   `ignore_errors` (204 findings at the start) now type-check clean, and the override block is
   removed, so the check covers the whole project. Two of the findings were real defects, not

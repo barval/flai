@@ -5842,11 +5842,14 @@ class RedisRequestQueue:
                 original = str(((task or effective_task).get("data") or {}).get("text") or "")
                 if original and len(original) > len(chat_query):
                     chat_query = original
-                # The audio attachment note is answering evidence; the router
-                # never sees it, so the intent still comes from the transcript.
-                audio_note = str(((task or effective_task).get("data") or {}).get("audio_note") or "")
-                if audio_note:
-                    chat_query = f"{chat_query}\n\n{audio_note}"
+                # The voice context and the attachment note are answering
+                # evidence; the router never sees either, so the intent still
+                # comes from the transcript alone.
+                request_payload = (task or effective_task).get("data") or {}
+                for key in ("voice_context", "audio_note"):
+                    addition = str(request_payload.get(key) or "")
+                    if addition:
+                        chat_query = f"{chat_query}\n\n{addition}"
                 # The kernel picked the tool; a model that then "answers" without
                 # calling it produced "there is no attached audio" twice. Run the
                 # decision instead of asking for it again.
@@ -7824,15 +7827,18 @@ class RedisRequestQueue:
         transcribed_text = "\n\n".join(transcribed)
         process_time = round(process_time, 1)
 
-        # The question: the typed text first, then every transcript in order.
-        # The transcript carries an explicit label: without it the model reads
-        # the typed instruction ("transcribe the voice message") literally and
-        # answers that no audio was attached (observed on the English demo).
+        # The router reads the utterance, the model reads the labelled
+        # conversation. Measured 2026-11-27: with the label in front, a dictated
+        # "How are things in the kitchen?" reached the request kernel as
+        # "Transcription of the voice message: …" and came back intent=none at
+        # 0.95 confidence — a sentence about a transcript is not a request, so
+        # the camera route was never taken.
         typed = str(request_data.get("text") or "").strip()
+        routing_text = typed or transcribed_text
         with force_locale(lang):
             transcript_label = self.app.modules["base"]._("Transcribed from the voice message", lang)
         labelled = f"{transcript_label}: {transcribed_text}"
-        question = f"{typed}\n\n{labelled}" if typed else labelled
+        answer_text = f"{typed}\n\n{labelled}" if typed else labelled
         # The chat model sees text only: without a name it reads the transcript
         # and answers that no recording is attached (observed live: an "isolate
         # the voice" request plus an mp3 came back as "the message carries no
@@ -7863,7 +7869,7 @@ class RedisRequestQueue:
             # audio was never transcribed.
             requeue_request_data: dict[str, Any] = {
                 "type": "doc_chat",
-                "text": question,
+                "text": answer_text,
                 "doc_file_data": request_data.get("doc_file_data"),
                 "doc_file_type": request_data.get("doc_file_type"),
                 "doc_file_name": request_data.get("doc_file_name"),
@@ -7879,7 +7885,7 @@ class RedisRequestQueue:
             # in "images" and reach the joint vision call.
             requeue_request_data = {
                 "type": "image",
-                "text": question,
+                "text": answer_text,
                 "file_data": image_data,
                 "file_type": request_data.get("image_type"),
                 "file_name": request_data.get("image_name"),
@@ -7896,7 +7902,7 @@ class RedisRequestQueue:
             # next to a typed question used to be left unanswered.
             requeue_request_data = {
                 "type": "text",
-                "text": question,
+                "text": routing_text,
                 "display_text": typed,
                 "preview": preview,
                 "response_style": response_style,
@@ -7905,6 +7911,8 @@ class RedisRequestQueue:
 
         # The audio message id survives the requeue, so a tool that runs in the
         # answering turn can still reach the attachment it belongs to.
+        if answer_text != routing_text:
+            requeue_request_data["voice_context"] = answer_text
         if audio_note:
             requeue_request_data["audio_note"] = audio_note
         requeue_request_data.setdefault(

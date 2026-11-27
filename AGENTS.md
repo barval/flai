@@ -283,7 +283,7 @@ FLAI is a self-hosted multimodal AI assistant running on a **single consumer NVI
 
 # Code Style & Quality
   - **Lint:** `ruff check .` (line-length=120, select E/W/F/I/N/UP/B/SIM, ignore E501/B008/PTH)
-  - **Types:** `mypy app/ modules/` blocks CI (target 3.12, because numpy 2.5 stubs use PEP 695 syntax mypy cannot parse at 3.11; `python -m compileall` on 3.11 guards that the code still runs where it ships). The 38 modules that still carry the backlog found when the check was switched on are listed with `ignore_errors` in `pyproject.toml`; `check_mypy_ratchet.py` fails an entry that no longer reports anything, so the list can only shrink.
+  - **Types:** `mypy app/ modules/` blocks CI (target 3.12, because numpy 2.5 stubs use PEP 695 syntax mypy cannot parse at 3.11; `python -m compileall` on 3.11 guards that the code still runs where it ships). Every module is checked: the backlog that `ignore_errors` silenced (38 modules when the check was switched on) was cleared in v13.7, so `pyproject.toml` carries no override block. If a silence is ever added back, `check_mypy_ratchet.py` fails it the moment the module stops reporting, so it cannot outlive its reason.
   - **No typos, syntax errors, or unreachable code.**
   - **No unused files, dead code, or unused CSS/JS.**
   - Every import must be used; every translation key must appear in the UI.

@@ -82,8 +82,11 @@ length is a finding.
 
 `check_mypy_ratchet.py` reads the `ignore_errors` list from `pyproject.toml`, checks those
 modules again with the silence lifted, and fails when an entry reports nothing — a fixed
-module whose line stays is how a ratchet stops ratcheting. `mypy app/ modules/` itself now
-blocks CI; the list is the backlog found the day it started, 38 modules and 198 errors.
+module whose line stays is how a ratchet stops ratcheting. `mypy app/ modules/` itself
+blocks CI, and since v13.7 the list is empty: the backlog found when the check was switched
+on (38 modules, 198 errors at the time) was cleared module by module, and the script prints
+`0 silenced module(s); the check covers the whole project`. A silence added later re-enters
+the same ratchet.
 
 `check_behaviour_claims.py` checks the sentence a document makes about **what the code
 does** — "the tool queues indexing", "an upload is indexed on arrival", "a restart cancels

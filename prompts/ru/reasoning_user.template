@@ -1,5 +1,8 @@
 {conversation_history}
 {graph_section}
 
+# ЯЗЫК
+Отвечай только на русском языке, даже если в контексте выше другие языки.
+
 # ЗАПРОС
 {reasoning_query}

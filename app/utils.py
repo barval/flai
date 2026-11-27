@@ -1114,18 +1114,53 @@ def _extract_odt(file_path: str) -> str:
         return _extract_plain_text(file_path)
 
 
+def _rtf_to_text(content: bytes) -> str:
+    """Reduce RTF to its visible text without a dependency.
+
+    The previous fallback read the file as plain text, so the control words became
+    the document and an RTF upload indexed as empty (measured 2026-11-27). Only the
+    constructs a word processor writes are handled: destinations, paragraphs, tabs,
+    \\uN escapes (the form Word uses for Cyrillic) and \\'hh code-page bytes.
+    """
+    text = content.decode("latin-1", errors="replace")
+    # Destinations carry no visible text (font tables, styles, metadata). Only
+    # the known ones are dropped: a blanket brace match deleted the whole body of
+    # a document that happens to have no nested groups.
+    text = re.sub(
+        r"\{\\(?:\*|fonttbl|colortbl|stylesheet|info|pict|header|footer)[^{}]*\}", " ", text
+    )
+    text = re.sub(r"\\par[d]?\b", "\n", text)
+    text = re.sub(r"\\line\b", "\n", text)
+    text = re.sub(r"\\tab\b", "\t", text)
+
+    def _unicode(match: re.Match[str]) -> str:
+        code = int(match.group(1))
+        if code < 0:
+            code += 65536
+        return chr(code)
+
+    text = re.sub(r"\\u(-?\d+)\??", _unicode, text)
+    text = re.sub(
+        r"\\'([0-9a-fA-F]{2})",
+        lambda match: bytes([int(match.group(1), 16)]).decode("cp1251", errors="replace"),
+        text,
+    )
+    text = re.sub(r"\\[a-zA-Z]+-?\d* ?", "", text)
+    text = text.replace("{", "").replace("}", "")
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
 def _extract_rtf(file_path: str) -> str:
     """Extract text from RTF and convert to Markdown."""
+    with open(file_path, "rb") as handle:
+        content = handle.read()
     try:
         import striprtf
 
-        with open(file_path, "rb") as f:
-            content = f.read()
         text = striprtf.parse_rtf(content)  # type: ignore[attr-defined]
-        return _pdf_to_markdown(text)
     except ImportError:
-        current_app.logger.warning("striprtf not installed, using plain text for RTF")
-        return _extract_plain_text(file_path)
+        text = _rtf_to_text(content)
+    return _pdf_to_markdown(text)
 
 
 def _extract_csv(file_path: str) -> str:

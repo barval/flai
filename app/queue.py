@@ -3718,9 +3718,6 @@ class RedisRequestQueue:
         generation_options: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Handle video generation from text (router action_type='video')."""
-        if task is None:
-            raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
-        data = task.get("data") or {}
         if "video" not in self.app.modules:
             return self._build_error_response(
                 session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang
@@ -3750,6 +3747,9 @@ class RedisRequestQueue:
             # Corrective retry: append the verifier's reason to the video prompt
             # only, never to `query` (the media envelope below echoes it).
             video_prompt = query
+            if task is None:
+                raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
+            data = task.get("data") or {}
             corrective_note = str(data.get("corrective_note") or "").strip()
             if corrective_note:
                 from app.llamacpp_client import _tr
@@ -3919,9 +3919,6 @@ class RedisRequestQueue:
         task: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Handle video generation from image + text ([-VIDEO-] marker route)."""
-        if task is None:
-            raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
-        data = task.get("data") or {}
         if "video" not in self.app.modules:
             return self._build_error_response(
                 session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang
@@ -3951,6 +3948,9 @@ class RedisRequestQueue:
             # Corrective retry: append the verifier's reason to the video prompt
             # only, never to `query` (the media envelope below echoes it).
             video_prompt = query
+            if task is None:
+                raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
+            data = task.get("data") or {}
             corrective_note = str(data.get("corrective_note") or "").strip()
             if corrective_note:
                 from app.llamacpp_client import _tr

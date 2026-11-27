@@ -4,8 +4,7 @@ import logging
 import threading
 from datetime import UTC, datetime
 
-from flask import Flask
-
+from app.app_types import FlaiApp
 from app.database import get_db
 from app.monitoring.archive import prune_archive, prune_web_requests
 from app.settings_store import prune_audit
@@ -32,7 +31,7 @@ def write_snapshot(now: datetime | None = None) -> int:
             """,
             {"taken_at": _current_hour(now)},
         )
-        return cursor.rowcount
+        return int(cursor.rowcount)
 
 
 def storage_series(
@@ -102,7 +101,7 @@ def storage_series(
     return series, first_seen
 
 
-def start_snapshotter(app: Flask) -> None:
+def start_snapshotter(app: FlaiApp) -> None:
     """Start the daemon thread that stores storage usage once per hour."""
     running = getattr(app, "_monitoring_thread", None)
     if running is not None and running.is_alive():
@@ -129,7 +128,7 @@ def start_snapshotter(app: Flask) -> None:
     thread.start()
 
 
-def stop_snapshotter(app: Flask, timeout: float = 5) -> bool:
+def stop_snapshotter(app: FlaiApp, timeout: float = 5) -> bool:
     """Stop the snapshot thread; returns whether it exited."""
     stop_event = getattr(app, "_monitoring_stop_event", None)
     thread = getattr(app, "_monitoring_thread", None)

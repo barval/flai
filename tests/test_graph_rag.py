@@ -35,6 +35,7 @@ def _node(name: str, lemmas: list[str] | None = None, doc_id: str = "doc-1", chu
     return node_id
 
 
+@pytest.mark.requires_db
 def test_a_rare_lemma_outranks_a_common_one(database):
     from app.graph_rag import seed_nodes
 
@@ -47,6 +48,7 @@ def test_a_rare_lemma_outranks_a_common_one(database):
     assert seeds[0] == rare
 
 
+@pytest.mark.requires_db
 def test_nodes_mentioned_in_the_retrieved_chunks_become_seeds(database):
     from app.graph_rag import seed_nodes
 
@@ -57,6 +59,7 @@ def test_nodes_mentioned_in_the_retrieved_chunks_become_seeds(database):
     assert seeds == [mentioned]
 
 
+@pytest.mark.requires_db
 def test_chunk_refs_stay_inside_the_document_scope(database):
     from app.db import get_kg_edges, upsert_kg_edge
     from app.graph_rag import graph_chunk_refs, rank_edges
@@ -83,6 +86,7 @@ def test_a_direct_edge_outranks_a_distant_one():
     assert rank_edges(edges)[0]["distance"] == 1
 
 
+@pytest.mark.requires_db
 def test_the_path_between_two_nodes_returns_its_edges(database):
     from app.db import upsert_kg_edge
     from app.graph_rag import shortest_path_edges

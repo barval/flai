@@ -54,6 +54,7 @@ def test_the_kernel_selection_can_name_an_mcp_tool(app):
         "restore_document_version",
         "schedule_reminder",
         "schedule_action",
+        "isolate_voice",
     }
     names = [item["function"]["name"] for item in selected if item["function"]["name"] not in kept]
     assert names == ["mcp__rooms__ping"]

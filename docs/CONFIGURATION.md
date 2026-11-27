@@ -76,6 +76,23 @@ MUSIC_MAX_DURATION_S=600          # a longer request is refused, never clamped
 MUSIC_FORMAT=mp3                  # mp3 | wav | flac | opus | aac
 ```
 
+**Voice isolation (Inworld Voice Isolator v1 sidecar):**
+```bash
+VOICE_ISOLATION_URL=http://flai-voice-isolator:8002  # empty disables the action (voice profiles start it)
+VOICE_ISOLATION_ENABLED=1         # master switch
+VOICE_ISOLATION_TIMEOUT_S=7200    # one file, sidecar side; CPU work is 12-20x the recording
+VOICE_ISOLATION_MAX_MB=100        # largest upload
+VOICE_ISOLATION_MAX_MINUTES=30    # hard ceiling of the sidecar
+VOICE_ISOLATION_ACTION_MAX_SECONDS=300  # longest recording the action accepts
+VOICE_ISOLATION_VRAM_MB=2500      # reserved on a card before the call
+VOICE_ISOLATION_FORMAT=mp3        # delivered file: mp3 or wav
+VOICE_ISOLATION_HEALTH_TTL_S=60   # how long an availability answer is trusted
+```
+The container peaks at about 7 GB of RSS (one 8-second render chunk) and is limited to 2 CPUs and
+8 GB in compose. On the NVIDIA stack it is built with CUDA and the task evicts the chat model
+before the call; CPU-only and AMD/Intel installs keep the CPU image. Cleaning is not applied
+before recognition: measured, it did not improve Whisper's transcript. See [VOICE.md](VOICE.md).
+
 Container-side limits: `WAN_CLI_TIMEOUT` (1800 s GPU, 7200 s CPU), `WAN_OFFLOAD_BELOW_VRAM_MB`
 (12000 — below this the umt5 encoder is streamed from RAM), `SD_CLI_TIMEOUT` (image generation).
 

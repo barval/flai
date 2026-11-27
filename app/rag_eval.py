@@ -325,7 +325,7 @@ def evaluate_answers(
         )
         expected = str(item.answer or item.reference or "")
         actual = answer_fn(item.question, context)
-        row = {
+        row: dict[str, Any] = {
             "question": item.question,
             "expected": expected,
             "actual": actual,

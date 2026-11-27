@@ -36,7 +36,7 @@ VIDEO_BACKENDS = (BACKEND_LTX, BACKEND_WAN)
 
 # Defaults shared with multimodal.py video parameter generation
 DEFAULT_VIDEO_NEGATIVE_PROMPT = "worst quality, inconsistent motion, blurry, jittery, distorted"
-LTX_DEFAULT_PARAMS = {
+LTX_DEFAULT_PARAMS: dict[str, Any] = {
     "negative_prompt": DEFAULT_VIDEO_NEGATIVE_PROMPT,
     "width": 768,
     "height": 512,
@@ -46,7 +46,7 @@ LTX_DEFAULT_PARAMS = {
 # Wan 2.2 5B was trained on 1280×704 at 24 fps for 121 frames (5 s). Frames
 # must be 4n+1 (VAE temporal stride 4) and both sides divisible by 32, or
 # sd.cpp pads and crops the result.
-WAN_DEFAULT_PARAMS = {
+WAN_DEFAULT_PARAMS: dict[str, Any] = {
     "negative_prompt": DEFAULT_VIDEO_NEGATIVE_PROMPT,
     "width": 832,
     "height": 480,
@@ -127,6 +127,10 @@ def resize_video_source_image(
 
 class VideoModule(TranslationMixin):
     """Video generation facade over the LTX and Wan backends."""
+
+    # Declared so the attribute is typed: an untyped ``app`` argument on
+    # ``__init__`` would otherwise leave the instance attributes as Any.
+    backend: str
 
     CPU_FALLBACK_PARAMS: list[dict[str, int]] = [
         {"width": 384, "height": 256, "num_frames": 120, "frame_rate": 12},

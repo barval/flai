@@ -2,10 +2,44 @@
 import base64
 import logging
 import os
+import re
 
 import requests
 
 from app.mixins import TranslationMixin
+
+# Whisper invents a credit line when it hears music or silence. The Russian
+# patterns below are the ones met most often (a thank-you and a channel plug
+# are the usual shapes); the English set is the same idea. A credit is dropped
+# as a whole line, and as a tail on the last line when the model put it right
+# after the lyrics.
+_CREDIT = (
+    r"субтитры\s+(?:сделал|делал|подготовил|перев[её]л|создал|отредактировал)\b.*"
+    r"|редактор\s+субтитров\b.*"
+    r"|продолжение\s+следует.*"
+    r"|спасибо\s+за\s+(?:просмотр|внимание).*"
+    r"|подписывайтесь\s+на\s+канал.*"
+    r"|ставьте\s+лайки.*"
+    r"|(?:subtitles?|subtitled)\s+by\b.*"
+    r"|transcri(?:bed|ption)\s+by\b.*"
+    r"|thanks?\s+(?:you\s+)?for\s+watching.*"
+    r"|(?:www\.)?amara\.org.*"
+    r"|\[?\s*(?:музыка|music|аплодисменты|applause|смех|laughter)\s*\]?"
+)
+_CREDIT_LINE = re.compile(r"^\s*(?:" + _CREDIT + r")\s*$", re.IGNORECASE)
+_CREDIT_TAIL = re.compile(r"\s+(?:" + _CREDIT + r")\s*$", re.IGNORECASE)
+
+
+def strip_whisper_hallucinations(text: str) -> str:
+    """Drop the credit lines Whisper invents over music or silence."""
+    if not text:
+        return text
+    kept = [line for line in text.splitlines() if line.strip() and not _CREDIT_LINE.match(line.strip())]
+    cleaned = "\n".join(kept).strip()
+    cleaned = _CREDIT_TAIL.sub("", cleaned).strip()
+    if cleaned and not re.search(r"\w", cleaned):
+        return ""
+    return cleaned
 
 
 def whisper_service_url(gpu: bool) -> str:
@@ -197,21 +231,23 @@ class AudioModule(TranslationMixin):
                         result = response.json()
                         text = result.get("text", "")
                         if text:
+                            text = strip_whisper_hallucinations(text.strip())
+                        if text:
                             self.logger.info(f"Transcription successful (JSON): {text[:50]}...")
-                            return text.strip()
+                            return text
                         else:
                             self.logger.error("Whisper API returned empty text in JSON")
                             return None
                     except Exception as e:
                         self.logger.error(f"JSON parsing error: {str(e)}")
-                        text = response.text.strip()
+                        text = strip_whisper_hallucinations(response.text.strip())
                         if text:
                             self.logger.info(f"Transcription successful (plain text after JSON error): {text[:50]}...")
                             return text
                         else:
                             return None
                 else:
-                    text = response.text.strip()
+                    text = strip_whisper_hallucinations(response.text.strip())
                     if text:
                         self.logger.info(f"Transcription successful (plain text): {text[:50]}...")
                         return text

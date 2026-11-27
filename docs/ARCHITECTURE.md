@@ -1,4 +1,4 @@
-# Architecture — FLAI v13.6
+# Architecture — FLAI v13.7
 
 This document describes the internal architecture of FLAI in detail. Read it when modifying core logic, queue, modules, or data flow.
 
@@ -116,6 +116,7 @@ PostgreSQL only via `app/database.py:get_db()` context manager (psycopg2 RealDic
 - `llama-swap` — Docker image `ghcr.io/mostlygeek/llama-swap:v273-cuda-b12407` (pinned; upstream changed the config format in v243 and the floating `:cuda` tag then broke fresh deployments — see README CUDA table)
 
 **Docker compose profiles**: `with-image-gen`, `with-voice-piper`, `with-voice-kokoro`, `with-rag`, `with-video`, `with-slm`, `with-search`, `with-music`. (`with-voice` is kept as an alias for `with-voice-piper`.)
+Every voice profile also starts `flai-voice-isolator`, the CPU sidecar behind the "isolate a voice" action; it is not part of the recognition path.
 
 ## Model Lifecycle on a Single Consumer GPU
 

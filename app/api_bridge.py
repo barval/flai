@@ -175,7 +175,13 @@ def get_api_task_owner(task_id: str) -> dict[str, str] | None:
 
 
 def get_api_task_message(login: str, session_id: str, message_id: int) -> dict[str, Any] | None:
-    """Fetch generated media metadata through an owner-checked session join."""
+    """Fetch generated media metadata through an owner-checked session join.
+
+    ``whisper`` covers the cleaned recording of a voice isolation: it is stored
+    on a ``whisper``-typed message, and without it here the documented content
+    URL of ``/v1/audio/isolations`` answered 404 (measured live 2026-11-26).
+    A transcription row carries no ``file_path``, so the guard above keeps it out.
+    """
     if not session_id or message_id <= 0:
         return None
     from app.database import get_db
@@ -189,7 +195,7 @@ def get_api_task_message(login: str, session_id: str, message_id: int) -> dict[s
             JOIN chat_sessions AS cs ON cs.id = m.session_id
             WHERE m.id = %s AND m.session_id = %s AND cs.user_id = %s AND m.role = 'assistant'
               AND m.file_path IS NOT NULL AND m.file_path != ''
-              AND m.model_type IN ('image_gen', 'image_edit', 'video')
+              AND m.model_type IN ('image_gen', 'image_edit', 'video', 'whisper')
             LIMIT 1
             """,
             (message_id, session_id, login),
@@ -267,7 +273,8 @@ def enqueue_image_generation(
             upload_folder=current_app.config["UPLOAD_FOLDER"],
             user_id=api_user["login"],
         )
-        ref["file_path"] = path
+        if path is not None:
+            ref["file_path"] = path
         saved_refs.append(ref)
     message_id = save_message(
         session_id,
@@ -293,6 +300,60 @@ def enqueue_image_generation(
         request_data,
         api_user.get("service_class", DEFAULT_SERVICE_CLASS),
         api_user.get("language", "ru"),
+    )
+    return str(task_id), dict(queue_info)
+
+
+def enqueue_voice_isolation(
+    api_user: dict[str, Any],
+    session_id: str,
+    file_data: str,
+    file_type: str,
+    file_name: str,
+) -> tuple[str, dict[str, Any]]:
+    """Queue the public-API isolation of one uploaded recording.
+
+    The bytes are saved to disk first, like an upload: the task reads the file by
+    its path, and the completed message carries the cleaned WAV for the content
+    endpoint.
+    """
+    file_path = save_uploaded_file(
+        file_data=file_data,
+        filename=file_name,
+        session_id=session_id,
+        upload_folder=current_app.config["UPLOAD_FOLDER"],
+        user_id=api_user["login"],
+    )
+    content = json.dumps(
+        [{"type": "audio", "file_type": file_type, "file_name": file_name, "file_path": file_path}],
+        ensure_ascii=False,
+    )
+    message_id = save_message(
+        session_id,
+        "user",
+        content,
+        user_id=api_user["login"],
+        response_style=api_user.get("response_style", "neutral"),
+    )
+    update_session_visit(api_user["login"], session_id)
+    request_data: dict[str, Any] = {
+        "type": "voice_isolate",
+        "text": "",
+        "file_path": file_path,
+        "file_type": file_type,
+        "file_name": file_name,
+        "current_message_id": message_id,
+        "preview": file_name,
+        "stream": False,
+        "api_request": True,
+    }
+    task_id, queue_info = get_request_queue().add_request(
+        api_user["login"],
+        session_id,
+        request_data,
+        api_user.get("service_class", DEFAULT_SERVICE_CLASS),
+        api_user.get("language", "ru"),
+        task_type="voice_isolate",
     )
     return str(task_id), dict(queue_info)
 

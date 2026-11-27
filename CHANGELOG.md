@@ -1,6 +1,112 @@
-## [v13.6] — 2026-11-20
+## [v13.7] — 2026-11-26
+
+### Added
+
+- **A recording can be cleaned on request, and that is all it is for.** A CPU
+  sidecar (`services/voice-isolator`, Inworld Voice Isolator v1, 64M, 48 kHz,
+  Apache-2.0) removes music, traffic, room noise and other voices while the
+  speaker's timbre, breaths and laughter stay. The `[-VOICE-]` category answers
+  `none`, the chat loop calls `isolate_voice`, and the `voice_isolate` task runs
+  on the crawler's CPU lane and delivers a 16-bit PCM 48 kHz mono WAV with a
+  player and a download; the original file is never modified. The container
+  declares every voice profile, so an installation that can transcribe can also
+  clean, and weights (245 MB) are cached on the first request.
+
+  The first design put the isolator in front of every transcription. The
+  reference CPU run rejected it: a 10.8 s recording took 130–220 s (12–20× real
+  time), and — measured with `large-v3-turbo` — cleaning did not improve the
+  transcript at all: the vendor's noisy sample and a speech-plus-music mix
+  transcribed correctly raw and lost words after cleaning, while a heavy
+  pink-noise mix degraded further. Whisper already ignores what surrounds the
+  voice. The seam was removed, and a test keeps it removed. The same file on a
+  16 GB card took 3 s of model time, but the model needs ~1.7 GB and does not
+  fit beside a 13 GB chat model, so that first iteration kept the sidecar on the
+  CPU and capped the action at one minute. The Fixed entry below replaced both:
+  the NVIDIA stack builds it with CUDA and the ceiling is five minutes.
+
+  The run also fixed what only a container shows: the image never installed
+  Flask; the peak RSS of 7 GB per render chunk killed 2 GB and 4 GB ceilings;
+  the bind-mounted weights directory was root-owned while the service ran as
+  uid 10001 (`entrypoint.sh` hands it over and drops privileges); and the
+  response carried decoded PCM without a RIFF header, so every delivered file
+  was unplayable.
+
+### Fixed
+
+- **A recorded clip plays as audio on the first render, not as a blank video.** The browser
+  labels a `.webm` (and `.mp4`, `.ogg`) picked from disk as `video/*` even when the file carries
+  only a microphone track, while the server stores it as `audio/webm` — so the message drawn
+  while sending built a `<video>` at its intrinsic 300 px and only a reload replaced it with the
+  player. The optimistic render now classifies the attachment by container extension, as the
+  server already did.
+
+- **The mypy backlog is gone.** All 38 modules that `pyproject.toml` silenced with
+  `ignore_errors` (204 findings at the start) now type-check clean, and the override block is
+  removed, so the check covers the whole project. Two of the findings were real defects, not
+  typing noise: `app/tasks/events.py` imported `get_queued_task_positions` from
+  `app.database`, where it does not exist — every queued-task SSE update raised `ImportError`
+  inside the best-effort publisher, so the hourglass queue-position badge never reached the
+  client; and `app/tasks/runner.py`'s history step passed the `get_history_overview()` string
+  to `format_history_context()`, which expects a fragment list — the fallback raised
+  `AttributeError` whenever the topic search found nothing. Everything else in the clearance
+  was type-only.
+
+- **Redis 8.4.7 → 8.4.8.** The 8.4 patch closes a heap overflow when a `PUBLISH`/`SPUBLISH` larger
+  than 4 GB crosses the cluster bus; FLAI runs a standalone instance, so it was never reachable and
+  the bump is hygiene. The image was pinned at 8.4.7 only because the `-alpine` variant the stack
+  uses was missing; it exists now, and so do alpine images for 8.8, 8.10 and 8.12, which makes the
+  line jump a queue test rather than a tag edit (`docs/ROADMAP.md`).
+
+- **The voice action is reachable, honest about its cost, and survives long
+  recordings.** Three defects met on the first real request. Chat history hides
+  every non-text attachment part, so a message with an mp3 reached the model as
+  text only and it answered "there is no audio" without calling the tool — the
+  question now names the attachment, and `isolate_voice` also survives the
+  request kernel narrowing the catalogue. The tool promised "cleaning has
+  started" before the length was known and the task then failed, so the tool now
+  asks the sidecar for the duration (`POST /duration`) and refuses over the
+  limit with the actual length. Whisper's credit-line hallucination over music
+  and silence is filtered out of every transcript.
+
+  The ceiling is 300 seconds (`VOICE_ISOLATION_ACTION_MAX_SECONDS`), the
+  timeout 7200 s, and the answer states the measured estimate for the active
+  device: about fifteen times the recording on the CPU, about a third plus ten
+  seconds on a card — in seconds below a minute. On the NVIDIA stack the sidecar is built with CUDA and
+  the task evicts the chat model under the global GPU lock; CPU-only and
+  AMD/Intel installations keep the CPU image.
+
+  A run can be cancelled while it is going: the task announces an "Isolating
+  the voice..." stage, the chat shows its stop button for it, and the button
+  flags the task. The task polls the flag every second around the blocking
+  call, and the sidecar's `POST /cancel` terminates the running CLI child,
+  answering the request with `499 cancelled`. `POST
+  /api/queue/voice/cancel` does the same for a caller without a task id.
+  Tests: `test_voice_isolation` 32, `test_audio_module` 14.
+
+  **Migration:** an existing `.env` keeps what it had, and the environment
+  beats the code default. For the new behaviour set
+  `VOICE_ISOLATION_ACTION_MAX_SECONDS=300` and `VOICE_ISOLATION_TIMEOUT_S=7200`
+  (plus `VOICE_ISOLATION_VRAM_MB=1800`), or change the same values in Admin →
+  Settings → Voice, which overrides `.env`. A CPU-only install needs no change
+  beyond the two numbers; the CUDA image is built by the NVIDIA compose file.
+
+## [v13.6] — 2026-11-24
 
 ### Changed
+
+- **The `[-MUSIC-]` marker is documented in both READMEs.** The readme-features gate
+  requires every router marker to appear in the request table, and the new category was
+  missing, so CI failed on a tree whose docs and code were otherwise consistent.
+
+- **Music on CPU is measured instead of asked.** The deploy script enabled music by itself
+  when the host had at least 30 GiB of RAM and 25 GB of free disk, instead of refusing until
+  a person remembered `MUSIC_ALLOW_CPU=1` — the numbers the guard quoted were already met.
+
+- **`--with-music` needs no extra flag.** That threshold still refused a host one gigabyte
+  short, and the same run then had to be repeated with an environment variable in front.
+  Music now starts whenever the flag is passed; the script measures RAM and free disk and
+  warns when either is below the working size, and always warns that video and music must not
+  run together. Both scripts, `MUSIC.md` and the READMEs say the same.
 
 - **Only an indexed document offers the graph.** The 🕸️ button was unconditional, so every
   generated SVG carried it while the graph API itself asks for `index_status = 'indexed'` — the

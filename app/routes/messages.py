@@ -142,6 +142,7 @@ def send_message():
     extra_images: list[dict[str, str | None]] = []
     audio_parts: list[dict[str, str | int]] = []
     doc_part: dict[str, str | None] | None = None
+    video_part: dict[str, str | None] | None = None
 
     if request.content_type and "multipart/form-data" in request.content_type:
         message_text = request.form.get("message", "")
@@ -173,12 +174,26 @@ def send_message():
                 limit_mb = current_app.config["MAX_AUDIO_SIZE_MB"]
                 if part_size > limit_mb * 1024 * 1024:
                     return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
+                if part_type.startswith("video/") and current_app.modules["audio"].is_audio_file(part_type, part_name):
+                    part_type = "audio/" + part_type.split("/", 1)[1]
                 audio_parts.append({"data": part_data, "type": part_type, "name": part_name, "size": part_size})
                 # The first audio keeps the legacy single-slot semantics
                 if file_data is None:
                     file_data = part_data
                     file_type = part_type
                     file_name = part_name
+            elif part_type.startswith("video/"):
+                # A video is an attachment for the voice action, never a
+                # document: nothing indexes it and doc_chat would refuse it.
+                limit_mb = current_app.config["MAX_DOCUMENT_SIZE_MB"]
+                if part_size > limit_mb * 1024 * 1024:
+                    return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
+                if video_part is not None:
+                    lang_hdr = session.get("language", "ru")
+                    with force_locale(lang_hdr):
+                        error_text = _("Multiple documents are not supported in one message")
+                    return jsonify({"error": error_text}), 400
+                video_part = {"data": part_data, "type": part_type, "name": part_name, "size": part_size}
             else:
                 # document (PDF/DOCX/...) — one per message
                 if doc_part is not None:
@@ -212,6 +227,13 @@ def send_message():
                     return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
                 voice_file_data = base64.b64encode(vbytes).decode("utf-8")
                 voice_file_type = vfile.content_type or mimetypes.guess_type(vfile.filename)[0] or "audio/webm"
+                # A microphone recording arrives as video/webm (MediaRecorder's
+                # default container) although it carries no video track; stored
+                # as-is, the chat drew a narrow <video> instead of the player.
+                if voice_file_type.startswith("video/") and current_app.modules["audio"].is_audio_file(
+                    voice_file_type, vfile.filename
+                ):
+                    voice_file_type = "audio/" + voice_file_type.split("/", 1)[1]
                 voice_file_name = vfile.filename
 
         # One voice message plus audio files, this many audio items in total:
@@ -232,7 +254,7 @@ def send_message():
             # Fallback to form data if JSON parsing fails
             message_text = request.form.get("message", "")
 
-    if not message_text and not file_data and doc_part is None:
+    if not message_text and not file_data and doc_part is None and video_part is None:
         return jsonify({"error": _("Empty message")}), 400
 
     response_style = session.get("response_style", "neutral")
@@ -268,6 +290,10 @@ def send_message():
         # Document attached in chat: index it into RAG first, then answer the
         # question over it (images, if any, provide the visual context).
         request_type = "doc_chat"
+    elif video_part is not None:
+        # A video attached to a question goes straight to the chat: the file is
+        # the subject ("isolate the voice in this video"), not a document.
+        request_type = "text"
     elif file_data and file_type and file_type.startswith("image/"):
         request_type = "image"
 
@@ -359,6 +385,19 @@ def send_message():
             user_id=user_id,
         )
 
+    # A video is saved like an audio file: the voice action reads it from disk
+    # by the message id, and nothing indexes it.
+    if video_part is not None:
+        video_part["path"] = save_uploaded_file(
+            file_data=video_part["data"],
+            filename=video_part["name"],
+            session_id=session_id,
+            upload_folder=current_app.config["UPLOAD_FOLDER"],
+            user_id=user_id,
+        )
+        if not file_path:
+            file_path = video_part["path"]
+
     # The chat-attached document is fully indexed into RAG by the doc_chat
     # worker; the saved copy gives history a plain file_path too. A
     # document-only message makes the document the row-level attachment;
@@ -410,6 +449,15 @@ def send_message():
                 "file_type": part["type"],
                 "file_name": part["name"],
                 "file_path": part["path"],
+            }
+        )
+    if video_part is not None:
+        user_content.append(
+            {
+                "type": "video",
+                "file_type": video_part["type"],
+                "file_name": video_part["name"],
+                "file_path": video_part.get("path"),
             }
         )
     if doc_part is not None:
@@ -471,6 +519,9 @@ def send_message():
 
         request_data = {
             "type": "transcribe_audio",
+            # The chat task that answers the transcript must know which message
+            # carried the audio: the isolate tool reads the attachment by id.
+            "current_message_id": user_message_id,
             "audios": audios,
             "text": message_text,
             "file_data": first_audio.get("data"),
@@ -514,6 +565,14 @@ def send_message():
             response_data["resize_notice_id"] = resize_notice_id
         return jsonify(response_data)
 
+    # The chat model sees text only, and history hides non-text parts: without a
+    # name it answers that nothing is attached instead of calling the tool.
+    model_text = message_text
+    if video_part is not None:
+        with force_locale(session.get("language", "ru")):
+            video_label = _("The message carries an attached video file")
+        model_text = f"{model_text}\n\n{video_label}: {video_part['name']}".strip()
+
     # For text and image requests, queue the main processing task
     if request_type == "image" and file_data:
         request_data = {
@@ -533,7 +592,7 @@ def send_message():
         # pipeline as Documents uploads), then re-queue the question.
         request_data = {
             "type": "doc_chat",
-            "text": message_text,
+            "text": model_text,
             "doc_file_data": doc_part["data"],
             "doc_file_type": doc_part["type"],
             "doc_file_name": doc_part["name"],
@@ -549,7 +608,7 @@ def send_message():
     else:
         request_data = {
             "type": "text",
-            "text": message_text,
+            "text": model_text,
             "current_message_id": user_message_id,
             "preview": (message_text[:50] + "...") if message_text else _("Text request"),
             "response_style": response_style,
@@ -642,9 +701,11 @@ _THREE_ADDONS_URL_RE = re.compile(
 _SCRIPT_BLOCK_RE = re.compile(r"(<script\b[^>]*>)(.*?)(</script>)", re.IGNORECASE | re.DOTALL)
 
 
-def _rewrite_three_imports(match: re.Match) -> str:
+def _rewrite_three_imports(match: re.Match[str]) -> str:
     """Bare-alias the CDN URLs inside an inline script, never in a src attribute."""
-    opening, body, closing = match.group(1), match.group(2), match.group(3)
+    opening: str = match.group(1)
+    body: str = match.group(2)
+    closing: str = match.group(3)
     if re.search(r"\bsrc\s*=", opening, re.IGNORECASE):
         return opening + body + closing
     body = _THREE_BUILD_URL_RE.sub("three", body)

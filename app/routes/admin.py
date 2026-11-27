@@ -2419,7 +2419,7 @@ BRANDING_ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 
 def _branding_dir() -> str:
     """Resolve (and create) the branding storage folder under data/."""
-    folder = os.path.join(current_app.config.get("BRANDING_FOLDER", "data/branding"))
+    folder: str = os.path.join(current_app.config.get("BRANDING_FOLDER", "data/branding"))
     os.makedirs(folder, exist_ok=True)
     real = os.path.realpath(folder)
     os.makedirs(real, exist_ok=True)
@@ -2647,9 +2647,11 @@ def _skill_payload(
 
 def _skill_name_error(name: str) -> str | None:
     if not name:
-        return _("The skill name is empty")
+        empty_name: str = _("The skill name is empty")
+        return empty_name
     if not _SKILL_NAME_RE.match(name):
-        return _("A skill name uses lowercase letters, digits, - and _ only (max 64 characters)")
+        invalid_name: str = _("A skill name uses lowercase letters, digits, - and _ only (max 64 characters)")
+        return invalid_name
     return None
 
 

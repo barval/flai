@@ -35,12 +35,13 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 | Python in the image | 3.11.16 (`python:3.11-slim`, digest-pinned) | 3.11.18 | The published image still ships 3.11.16, so there is nothing to pull; 3.11 is in security-only support until 2027-10-31 |
 | Python in the dev virtualenv | 3.13.5 | 3.13.18 | 3.14.10 and 3.15.2 are also released |
 | PostgreSQL | 18.6 | 18.6 | Up to date |
-| Redis | 8.4.7 | 8.4.8 (security) | 8.4.8 has no `-alpine` variant yet, which is what this stack runs; newer lines exist (8.8, 8.10) and a line jump needs a queue test |
+| Redis | 8.4.8 | 8.4.8 | Up to date in the 8.4 line. The patch fixes the 4 GB `PUBLISH`/`SPUBLISH` cluster-bus overflow, unreachable for a standalone instance. `-alpine` images now exist for every line (8.6.8, 8.8.4, 8.10.3, 8.12.0); a line jump needs a queue test |
 | Qdrant | 1.20.0 | 1.20.0 | Up to date, client included |
 | llama-swap | v273 | v273 | Up to date. v268–v272 did publish per-backend images (`v270-cuda13-b12124`, `v272-cuda13-b12375`, …); the note this table carried before read `v270-cuda`, a tag that never exists without a build suffix. v273 is the first release audited since v267 |
 | llama.cpp | b12407 | v1.0.0 (2026-11-13) | The v1.0.0 tag itself is b12359 and no llama-swap image carries it; b12407 is the build the v273 image bundles, the closest published one. Moves only with that image |
 | Whisper ASR | v1.10.0 | v1.10.0 | Up to date; the deploy now prefetches `large-v3-turbo`, the model the container actually loads |
 | Crawl4AI | 0.9.5 | 0.9.5 | Up to date |
+| Voice isolator | `inworld-voice-isolation` 1.0.0 (Apache-2.0) on the torch CPU or CUDA wheel | 1.0.0 | New in v13.7; 245 MB of weights from the Hub, cached in `data/voice-isolator` |
 | SearXNG | `2026.11.6-ac11e14c5` + digest | 2026.11.6 | Pinned by dated tag and digest since 2026-11-07 (was a three-month-old digest) |
 | stable-diffusion.cpp | `be48649` | — | Pinned on purpose; moves only with a measured reason |
 | LTX-Video base | `pytorch/pytorch:2.5.0-cuda12.4` base, but the image force-installs nightly `2.12.0.dev+cu128` (sm_120) | stable `2.11.0+cu128` | Stable cu128 wheels stop at 2.11.0, so moving off the nightly is a downgrade in exchange for reproducible builds; needs a rebuild and one measured clip |
@@ -58,7 +59,7 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 | Redis | 8.4.2 | 8.4.8 | Heap buffer overflow when a `PUBLISH`/`SPUBLISH` larger than 4 GB crosses the cluster bus | FLAI runs standalone, so it is not reachable; patch for hygiene |
 | PostgreSQL | 18.4 | 18.6 | Bug fixes, no advisory in the release notes | Routine |
 
-**Re-checked 2026-11-07:** the OSV batch query over all 94 Python packages installed in the shipped `flai-web` container returns **no advisories**, and every row above is fixed in the current pins — Pillow 13.0.0, urllib3 2.8.0, Werkzeug 3.1.9, python-dotenv 1.2.4, Crawl4AI 0.9.5, Redis 8.4.7 (the 8.4 line's 4 GB `PUBLISH` overflow is unreachable for a standalone instance), PostgreSQL 18.6.
+**Re-checked 2026-11-07:** the OSV batch query over all 94 Python packages installed in the shipped `flai-web` container returns **no advisories**, and every row above is fixed in the current pins — Pillow 13.0.0, urllib3 2.8.0, Werkzeug 3.1.9, python-dotenv 1.2.4, Crawl4AI 0.9.5, Redis 8.4.7 (the 8.4 line's 4 GB `PUBLISH` overflow is unreachable for a standalone instance), PostgreSQL 18.6. Redis moved to 8.4.8 on 2026-11-26 — the same advisory, closed for hygiene once the `-alpine` image appeared.
 
 The development virtualenv and the running container have drifted: the container already has
 Werkzeug 3.1.9, urllib3 2.8.0, cryptography 50.0.2 and gevent 26.9.0, while the virtualenv has

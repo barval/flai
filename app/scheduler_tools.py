@@ -124,6 +124,10 @@ def _first_weekly(local_now: datetime, at: time, days: list[int], zone: ZoneInfo
             candidate = candidate + timedelta(days=7)
         if best is None or candidate < best:
             best = candidate
+    if best is None:
+        # ``plan`` only calls with a non-empty set (the "empty weekdays" refusal already
+        # happened there), so this is an internal invariant, not a user-facing refusal.
+        raise ValueError("_first_weekly called with an empty weekday set")
     return best
 
 

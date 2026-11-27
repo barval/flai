@@ -849,7 +849,7 @@ class RagModule:
         scopes = self._search_scopes(user_id, scope if doc_ids is not None else None)
         search_result = []
         for owner, owner_scope in scopes:
-            must: list[models.FieldCondition] = [
+            must: list[models.Condition] = [
                 models.FieldCondition(key="user_id", match=models.MatchValue(value=owner))
             ]
             if owner_scope:

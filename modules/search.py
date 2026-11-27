@@ -106,7 +106,9 @@ def enhance_query_with_date(query: str, lang: str = "ru", now: datetime | None =
             continue
         target = now + timedelta(days=offset)
         label = _format_search_date(target, lang)
-        query = pattern.sub(lambda m, _label=label: f"{m.group(0)} ({_label})", query)
+        # The repl is a plain string with the whole-match backreference (no
+        # lambda, so the loop variable needs no late-binding default).
+        query = pattern.sub(fr"\g<0> ({label})", query)
         break
     return query
 
@@ -384,6 +386,11 @@ class SearchModule(TranslationMixin):
             if resp.status_code in (403, 429) and attempt == 0:
                 continue
             self.logger.warning(f"Tavily search returned HTTP {resp.status_code}: {query[:60]}...")
+            return []
+        # Every exit from the retry loop above returns on a non-200 response, so a
+        # response that survives it is a 200. The guard states that for the type
+        # checker and stays effective where `assert` would be stripped (-O).
+        if resp is None:
             return []
         try:
             body = resp.json() or {}

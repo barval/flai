@@ -209,10 +209,11 @@ def universal_row() -> dict[str, Any] | None:
     from app.model_config import get_model_config
 
     try:
-        return get_model_config(UNIVERSAL_MODULE, _raw=True)
+        row: dict[str, Any] | None = get_model_config(UNIVERSAL_MODULE, _raw=True)
     except Exception as exc:  # noqa: BLE001 — a missing row is a valid state
         logger.debug("universal: cannot read the row: %s", exc)
         return None
+    return row
 
 
 def active_model_name() -> str | None:

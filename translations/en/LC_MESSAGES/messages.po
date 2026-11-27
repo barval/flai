@@ -5,7 +5,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: FLAI 13.6\n"
+"Project-Id-Version: FLAI 13.7\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-20 17:18+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
@@ -6472,6 +6472,78 @@ msgstr "Music generation failed"
 
 msgid "Music generated from request: {query}"
 msgstr "Music generated from request: {query}"
+
+msgid "There is no audio attached to this message. Attach the recording and ask again."
+msgstr "There is no audio attached to this message. Attach the recording and ask again."
+
+msgid "No cleaning was requested for this message."
+msgstr "No cleaning was requested for this message."
+
+msgid "Voice isolation is not available right now."
+msgstr "Voice isolation is not available right now."
+
+msgid "The recording is being cleaned and will arrive as a separate message."
+msgstr "The recording is being cleaned and will arrive as a separate message."
+
+msgid "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {seconds} seconds."
+msgstr "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {seconds} seconds."
+
+msgid "The recording is longer than {minutes} minutes; attach a shorter one."
+msgstr "The recording is longer than {minutes} minutes; attach a shorter one."
+
+msgid "The voice could not be isolated from this recording."
+msgstr "The voice could not be isolated from this recording."
+
+msgid "Voice isolated from the recording"
+msgstr "Voice isolated from the recording"
+
+msgid "Voice isolated from the recording on request"
+msgstr "Voice isolated from the recording on request"
+
+msgid "The message carries an attached audio file"
+msgstr "The message carries an attached audio file"
+
+msgid "The message carries an attached video file"
+msgstr "The message carries an attached video file"
+
+msgid "🎧 Isolating the voice..."
+msgstr "🎧 Isolating the voice..."
+
+msgid "The recording is {seconds} seconds long; the limit is {limit} seconds."
+msgstr "The recording is {seconds} seconds long; the limit is {limit} seconds."
+
+msgid "'file' is required"
+msgstr "'file' is required"
+
+msgid "VRAM the isolation call reserves on a card (MB)"
+msgstr "VRAM the isolation call reserves on a card (MB)"
+
+msgid "Format of the cleaned file: mp3 or wav"
+msgstr "Format of the cleaned file: mp3 or wav"
+
+msgid "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {minutes} minutes."
+msgstr "The recording is being cleaned and will arrive as a separate message. On this machine it takes about {minutes} minutes."
+
+msgid "Address of the voice-isolation sidecar (empty disables it)"
+msgstr "Address of the voice-isolation sidecar (empty disables it)"
+
+msgid "Clean a recording on request"
+msgstr "Clean a recording on request"
+
+msgid "Time budget for one isolated file (seconds)"
+msgstr "Time budget for one isolated file (seconds)"
+
+msgid "Largest file the sidecar accepts (MB)"
+msgstr "Largest file the sidecar accepts (MB)"
+
+msgid "Hard ceiling of the sidecar (minutes)"
+msgstr "Hard ceiling of the sidecar (minutes)"
+
+msgid "Longest recording the isolate action accepts (seconds)"
+msgstr "Longest recording the isolate action accepts (seconds)"
+
+msgid "How long an availability answer is trusted (seconds)"
+msgstr "How long an availability answer is trusted (seconds)"
 
 msgid "Music needs the lyrics to sing"
 msgstr "Music needs the lyrics to sing"

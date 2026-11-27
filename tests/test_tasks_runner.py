@@ -5,6 +5,8 @@ import re
 from unittest.mock import MagicMock, patch
 
 import pytest
+from flask_babel import force_locale
+from flask_babel import gettext as _
 
 from app.tasks import runner
 from app.tasks.runner import StepAborted, run_checkpoint, run_direct_step
@@ -569,3 +571,30 @@ def test_calculate_prose_no_numbers_still_errors(test_app):
             cancel_check=lambda: False,
         )
     assert out["status"] == "error"
+
+
+def test_history_step_overview_fallback(test_app):
+    """When search_history finds nothing, the overview string is returned unchanged."""
+    with (
+        patch("modules.history.search_history", return_value=[]),
+        patch("modules.history.get_history_overview", return_value="Overview text"),
+    ):
+        result = runner._run_history_step(
+            test_app, _step(tool="history", goal="old topic"), user_id="u", lang="ru"
+        )
+    assert result == "Overview text"
+
+
+def test_history_step_empty_overview_returns_localized_not_found(test_app):
+    """An empty overview triggers the localized 'not found' fallback with the query."""
+    with (
+        patch("modules.history.search_history", return_value=[]),
+        patch("modules.history.get_history_overview", return_value=""),
+    ):
+        result = runner._run_history_step(
+            test_app, _step(tool="history", goal="missing topic"), user_id="u", lang="ru"
+        )
+    with force_locale("ru"):
+        expected = _("No previous conversations found on topic: {topic}").format(topic="missing topic")
+    assert "missing topic" in result
+    assert result == expected

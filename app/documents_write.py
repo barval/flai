@@ -21,6 +21,7 @@ import re
 import threading
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 from flask import current_app
 
@@ -69,7 +70,7 @@ class WrittenDocument:
 
 
 def _documents_root() -> str:
-    return current_app.config.get("DOCUMENTS_FOLDER", "data/documents")
+    return str(current_app.config.get("DOCUMENTS_FOLDER", "data/documents"))
 
 
 def _display_name(name: str, extension: str) -> str:
@@ -366,7 +367,7 @@ def _generated_target(user_id: str, target: str) -> dict:
     wanted = str(target or "").strip()
     if not wanted:
         raise DocumentWriteError("target_missing")
-    doc = None
+    doc: dict[str, Any] | None = None
     if len(wanted) == 32 and all(ch in "0123456789abcdef" for ch in wanted.lower()):
         doc = db.get_document(wanted, user_id)
     if doc is None:

@@ -108,8 +108,12 @@ def graph_chunk_refs(edges: list[dict], max_edges: int = 12) -> list[tuple[str, 
     """The chunks that support the strongest edges, in order and deduplicated."""
     refs: list[tuple[str, int]] = []
     for edge in edges[:max_edges]:
-        ref = (edge.get("doc_id"), edge.get("chunk_index"))
-        if ref[0] is None or ref[1] is None or ref in refs:
+        doc_id = edge.get("doc_id")
+        chunk_index = edge.get("chunk_index")
+        if doc_id is None or chunk_index is None:
+            continue
+        ref = (doc_id, chunk_index)
+        if ref in refs:
             continue
         refs.append(ref)
     return refs

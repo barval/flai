@@ -8,6 +8,7 @@ Choose exactly one:
 - image — the user wants an actual image FILE as the result ("draw", "generate a picture").
 - video — the user wants an actual video FILE as the result ("make a video of ...").
 - a song, lyrics or music request is none: the generate_music tool renders the audio file, so name it in "tools". It is never video and never image.
+- a request to isolate a voice from an attached recording is none: the isolate_voice tool cleans the audio already attached, so name it in "tools". It is never search, video or image.
 - camera — the user asks to see a room's state NOW ("what is happening in the kitchen", "is anyone in the hall"). When every room is meant or no room is named ("check all rooms", "where are the cats"), the query is a single asterisk: "*".
 - rag — the answer lives in the user's own uploaded documents (reports, contracts, records, CVs, invoices).
 - search — current facts from the internet: news, weather, prices, rates, a website's content.

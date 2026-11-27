@@ -8,17 +8,21 @@ Tools are available to the chat model for direct responses.
 from __future__ import annotations
 
 import ast
+import base64
 import json
 import logging
 import math
 import operator
 import time
+from pathlib import Path
 from typing import Any
 
 import pendulum
 from flask_babel import force_locale
 from flask_babel import gettext as _
 
+from app.app_types import current_flai_app
+from app.config import setting
 from app.mcp_client import NAMESPACE_PREFIX
 
 logger = logging.getLogger(__name__)
@@ -166,6 +170,24 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     },
                 },
                 "required": ["expression"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "isolate_voice",
+            "description": (
+                "Clean a voice recording: remove music, traffic, room noise and other "
+                "voices while keeping the speaker's timbre, breaths and laughter. Use when "
+                "the person asks to isolate the voice, remove the noise or the music from an "
+                "attached recording, or to clean up audio. The audio must already be attached "
+                "to the message."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
             },
         },
     },
@@ -787,9 +809,7 @@ def net_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
 def _camera_available() -> bool:
     """Is the camera module registered and reachable? Unknown counts as no."""
     try:
-        from flask import current_app
-
-        cam = current_app.modules.get("cam")
+        cam = current_flai_app().modules.get("cam")
     except Exception:  # noqa: BLE001 — no app context means not configured
         return False
     return bool(cam is not None and getattr(cam, "available", False))
@@ -1511,7 +1531,7 @@ def _exec_net_trace(ctx: dict[str, Any], **kw: Any) -> str:
 
 def _exec_net_ports(ctx: dict[str, Any], **kw: Any) -> str:
     host = _ground_target(str(kw.get("host", "")).strip(), str(ctx.get("message_text") or ""))
-    payload = {"host": host}
+    payload: dict[str, Any] = {"host": host}
     if kw.get("services"):
         payload["service_version"] = True
     return _run_net_tool("net_ports", "ports", ctx, payload, host)
@@ -1681,13 +1701,194 @@ def _exec_schedule_action(ctx: dict[str, Any], **kw: Any) -> str:
     return _exec_schedule(ctx, "action", **kw)
 
 
+ISOLATE_VOICE_TOOL = "isolate_voice"
+
+# Measured on the reference CPU host: cleaning costs 12-20x the length of the
+# recording. 15 is the middle of that range and is used only to tell the person
+# how long to expect; the real time is whatever the sidecar takes.
+_CPU_COST_FACTOR = 15
+
+
+def _attachment_bytes(app: Any, attachment: dict[str, Any]) -> bytes | None:
+    """The attachment's bytes, from disk or the legacy base64 payload."""
+    path = str(attachment.get("file_path") or "")
+    if path:
+        try:
+            return (Path(app.config["UPLOAD_FOLDER"]) / path).read_bytes()
+        except (OSError, KeyError, AttributeError, TypeError):
+            return None
+    data = str(attachment.get("file_data") or "")
+    if not data:
+        return None
+    try:
+        return base64.b64decode(data)
+    except (TypeError, ValueError):
+        return None
+
+
+def _message_audio_attachment(session_id: str, message_id: Any) -> dict[str, Any] | None:
+    """The first audio or video part of one message, or None.
+
+    Every attachment part carries its own ``file_path``, written before the row;
+    the row-level columns are the legacy shape a single attachment used. The
+    bytes are read by the task, so only a path or a base64 payload is returned.
+    """
+    try:
+        numeric_id = int(message_id)
+    except (TypeError, ValueError):
+        return None
+    from app.database import get_db
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT content, file_type, file_name, file_path, file_data "
+            "FROM messages WHERE id = %s AND session_id = %s",
+            (numeric_id, session_id),
+        )
+        row = cursor.fetchone()
+    if not row:
+        return None
+    row = dict(row)
+
+    def _is_audio(part: dict[str, Any]) -> bool:
+        kind = str(part.get("type") or "")
+        mime = str(part.get("file_type") or "")
+        return kind in ("audio", "video") or mime.startswith(("audio/", "video/"))
+
+    parts: list[dict[str, Any]] = []
+    try:
+        parsed = json.loads(row.get("content") or "[]")
+        if isinstance(parsed, list):
+            parts = [part for part in parsed if isinstance(part, dict) and _is_audio(part)]
+    except (TypeError, ValueError):
+        parts = []
+    if not parts and _is_audio(row):
+        parts = [row]
+    if not parts:
+        return None
+    part = parts[0]
+    return {
+        "file_path": part.get("file_path") or row.get("file_path"),
+        "file_data": None if part.get("file_path") else row.get("file_data"),
+        "file_name": part.get("file_name") or row.get("file_name") or "audio",
+        "file_type": part.get("file_type") or row.get("file_type") or "audio/webm",
+    }
+
+
+def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
+    """Queue speech cleaning for the audio attached to this message."""
+    language = str(ctx.get("lang") or "ru")
+    app = ctx.get("app") or current_flai_app()
+
+    def _refusal(text: str) -> str:
+        with force_locale(language):
+            return "⚠️ " + text
+
+    login = str(ctx.get("user_id") or "")
+    session_id = str(ctx.get("current_session_id") or "")
+    if not login or not session_id or not ctx.get("current_message_id"):
+        with force_locale(language):
+            return _refusal(str(_("There is no audio attached to this message. Attach the recording and ask again.")))
+
+    from modules import voice_isolation
+
+    if not voice_isolation.available():
+        with force_locale(language):
+            return _refusal(str(_("Voice isolation is not available right now.")))
+
+    attachment = _message_audio_attachment(session_id, ctx.get("current_message_id"))
+    if not attachment:
+        with force_locale(language):
+            return _refusal(str(_("There is no audio attached to this message. Attach the recording and ask again.")))
+
+    # A dictated voice message carries a transcript, not a request to clean it:
+    # the kernel still names the tool, and the model then calls it on its own.
+    if not str(ctx.get("display_text") or "").strip():
+        with force_locale(language):
+            return _refusal(str(_("No cleaning was requested for this message.")))
+
+    # Refuse before promising anything: the task used to answer "cleaning has
+    # started" and only then fail with the length error, which reads as two
+    # contradictory messages.
+    cap_seconds = int(setting("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300) or 300)
+    on_gpu = voice_isolation.device() == "cuda"
+    seconds = 0.0
+    audio_bytes = _attachment_bytes(app, attachment)
+    if audio_bytes:
+        try:
+            seconds = voice_isolation.duration(
+                audio_bytes,
+                str(attachment.get("file_type") or "application/octet-stream"),
+                str(attachment.get("file_name") or "audio"),
+            )
+        except voice_isolation.IsolationError as exc:
+            logger.info("Voice isolation duration unknown: %s", exc)
+    if seconds > cap_seconds:
+        with force_locale(language):
+            return _refusal(
+                str(_("The recording is {seconds} seconds long; the limit is {limit} seconds.")).format(
+                    seconds=round(seconds), limit=cap_seconds
+                )
+            )
+
+    display = (
+        str(ctx.get("display_text") or "").strip()
+        or str(ctx.get("message_text") or "").strip()
+        or str(attachment.get("file_name") or "")
+    )
+    app.request_queue.add_request(
+        login,
+        session_id,
+        {
+            "type": "voice_isolate",
+            "text": display,
+            "display_text": display,
+            "file_path": attachment.get("file_path"),
+            "file_data": attachment.get("file_data"),
+            "file_name": attachment.get("file_name"),
+            "file_type": attachment.get("file_type"),
+            "preview": (display[:50] + "...") if display else "Voice",
+        },
+        int(ctx.get("user_class") or 2),
+        language,
+        task_type="voice_isolate",
+    )
+    # Measured: ~0.3x the recording on a card plus ~10 s for the process and the
+    # model swap; 15x on the CPU. Short recordings used to be rounded up to a
+    # whole minute, which promised 60 s for a 7 s file that took 5.
+    wait_seconds = 0
+    if seconds:
+        wait_seconds = (
+            int(round(seconds * 0.3 + 10)) if on_gpu else int(round(seconds * _CPU_COST_FACTOR))
+        )
+
+    with force_locale(language):
+        if 0 < wait_seconds < 60:
+            return str(
+                _(
+                    "The recording is being cleaned and will arrive as a separate message. "
+                    "On this machine it takes about {seconds} seconds."
+                )
+            ).format(seconds=max(5, wait_seconds))
+        if wait_seconds:
+            return str(
+                _(
+                    "The recording is being cleaned and will arrive as a separate message. "
+                    "On this machine it takes about {minutes} minutes."
+                )
+            ).format(minutes=max(1, round(wait_seconds / 60)))
+        return str(
+            _("The recording is being cleaned and will arrive as a separate message.")
+        )
+
+
 def _exec_generate_music(ctx: dict[str, Any], **kw: Any) -> str:
     """Queue a song and answer with a sentence the model can repeat."""
-    from flask import current_app
     from flask_babel import force_locale
 
     language = str(ctx.get("lang") or "ru")
-    app = ctx.get("app") or current_app
+    app = ctx.get("app") or current_flai_app()
     module = (getattr(app, "modules", {}) or {}).get("music")
     if module is None:
         with force_locale(language):
@@ -1739,6 +1940,7 @@ _EXECUTOR_MAP: dict[str, Any] = {
     "get_current_time": lambda ctx, **kw: _exec_get_current_time(ctx),
     "calculator": lambda ctx, **kw: _exec_calculator(ctx, kw.get("expression", "")),
     "generate_music": lambda ctx, **kw: _exec_generate_music(ctx, **kw),
+    "isolate_voice": lambda ctx, **kw: _exec_isolate_voice(ctx),
     "web_search": lambda ctx, **kw: _exec_web_search(ctx, kw.get("query", ""), kw.get("lang", "ru")),
     "read_page": lambda ctx, **kw: _exec_read_page(ctx, kw.get("url", "")),
     "rag_search": lambda ctx, **kw: _exec_rag_search(ctx, kw.get("query", ""), kw.get("top_k", 5)),
@@ -1983,10 +2185,12 @@ def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") 
         WRITE_DOCUMENT_TOOL,
         EDIT_DOCUMENT_TOOL,
         RESTORE_DOCUMENT_VERSION_TOOL,
+        ISOLATE_VOICE_TOOL,
         *SCHEDULER_TOOLS,
     ):
-        # Both survive narrowing: a turn that picked any other tool would otherwise
-        # lose the skill loader, or the only way to hand the user a file.
+        # They survive narrowing: a turn that picked any other tool would otherwise
+        # lose the skill loader, the only way to hand the user a file, or the only
+        # way to clean an attached recording.
         if not any(item["function"]["name"] == keep for item in chosen):
             chosen += [item for item in definitions if item["function"]["name"] == keep]
     return chosen

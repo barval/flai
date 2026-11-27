@@ -243,4 +243,5 @@ def prune_audit(days: int = AUDIT_RETENTION_DAYS) -> int:
             "DELETE FROM settings_audit WHERE changed_at < now() - make_interval(days => %(days)s)",
             {"days": days},
         )
-        return cursor.rowcount
+        deleted: int = cursor.rowcount
+        return deleted

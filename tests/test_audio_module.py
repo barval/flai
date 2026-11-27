@@ -132,3 +132,38 @@ class TestAudioModule:
 
             assert result is True
             assert module.available is True
+
+
+@pytest.mark.unit
+class TestWhisperHallucinations:
+    """Whisper invents a credit line over music or silence; it must not reach the chat."""
+
+    def test_the_russian_credit_is_removed_from_the_tail(self):
+        from modules.audio import strip_whisper_hallucinations
+
+        text = "В тишине моей комнаты навсегда Субтитры сделал DimaTorzok"
+
+        assert strip_whisper_hallucinations(text) == "В тишине моей комнаты навсегда"
+
+    def test_a_credit_line_is_dropped_between_real_lines(self):
+        from modules.audio import strip_whisper_hallucinations
+
+        text = "Первая строка\nСубтитры сделал DimaTorzok\nВторая строка"
+
+        assert strip_whisper_hallucinations(text) == "Первая строка\nВторая строка"
+
+    @pytest.mark.parametrize(
+        "text",
+        ["Субтитры сделал DimaTorzok", "Продолжение следует...", "Спасибо за просмотр!", "Thanks for watching"],
+    )
+    def test_a_transcript_of_only_a_credit_becomes_empty(self, text):
+        from modules.audio import strip_whisper_hallucinations
+
+        assert strip_whisper_hallucinations(text) == ""
+
+    def test_a_real_sentence_about_subtitles_survives(self):
+        from modules.audio import strip_whisper_hallucinations
+
+        text = "Мы говорили про субтитры в кино и это осталось"
+
+        assert strip_whisper_hallucinations(text) == text

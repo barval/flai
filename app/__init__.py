@@ -7,6 +7,7 @@ import sys
 from datetime import UTC
 from logging import Formatter
 from pathlib import Path
+from typing import Any, cast
 
 from flasgger import Swagger
 from flask import Flask, abort, g, jsonify, redirect, request, send_file, session, url_for
@@ -16,6 +17,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFProtect
 
+from .app_types import FlaiApp
 from .config import load_config
 from .database import init_db
 from .events import init_events_publisher
@@ -70,8 +72,8 @@ def _is_cli_process() -> bool:
     return os.path.basename(sys.argv[0]) == "flask"
 
 
-def create_app():
-    app = Flask(__name__)
+def create_app() -> FlaiApp:
+    app: FlaiApp = cast(FlaiApp, Flask(__name__))
     # Load configuration (.env is the default; the database may override it later)
     load_config(app)
     from app.settings_registry import remember_defaults
@@ -263,7 +265,7 @@ def create_app():
     init_user_db()
 
     # Initialize modules (lazy imports to avoid circular dependency)
-    modules = {}
+    modules: dict[str, Any] = {}
 
     from modules.base import BaseModule
 
@@ -905,13 +907,13 @@ def create_app():
     return app
 
 
-def _start_background_slm_import(app: Flask) -> None:
+def _start_background_slm_import(app: FlaiApp) -> None:
     """Start a background thread to import unprocessed messages into SLM."""
     import threading
 
     def _run_import() -> None:
         with app.app_context():
-            slm = app.modules.get("slm")  # type: ignore[attr-defined]
+            slm = app.modules.get("slm")
             if not slm or not slm.available:
                 app.logger.info("SLM import skipped: module not available")
                 return
@@ -931,7 +933,7 @@ def _start_background_slm_import(app: Flask) -> None:
     app.logger.info("Background SLM import thread started")
 
 
-def _start_slm_merge_watcher(app: Flask) -> None:
+def _start_slm_merge_watcher(app: FlaiApp) -> None:
     """Start a background thread that queues SLM merge during idle time."""
     import threading
     import time
@@ -939,7 +941,7 @@ def _start_slm_merge_watcher(app: Flask) -> None:
     # Abortable wait instead of time.sleep, so the thread can be stopped
     # instead of running for the whole lifetime of the process.
     stop = threading.Event()
-    app._slm_watcher_stop = stop  # type: ignore[attr-defined]
+    app._slm_watcher_stop = stop
 
     def _watcher() -> None:
         with app.app_context():
@@ -964,7 +966,7 @@ def _start_slm_merge_watcher(app: Flask) -> None:
 
                     # Skip if there are already pending merge tasks in the queue
                     # (prevents flooding the queue with redundant tasks)
-                    bg_queue_len = app.request_queue._ready_len(app.request_queue.background_queue_key)  # type: ignore[attr-defined]
+                    bg_queue_len = app.request_queue._ready_len(app.request_queue.background_queue_key)
                     if bg_queue_len and bg_queue_len > len(user_ids):
                         app.logger.debug(f"SLM merge watcher: background queue has {bg_queue_len} tasks, skipping")
                         continue
@@ -981,20 +983,20 @@ def _start_slm_merge_watcher(app: Flask) -> None:
                             "lang": "ru",
                             "timestamp": time.time(),
                         }
-                        serialized = app.request_queue._serialize(merge_task)  # type: ignore[attr-defined]
-                        app.request_queue._enqueue_ready(app.request_queue.background_queue_key, serialized, user_class=0)  # type: ignore[attr-defined]
-                    app._merge_last_queued = time.time()  # type: ignore[attr-defined]
+                        serialized = app.request_queue._serialize(merge_task)
+                        app.request_queue._enqueue_ready(app.request_queue.background_queue_key, serialized, user_class=0)
+                    app._merge_last_queued = time.time()
                     app.logger.info(f"Queued SLM merge for {len(user_ids)} users")
                 except Exception as e:
                     app.logger.warning(f"SLM merge watcher error: {e}")
 
     thread = threading.Thread(target=_watcher, daemon=True, name="slm-merge-watcher")
-    app._slm_watcher_thread = thread  # type: ignore[attr-defined]
+    app._slm_watcher_thread = thread
     thread.start()
     app.logger.info("SLM merge watcher started")
 
 
-def stop_slm_merge_watcher(app: Flask, timeout: float = 5) -> bool:
+def stop_slm_merge_watcher(app: FlaiApp, timeout: float = 5) -> bool:
     """Stop the SLM merge watcher of ``app``.  True when it is no longer running."""
     import threading
 

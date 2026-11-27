@@ -68,6 +68,80 @@ model already running faster than real time, and Kokoro's 82M-parameter model
 synthesises a phrase in well under a second on CPU — the GPU would save
 milliseconds while taking VRAM the chat model needs.
 
+## Voice isolation
+
+Cleaning one recording on request. The model is Inworld's **Voice Isolator v1**
+(64M parameters, 48 kHz, Apache-2.0) in the `services/voice-isolator` container:
+it removes what surrounds the voice — music, traffic, room noise, other voices —
+while the speaker's timbre, breaths and laughter stay. Ask to "isolate the
+voice", "remove the noise and the music" or "clean up this recording" and attach
+the audio: the answer is a new message with the cleaned recording as mp3 by default — a panel setting, and wav keeps it
+lossless — with a player and a download. The original file is never modified.
+
+**It is not a step in front of recognition.** Measured with `large-v3-turbo` on
+the reference CPU host: the vendor's noisy sample and a speech-plus-music mix
+were transcribed correctly from the raw audio, while the cleaned copies differed
+by words ("street" → "streets", "alive" → "allied"); a speech-plus-heavy-noise
+mix, still mostly readable raw, degraded further after cleaning ("from the
+time…", "dumb creation…"). Whisper already ignores what surrounds the voice, so
+cleaning belongs to playback and archiving, not to transcription — and no
+transcription waits for it.
+
+**Cost depends on the device, and the answer says which.** Measured on the
+reference CPU host, a recording costs 12–20× its own length (5 s → 27–38 s,
+10.8 s → 130–220 s). The same file on a 16 GB card took 3 s of model time — 6 s
+end to end. The NVIDIA stack therefore builds the sidecar with CUDA and gives it
+the card: the model needs about 1.7 GB and does not fit beside a 13 GB chat
+model, so the task takes the global GPU lock, evicts the chat model through
+`ensure_vram_for()`, and the next answer reloads it (about 15 s). CPU-only and
+AMD/Intel installations keep the CPU image and the same code path. Before
+queueing, the tool asks the sidecar for the length and states the estimate for
+the active device: a third of the recording plus ten seconds on a card, fifteen
+times its length on the CPU — in seconds until a minute, in minutes above it.
+
+A run can be cancelled while it is going: the task announces an "Isolating the
+voice..." stage, the chat shows its stop button while that stage lasts, and the
+button flags the task. The web app then calls the sidecar's `POST /cancel`, which
+terminates the CLI process, and the chat reports the cancellation instead of a
+half-written file. `POST /api/queue/voice/cancel` does the same for a caller that
+has no task id.
+
+Input is any container Whisper accepts: the sidecar extracts the audio track with
+ffmpeg, so an `.mp4` attachment behaves like a `.webm` recording. One request
+runs at a time and a second is refused with `503`; the weights (245 MB) are
+downloaded on the first request into `data/voice-isolator`, after which the stack
+needs no network.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `VOICE_ISOLATION_URL` | empty | Sidecar address; empty disables the client |
+| `VOICE_ISOLATION_ENABLED` | `1` | Master switch |
+| `VOICE_ISOLATION_TIMEOUT_S` | `7200` | One file, sidecar side |
+| `VOICE_ISOLATION_MAX_MB` | `100` | Largest upload |
+| `VOICE_ISOLATION_MAX_MINUTES` | `30` | Hard ceiling of the sidecar |
+| `VOICE_ISOLATION_ACTION_MAX_SECONDS` | `300` | Longest recording the action accepts |
+| `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | How long an availability answer is trusted |
+| `VOICE_ISOLATION_VRAM_MB` | `2500` | VRAM reserved on a card before the call |
+| `VOICE_ISOLATION_FORMAT` | `mp3` | Format of the delivered file: `mp3` or `wav` |
+
+The container starts with every voice profile (`with-voice-piper`,
+`with-voice-kokoro`, `with-whisper-cpu`, `with-whisper-gpu`), so an installation
+that can transcribe can also clean. It is limited to 2 CPUs and 8 GB: peak RSS
+is about 7 GB for a 10.8 s file (the peak follows the 8-second render chunk),
+and 2 GB and 4 GB ceilings were killed by the runtime. The limit is a ceiling,
+not a reservation — an idle container holds about 50 MB.
+
+Isolation removes what surrounds the voice; it does not restore bandwidth the
+microphone never captured, and it does not choose between two talkers at the same
+level.
+
+**A song is the hard case, and often beyond it.** Measured on a vocal mixed with
+music at a comparable level: the output kept 11–19 % of the input level and about
+three quarters of the timeline came out near-silent — the model removes the vocal
+together with the music. The streaming variant behaves the same way, so this is
+the model, not the pipeline; v1 is a denoiser, not a source separator. When the
+person says the result sounds incomplete, that is the reason.
+
 ## Piper TTS
 
 Uses ONNX Piper models for text-to-speech.

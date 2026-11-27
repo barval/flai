@@ -53,7 +53,8 @@ def validate_url(url: str) -> str:
     if not infos:
         raise BlockedUrlError("URL did not resolve to any address")
     for info in infos:
-        ip = info[4][0]
+        # The sockaddr host of a TCP getaddrinfo result is always a string.
+        ip = str(info[4][0])
         if not _is_public_ip(ip):
             raise BlockedUrlError("URL resolves to a non-public address")
     return candidate

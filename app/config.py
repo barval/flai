@@ -11,7 +11,7 @@ from pytz.exceptions import UnknownTimeZoneError
 
 load_dotenv()
 
-APP_VERSION = "13.6"
+APP_VERSION = "13.7"
 
 
 def setting(name: str, default: Any = None) -> Any:
@@ -151,6 +151,30 @@ def load_config(app):
     # ACE-Step writes wav, mp3, flac, opus or aac. mp3 is the default (~1.4 MB
     # per minute); wav is lossless and larger (~11.5 MB per minute).
     app.config["MUSIC_FORMAT"] = os.getenv("MUSIC_FORMAT", "mp3").strip().lower()
+
+    # Voice isolation (Inworld Voice Isolator v1, Apache-2.0). A CPU-only sidecar
+    # that starts with the voice profiles; an empty URL disables the client and every
+    # transcription uses the audio exactly as it arrived.
+    app.config["VOICE_ISOLATION_URL"] = os.getenv("VOICE_ISOLATION_URL", "").strip()
+    app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
+        "1", "true", "yes", "on"
+    )
+    app.config["VOICE_ISOLATION_TIMEOUT_S"] = int(os.getenv("VOICE_ISOLATION_TIMEOUT_S", 7200))
+    app.config["VOICE_ISOLATION_MAX_MB"] = int(os.getenv("VOICE_ISOLATION_MAX_MB", 100))
+    app.config["VOICE_ISOLATION_MAX_MINUTES"] = int(os.getenv("VOICE_ISOLATION_MAX_MINUTES", 30))
+    # The ceiling is a policy choice, not a cost estimate: 300 s is the
+    # longest recording people send. The cost is measured (12-20x on CPU,
+    # ~0.3x on a card) and the tool states the estimate for the active device.
+    app.config["VOICE_ISOLATION_ACTION_MAX_SECONDS"] = int(
+        os.getenv("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300)
+    )
+    # Measured: the CLI peaks at ~1.7 GB of PyTorch allocations and needs the
+    # CUDA context on top. 1800 MB was satisfied by 1984 MB free and then died
+    # with CUDA OOM, because the gate does not count the context.
+    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 2500))
+    app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
+    # mp3 keeps a delivered recording small; wav is lossless and larger.
+    app.config["VOICE_ISOLATION_FORMAT"] = os.getenv("VOICE_ISOLATION_FORMAT", "mp3").strip().lower()
     app.config["WAN_VIDEO_CPU_TIME_BUDGET_S"] = int(os.getenv("WAN_VIDEO_CPU_TIME_BUDGET_S", "0"))
 
     # VRAM and RAM policy. These used to be read with ``os.getenv`` from deep

@@ -18,6 +18,8 @@ from flask import current_app
 from flask_babel import force_locale, gettext
 from PIL import Image
 
+from app.app_types import current_flai_app
+
 PROMPTS_DIR = "prompts"
 
 
@@ -252,7 +254,7 @@ def reset_token_calibration() -> None:
 # the thread-local account, and the phase finishes the account to retrieve the
 # totals. A re-queued reasoning task re-seeds the account with the router totals
 # carried in the task payload (``bias``) so the final message shows both phases.
-_USAGE_ACCOUNTS: dict[str, dict[str, int]] = {}
+_USAGE_ACCOUNTS: dict[str, dict[str, Any]] = {}
 _USAGE_ACCOUNTS_LOCK = threading.Lock()
 _USAGE_CURRENT = threading.local()
 
@@ -1515,7 +1517,7 @@ def cancel_session_requests(session_id: str) -> int:
     if not session_id:
         return 0
     try:
-        return int(current_app.request_queue.cancel_session_tasks(session_id))
+        return int(current_flai_app().request_queue.cancel_session_tasks(session_id))
     except Exception as e:  # noqa: BLE001 — the delete itself must go on
         current_app.logger.warning(f"session cancel failed ({session_id}): {e}")
         return 0

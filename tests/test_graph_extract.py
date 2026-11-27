@@ -45,6 +45,7 @@ def test_truncated_json_is_rejected():
     assert parse_extraction('{"entities":[{"name":"X"') is None
 
 
+@pytest.mark.requires_db
 def test_a_relation_whose_evidence_is_not_in_the_chunk_is_dropped(database):
     from app.db import find_kg_node_ids
     from app.graph_extract import merge_extraction, parse_extraction
@@ -78,6 +79,7 @@ def test_a_relation_whose_evidence_is_not_in_the_chunk_is_dropped(database):
     assert [node for node, _ in find_kg_node_ids(LOGIN, ["сокол"], None, 8)]
 
 
+@pytest.mark.requires_db
 def test_the_same_entity_merged_across_documents_keeps_one_node(database):
     from app.db import find_kg_node_ids
     from app.graph_extract import merge_extraction, parse_extraction
@@ -106,6 +108,7 @@ def test_an_english_entity_key_ignores_the_legal_form_and_word_order():
     assert keys == {"acme"}
 
 
+@pytest.mark.requires_db
 def test_an_english_relation_lands_under_one_predicate(database):
     from app.database import get_db
     from app.graph_extract import merge_extraction, parse_extraction

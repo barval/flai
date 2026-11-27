@@ -41,7 +41,7 @@ def archive_session(cursor, session_id: str) -> int:
         """,
         {"tz": app_timezone(), "sid": session_id},
     )
-    return cursor.rowcount
+    return int(cursor.rowcount)
 
 
 def archive_messages(cursor, session_id: str) -> int:
@@ -57,7 +57,7 @@ def archive_messages(cursor, session_id: str) -> int:
         """,
         {"tz": app_timezone(), "sid": session_id},
     )
-    return cursor.rowcount
+    return int(cursor.rowcount)
 
 
 def archive_documents(cursor, user_id: str, doc_ids: list[str]) -> int:
@@ -72,7 +72,7 @@ def archive_documents(cursor, user_id: str, doc_ids: list[str]) -> int:
         """,
         {"tz": app_timezone(), "uid": user_id, "ids": list(doc_ids)},
     )
-    return cursor.rowcount
+    return int(cursor.rowcount)
 
 
 def archive_task(cursor, task_id: str) -> int:
@@ -84,7 +84,7 @@ def archive_task(cursor, task_id: str) -> int:
         """,
         {"tid": task_id},
     )
-    inserted = cursor.rowcount
+    inserted = int(cursor.rowcount)
 
     cursor.execute(
         f"""
@@ -95,7 +95,7 @@ def archive_task(cursor, task_id: str) -> int:
         """,
         {"tid": task_id},
     )
-    inserted += cursor.rowcount
+    inserted += int(cursor.rowcount)
 
     cursor.execute(
         f"""
@@ -112,7 +112,7 @@ def archive_task(cursor, task_id: str) -> int:
         """,
         {"tid": task_id},
     )
-    inserted += cursor.rowcount
+    inserted += int(cursor.rowcount)
     return inserted
 
 
@@ -124,7 +124,7 @@ def prune_web_requests(days: int = ARCHIVE_RETENTION_DAYS) -> int:
             "DELETE FROM web_requests WHERE occurred_at < now() - make_interval(days => %(days)s)",
             {"days": days},
         )
-        return cursor.rowcount
+        return int(cursor.rowcount)
 
 
 def prune_archive(days: int = ARCHIVE_RETENTION_DAYS) -> int:
@@ -135,4 +135,4 @@ def prune_archive(days: int = ARCHIVE_RETENTION_DAYS) -> int:
             "DELETE FROM monitoring_archive WHERE occurred_at < now() - make_interval(days => %(days)s)",
             {"days": days},
         )
-        return cursor.rowcount
+        return int(cursor.rowcount)

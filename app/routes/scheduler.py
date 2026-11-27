@@ -21,6 +21,7 @@ bp = Blueprint("scheduler", __name__, url_prefix="/api/scheduler")
 
 def _item_view(item: dict[str, Any]) -> dict[str, Any]:
     next_run = item.get("next_run_at")
+    created_at = item.get("created_at")
     return {
         "id": str(item.get("id")),
         "kind": item.get("kind"),
@@ -30,8 +31,8 @@ def _item_view(item: dict[str, Any]) -> dict[str, Any]:
         "every_minutes": item.get("every_minutes"),
         "enabled": bool(item.get("enabled")),
         "timezone": item.get("timezone"),
-        "next_run_at": next_run.isoformat() if hasattr(next_run, "isoformat") else None,
-        "created_at": item["created_at"].isoformat() if hasattr(item.get("created_at"), "isoformat") else None,
+        "next_run_at": next_run.isoformat() if isinstance(next_run, datetime) else None,
+        "created_at": created_at.isoformat() if isinstance(created_at, datetime) else None,
     }
 
 

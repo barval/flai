@@ -936,7 +936,8 @@ class ResourceManager:
                     pass
 
                 if models:
-                    unexpected = [m.get("name") for m in models if m.get("name") not in keep]
+                    raw_names = [m.get("name") for m in models if m.get("name") not in keep]
+                    unexpected = [str(name or "") for name in raw_names]
                     # Anything in /running that we did not keep was spawned by an
                     # external actor (watchdog, dry-load) AFTER our unload — it
                     # will not go away on its own, and the POST is idempotent.
@@ -944,11 +945,11 @@ class ResourceManager:
                         if seen_empty:
                             logger.warning(
                                 f"ensure_vram_for [{model_type}]: models reappeared during VRAM wait "
-                                f"({unexpected}) — unloading again"
+                                f"({raw_names}) — unloading again"
                             )
                         else:
                             logger.debug(
-                                f"ensure_vram_for [{model_type}]: {unexpected} still active — re-issuing unload"
+                                f"ensure_vram_for [{model_type}]: {raw_names} still active — re-issuing unload"
                             )
                         for model_id in unexpected:
                             self.unload_llamacpp_model(llamacpp_url, model_id=model_id)
@@ -1267,7 +1268,7 @@ class ResourceManager:
           3. Compute from local filesystem (if /app/models is mounted)
           4. Env var LTX_VIDEO_VRAM_MB fallback (default 8500)
         """
-        if (backend or os.getenv("VIDEO_BACKEND", "ltx")).strip().lower() == "wan":
+        if str(backend or os.getenv("VIDEO_BACKEND", "ltx")).strip().lower() == "wan":
             from app.vram_estimate import wan_video_vram_mb
 
             total = self.hardware.total_vram_mb
@@ -1339,7 +1340,7 @@ class ResourceManager:
             response = requests.get(f"{url}/running", timeout=3)
             if response.status_code != 200:
                 return None
-            running = response.json().get("running", [])
+            running: list[dict[str, Any]] = response.json().get("running", [])
         except Exception:
             return None
         if len(running) != 1:

@@ -6,17 +6,14 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-- *Nothing right now.* The queue prioritisation that sat here shipped in v13.4 — see `CHANGELOG.md`.
+Nothing is in progress: v13.7 shipped the last item, and the next cycle is chosen before the next
+release.
 
 ## 📅 Planned
 
-- **Burn down the mypy backlog** — the check now blocks CI, but 38 modules are still silenced by
-  `ignore_errors` (198 errors). Un-silencing one is small work: fix the finding, delete its line
-  from `[tool.mypy.overrides]`, and the release gate confirms the entry is gone. The first step
-  is shared infrastructure, not a file: a `Protocol` for the two Flask extensions
-  (`app.modules`, `app.request_queue`, 331 uses together), because most of the `attr-defined`
-  findings are that one missing declaration rather than 331 separate mistakes. The rest is
-  `Any` leaking from untyped dependencies and annotations that disagree with the code.
+- **Type the module registry as `dict[str, BaseModule]`** — `app/app_types.py` declares
+  `FlaiApp.modules` as `dict[str, Any]` deliberately: a stricter type opens findings in files
+  that are clean today, so the change needs those call sites typed in the same pass.
 
 - **Targeted edits inside a document** — replacing a whole document shipped in v13.6
   (`edit_document`, `restore_document_version`, versions and rollback). Changing **one
@@ -58,15 +55,30 @@ This list is not a commitment. Items move when their priority changes, and an it
   - **GPU video and speech recognition on AMD/Intel** — LTX-Video needs a ROCm/SYCL PyTorch base and the
     Whisper `-gpu` image is CUDA-only.
   - **Real-hardware verification** of the AMD and Intel files; this project has NVIDIA and CPU only.
-- **Redis 8.4.8** — published without the `-alpine` variant this stack uses. Bump when that tag appears;
-  the advisory on that line (PUBLISH larger than 4 GB across the cluster bus) is unreachable for a
-  standalone instance.
+- **Redis line jump (8.8 / 8.10 / 8.12)** — the 8.4 patch line is current (8.4.8) and `-alpine` images
+  now exist for every newer line. Moving means a queue test, not a tag edit: the queue is built on
+  sorted sets, processing hashes and leases (the scheduler tick, worker liveness, task cancellation),
+  so a line jump must be validated live with an enqueue/dequeue, a chat preemption, a cancel and one
+  scheduler firing before it ships.
 - **LTX-Video on a stable PyTorch** — the container force-installs a nightly (`2.12.0.dev+cu128`) for
   sm_120 support. Stable `cu128` wheels reach 2.11.0, so moving means a downgrade in exchange for
   reproducible builds; needs a rebuild and one measured clip on the reference card. **The CUDA floor does
   not move:** both builds are `cu128`, so an RTX 3060 on a CUDA 12.2+ driver keeps working exactly as it
   does today (minor-version compatibility plus `NVIDIA_DISABLE_REQUIRE`, the same mechanism the rest of the
   stack already relies on).
+- **Video understanding with WeMM-Video** — FLAI generates video but cannot watch it. Tencent's
+  WeMM-Video family (Apache 2.0) reads frames and the original soundtrack together and answers in
+  text; the 2B and 4B checkpoints ship as GGUF Q4_K_M and run on CPU or a 6–8 GB card. The work is
+  a new slow-worker task type, a video attachment in chat, and a two-step answer: the model describes
+  in English, the chat model answers in the user's language.
+
+- **SenseNova Loop 9B as a compact universal model** — a 9B checkpoint that executes its middle block
+  twice (32 physical layers, 56 executions), accepts text and images, holds 512K tokens and is
+  released under Apache 2.0; the 4-bit weights are 4.9 GB. It is a candidate for the `universal` role
+  on 8–12 GB cards, where Qwen3.6-35B does not fit. Three things must be answered before integration:
+  llama.cpp support for the looped block, the missing `mmproj` artefact, and a measured token rate on
+  our cards — an independent probe reported 2.25–3.0 tok/s on an unoptimised loader.
+
 ## Documented behaviour worth knowing
 
 These are not roadmap items — they are current behaviour that surprises people often enough to be worth stating here:

@@ -22,6 +22,21 @@ services:
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility
       - NVIDIA_DISABLE_REQUIRE=${SD_DISABLE_REQUIRE:-0}
+  voice-isolator:
+    # The CUDA build of the same sidecar. On the CPU image the model is 12-20x
+    # real time; here a recording takes a fraction of its length, at the price
+    # of evicting the chat model before the call (the web app takes _gpu_lock
+    # and ensure_vram_for for a cuda sidecar).
+    image: flai-voice-isolator:cuda
+    build:
+      context: ./services/voice-isolator
+      args:
+        TORCH_INDEX_URL: https://pypi.org/simple
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - VOICE_ISOLATOR_DEVICE=cuda
   ltxvideo:
     runtime: nvidia
     environment:

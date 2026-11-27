@@ -146,7 +146,7 @@ _STOP_WORDS = {
 
 def _split_words(query: str) -> list[str]:
     """Extract language-neutral search terms from a natural-language query."""
-    normalized = query.lower().translate(str.maketrans({"ё": "е"}))
+    normalized = query.lower().translate(str.maketrans("ё", "е"))
     words = re.findall(r"[^\W_]+", normalized, flags=re.UNICODE)
     terms = [word for word in words if len(word) > 1 and word not in _STOP_WORDS]
     return terms[:HISTORY_MAX_WORDS]

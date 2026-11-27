@@ -43,6 +43,7 @@ def queue(test_app):
     return test_app.request_queue
 
 
+@pytest.mark.requires_db
 def test_graph_build_queues_one_seed_task_per_document(graph_env, queue, runner):
     # The extractor chains the next chunk itself, so one task per document is
     # enough and the shared background queue is not flooded with hundreds.
@@ -79,6 +80,7 @@ def test_graph_build_skips_a_finished_document(graph_env, queue, runner):
     assert queue.redis.llen(queue.background_queue_key) == 0
 
 
+@pytest.mark.requires_db
 def test_graph_status_prints_the_counters(graph_env, queue, runner):
     from app.cli import graph_status
 

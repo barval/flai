@@ -423,7 +423,7 @@ class SdCppModule(TranslationMixin):
 
         # CPU mode: halve both sides of the source image AND the target size,
         # so the run finishes inside the request timeout (see generation above).
-        cpu_degrade = {"degraded": False, "original_size": None, "new_size": None}
+        cpu_degrade: dict[str, Any] = {"degraded": False, "original_size": None, "new_size": None}
         if not use_gpu:
             try:
                 img_bytes = base64.b64decode(image_base64)

@@ -26,6 +26,37 @@ ROOT = Path(__file__).resolve().parents[4]
 
 # feature -> list of (file, marker)
 FEATURES: dict[str, list[tuple[str, str]]] = {
+    "voice_isolation": [
+        # the tool exists, the model is told to call it, routing keeps the request in chat
+        ("app/tools.py", '"isolate_voice"'),
+        ("prompts/en/chat.template", "isolate_voice"),
+        ("prompts/ru/chat.template", "isolate_voice"),
+        ("prompts/en/kernel.template", "isolate_voice"),
+        ("prompts/en/base_text.template", "[-VOICE-]"),
+        ("prompts/ru/base_text.template", "[-VOICE-]"),
+        # queue and configuration
+        ("app/queue.py", '"voice_isolate"'),
+        ("app/config.py", "VOICE_ISOLATION_URL"),
+        ("docs/CONFIGURATION.md", "VOICE_ISOLATION_URL"),
+        ("docs/CONFIGURATION-ru.md", "VOICE_ISOLATION_URL"),
+        # deploy: no flag of its own, the voice profiles start it
+        ("deploy.sh", "VOICE_ISOLATION_URL"),
+        ("deploy-ru.sh", "VOICE_ISOLATION_URL"),
+        (".opencode/skills/deploying-flai/SKILL.md", "VOICE_ISOLATION_URL"),
+        ("docker-compose.gpu.base.yml", "voice-isolator"),
+        ("docker-compose.cpu.yml", "voice-isolator"),
+        # documentation: owner page, README row, architecture and FAQ, both languages
+        ("docs/VOICE.md", "voice-isolator"),
+        ("docs/VOICE-ru.md", "voice-isolator"),
+        ("README.md", "[-VOICE-]"),
+        ("README-ru.md", "[-VOICE-]"),
+        ("docs/ARCHITECTURE.md", "voice-isolator"),
+        ("docs/ARCHITECTURE-ru.md", "voice-isolator"),
+        ("docs/FAQ.md", "voice-isolator"),
+        ("docs/FAQ-ru.md", "voice-isolator"),
+        ("prompts/en/skills.txt", "isolate a voice"),
+        ("prompts/ru/skills.txt", "выделяю голос"),
+    ],
     "music": [
         # the tool exists and the model is told to call it
         ("app/tools.py", '"generate_music"'),

@@ -521,3 +521,60 @@ def test_api_task_message_lookup_joins_session_owner_and_exact_message(monkeypat
     assert "JOIN chat_sessions AS cs ON cs.id = m.session_id" in cursor.query
     assert "cs.user_id = %s" in cursor.query
     assert cursor.params == (42, "owned-session", "alice")
+
+
+@pytest.mark.unit
+def test_api_task_message_lookup_accepts_a_cleaned_recording(monkeypatch):
+    """The voice-isolation download answered 404: the cleaned file lives on a
+    ``whisper``-typed message and the lookup only accepted generated media."""
+    from app.api_bridge import get_api_task_message
+
+    class Cursor:
+        def __init__(self):
+            self.query = None
+
+        def execute(self, query, params):
+            self.query = query
+
+        def fetchone(self):
+            return {"id": 7, "file_path": "session-1/clean.mp3", "file_type": "audio/mpeg", "file_name": "clean.mp3"}
+
+    cursor = Cursor()
+
+    class Connection:
+        def cursor(self):
+            return cursor
+
+    @contextmanager
+    def fake_get_db():
+        yield Connection()
+
+    monkeypatch.setattr("app.database.get_db", fake_get_db)
+
+    assert get_api_task_message("alice", "owned-session", 7)["id"] == 7
+    assert "'whisper'" in cursor.query
+    # A transcription row carries no file; the file_path guard is what keeps it out.
+    assert "m.file_path IS NOT NULL" in cursor.query
+
+
+@pytest.mark.unit
+def test_a_completed_isolation_exposes_its_content_url(test_app, task_tokens, task_redis, monkeypatch):
+    """Every completed media task carries content_url; the isolation did not."""
+    from app.api_bridge import register_api_task
+
+    owner, _ = task_tokens
+    with test_app.app_context():
+        register_api_task({"login": "taskowner"}, "clean", "s1", "/v1/audio/isolations")
+    monkeypatch.setattr(
+        test_app.request_queue,
+        "check_result",
+        lambda task_id: {
+            "status": "completed",
+            "result": {"response": "cleaned", "message_id": 7},
+        },
+    )
+
+    response = test_app.test_client().get("/v1/flai/tasks/clean", headers=auth(owner))
+
+    assert response.status_code == 200
+    assert response.get_json()["content_url"] == "/v1/flai/tasks/clean/content"

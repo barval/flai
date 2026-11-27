@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v13.6 — Single-Server Deployment Script
+# FLAI v13.7 — Single-Server Deployment Script
 
 set -euo pipefail
 
@@ -209,6 +209,10 @@ enable_env_features() {
     else
         set_env_key_value MUSIC_URL ""
     fi
+    # Every voice profile starts the isolator, so an install that can transcribe
+    # can also clean. An empty value is the fallback for a stack without it.
+    set_env_key_value VOICE_ISOLATION_URL http://flai-voice-isolator:8002
+    info "Voice isolation enabled (Inworld Voice Isolator, flai-voice-isolator)"
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan
@@ -972,7 +976,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "unreachable")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v13.6 is running! Open http://localhost:5000 in your browser."
+        info "FLAI v13.7 is running! Open http://localhost:5000 in your browser."
     else
         warn "Health check returned: $STATUS — check 'docker compose logs' for details."
     fi
@@ -988,7 +992,7 @@ run_tests() {
 # ── Usage ──
 usage() {
     cat <<'USAGE'
-FLAI v13.6 — Deployment Script
+FLAI v13.7 — Deployment Script
 
 Usage: ./deploy.sh [OPTIONS]
 
@@ -1117,7 +1121,7 @@ VOICE_BACKEND=""
 # ── Main ──
 main() {
     echo "============================================"
-    echo "  FLAI v13.6 — Deployment Script"
+    echo "  FLAI v13.7 — Deployment Script"
     echo "============================================"
     echo ""
 

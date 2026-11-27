@@ -48,6 +48,7 @@ endpoint list and are kept in sync by `tests/test_api_docs.py`.
 | Identity and capabilities | `GET /v1/flai/me` | Shipped |
 | Speech synthesis | `POST /v1/audio/speech` | Shipped |
 | Audio transcription | `POST /v1/audio/transcriptions` | Shipped |
+| Voice isolation | `POST /v1/audio/isolations` | Shipped |
 | Task list/status/cancel/delete | `/v1/flai/tasks*` | Shipped |
 | Task media download | `GET /v1/flai/tasks/{task_id}/content` | Shipped |
 | Files and documents | `/v1/files*`, `/v1/flai/documents*` | Shipped |
@@ -62,6 +63,18 @@ Endpoints that are not listed in this table do not exist yet. A client that
 needs them should watch `CHANGELOG.md`.
 
 ---
+
+## Not available through the API
+
+The API mirrors the assistant, not the panel. These are web-only by design:
+
+- the **admin panel** — users, settings, backups, Model Hub, monitoring and logs;
+- **document folders and sharing** (`folders`, sharing grants, the per-document index switch);
+- attaching a document to a single chat turn: upload it as a `/v1/files` document and the assistant searches it;
+- theme, voice gender and the other profile switches.
+
+A capability missing from this section and from the endpoint sections above is a
+defect: the release gate compares the two (`check_api_parity.py`).
 
 ## Authentication
 
@@ -395,6 +408,35 @@ not persist the transcript into chat.
 
 ---
 
+## `POST /v1/audio/isolations`
+
+Removes music, traffic and other voices from a recording and returns the cleaned
+speech as mp3 by default (`VOICE_ISOLATION_FORMAT`; `wav` is the lossless choice).
+The job is queued like image and video
+generation, so the endpoint answers `202` and the file is downloaded from
+`GET /v1/flai/tasks/{task_id}/content` after the task completes.
+
+```bash
+TASK=$(curl -s http://localhost:5000/v1/audio/isolations \
+  -H "Authorization: Bearer flai_xxxxxxxxxxxxxxxxxxxx" \
+  -F "file=@recording.mp3" | python -c "import json,sys; print(json.load(sys.stdin)['id'])")
+# poll GET /v1/flai/tasks/$TASK until status is completed, then
+curl -L http://localhost:5000/v1/flai/tasks/$TASK/content \
+  -H "Authorization: Bearer flai_xxxxxxxxxxxxxxxxxxxx" -o clean.wav
+```
+
+| Parameter | Meaning |
+|---|---|
+| `file` | Required multipart audio or video upload; ffmpeg extracts the track, so an `.mp4` behaves like a `.webm`. |
+| `session_id` | Optional FLAI extension: an API-owned session, for continuity with previous jobs. |
+
+The length is capped by `VOICE_ISOLATION_ACTION_MAX_SECONDS` (300 s by default,
+editable in Admin → Settings → Voice); a longer file is refused with
+`413 file_too_long` before anything is queued. A sidecar that is not running
+answers `503 voice_isolation_unavailable`. On a GPU host the call evicts the chat
+model for its duration; on a CPU host expect about fifteen times the recording
+length.
+
 ## Asynchronous task status and cancellation
 
 Long-running FLAI operations can be polled through the owner-scoped task
@@ -698,6 +740,7 @@ wants to know what the server supports before it builds a request.
     "embeddings": true,
     "audio_speech": true,
     "audio_transcriptions": true,
+    "audio_isolations": true,
     "images": true,
     "videos": true,
     "documents": true,

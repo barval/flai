@@ -96,6 +96,10 @@ The full key set, and every one of them is a documented flag of the script:
 | `--with-video` | LTX-Video (fast, clips up to 10 s) |
 | `--with-video-wan` | Wan 2.2 (quality, 5 s, GPU only) |
 | `--with-music` | ACE-Step 1.5 music generation (`flai-music`, MIT; ~11 GB of weights on first start; writes `MUSIC_URL`) |
+
+Every voice profile above also starts `flai-voice-isolator` (Inworld Voice Isolator v1, ~245 MB of
+weights on first request, writes `VOICE_ISOLATION_URL`) and it is the only thing that writes that key.
+The sidecar is CPU-only and its action is capped at one minute; it is never part of the recognition path.
 | `--cpu` | CPU-only mode |
 | `--gpu-nvidia` / `--gpu-amd` / `--gpu-intel` | the platform (AMD and Intel are experimental) |
 | `--platform=NAME` | the same as one option: `auto|nvidia|amd|intel|cpu` |

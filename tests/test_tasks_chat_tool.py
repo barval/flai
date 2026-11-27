@@ -79,6 +79,7 @@ def test_the_allowed_set_is_the_chat_catalogue(test_app):
     assert "python" not in names and "sh" not in names and "activate_skill" not in names
 
 
+@pytest.mark.requires_db
 def test_a_planned_step_keeps_its_extra_all_the_way_to_the_row(test_app):
     """The plan carries `extra`; without it a chat_tool step arrives with no tool name.
 

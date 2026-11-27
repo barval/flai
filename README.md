@@ -16,7 +16,7 @@
 
 - **Everything runs on your hardware.** Chat, reasoning, image and video generation, voice, document search and web search — no cloud service on the processing path (the only exception is optional web search through Tavily).
 - **One GPU queue, strictly serialized.** VRAM is cleaned unconditionally between GPU tasks; a model is loaded only after the previous one is gone.
-- **An LLM router decides what happens.** Every message is classified into one of fourteen categories — there is no keyword routing anywhere in the code.
+- **An LLM router decides what happens.** Every message is classified into one of fifteen categories — there is no keyword routing anywhere in the code.
 - **Multimodal, multilingual, persistent.** Images and scanned PDFs are read by a vision model, the UI is English/Russian, and long-term memory survives across sessions.
 - **A public OpenAI-compatible API.** `/v1/chat/completions`, embeddings, media, audio, files and RLM, with per-user keys and an interactive reference at `/v1/docs`. Multi-image chat, deep analysis with images and «draw something similar» references work through the API exactly like in the web chat.
 - **GPU or CPU.** 8 GB of VRAM runs the core stack; larger models and full-resolution video need more VRAM. CPU-only mode runs the same features, slower, with automatic downscaling for media.
@@ -27,7 +27,7 @@
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v13.6](#-whats-new-in-v136)
+- [🆕 What's New in v13.7](#-whats-new-in-v137)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -78,44 +78,18 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v13.6
+## 🆕 What's New in v13.7
+
+- **Isolate a voice from a recording.** Attach an audio or video file and ask to isolate the voice:
+  music, traffic and other voices go while the speaker's timbre, breaths and laughter stay. The answer
+  is a new mp3 message (a panel setting; wav is available) with a player and a download, and the original file is never touched. It runs on
+  the sidecar that every voice profile starts, is capped at five minutes per request, and tells you how
+  long it will take — seconds on a card, about fifteen times the recording on the CPU. A running clean
+  can be stopped from the chat header, the limit is a panel setting in seconds, and the same job is
+  available as `POST /v1/audio/isolations`. It is deliberately not applied before recognition:
+  measured with `large-v3-turbo`, cleaning did not improve the transcript. → [VOICE.md](docs/VOICE.md)
 
 Full history: [CHANGELOG.md](CHANGELOG.md).
-
-- **The assistant writes songs.** Ask for a song, or hand it your own lyrics, and it comes back
-  as an audio message with a player. ACE-Step 1.5 (MIT) runs in its own container under the
-  `with-music` profile: a 30 s Russian song takes 12–15 s on a 16 GB card and peaks at 7 GB.
-  Lyrics get `[verse]`/`[chorus]` automatically — measured, without that structure the same words
-  came back unintelligible. On a CPU host it takes 4–5 minutes per song and ~15 GB of RAM; the deploy script warns when the
-  host is close to that limit. Songs arrive as mp3 with the lyrics under the player, and the format is
-  a panel setting. → [MUSIC.md](docs/MUSIC.md)
-
-- **The assistant can change what it wrote — and draw.** A document it created can be edited in
-  place and rolled back to an earlier state: the last ten versions are kept, a restore is itself a
-  new version, and a repaired `.docx`, `.xlsx` or `.pdf` is re-rendered from the stored body
-  instead of being patched byte by byte. An uploaded file is still never edited in place — its
-  bytes may be shared — so a fix is answered by a new document built from it. `write_document`
-  also gained **SVG**: a diagram, chart or icon is stored as a document, validated before it is
-  saved (no scripts, event handlers, external references or animation) and previewed as an image.
-  A drawing the model starts printing into the answer no longer arrives as a wall of markup — the
-  block is validated and stored the same way, and the answer names the file instead.
-  → [DOCUMENTS.md](docs/DOCUMENTS.md)
-
-- **Skills: four bundled procedures, and an honest account of what the assistant can do.** Chat can
-  load `net-diagnostics` (the order of network checks, what counts as proof and when to say the
-  service is unavailable), `documents` (when an answer should become a file and which format fits)
-  and `svg-graphics` (layouts, charts and CSS-only animation) beside `web-research`. A skill whose
-  tools are absent from the installation is no longer offered at all, so the assistant cannot
-  promise diagnostics it cannot run. Its self-description grew from ten capabilities to eighteen:
-  page reading, crawling, reminders, file writing and rollback, deep analysis, background tasks and
-  memory were all missing from the answer to "what can you do?". → [SKILLS.md](docs/SKILLS.md)
-
-- **Schedules follow the agreement, not the moment.** "Every Tuesday and Thursday at 19:45" is now
-  one weekly item holding a **set** of days instead of a single day guessed from when the sentence
-  was written, so editing or deleting it cannot leave a second copy behind. An action is queued
-  ahead of time by the **median of its own last five runs** plus a margin, bounded by ten minutes
-  and half the interval: a four-minute check no longer runs late by design while a two-second probe
-  holds the queue. → [SCHEDULER.md](docs/SCHEDULER.md)
 
 ## 🖼 Demo
 
@@ -145,6 +119,7 @@ on; every button answers with a notice instead of doing anything. → [DEMO.md](
 - **Image editing** — upload an image and ask for changes: colors, removed objects, new styles.
 - **Video generation — two backends.** LTX-Video 2B (fast, up to 10 s) or Wan 2.2 TI2V 5B (slower, 5 s, better motion; **recommended from 24 GB VRAM**), both from a text or image+text prompt. → [VIDEO.md](docs/VIDEO.md)
 - **Music and songs** — ACE-Step 1.5 (MIT) in its own `with-music` container: ask for a song and it writes the lyrics, or hand it your own text; ask for music without words and it renders an instrumental piece. Songs arrive as mp3 with the lyrics under the player, the format and every model parameter are panel settings, and the GPU queue evicts the chat model for the duration. On a CPU host the same `--with-music` flag runs it, with a warning when RAM or disk is tight. → [MUSIC.md](docs/MUSIC.md)
+- **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is a WAV with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. On a song or a dense music mix it can remove part of the voice along with the music. → [VOICE.md](docs/VOICE.md)
 
 ### 🧩 Background tasks
 - **Agentic tasks** — a request is planned as steps and executed with checkpoints: web search, document and history search, camera snapshots, image analysis, site study, deep analysis, image/video generation. The planner records its plan as a `write_plan` tool call, a `research` step can search, open pages and refine its own query before answering, and chat always preempts a task. → [TASKS.md](docs/TASKS.md)
@@ -279,6 +254,7 @@ Every message is classified by the router model into one of these categories. Th
 | `[-NET-]` | **Network diagnostics** | One typed `net_*` tool through the sidecar (dig, whois, ping, mtr, nmap, iperf3) — no shell | Tool result + SLM + history |
 | `[-SCHEDULE-]` | **Reminder or scheduled action** | Ordinary chat with `schedule_reminder` / `schedule_action` | The tool's confirmation naming the stored moment |
 | `[-WRITE-]` | **Create a document** | Ordinary chat with `write_document` | The tool's confirmation naming the file |
+| `[-VOICE-]` | **Isolate a voice from a recording** | Ordinary chat with `isolate_voice` over the attached audio | Audio message with the cleaned file, a player and a download |
 | `[-MUSIC-]` | **Song or instrumental music** | Ordinary chat with `generate_music` (lyrics are optional: empty means instrumental) | Audio message with the player, the lyrics and the file |
 | `none` | **Chat with tools** | Multimodal model + native tool calling | Tool results + SLM + history |
 

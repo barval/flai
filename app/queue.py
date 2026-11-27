@@ -740,6 +740,8 @@ class RedisRequestQueue:
         req_type = request_data.get("type", "text")
         if req_type == "crawl_task":
             return "crawl"  # Dedicated crawl executor — CPU-only, no GPU lock
+        if req_type == "voice_isolate":
+            return "crawl"  # CPU sidecar, no GPU lock — same lane as the crawler
         if req_type in ("index_document", "reindex_all_embeddings", "describe_document_image", "describe_document_pdf"):
             return "slow"  # Indexing can be slow
         if req_type == "doc_chat":
@@ -1358,10 +1360,11 @@ class RedisRequestQueue:
         self.app.logger.info("Slow worker stopped gracefully")
 
     def _worker_loop_crawl(self):
-        """Worker for the crawl queue (site study — HTTP crawl without the GPU lock).
+        """Worker for the CPU-only lane: site study and voice isolation.
 
-        The crawl itself never takes ``_gpu_lock`` — it must not block or wait for
-        models; only the indexing phase inside _process_crawl_task does.
+        Neither takes ``_gpu_lock`` — they must not block or wait for models; only
+        the indexing phase inside _process_crawl_task does. The lane is shared
+        instead of adding a fourth thread for one short sidecar call.
         """
         self.app.logger.info("Crawl worker started")
         while not self._shutdown_event.is_set():
@@ -1597,7 +1600,7 @@ class RedisRequestQueue:
         extra: dict | None = None,
     ) -> dict[str, Any]:
         """Build a standardized success response dict."""
-        result = {
+        result: dict[str, Any] = {
             "response": response,
             "session_id": session_id,
             "model_used": model_used,
@@ -1921,13 +1924,14 @@ class RedisRequestQueue:
         except Exception:
             refusal = {}
         if refusal.get("code") == "ram_short":
-            message = base._(
+            message: str = base._(
                 "Not enough RAM for the model layers left on the CPU: {needed} MB needed, "
                 "{available} MB available.",
                 lang=lang,
             )
             return message.format(needed=refusal.get("needed_mb"), available=refusal.get("available_mb"))
-        return base._(fallback or "GPU memory unavailable. Try again in a moment.", lang=lang)
+        fallback_message: str = base._(fallback or "GPU memory unavailable. Try again in a moment.", lang=lang)
+        return fallback_message
 
     def _unload_llamacpp_models(self):
         """Unload all llama.cpp models via llama-swap proxy.
@@ -2110,6 +2114,8 @@ class RedisRequestQueue:
         task: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Handle image editing request (image uploaded + edit comment)."""
+        data = (task or {}).get("data") or {}
+
         # Pre-operation monitoring and VRAM cleanup
         self._log_gpu_state_before_op("sd-edit", 8000)
 
@@ -2117,7 +2123,7 @@ class RedisRequestQueue:
         self._unload_llamacpp_models()
         self._unload_video_pipeline()
 
-        self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})  # type: ignore[arg-type]
+        self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})
 
         if task and self._is_task_cancelled(task["id"]):
             self._publish_stream_event(task, "stream_cancelled")
@@ -2140,17 +2146,17 @@ class RedisRequestQueue:
         # Corrective retry: append the verifier's reason to the edit prompt only,
         # never to `message_text` itself (the media envelope below echoes it).
         edit_prompt = message_text
-        corrective_note = str((task.get("data") or {}).get("corrective_note") or "").strip()
+        corrective_note = str(data.get("corrective_note") or "").strip()
         if corrective_note:
             from app.llamacpp_client import _tr
 
             with force_locale(lang):
                 corrective_label = _tr("Fix the stated problem and redo this step.", lang)
             edit_prompt = f"{message_text}\n\n{corrective_note}. {corrective_label}"
-        task_context = str((task.get("data") or {}).get("task_context") or "").strip()
+        task_context = str(data.get("task_context") or "").strip()
         if task_context:
             edit_prompt = f"{edit_prompt}\n\nContext so far:\n{task_context}"
-        continuity_sheet = str((task.get("data") or {}).get("visual_bible") or "").strip()
+        continuity_sheet = str(data.get("visual_bible") or "").strip()
         if continuity_sheet:
             edit_prompt = f"{continuity_sheet}\n\n{edit_prompt}"
         # Prompt hygiene (spec §9a): the same source-marker strip as image_gen
@@ -2167,14 +2173,13 @@ class RedisRequestQueue:
             return self._build_error_response(session_id, error, mm_time, lang)
         # Repair mode: keep the edit local (low strength) so the rest of the
         # illustration survives; a full-strength edit would redraw the scene.
-        if bool((task.get("data") or {}).get("repair")) and isinstance(edit_data, dict):
+        if bool(data.get("repair")) and isinstance(edit_data, dict):
             try:
                 strength = float(edit_data.get("strength") or 0.42)
             except (TypeError, ValueError):
                 strength = 0.42
             edit_data["strength"] = min(0.5, max(0.35, strength))
         if isinstance(edit_data, dict):
-            data = (task or {}).get("data") or {}
             if data.get("repair"):
                 # Repair/polish edits must keep the source's exposure/contrast;
                 # sd_cpp corrects the model's global lightening after the run.
@@ -2344,6 +2349,7 @@ class RedisRequestQueue:
         each one is described by the multimodal model and the descriptions are
         prepended to the SD prompt as reference examples. SD itself still
         receives text only."""
+        data = (task or {}).get("data") or {}
         if "image" not in self.app.modules:
             return self._build_error_response(
                 session_id, self.app.modules["base"]._("Image generation module unavailable", lang=lang), 0, lang
@@ -2366,7 +2372,7 @@ class RedisRequestQueue:
         self._unload_llamacpp_models()
         self._unload_video_pipeline()
 
-        self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})  # type: ignore[arg-type]
+        self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})
 
         if task and self._is_task_cancelled(task["id"]):
             self._publish_stream_event(task, "stream_cancelled")
@@ -2403,19 +2409,19 @@ class RedisRequestQueue:
         # its reason into the SD prompt so the generator fixes the issue. It is
         # appended to the PROMPT only (generation_query), never to `query` —
         # the media envelope echoes `query` and would leak it into the step.
-        corrective_note = str((task.get("data") or {}).get("corrective_note") or "").strip()
+        corrective_note = str(data.get("corrective_note") or "").strip()
         if corrective_note:
             from app.llamacpp_client import _tr
 
             with force_locale(lang):
                 corrective_label = _tr("Fix the stated problem and redo this step.", lang)
             generation_query = f"{generation_query}\n\n{corrective_note}. {corrective_label}"
-        task_context = str((task.get("data") or {}).get("task_context") or "").strip()
+        task_context = str(data.get("task_context") or "").strip()
         if task_context:
             generation_query = f"{generation_query}\n\nContext so far:\n{task_context}"
         # Continuity sheet injection (Task 5) — rendered by the executor and
         # carried in the queued request's ``data``; already includes its header.
-        continuity_sheet = str((task.get("data") or {}).get("visual_bible") or "").strip()
+        continuity_sheet = str(data.get("visual_bible") or "").strip()
         if continuity_sheet:
             generation_query = f"{continuity_sheet}\n\n{generation_query}"
         # Prompt hygiene (spec §9a): source-reference markers (document line
@@ -3110,7 +3116,7 @@ class RedisRequestQueue:
             query, session_id, user_id, lang, response_style, task=task, images=request_data.get("images")
         )
 
-    def _collect_reference_examples(self, images: list[str], lang: str) -> list[str]:
+    def _collect_reference_examples(self, images: list[str] | None, lang: str) -> list[str]:
         """Describe each attached reference image («draw something similar») and
         append its real aspect ratio so the SD prompt can match the example format."""
         sections: list[str] = []
@@ -3147,7 +3153,7 @@ class RedisRequestQueue:
                     orientation = _("vertical")
                 else:
                     orientation = _("square")
-                pattern = _("Aspect ratio: {width}×{height} ({orientation})")
+                pattern: str = _("Aspect ratio: {width}×{height} ({orientation})")
             return pattern.format(width=width, height=height, orientation=orientation)
         except RuntimeError:
             return f"{width}×{height}"
@@ -3522,6 +3528,185 @@ class RedisRequestQueue:
             response_style=response_style,
         )
 
+    def _process_voice_isolate_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Clean the audio attached to a message and answer with the file.
+
+        The sidecar is CPU-only, so this task never takes ``_gpu_lock``; it runs on
+        the crawler's lane, which exists for work that must not wait for a model.
+        """
+        import base64
+        from pathlib import Path
+
+        from app.config import setting
+        from modules import voice_isolation
+
+        data = task.get("data", {})
+        session_id = task["session_id"]
+        lang = task.get("lang", "ru")
+        base = self.app.modules["base"]
+        started = time.time()
+
+        # The stage is what puts the stop button on screen: onTaskProgress shows
+        # it for every task_progress event, and the button cancels this task id.
+        self._publish_stream_event(task, "task_progress", {"stage": "voice_isolating"})
+
+        if self._is_task_cancelled(str(task.get("id"))):
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+
+        raw: bytes | None = None
+        relative = str(data.get("file_path") or "")
+        if relative:
+            try:
+                raw = (Path(self.app.config["UPLOAD_FOLDER"]) / relative).read_bytes()
+            except OSError as exc:
+                self.logger.warning(f"voice_isolate: cannot read the attachment: {exc}")
+        if not raw and data.get("file_data"):
+            try:
+                raw = base64.b64decode(data["file_data"])
+            except (TypeError, ValueError):
+                raw = None
+        if not raw:
+            return self._build_error_response(
+                session_id,
+                base._("There is no audio attached to this message. Attach the recording and ask again.", lang=lang),
+                0,
+                lang,
+            )
+
+        # The sidecar counts minutes; the panel counts seconds.
+        cap_seconds = int(setting("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300) or 300)
+        max_minutes = max(1, cap_seconds // 60)
+
+        output_format = str(setting("VOICE_ISOLATION_FORMAT", "mp3") or "mp3").strip().lower()
+        if output_format not in ("mp3", "wav"):
+            output_format = "mp3"
+        extension = ".mp3" if output_format == "mp3" else ".wav"
+        mime_out = "audio/mpeg" if output_format == "mp3" else "audio/wav"
+
+        def _isolate() -> bytes:
+            return voice_isolation.isolate(
+                raw,
+                str(data.get("file_type") or "application/octet-stream"),
+                str(data.get("file_name") or "audio"),
+                max_minutes=max_minutes,
+                output_format=output_format,
+            )
+
+        def _isolate_cancellable() -> bytes | None:
+            """Run the sidecar call while polling the cancel flag; None = cancelled.
+
+            The call itself is one blocking HTTP request, so it runs in a helper
+            thread and the flag is checked every second. On cancel the sidecar is
+            told to kill its child, which ends the request and the thread.
+            """
+            outcome: dict[str, Any] = {}
+
+            def _work() -> None:
+                try:
+                    outcome["data"] = _isolate()
+                except BaseException as exc:  # noqa: BLE001 - re-raised below
+                    outcome["error"] = exc
+
+            worker = threading.Thread(target=_work, daemon=True)
+            worker.start()
+            while worker.is_alive():
+                if self._is_task_cancelled(str(task.get("id"))):
+                    voice_isolation.cancel()
+                    worker.join(timeout=30)
+                    return None
+                worker.join(timeout=1.0)
+            error = outcome.get("error")
+            if error is not None:
+                raise error
+            return outcome.get("data")
+
+        try:
+            if voice_isolation.device() == "cuda":
+                # The card usually holds the chat model: evict it under the
+                # global lock so the sidecar cannot collide with a model load,
+                # and let the post-task warm-up bring the model back.
+                with self._gpu_lock:
+                    from app.resource_manager import get_resource_manager
+
+                    needed = int(setting("VOICE_ISOLATION_VRAM_MB", 1800) or 1800)
+                    if not get_resource_manager().ensure_vram_for(
+                        "voice_isolation", needed_mb=needed, timeout=180
+                    ):
+                        return self._build_error_response(
+                            session_id,
+                            base._("GPU memory unavailable. Try again in a moment.", lang=lang),
+                            time.time() - started,
+                            lang,
+                        )
+                    cleaned = _isolate_cancellable()
+            else:
+                cleaned = _isolate_cancellable()
+            if cleaned is None:
+                return self._build_error_response(
+                    session_id, base._("Task cancelled", lang=lang), time.time() - started, lang
+                )
+        except voice_isolation.IsolationTooLongError:
+            return self._build_error_response(
+                session_id,
+                base._(
+                    "The recording is longer than {minutes} minutes; attach a shorter one.", lang=lang
+                ).format(minutes=max_minutes),
+                time.time() - started,
+                lang,
+            )
+        except voice_isolation.IsolationError as exc:
+            self.logger.warning(f"voice_isolate: {exc}")
+            return self._build_error_response(
+                session_id,
+                base._("The voice could not be isolated from this recording.", lang=lang),
+                time.time() - started,
+                lang,
+            )
+
+        elapsed = round(time.time() - started, 1)
+        file_name = f"{uuid.uuid4().hex}{extension}"
+        directory = Path(self.app.config["UPLOAD_FOLDER"]) / session_id
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / file_name).write_bytes(cleaned)
+        except OSError as exc:
+            self.logger.error(f"voice_isolate: cannot write the cleaned file: {exc}")
+            return self._build_error_response(
+                session_id,
+                base._("The voice could not be isolated from this recording.", lang=lang),
+                elapsed,
+                lang,
+            )
+
+        relative_out = os.path.join(session_id, file_name)
+        message_text = json.dumps(
+            {
+                "prefix": "🎧 " + base._("Voice isolated from the recording on request", lang=lang) + ": ",
+                "text": str(data.get("display_text") or data.get("text") or ""),
+            },
+            ensure_ascii=False,
+        )
+        return self._save_and_respond(
+            session_id,
+            message_text,
+            "voice-isolation",
+            {"gen_time": elapsed},
+            file_type=mime_out,
+            file_name=file_name,
+            file_path=relative_out,
+            # The sentence is fixed, so a style emoji would claim a style the
+            # text does not follow.
+            response_style="",
+            extra={
+                "task_id": task.get("id"),
+                "file_path": relative_out,
+                "file_name": file_name,
+                "file_size": len(cleaned),
+                "file_type": mime_out,
+                "model_type": "whisper",
+            },
+        )
+
     def _process_video_gen_task(
         self,
         query: str,
@@ -3562,14 +3747,17 @@ class RedisRequestQueue:
             # Corrective retry: append the verifier's reason to the video prompt
             # only, never to `query` (the media envelope below echoes it).
             video_prompt = query
-            corrective_note = str((task.get("data") or {}).get("corrective_note") or "").strip()
+            if task is None:
+                raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
+            data = task.get("data") or {}
+            corrective_note = str(data.get("corrective_note") or "").strip()
             if corrective_note:
                 from app.llamacpp_client import _tr
 
                 with force_locale(lang):
                     corrective_label = _tr("Fix the stated problem and redo this step.", lang)
                 video_prompt = f"{query}\n\n{corrective_note}. {corrective_label}"
-            task_context = str((task.get("data") or {}).get("task_context") or "").strip()
+            task_context = str(data.get("task_context") or "").strip()
             if task_context:
                 video_prompt = f"{video_prompt}\n\nContext so far:\n{task_context}"
             prompt_data, error = self.app.modules["multimodal"].generate_video_params(
@@ -3760,14 +3948,17 @@ class RedisRequestQueue:
             # Corrective retry: append the verifier's reason to the video prompt
             # only, never to `query` (the media envelope below echoes it).
             video_prompt = query
-            corrective_note = str((task.get("data") or {}).get("corrective_note") or "").strip()
+            if task is None:
+                raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
+            data = task.get("data") or {}
+            corrective_note = str(data.get("corrective_note") or "").strip()
             if corrective_note:
                 from app.llamacpp_client import _tr
 
                 with force_locale(lang):
                     corrective_label = _tr("Fix the stated problem and redo this step.", lang)
                 video_prompt = f"{query}\n\n{corrective_note}. {corrective_label}"
-            task_context = str((task.get("data") or {}).get("task_context") or "").strip()
+            task_context = str(data.get("task_context") or "").strip()
             if task_context:
                 video_prompt = f"{video_prompt}\n\nContext so far:\n{task_context}"
             prompt_data, error = (
@@ -4360,7 +4551,7 @@ class RedisRequestQueue:
         room_display = str(camera_result.get("room_name") or room_name)
 
         def _ask_mm(q: str) -> tuple[str | None, str | None]:
-            return mm.process_image_with_text(
+            result: tuple[str | None, str | None] = mm.process_image_with_text(
                 camera_result["image_data"],
                 q,
                 current_time_str,
@@ -4369,6 +4560,7 @@ class RedisRequestQueue:
                 response_style=str(data.get("response_style") or "neutral"),
                 mode="camera",
             )
+            return result
 
         # Analysis framing, never the raw planner goal ("Take a snapshot…"
         # reads as an image-generation request and the multimodal classifier
@@ -4415,10 +4607,10 @@ class RedisRequestQueue:
             )
         snapshot_label = str(base._("Camera snapshot: {room_name}", lang)) if base else "Camera snapshot: {room_name}"
         text = snapshot_label.replace("{room_name}", room_display) + "\n" + bot_reply
-        envelope: dict[str, Any] = {"status": "completed", "session_id": session_id, "response": text}
+        result_envelope: dict[str, Any] = {"status": "completed", "session_id": session_id, "response": text}
         # Chat-style header: the snapshot analysis runs on the multimodal model
         # — the step header shows its name and the real token totals.
-        envelope.update(
+        result_envelope.update(
             self._subtask_model_meta(self._get_model_name("multimodal") or "", "multimodal", with_usage=True)
         )
         # The snapshot itself rides the envelope as media refs so the executor
@@ -4436,11 +4628,11 @@ class RedisRequestQueue:
                 user_id=user_id,
             )
             if file_path:
-                envelope["file_path"] = file_path
-                envelope["file_name"] = camera_result["file_name"]
-                envelope["file_type"] = camera_result.get("image_type")
-                envelope["file_size"] = camera_result.get("file_size")
-        return envelope
+                result_envelope["file_path"] = file_path
+                result_envelope["file_name"] = camera_result["file_name"]
+                result_envelope["file_type"] = camera_result.get("image_type")
+                result_envelope["file_size"] = camera_result.get("file_size")
+        return result_envelope
 
     def _process_vision_subtask(self, task: dict[str, Any]) -> dict[str, Any]:
         """Vision step of a Tasks-subsystem plan: extract data from the images.
@@ -5085,7 +5277,7 @@ class RedisRequestQueue:
                 limit = int(base.get_search_context_limit())
             except (TypeError, ValueError):
                 limit = 10000
-        parts: list[dict] = []
+        parts: list[str] = []
         total = 0
         for page in pages:
             header = f"## {page.get('url', '')}\n\n"
@@ -5642,9 +5834,53 @@ class RedisRequestQueue:
                 )
             # Simple query: chat model with tool calling support
             if action_type == "none":
+                # The router echoes the request after its marker and can truncate
+                # the tail. For an audio message that tail carries the transcript
+                # and the attachment marker: a request was answered with "there is
+                # no attached audio" twice because the chat never saw them.
+                chat_query = query
+                original = str(((task or effective_task).get("data") or {}).get("text") or "")
+                if original and len(original) > len(chat_query):
+                    chat_query = original
+                # The kernel picked the tool; a model that then "answers" without
+                # calling it produced "there is no attached audio" twice. Run the
+                # decision instead of asking for it again.
+                from app.tools import execute_tool
+
+                # Only a typed instruction can ask for cleaning. A voice message
+                # has no typed text, and the kernel still names the tool for it —
+                # running it there isolated a recording nobody asked to clean.
+                current = task or effective_task
+                data = current.get("data") or {}
+                if "isolate_voice" in tuple(router_result.get("tools") or ()) and str(
+                    data.get("display_text") or ""
+                ).strip():
+                    answer = execute_tool(
+                        "isolate_voice",
+                        {},
+                        {
+                            "app": self.app,
+                            "user_id": user_id,
+                            "lang": lang,
+                            "message_text": data.get("text", ""),
+                            "user_class": current.get("class", current.get("user_class", 100)),
+                            "current_message_id": data.get("current_message_id"),
+                            "current_session_id": session_id,
+                            "display_text": data.get("display_text"),
+                        },
+                    )
+                    # The sentence is fixed, so the style does not shape it: an
+                    # emoji in the header would claim a style the text ignores.
+                    return self._save_and_respond(
+                        session_id,
+                        answer,
+                        self._get_model_name("multimodal") or "system",
+                        router_time,
+                        response_style="",
+                    )
                 return self._process_chat_with_tools(
                     task or effective_task,
-                    query,
+                    chat_query,
                     current_time_str,
                     session_id,
                     user_id,
@@ -5852,6 +6088,7 @@ class RedisRequestQueue:
                 "user_class": task.get("class", task.get("user_class", 100)),
                 "current_message_id": (task.get("data") or {}).get("current_message_id"),
                 "current_session_id": task.get("session_id"),
+                "display_text": (task.get("data") or {}).get("display_text"),
             }
             tool_result = execute_tool(tool_name, arguments, tool_context)
             last_tool_result = tool_result
@@ -5944,6 +6181,14 @@ class RedisRequestQueue:
             if (expose_tools if expose_tools is not None else include_tools)
             else None
         )
+        # A dictated message has no typed request, and the kernel still names the
+        # cleaning tool for it — offered alone, the model calls it. Hide it there.
+        if not str((task.get("data") or {}).get("display_text") or "").strip():
+            # Rebuild from the whole catalogue instead of filtering: narrowing to
+            # the cleaning tool and then removing it left only the always-kept
+            # document tools, and the model saved the transcript as a file.
+            full = select_tool_definitions(None, lang) or []
+            tools = [item for item in full if item["function"]["name"] != "isolate_voice"] or None
         # A skill the request kernel selected is loaded before the first round:
         # the body arrives as a tool result, exactly as if the model had called
         # `activate_skill` itself, so the instructions are in the transcript and
@@ -6535,7 +6780,7 @@ class RedisRequestQueue:
             "data": {"doc_id": doc_id, "chunk_index": int(chunk_index)},
         }
         self._enqueue_ready(self.background_queue_key, self._serialize(task))
-        return task["id"]
+        return str(task["id"])
 
     def _process_graph_extract(self, task: dict[str, Any]) -> dict[str, Any]:
         """Extract one chunk's entities and relations into the graph.
@@ -6840,6 +7085,8 @@ class RedisRequestQueue:
             return self._process_image_gen_request(task)
         if task_type == "music_gen":
             return self._process_music_request(task)
+        if task_type == "voice_isolate":
+            return self._process_voice_isolate_task(task)
         if task_type == "reasoning_task":
             return self._process_reasoning_request(task)
         if task_type == "rlm_analysis":
@@ -6971,7 +7218,7 @@ class RedisRequestQueue:
                 return None, error
             sections.append(f"{idx}. {description}")
         corpus = "\n\n".join(sections)
-        return multimodal.process_image_with_text(
+        result: tuple[str | None, str | None] = multimodal.process_image_with_text(
             "",  # no image: answer from text descriptions only
             f"{message_text}\n\n{corpus}",
             current_time_str,
@@ -6979,6 +7226,7 @@ class RedisRequestQueue:
             session_id=session_id,
             response_style=response_style,
         )
+        return result
 
     def _process_image_chat_task(
         self,
@@ -7580,6 +7828,15 @@ class RedisRequestQueue:
             transcript_label = self.app.modules["base"]._("Transcribed from the voice message", lang)
         labelled = f"{transcript_label}: {transcribed_text}"
         question = f"{typed}\n\n{labelled}" if typed else labelled
+        # The chat model sees text only: without a name it reads the transcript
+        # and answers that no recording is attached (observed live: an "isolate
+        # the voice" request plus an mp3 came back as "the message carries no
+        # attached audio file", and the tool was never called).
+        names = [str(item.get("name") or "") for item in audios if item.get("name")]
+        if names:
+            with force_locale(lang):
+                attached = self.app.modules["base"]._("The message carries an attached audio file", lang)
+            question = f"{question}\n\n{attached}: {', '.join(names)}"
         preview = (
             (transcribed_text[:50] + "...")
             if transcribed_text
@@ -7630,11 +7887,17 @@ class RedisRequestQueue:
             requeue_request_data = {
                 "type": "text",
                 "text": question,
+                "display_text": typed,
                 "preview": preview,
                 "response_style": response_style,
                 "stream": True,
             }
 
+        # The audio message id survives the requeue, so a tool that runs in the
+        # answering turn can still reach the attachment it belongs to.
+        requeue_request_data.setdefault(
+            "current_message_id", (task.get("data") or {}).get("current_message_id")
+        )
         new_request_id, _ = self.app.request_queue.add_request(
             user_id, session_id, requeue_request_data, user_class, lang=lang
         )
@@ -8263,8 +8526,10 @@ class RedisRequestQueue:
         with contextlib.suppress(Exception):
             self.redis.delete(f"task_progress:{task_id}")
 
-    def _publish_stream_event(self, task: dict[str, Any], event_type: str, extra: dict | None = None) -> None:
+    def _publish_stream_event(self, task: dict[str, Any] | None, event_type: str, extra: dict | None = None) -> None:
         """Publish a streaming lifecycle event (e.g. stream_cancelled)."""
+        if task is None:
+            raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
         user_id = task.get("user_id")
         if not user_id:
             return

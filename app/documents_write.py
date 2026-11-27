@@ -38,6 +38,10 @@ TEXT_FORMATS = {"md": ".md", "csv": ".csv", "json": ".json", "txt": ".txt", "svg
 # Binary containers are rendered, not encoded: the model's input is still text/rows.
 BINARY_FORMATS = {"docx": ".docx", "xlsx": ".xlsx", "pdf": ".pdf"}
 FORMAT_EXTENSIONS = {**TEXT_FORMATS, **BINARY_FORMATS}
+# A legacy ".doc" is a binary Word container this writer cannot produce; ".docx" is the
+# modern format the person opens it with. Measured 2026-11-27: a request for
+# "report.doc" came back as "report.md", because the suffix was unknown to the writer.
+FORMAT_ALIASES = {"doc": "docx"}
 # A rendered document (fonts, zip container, PDF objects) is larger than its text.
 MAX_BINARY_BYTES = 5 * 1024 * 1024
 MAX_NAME_STEM = 120
@@ -71,6 +75,21 @@ class WrittenDocument:
 
 def _documents_root() -> str:
     return str(current_app.config.get("DOCUMENTS_FOLDER", "data/documents"))
+
+
+def _resolve_format(raw_name: str, raw_format: str) -> str:
+    """The format key of a write: an explicit argument wins, the name's suffix is next.
+
+    An explicit but unknown format is returned as is, so the caller refuses it; only a
+    name-derived suffix falls back to markdown.
+    """
+    explicit = str(raw_format or "").strip().lower().lstrip(".")
+    if explicit:
+        return FORMAT_ALIASES.get(explicit, explicit)
+    name = str(raw_name or "").strip()
+    suffix = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    suffix = FORMAT_ALIASES.get(suffix, suffix)
+    return suffix if suffix in FORMAT_EXTENSIONS else "md"
 
 
 def _display_name(name: str, extension: str) -> str:
@@ -240,13 +259,7 @@ def write_document_file(
     raw_format = str(fmt or "")
     if any(marker in raw_name or marker in raw_format for marker in ("<parameter=", "</parameter>", "<function=")):
         raise DocumentWriteError("argument_markup")
-    format_key = raw_format.strip().lower().lstrip(".")
-    if not format_key:
-        # The name is the next best statement of intent: a request for
-        # "Кабинет.txt" arrived as Кабинет.md because only .svg was honoured
-        # (measured 2026-11-27).
-        suffix = raw_name.strip().rsplit(".", 1)[-1].lower() if "." in raw_name.strip() else ""
-        format_key = suffix if suffix in FORMAT_EXTENSIONS else "md"
+    format_key = _resolve_format(raw_name, raw_format)
     if format_key not in FORMAT_EXTENSIONS:
         raise DocumentWriteError("format", format_key)
     extension = FORMAT_EXTENSIONS[format_key]

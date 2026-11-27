@@ -33,6 +33,8 @@
 
 ### Fixed
 
+- **A requested `.doc` becomes a Word file, and inline emphasis is formatting, not asterisks.** A weather report asked for as `… .doc` was stored as `.md`: the writer honoured only a `.svg` suffix and everything else fell back to markdown, and the tool schema has no legacy format, so the model's own `.docx` name was the only reason the earlier file looked right. `.doc` is now an alias of `.docx` (the binary 97-2003 container is still not produced). The container renderer also left inline markup literal — a Word file showed ``**Date:**`` literally — so `**bold**`, `*italic*` and `code` are parsed into runs; in a PDF italic stays upright, because the image ships no oblique face.
+
 - **A recorded clip plays as audio on the first render, not as a blank video.** The browser
   labels a `.webm` (and `.mp4`, `.ogg`) picked from disk as `video/*` even when the file carries
   only a microphone track, while the server stores it as `audio/webm` — so the message drawn

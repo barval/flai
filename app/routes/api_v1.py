@@ -1269,10 +1269,16 @@ def _serialize_api_file(doc: dict[str, Any]) -> dict[str, Any]:
     if created_at is not None and hasattr(created_at, "timestamp"):
         created_at = created_at.timestamp()
     else:
+        # ``get_user_documents`` hands the timestamp over as an ISO string with an
+        # offset, which the bare strptime below could not read: every file in the
+        # list reported created_at 0.0 (measured 2026-11-27).
         try:
-            created_at = datetime.strptime(str(created_at)[:19], "%Y-%m-%d %H:%M:%S").timestamp()
+            created_at = datetime.fromisoformat(str(created_at)).timestamp()
         except (TypeError, ValueError):
-            created_at = 0.0
+            try:
+                created_at = datetime.strptime(str(created_at)[:19], "%Y-%m-%d %H:%M:%S").timestamp()
+            except (TypeError, ValueError):
+                created_at = 0.0
     return {
         "id": doc["id"],
         "object": "file",

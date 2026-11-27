@@ -848,7 +848,9 @@ def _run_document_step(context: DirectStepContext) -> Any:
             context.user_id,
             str(extra.get("name") or context.step.get("goal") or "document"),
             content=content,
-            fmt=str(extra.get("format") or "md"),
+            # Empty means "derive from the name": forcing markdown here turned a
+            # requested ".txt" into ".md" (measured 2026-11-27).
+            fmt=str(extra.get("format") or ""),
             rows=extra.get("rows") if isinstance(extra.get("rows"), list) else None,
             append=bool(extra.get("append")),
         )

@@ -3258,9 +3258,15 @@ class TaskExecutor:
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         row = self._step_row_for(task_id, idx, step)
-        # ``source_step`` lives in the plan, not in ``task_steps``: a runner that
-        # consumes the producer's artifact (the document writer) needs it.
+        # The plan's own fields live in the plan, not in ``task_steps``: the
+        # runner needs ``source_step`` and the step's ``extra`` (a document name
+        # and format). Measured 2026-11-27: without them the writer named the
+        # file after the goal — "Запиши описание … 'Кабинет.txt'.md" — and every
+        # checkpoint retry added another copy.
         row["source_step"] = step.get("source_step")
+        plan_extra: dict[str, Any] = dict(step["extra"]) if isinstance(step.get("extra"), dict) else {}
+        row_extra: dict[str, Any] = dict(row["extra"]) if isinstance(row.get("extra"), dict) else {}
+        row["extra"] = {**plan_extra, **row_extra}
         max_attempts = int(self._cfg("TASK_STEP_MAX_ATTEMPTS", TASK_STEP_MAX_ATTEMPTS))
         plan_text = _plan_text(task.get("step_plan"))
         user_answers = self._user_answers_text(task_id)

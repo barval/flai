@@ -119,3 +119,19 @@ def test_a_step_without_source_step_uses_the_step_above(test_app, capture):
 
     # seq 3 falls back to seq 2, which the fixture reports as passed.
     assert capture["content"] == SOURCE_TEXT
+
+
+def test_the_step_does_not_force_markdown(test_app, capture):
+    """A requested ".txt" became ".md" because the runner passed fmt="md"."""
+    step = {
+        "task_id": "t1",
+        "seq": 3,
+        "tool": "document",
+        "source_step": 2,
+        "extra": {"name": "Кабинет.txt"},
+    }
+
+    runner._run_document_step(_context(test_app, step))
+
+    assert capture["name"] == "Кабинет.txt"
+    assert capture["fmt"] == ""  # the writer derives it from the name

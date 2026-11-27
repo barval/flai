@@ -242,8 +242,11 @@ def write_document_file(
         raise DocumentWriteError("argument_markup")
     format_key = raw_format.strip().lower().lstrip(".")
     if not format_key:
-        # The name is the next best statement of intent.
-        format_key = "svg" if raw_name.strip().lower().endswith(".svg") else "md"
+        # The name is the next best statement of intent: a request for
+        # "Кабинет.txt" arrived as Кабинет.md because only .svg was honoured
+        # (measured 2026-11-27).
+        suffix = raw_name.strip().rsplit(".", 1)[-1].lower() if "." in raw_name.strip() else ""
+        format_key = suffix if suffix in FORMAT_EXTENSIONS else "md"
     if format_key not in FORMAT_EXTENSIONS:
         raise DocumentWriteError("format", format_key)
     extension = FORMAT_EXTENSIONS[format_key]

@@ -3258,6 +3258,9 @@ class TaskExecutor:
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         row = self._step_row_for(task_id, idx, step)
+        # ``source_step`` lives in the plan, not in ``task_steps``: a runner that
+        # consumes the producer's artifact (the document writer) needs it.
+        row["source_step"] = step.get("source_step")
         max_attempts = int(self._cfg("TASK_STEP_MAX_ATTEMPTS", TASK_STEP_MAX_ATTEMPTS))
         plan_text = _plan_text(task.get("step_plan"))
         user_answers = self._user_answers_text(task_id)
@@ -3824,6 +3827,16 @@ class TaskExecutor:
                     parts.append(look)
         return "; ".join(parts)[:800]
 
+    @staticmethod
+    def _step_question(task: dict, step: dict) -> str:
+        """The question a media step asks: its own goal, then the request.
+
+        The task title is the whole request; handing it to a step that only
+        describes a snapshot made the model answer the parts other steps own
+        ("save it to a document" → "I cannot create files"), measured 2026-11-27.
+        """
+        return str(step.get("goal") or task.get("title") or "")
+
     def _enqueue_subtask(self, task: dict, idx: int, step: dict, gate_open: bool | None = None) -> None:
         """Media/RLM subtask → the existing request queue with the task tag.
 
@@ -3925,12 +3938,15 @@ class TaskExecutor:
             request_data["url"] = _first_url(str(step.get("goal") or "")) or _first_url(str(task.get("title") or ""))
         if tool == "camera":
             # The goal names the room (one step per room); the handler resolves
-            # the name against the user's available rooms. The task's request
-            # travels along as the analysis QUESTION (chat parity): the raw
-            # goal (like «Take a snapshot…») reads as an image-generation request
-            # and misroutes the multimodal classifier to a router marker.
+            # the name against the user's available rooms. The question is the
+            # step's own goal, not the task title: the title is the whole
+            # request, so a step asked to "look and describe" was handed
+            # "…and save it to a document" and answered that it cannot create
+            # files — inside the description, which the checkpoint then passed
+            # (measured 2026-11-27). The handler adds its own analysis framing,
+            # so a bare "take a snapshot" goal no longer misroutes.
             request_data["room"] = str(step.get("goal") or "")
-            request_data["task_question"] = str(task.get("title") or step.get("goal") or "")
+            request_data["task_question"] = self._step_question(task, step)
         if tool == "vision":
             # The attached images travel as base64 data (the stored files are
             # read back into data: URLs at enqueue time) — the sub-task runs

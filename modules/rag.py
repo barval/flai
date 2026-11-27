@@ -574,6 +574,10 @@ class RagModule:
         try:
             from app.db import store_rag_chunks
 
+            # EPUB, FB2 and PDF extractions can carry NUL; PostgreSQL text cannot
+            # hold it, and one such chunk silently removed the whole document from
+            # the lexical half (measured 2026-11-27).
+            chunks = [chunk.replace("\x00", "") for chunk in chunks]
             store_rag_chunks(user_id, doc_id, filename, chunks, refresh=refresh, lemma_source=lemma_source)
         except Exception as exc:  # noqa: BLE001 — the lexical index must never break indexing
             self.logger.warning(f"rag_chunks mirror failed for doc_id={doc_id}: {exc}")

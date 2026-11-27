@@ -832,6 +832,14 @@ def _source_step_text(step: dict[str, Any]) -> str:
 
 # A file name as a person writes it: inside quotes, with a known-looking suffix.
 QUOTED_FILE = re.compile(r"[\"«“„']([^\"»”'«]{1,140}?\.[A-Za-z0-9]{1,6})[\"»”']")
+# The planner also writes "save the summary to forecast.docx" without quotes; the
+# quoted pattern missed it and the whole goal became the file name (measured
+# 2026-11-27: a document called "Save the forecast to file weather.docx").
+BARE_FILE = re.compile(
+    r"(?:файл|документ|file|document)\s+(?:по имени\s+|named\s+)?"
+    r"([^\s,;:()\"'«»]{1,60}?\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc))",
+    re.IGNORECASE,
+)
 
 
 def _quoted_file_name(text: str) -> str:
@@ -842,6 +850,8 @@ def _quoted_file_name(text: str) -> str:
     that became a file called "Записать полученный прогноз … .doc".md, twice.
     """
     match = QUOTED_FILE.search(str(text or ""))
+    if not match:
+        match = BARE_FILE.search(str(text or ""))
     return match.group(1).strip() if match else ""
 
 

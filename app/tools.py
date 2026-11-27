@@ -573,7 +573,10 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "same everywhere; headings are written as '# ', '## ', '### ' and bullets as '- ', "
             "and **bold** or *italic* inside a line is kept. A legacy '.doc' request is saved "
             "as .docx, the Word format that opens everywhere. "
-            "Use svg for vector graphics — diagrams, charts, icons — with the SVG markup as content."
+            "Use svg for vector graphics — diagrams, charts, icons — with the SVG markup as content. "
+            "An HTML page is not a document: answer it as a ```html block in the chat, never as a file. "
+            "When the user says 'допиши/append to X', pass append=true with only the new line — "
+            "writing the whole text under the same name makes a second file."
         ),
         "parameters": {
             "type": "object",
@@ -634,7 +637,9 @@ _EDIT_DOCUMENT_DEFINITION: dict[str, Any] = {
     "function": {
         "name": EDIT_DOCUMENT_TOOL,
         "description": (
-            "Replace the contents of a document this assistant wrote. Only a generated "
+            "Replace the contents of a document this assistant wrote. Call it whenever the "
+            "user names a document and asks to change it — the document lives in the library, "
+            "not at a URL, so never try to open it with read_page. Only a generated "
             "document can be changed: an uploaded file is never modified in place, because "
             "its bytes may be shared — write a NEW document from it with write_document "
             "instead. The format stays what it was and the whole new body is passed, not a "
@@ -944,10 +949,10 @@ def _exec_get_current_time(ctx: dict[str, Any]) -> str:
     from app.utils import get_current_time_in_timezone
 
     app = ctx.get("app")
-    time_str = get_current_time_in_timezone(app)
+    lang = ctx.get("lang", "ru")
+    time_str = get_current_time_in_timezone(app, lang=lang)
     if time_str:
         return time_str
-    lang = ctx.get("lang", "ru")
     with force_locale(lang):
         return str(_("Current time unavailable"))
 

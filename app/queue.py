@@ -8198,6 +8198,10 @@ class RedisRequestQueue:
             update_document_index_status(doc_id, INDEX_STATUS_INDEXING, indexing_started_at=get_current_time_for_db())
         self._publish_document_event(user_id, doc_id, INDEX_STATUS_INDEXING)
 
+        # Set for every document, not only for a PDF: the flag is read after the
+        # work for both branches, and a missing name killed the whole image
+        # description with UnboundLocalError (measured 2026-11-27).
+        ocr_partial = False
         try:
             descriptions = []
             if is_pdf:

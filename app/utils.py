@@ -376,8 +376,14 @@ def reasoning_budget_tokens(ctx_size: int) -> int:
     return max(1024, min(int(ctx_size * 0.4), spare))
 
 
-def get_current_time_in_timezone(app=None) -> str | None:
-    """Returns current time in configured timezone in readable format."""
+def get_current_time_in_timezone(app=None, lang: str | None = None) -> str | None:
+    """Returns current time in the configured timezone in a readable format.
+
+    ``lang`` is the language of the caller's request. The session is the second
+    choice and exists only for callers inside a web request: an API call has no
+    session, and reading one made every answer about time Russian for an English
+    account (measured 2026-11-27).
+    """
     if app is None:
         app = current_app
     tz = app.config.get("TIMEZONE")
@@ -387,14 +393,14 @@ def get_current_time_in_timezone(app=None) -> str | None:
     try:
         utc_now = datetime.now(pytz.UTC)
         local_time = utc_now.astimezone(tz)
-        # Get language from session, fallback to 'ru'
-        lang = "ru"
-        try:
-            from flask import session
+        if not lang:
+            lang = "ru"
+            try:
+                from flask import session
 
-            lang = session.get("language", "ru")
-        except Exception:
-            pass
+                lang = session.get("language", "ru")
+            except Exception:
+                pass
         # Localized weekday names
         weekdays = {
             "ru": {

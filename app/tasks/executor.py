@@ -2726,7 +2726,10 @@ class TaskExecutor:
             plan = None
             raw, usage = "", {}
             attempts = 0
-            for _attempt in range(2):
+            # Three attempts, not two: an empty reply is a known transient of the
+            # reasoning model (thinking-only output, measured 2026-11-27: 0 chars
+            # twice, and the task died before its first step).
+            for _attempt in range(3):
                 raw = _run_planner(app, prompt, cancel_check, lang, status_callback=_on_model_loaded)
                 usage = _planner_usage()
                 attempts = _attempt + 1

@@ -157,3 +157,10 @@ def test_a_name_is_taken_from_the_request_when_the_plan_omits_it(test_app, captu
 def test_a_quoted_file_name_is_not_taken_from_prose():
     assert runner._quoted_file_name("сохрани описание в файл") == ""
     assert runner._quoted_file_name('сохрани в файл "отчёт.pdf"') == "отчёт.pdf"
+
+
+def test_an_unquoted_file_name_after_the_word_file_is_taken():
+    """The planner also writes "save to file forecast.docx" without quotes."""
+    assert runner._quoted_file_name("Сохрани сводку в файл погода-задача.docx") == "погода-задача.docx"
+    assert runner._quoted_file_name("save the summary to file weather.docx") == "weather.docx"
+    assert runner._quoted_file_name("сохрани описание в файл") == ""

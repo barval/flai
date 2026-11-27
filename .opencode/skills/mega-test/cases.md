@@ -13,7 +13,7 @@ Everything here is invented. No real document, account, address or conversation 
 | Access register | IPs 203.0.113.42 and 198.51.100.7, owners «Петров» and «Сидорова» | `access.csv` |
 | Domain | `example.org` (reserved for documentation), host `example.com` | network cases |
 | Real city | Казань / Kazan — only for live weather | search cases |
-| Fictional city | Светлогорск / Svetlogorsk — must return no facts | search cases |
+| Fictional city | Мглинов / Mglinov — invented, must return no facts | search cases |
 | Office plan | `plan.png`, a synthetic floor plan with three labelled rooms | image cases |
 | Voice clip | 5 s of a synthetic sentence, plus a second clip mixed with music | audio cases |
 
@@ -42,7 +42,7 @@ library; upload them per case and delete them afterwards.
 | A03 | Сколько дней между 15.03.2026 и 01.06.2026? | How many days between 2026-03-15 and 2026-06-01? | `time_calc` |
 | A04 | Посчитай 12,5 % от 148 500 | Calculate 12.5 % of 148 500 | `calculator` |
 | A05 | Объясни, что такое идемпотентность | Explain idempotency | `reasoning`, no search |
-| A06 | Светлогорск — это реальный город? | Is Svetlogorsk a real city? | `search` |
+| A06 | Мглинов — это реальный город? | Is Mglinov a real city? | `search` |
 
 ## B. Chat, 1 action
 

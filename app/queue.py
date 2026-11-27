@@ -5976,6 +5976,59 @@ class RedisRequestQueue:
         else:
             messages.insert(0, {"role": "system", "content": block})
 
+    # A tool round appends the assistant call and its result verbatim. Measured
+    # 2026-11-27: three rounds of a 20 KB drawing pushed one prompt to 65 049
+    # tokens inside a 24 576 window — llama-server truncated it, the model lost
+    # the instructions, and the answer ended mid-tag. The window is the contract.
+    TOOL_HISTORY_SHARE = 0.6
+    TOOL_MESSAGE_MAX_CHARS = 12000
+
+    def _bound_tool_context(self, messages: list[dict[str, Any]], lang: str) -> None:
+        """Shorten oversized payloads so the next round fits the model window."""
+        from .utils import estimate_tokens
+
+        config = get_model_config("multimodal") or {}
+        context_length = int(config.get("context_length") or 8192)
+        budget = max(2048, int(context_length * self.TOOL_HISTORY_SHARE))
+        note = "\n… [truncated: the payload did not fit the context window]"
+
+        def shorten(text: str) -> str:
+            if len(text) <= self.TOOL_MESSAGE_MAX_CHARS:
+                return text
+            return text[: self.TOOL_MESSAGE_MAX_CHARS - 2000] + note + text[-2000:]
+
+        total = 0
+        for message in messages:
+            content = message.get("content")
+            if isinstance(content, str):
+                message["content"] = shorten(content)
+                total += estimate_tokens(message["content"], "multimodal", lang)
+            for call in message.get("tool_calls") or []:
+                function = call.get("function") or {}
+                arguments = function.get("arguments")
+                if isinstance(arguments, str):
+                    function["arguments"] = shorten(arguments)
+                    total += estimate_tokens(function["arguments"], "multimodal", lang)
+
+        # Oldest tool results first: the newest one is what the answer stands on,
+        # so it is never the one dropped.
+        last_tool = max((i for i, m in enumerate(messages) if m.get("role") == "tool"), default=-1)
+        for index, message in enumerate(messages):
+            if total <= budget:
+                break
+            if message.get("role") != "tool" or index == last_tool:
+                continue
+            content = str(message.get("content") or "")
+            if len(content) < 200:
+                continue
+            total -= estimate_tokens(content, "multimodal", lang)
+            message["content"] = "[the tool result was left out: it did not fit the context window]"
+            total += estimate_tokens(message["content"], "multimodal", lang)
+        if total > budget:
+            self.logger.warning(
+                f"tool loop: the prompt is still ~{total} tokens against a {budget}-token budget"
+            )
+
     def _document_from_svg_answer(self, text: str, user_id: str, lang: str) -> tuple[str, str | None]:
         """Store a drawing the model pasted as ```svg and name it in the answer.
 
@@ -6246,6 +6299,7 @@ class RedisRequestQueue:
             return True
 
         def generate(round_tool_choice: str | None) -> Turn:
+            self._bound_tool_context(messages, lang)
             if not stream:
                 response = llamacpp.chat(
                     messages,

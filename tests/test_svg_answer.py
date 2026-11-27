@@ -63,3 +63,20 @@ def test_an_untitled_drawing_gets_the_fallback_name():
 
 def test_a_title_cannot_carry_a_path():
     assert suggested_name('<svg><title>a/b:c</title></svg>', "x") == "a b c.svg"
+
+
+def test_a_drawing_cut_off_mid_tag_is_still_a_document():
+    """Measured 2026-11-27: the answer hit the token cap mid-tag, the fence never
+    closed, and 7 KB of drawing shipped as chat text."""
+    text = (
+        "Вот пингвин:\n```svg\n<svg xmlns=\"http://www.w3.org/2000/svg\">\n"
+        "  <title>Пингвин</title>\n  <circle cx=\"10\" cy=\"10\" r=\"2.5\" fill=\"#ffffff\" class=\"flake\" style=\"animation-duration"
+    )
+
+    found = extract_svg_block(text)
+
+    assert found is not None
+    _start, end, markup = found
+    assert end == len(text)
+    assert markup.endswith("</svg>")
+    assert "<svg" in markup

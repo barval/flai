@@ -13,6 +13,7 @@ import json
 import logging
 import math
 import operator
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -2258,6 +2259,41 @@ def repair_tool_arguments(arguments: dict[str, Any], schema: dict[str, Any] | No
     return repaired
 
 
+_PARAMETER_BLOCK_RE = re.compile(r"<(?:parameter=)?([A-Za-z_][\w-]*)>\s*(.*?)\s*</(?:parameter|\1)>", re.DOTALL)
+
+
+def _arguments_from_parameter_markup(arguments: dict[str, Any]) -> dict[str, Any] | None:
+    """Rebuild a call whose arguments arrived as Hermes XML, or None.
+
+    Measured 2026-11-27: llama-server parsed a ``write_document`` call into one
+    key — ``{"name": "pingvin.svg</name><parameter=format>svg</format>..."}`` —
+    so the tool saw no format and no content, refused, and the retry loop
+    appended the whole drawing to the conversation three times. The markup is
+    regular: ``<parameter=name>value</parameter>``, with the first parameter's
+    opening tag consumed as the JSON key and its closing tag left inside the
+    value.
+    """
+    values = [value for value in arguments.values() if isinstance(value, str)]
+    if not any("<parameter=" in value for value in values):
+        return None
+    text = "".join(f"<parameter={key}>{value}" if index else f"<{key}>{value}"
+                   for index, (key, value) in enumerate(arguments.items()))
+    repaired: dict[str, Any] = {}
+    position = 0
+    for match in _PARAMETER_BLOCK_RE.finditer(text):
+        repaired[match.group(1)] = match.group(2).strip()
+        position = match.end()
+    # A model that ran out of tokens never closed the last block: everything
+    # after it is that parameter's value.
+    tail = text[position:]
+    open_tail = re.search(r"<(?:parameter=)?([A-Za-z_][\w-]*)>\s*(.*)$", tail, re.DOTALL)
+    if open_tail and open_tail.group(1) not in repaired:
+        repaired[open_tail.group(1)] = open_tail.group(2).strip()
+    if not repaired:
+        return None
+    return repaired
+
+
 def parse_tool_arguments(raw: Any, schema: dict[str, Any] | None) -> tuple[dict[str, Any], bool]:
     """Parse the argument string of a tool call.
 
@@ -2273,7 +2309,8 @@ def parse_tool_arguments(raw: Any, schema: dict[str, Any] | None) -> tuple[dict[
     if isinstance(raw, str) and not raw.strip():
         return {}, True
     if isinstance(raw, dict):
-        return repair_tool_arguments(raw, schema), True
+        rebuilt = _arguments_from_parameter_markup(raw)
+        return repair_tool_arguments(rebuilt if rebuilt is not None else raw, schema), True
     if not isinstance(raw, str):
         return {}, False
     try:
@@ -2290,7 +2327,8 @@ def parse_tool_arguments(raw: Any, schema: dict[str, Any] | None) -> tuple[dict[
             return {}, False
     if not isinstance(parsed, dict):
         return {}, False
-    return repair_tool_arguments(parsed, schema), True
+    rebuilt = _arguments_from_parameter_markup(parsed)
+    return repair_tool_arguments(rebuilt if rebuilt is not None else parsed, schema), True
 
 
 def transcript_safe_calls(tool_calls: list[dict[str, Any]], schemas: dict[str, Any]) -> list[dict[str, Any]]:

@@ -1,4 +1,7 @@
 {conversation_history}{graph_section}
 
+# LANGUAGE
+Answer only in English, even when the context above is in another language.
+
 # REQUEST
 {reasoning_query}

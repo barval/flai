@@ -4760,3 +4760,36 @@ def test_plan_phase_keeps_the_original_request(db_env, test_app, gate_open, monk
     t = store.get_task(task_id)
     assert t["step_plan"]["task_request"] == goal
     assert t["title"] == "seed"
+
+
+def test_camera_subtask_asks_the_step_goal_not_the_whole_request(db_env, test_app, gate_open, monkeypatch):
+    """2026-11-27: the camera step was handed the task title — the entire request,
+    including "save it to Гостиная.txt" — and the description came back with
+    "I cannot create files" appended."""
+    store = db_env
+    goal = "Камера: сделай снимок гостиной и опиши всё, что видно в комнате"
+    task_id = _mk_task(store, step_plan=None)
+    store.update_task(
+        task_id,
+        title='посмотри что в гостиной, сделай описание и сохрани его в документ "Гостиная.txt"',
+        step_plan={"title": "x", "steps": [{"seq": 1, "goal": goal, "tool": "camera", "checkpoint_criteria": "c"}]},
+        next_step_index=0,
+        status="active",
+    )
+    executor = ex.TaskExecutor(app=test_app)
+    added = {}
+
+    class _FakeQueue:
+        def add_request(self, **kwargs):
+            added.update(kwargs)
+            return "q1", {}
+
+        def cancel_task(self, *a, **k):
+            return None
+
+    monkeypatch.setattr(ex, "_get_request_queue", lambda: _FakeQueue())
+    task = store.get_task(task_id)
+    executor._enqueue_subtask(task, 0, task["step_plan"]["steps"][0])
+
+    assert added["request_data"]["task_question"] == goal
+    assert "Гостиная.txt" not in added["request_data"]["task_question"]

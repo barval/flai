@@ -104,3 +104,18 @@ def test_a_source_step_that_produced_nothing_still_refuses(test_app, capture):
 
     with pytest.raises(ValueError):
         runner._run_document_step(_context(test_app, step))
+
+
+def test_a_step_without_source_step_uses_the_step_above(test_app, capture):
+    """The planner also emits "save the description" with no source_step."""
+    step = {
+        "task_id": "t1",
+        "seq": 3,
+        "tool": "document",
+        "extra": {"name": "Кабинет.txt", "format": "txt"},
+    }
+
+    runner._run_document_step(_context(test_app, step))
+
+    # seq 3 falls back to seq 2, which the fixture reports as passed.
+    assert capture["content"] == SOURCE_TEXT

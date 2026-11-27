@@ -810,14 +810,23 @@ def _source_step_text(step: dict[str, Any]) -> str:
     to write", and the task ended with a failed third step.
     """
     source = step.get("source_step")
+    if not source:
+        # The planner also emits "save the description" with no source_step at
+        # all; the step above is what it means. Measured 2026-11-27: the same
+        # request produced a working plan once and an empty-content step the
+        # next time, depending on whether the planner filled the field.
+        seq = int(step.get("seq") or 0)
+        source = seq - 1 if seq > 1 else None
     task_id = step.get("task_id")
     if not source or not task_id:
+        logger.warning(f"document step: no source step bound (source={source!r}, task={task_id!r})")
         return ""
     from app.tasks.executor import get_task_steps
 
     for row in get_task_steps(str(task_id)):
         if int(row.get("seq") or 0) == int(source) and str(row.get("status") or "") == "passed":
             return str(row.get("result") or "")
+    logger.warning(f"document step: source step {source} of task {task_id} carries no passed result")
     return ""
 
 

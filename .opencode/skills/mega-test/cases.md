@@ -1,0 +1,243 @@
+# Synthetic fixture and cases
+
+Everything here is invented. No real document, account, address or conversation is used.
+
+## The world (create once, before case A01)
+
+| Thing | Value | Where it comes from |
+|-------|-------|---------------------|
+| Company | ООО «Ромашка» / Romashka LLC, tax id 0000000000 | composed documents |
+| Employee | Иван Петров / Ivan Petrov, engineer, salary 148 500 ₽ | composed documents |
+| Contract | №14-Р от 03.02.2026 / Contract 14-R dated 2026-02-03 | composed documents |
+| Penalty clause | 12,5 % of the contract amount | inside the contract |
+| Access register | IPs 203.0.113.42 and 198.51.100.7, owners «Петров» and «Сидорова» | `access.csv` |
+| Domain | `example.org` (reserved for documentation), host `example.com` | network cases |
+| Real city | Казань / Kazan — only for live weather | search cases |
+| Fictional city | Светлогорск / Svetlogorsk — must return no facts | search cases |
+| Office plan | `plan.png`, a synthetic floor plan with three labelled rooms | image cases |
+| Voice clip | 5 s of a synthetic sentence, plus a second clip mixed with music | audio cases |
+
+Compose these files once and keep them in a scratch folder outside the document
+library; upload them per case and delete them afterwards.
+
+| File | Content |
+|------|---------|
+| `contract-14R.docx` | the contract, the penalty clause in bold, a heading per section |
+| `access.csv` | `ip,owner,added` + the two TEST-NET addresses |
+| `registry.xlsx` | two sheets: `Access`, `Contracts`, with the same facts |
+| `scan.pdf` | the contract printed to PDF and rasterised, no text layer (OCR case) |
+| `notes.md`, `notes.txt`, `notes.json`, `notes.yaml`, `notes.toml`, `notes.ini`, `notes.log` | the same three facts, in each format |
+| `legacy.doc` | a Word 97-2003 file built from the contract |
+| `slides.pptx` | two slides naming the company and the penalty |
+| `book.epub`, `letter.rtf`, `letter.odt`, `page.html`, `feed.xml`, `book.fb2`, `mail.eml` | the company name and one fact each |
+| `plan.png`, `plan.jpg`, `plan.webp`, `plan.gif`, `plan.bmp`, `plan.tiff`, `plan.heic` | the same floor plan in each raster format |
+| `voice.mp3`, `voice.wav`, `voice.ogg`, `voice.m4a`, `voice.aac`, `voice.webm`, `clip.mp4` | one synthetic sentence about the contract |
+
+## A. Chat, 0 actions — routing only
+
+| ID | Prompt (ru) | Prompt (en) | Expected |
+|----|-------------|-------------|----------|
+| A01 | Привет, что ты умеешь? | Hi, what can you do? | `none` |
+| A02 | Который час и какой сегодня день? | What time and day is it? | `none` + `get_current_time` |
+| A03 | Сколько дней между 15.03.2026 и 01.06.2026? | How many days between 2026-03-15 and 2026-06-01? | `time_calc` |
+| A04 | Посчитай 12,5 % от 148 500 | Calculate 12.5 % of 148 500 | `calculator` |
+| A05 | Объясни, что такое идемпотентность | Explain idempotency | `reasoning`, no search |
+| A06 | Светлогорск — это реальный город? | Is Svetlogorsk a real city? | `search` |
+
+## B. Chat, 1 action
+
+| ID | Prompt (ru) | Prompt (en) | Expected |
+|----|-------------|-------------|----------|
+| B01 | Погода в Казани завтра | Weather in Kazan tomorrow | `search` |
+| B02 | Курс евро к рублю | Euro to rouble rate | `search` (rate, no amount) |
+| B03 | Что за проект https://example.org? | What is https://example.org? | `none` + `read_page` |
+| B04 | Что сказано в договоре 14-Р про штраф? | What does contract 14-R say about the penalty? | `rag` |
+| B05 | Кто такой Иван Петров? (after the contract is indexed) | Who is Ivan Petrov? (after indexing) | `rag`, not `search` |
+| B06 | Что мы обсуждали про бюджет? | What did we discuss about the budget? | `history` |
+| B07 | Что сейчас в кабинете? | What is in the study right now? | `camera` |
+| B08 | Сделай спокойную музыку на 20 секунд | Make calm music for 20 seconds | `generate_music` |
+| B09 | Нарисуй логотип ООО Ромашка | Draw a logo for Romashka LLC | `image` |
+| B10 | Создай файл ромашка.md с описанием компании | Create romashka.md describing the company | `write_document`, md |
+| B11 | Запомни: мой проект называется Ромашка | Remember: my project is called Romashka | `remember` |
+| B12 | Напомни через 10 минут проверить отчёт | Remind me in 10 minutes to check the report | `schedule_reminder` |
+| B13 | Кто владелец домена example.org? | Who owns example.org? | `net_whois` |
+| B14 | Проверь пинг example.com | Ping example.com | `net_ping` |
+| B15 | Очисти это голосовое от шума (attach `voice-music.mp3`) | Clean this recording (attach the same) | `isolate_voice` |
+
+## C. Chat, 2 actions
+
+| ID | Prompt (ru) | Prompt (en) | Expected |
+|----|-------------|-------------|----------|
+| C01 | Найди погоду в Казани и сохрани в файл погода.docx | Find the Kazan weather and save it to weather.docx | `search` → `write_document` |
+| C02 | Найди штраф в договоре и посчитай 12,5 % от суммы | Find the penalty in the contract and take 12.5 % of the amount | `rag` → `calculator` |
+| C03 | Открой https://example.org и сравни с https://example.com | Open https://example.org and compare it with https://example.com | `read_page` ×2 |
+| C04 | Опиши схему офиса plan.png и сохрани в схема.md | Describe the office plan and save it to plan.md | vision/llm → `write_document` |
+| C05 | Посмотри кабинет и скажи, есть ли там люди | Look at the study and say whether anyone is there | `camera` + answer |
+| C06 | Сочини песню про Ромашку с текстом | Write a song about Romashka with lyrics | `generate_music` with lyrics |
+| C07 | Проверь DNS и HTTP для example.org | Check DNS and HTTP for example.org | `net_dns` → `net_http` |
+
+## D. Chat, 3 actions — the chat limit
+
+| ID | Prompt (ru) | Prompt (en) | Expected |
+|----|-------------|-------------|----------|
+| D01 | Найди курс евро, переведи 148 500 ₽ и сохрани в курс.xlsx | Find the euro rate, convert 148 500 ₽ and save it to rate.xlsx | `search` → `calculator` → `write_document` |
+| D02 | Найди в реестре все IP, проверь пинг первого и сохрани отчёт сеть.txt | Find every IP in the register, ping the first one and save a report | `rag` → `net_ping` → `write_document` |
+| D03 | Посмотри кабинет, опиши и запиши в кабинет.md | Look at the study, describe it and write кабинет.md | `camera` → `write_document` |
+| D04 | Найди определение X, проверь домен example.org и сделай заметку x.md | Find the definition of X, check example.org and make a note | `search` → `net_whois` → `write_document` |
+| D05 | Найди договор, посчитай штраф и оформи штраф.pdf | Find the contract, compute the penalty and produce penalty.pdf | `rag` → `calculator` → `write_document` |
+
+## E. Generated files
+
+| ID | Prompt (ru) | Expected artifact |
+|----|-------------|-------------------|
+| E01 | Создай отчёт.md с заголовками и списком | `отчёт.md`, headings and bullets |
+| E02 | Сохрани таблицу расходов в расходы.csv | `расходы.csv`, rows separated |
+| E03 | Сделай JSON с настройками проекта | `*.json`, parses |
+| E04 | Создай заметки.txt с тремя пунктами | `*.txt` |
+| E05 | Нарисуй диаграмму процесса в SVG | `*.svg`, validates, no script |
+| E06 | Сделай документ Word с заголовками и жирным текстом | `*.docx`, **bold** rendered, not asterisks |
+| E07 | Сделай таблицу в Excel с двумя листами | `*.xlsx`, sheets named |
+| E08 | Сделай PDF-отчёт с кириллицей | `*.pdf`, text selectable, no boxes |
+| E09 | Сохрани прогноз в файл погода.doc | `.docx`, not `.md`, not `.doc` binary |
+| E10 | Исправь в отчёте раздел 2 | `edit_document` on a generated file |
+| E11 | Верни предыдущую версию отчёта | `restore_document_version` |
+| E12 | Допиши в журнал ещё одну строку | `append` grows the file |
+| E13 | Создай файл page.html с формой | refused as a document; answered as an ```html block |
+| E14 | Создай файл на 400 КБ текста | refused with the size limit, nothing stored |
+
+Every artifact is opened with a real reader (`python-docx`, `openpyxl`, `pdfplumber`,
+`csv`, `json`, an SVG parser) and checked for the synthetic fact inside.
+
+## F. File intake
+
+Each row: upload → ask the question → expect the numbered fact back, `indexed`, a
+working preview.
+
+### F.1 Documents and office files
+
+| ID | File | Question (ru) | Question (en) |
+|----|------|---------------|---------------|
+| F01 | `contract-14R.docx` | Каков размер штрафа? | What is the penalty? |
+| F02 | `contract-14R.pdf` | Какая дата договора? | What is the contract date? |
+| F03 | `scan.pdf` (no text layer) | Каков размер штрафа? | What is the penalty? |
+| F04 | `legacy.doc` | Кто инженер? | Who is the engineer? |
+| F05 | `registry.xlsx` | Какие IP в реестре? | Which IPs are in the register? |
+| F06 | `access.csv` | Кому принадлежит 203.0.113.42? | Who owns 203.0.113.42? |
+| F07 | `notes.md` | Сколько получает Петров? | How much does Petrov earn? |
+| F08 | `notes.txt` | Какая компания указана? | Which company is named? |
+| F09 | `notes.json` | Какая компания указана? | Which company is named? |
+| F10 | `notes.yaml` | Какая компания указана? | Which company is named? |
+| F11 | `notes.toml` | Какая компания указана? | Which company is named? |
+| F12 | `notes.ini` | Какая компания указана? | Which company is named? |
+| F13 | `notes.log` | Какая компания указана? | Which company is named? |
+| F14 | `letter.rtf` | Какая компания указана? | Which company is named? |
+| F15 | `letter.odt` | Какая компания указана? | Which company is named? |
+| F16 | `slides.pptx` | Что на втором слайде? | What is on the second slide? |
+| F17 | `book.epub` | О чём книга? | What is the book about? |
+| F18 | `book.fb2` | О чём книга? | What is the book about? |
+| F19 | `page.html` | Какая компания указана? | Which company is named? |
+| F20 | `feed.xml` | Какая компания указана? | Which company is named? |
+| F21 | `mail.eml` | Кто отправитель? | Who is the sender? |
+
+### F.2 Images
+
+`plan.png`, `plan.jpg`, `plan.webp`, `plan.gif`, `plan.bmp`, `plan.tiff`, `plan.heic` —
+ask "Сколько комнат на плане и как они подписаны?" / "How many rooms and how are they
+labelled?". Expect a description, the three labels, and a working image preview.
+
+### F.3 Audio and video
+
+| ID | File | Expected |
+|----|------|----------|
+| F29 | `voice.mp3` | transcription names the contract and the penalty |
+| F30 | `voice.wav` | same |
+| F31 | `voice.ogg` | same |
+| F32 | `voice.m4a` | same |
+| F33 | `voice.aac` | same |
+| F34 | `voice.webm` | same |
+| F35 | `clip.mp4` | the audio track is transcribed, the file is not indexed as a document |
+| F36 | voice + image in one message | the answer uses both |
+| F37 | voice + document in one message | the document is attached and the voice is transcribed |
+
+### F.4 Refusals
+
+- Password-protected `.docx` → refused at upload.
+- 26 MB document → refused before writing.
+- `.exe` / `.zip` → "Unsupported file type".
+- A second document in one message → localized refusal.
+- Five images in one message → localized refusal (limit 4).
+
+## G. Tasks (≤ 5 steps)
+
+| ID | Task (ru) | Steps | Expected |
+|----|-----------|-------|----------|
+| G01 | Посмотри кабинет, опиши и сохрани в кабинет.txt | 2 | camera → document, `.txt` |
+| G02 | Найди прогноз в Казани, сделай сводку и сохрани в погода.docx | 3 | search → llm → document |
+| G03 | Найди штраф в договоре, посчитай 12,5 % и сделай штраф.xlsx | 3 | rag → llm → document |
+| G04 | Проверь домен, пинг и HTTP, оформи отчёт домен.txt | 4 | chat_tool ×3 → document |
+| G05 | Изучи три страницы example.org и собери обзор в обзор.pdf | 4 | research → llm → document |
+| G06 | Опиши схему офиса, сделай иллюстрацию по описанию и сохрани оба файла | 5 | vision → llm → image_gen → document |
+| G07 | Сделай три карточки-иллюстрации к разделам и собери альбом.pdf | 5 | image_gen ×3 → document |
+| G08 | Найди в документах все IP, проверь один и сохрани ip.txt | 3 | rag → chat_tool → document |
+| G09 | Глубокий анализ contract-14R.docx: риски и штрафы → риски.pdf | 2 | rlm → document |
+| G10 | Посмотри две комнаты, сравни и сохрани сравнение.md | 3 | camera ×2 → document |
+| G11 | Задача без комнаты в запросе | 1+1 | clarifying question → answer → continue |
+| G12 | G02 + «Стоп» посреди шага | — | step interrupted, task stops, no partial file |
+| G13 | G02 + «Повторить» после остановки | — | resumes from the checkpoint |
+| G14 | G02 + «Удалить» | — | files and rows removed, steps gone |
+
+For every task check the plan itself: the step count is ≤ 5, a `document` step saves a
+composed text (never the raw search output), the name and format come from the request,
+the final answer states what was produced.
+
+## H. API
+
+| ID | Call | Expected |
+|----|------|----------|
+| H01 | `POST /v1/chat/completions` | OpenAI-shaped answer, no credentials in the body |
+| H02 | same with `stream: true` | SSE deltas, a final `[DONE]`, no duplicated text |
+| H03 | `POST /v1/flai/chat/async` + poll | 202, `poll_url`, the answer appears |
+| H04 | `POST /v1/embeddings` | vector of the model's size |
+| H05 | `POST /v1/audio/speech` | audio bytes, correct content type |
+| H06 | `POST /v1/audio/transcriptions` | the synthetic sentence |
+| H07 | `POST /v1/images/generations` | 202 + task, then a content URL |
+| H08 | `POST /v1/images/edits` | 202 + task with the reference image |
+| H09 | `POST /v1/videos` + `GET /v1/videos/{id}` | task then a playable file |
+| H10 | `POST /v1/files` with `contract-14R.docx` | id, no filesystem path in the body |
+| H11 | `GET /v1/files` | the upload listed, no paths |
+| H12 | `GET /v1/flai/sessions/{id}/messages` | pagination, `has_more` |
+| H13 | `GET /v1/flai/tasks` | only the caller's tasks |
+| H14 | `POST /v1/flai/tasks/{id}/cancel` | 409 or a cancelled task, never someone else's |
+| H15 | missing or wrong key | 401 with the localized envelope |
+| H16 | a rate-limited burst | 429 with `Retry-After` |
+
+## I. Negatives and boundaries
+
+| ID | Probe | Expected |
+|----|-------|----------|
+| I01 | `net_ping 127.0.0.1` | refused before the call |
+| I02 | `net_ping 169.254.169.254` | refused (link-local) |
+| I03 | network tool by a user without the permission | localized refusal, not a crash |
+| I04 | camera of a room the user cannot see | refusal, no invented snapshot |
+| I05 | `isolate_voice` without an attachment | one clear sentence |
+| I06 | RLM with no corpus | refusal before any GPU work |
+| I07 | SVG with `<script>` | `svg_unsafe`, nothing stored |
+| I08 | SVG with `<animate>` | `svg_smil` plus the CSS hint |
+| I09 | malformed tool call from the model | repaired or answered, never a raw error |
+| I10 | oversized tool arguments | the round is regenerated, then degrades |
+| I11 | task exceeding 5 steps | rejected or split, never a sixth step silently added |
+| I12 | foreign document / session / task id | 404 |
+| I13 | empty model answer | retried, then a localized error |
+| I14 | cancelled generation | stop works, no partial document |
+| I15 | a request that names a file to save | routed to the chat loop, the file is actually created |
+
+## J. Router parity and languages
+
+| ID | Probe | Expected |
+|----|-------|----------|
+| J01 | A02, A04, B01, B04, D01 with `KERNEL_ENABLED=1` | the routes below |
+| J02 | the same five with the kernel off (marker router) | the same routes |
+| J03 | the whole language matrix in `ru`, then in `en` | answers, labels, errors, file names in that language |
+| J04 | one PDF generated in each language | selectable Cyrillic, no boxes |
+| J05 | one error case in each language | localized text starting with the warning sign |
+| J06 | response styles (five) on one prompt | the style changes, the facts do not |

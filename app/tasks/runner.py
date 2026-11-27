@@ -918,7 +918,18 @@ def _run_chat_tool(context: DirectStepContext) -> Any:
     name = str(extra.get("tool") or "").strip()
     allowed = _allowed_chat_tools()
     if name not in allowed:
-        raise ValueError(f"tool {name!r} is not in the chat catalogue")
+        # Measured 2026-11-27: the planner wrote "network_check", a name that does
+        # not exist, and the plan review had nothing to correct it with. The
+        # closest real name — or the list itself — is what makes the rewrite work.
+        import difflib
+
+        closest = difflib.get_close_matches(name, allowed, n=1)
+        hint = (
+            f"; did you mean {closest[0]!r}?"
+            if closest
+            else "; available: " + ", ".join(sorted(allowed))
+        )
+        raise ValueError(f"tool {name!r} is not in the chat catalogue{hint}")
     arguments = extra.get("arguments") or {}
     if not isinstance(arguments, dict):
         raise ValueError("chat_tool arguments must be an object")

@@ -104,3 +104,56 @@ def test_a_source_step_that_produced_nothing_still_refuses(test_app, capture):
 
     with pytest.raises(ValueError):
         runner._run_document_step(_context(test_app, step))
+
+
+def test_a_step_without_source_step_uses_the_step_above(test_app, capture):
+    """The planner also emits "save the description" with no source_step."""
+    step = {
+        "task_id": "t1",
+        "seq": 3,
+        "tool": "document",
+        "extra": {"name": "Кабинет.txt", "format": "txt"},
+    }
+
+    runner._run_document_step(_context(test_app, step))
+
+    # seq 3 falls back to seq 2, which the fixture reports as passed.
+    assert capture["content"] == SOURCE_TEXT
+
+
+def test_the_step_does_not_force_markdown(test_app, capture):
+    """A requested ".txt" became ".md" because the runner passed fmt="md"."""
+    step = {
+        "task_id": "t1",
+        "seq": 3,
+        "tool": "document",
+        "source_step": 2,
+        "extra": {"name": "Кабинет.txt"},
+    }
+
+    runner._run_document_step(_context(test_app, step))
+
+    assert capture["name"] == "Кабинет.txt"
+    assert capture["fmt"] == ""  # the writer derives it from the name
+
+
+def test_a_name_is_taken_from_the_request_when_the_plan_omits_it(test_app, capture):
+    """Measured 2026-11-27: ``extra`` came empty and the goal became the file name."""
+    step = {
+        "task_id": "t1",
+        "seq": 2,
+        "tool": "document",
+        "source_step": 1,
+        "extra": {},
+        "goal": 'Записать полученный прогноз в файл "Нижний Новгород - погода 27.11.2026.doc".',
+    }
+
+    runner._run_document_step(_context(test_app, step))
+
+    assert capture["name"] == "Нижний Новгород - погода 27.11.2026.doc"
+    assert capture["fmt"] == ""
+
+
+def test_a_quoted_file_name_is_not_taken_from_prose():
+    assert runner._quoted_file_name("сохрани описание в файл") == ""
+    assert runner._quoted_file_name('сохрани в файл "отчёт.pdf"') == "отчёт.pdf"

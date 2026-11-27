@@ -70,7 +70,7 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
             "Save text as a document of the user, or append a line to one this assistant wrote. "
             "Use append for a log that grows: sightings, measurements, a running list. "
             "The text is extra.content when you write it yourself, or the result of the step "
-            "named in source_step when an earlier step produced it."
+            "named in source_step — or of the step above, if you leave it out."
         ),
         checkpoint_hint=N_("Name what the document must contain after this step."),
     ),

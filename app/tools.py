@@ -570,7 +570,9 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "name without a path; the extension follows the format. For a table use format csv "
             "or xlsx with rows (a list of rows, each a list of cells), never a hand-built string. "
             "Use docx for a document someone will edit in Word, pdf for one that must look the "
-            "same everywhere; headings are written as '# ', '## ', '### ' and bullets as '- '. "
+            "same everywhere; headings are written as '# ', '## ', '### ' and bullets as '- ', "
+            "and **bold** or *italic* inside a line is kept. A legacy '.doc' request is saved "
+            "as .docx, the Word format that opens everywhere. "
             "Use svg for vector graphics — diagrams, charts, icons — with the SVG markup as content."
         ),
         "parameters": {

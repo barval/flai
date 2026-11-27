@@ -89,6 +89,8 @@ deleting it. An SVG is the exception: it has no switch and is never indexed.
 | Text formats | `.md` (default), `.csv`, `.json`, `.txt` |
 | Vector graphics | `.svg` — stored as text, previewed as an image, and never indexed |
 | Containers | `.docx` (Word), `.xlsx` (spreadsheet), `.pdf` (fixed layout) |
+| Legacy Word | a requested `.doc` is written as `.docx`: the binary Word 97-2003 container is not produced |
+| Inline markup | `**bold**` and `*italic*` become real formatting in a container instead of literal asterisks; in a PDF italic stays upright, because the image ships no oblique face |
 | Tables | the model passes `rows` — a list of rows, each a list of cells — so a comma or a quote inside a value cannot corrupt the file; `xlsx` also takes `sheets`, each `{name, rows}` |
 | JSON | validated before writing: a file that does not parse is refused instead of stored |
 | Size | text at most 256 KB per call; a rendered container at most 5 MB |

@@ -810,15 +810,39 @@ def _source_step_text(step: dict[str, Any]) -> str:
     to write", and the task ended with a failed third step.
     """
     source = step.get("source_step")
+    if not source:
+        # The planner also emits "save the description" with no source_step at
+        # all; the step above is what it means. Measured 2026-11-27: the same
+        # request produced a working plan once and an empty-content step the
+        # next time, depending on whether the planner filled the field.
+        seq = int(step.get("seq") or 0)
+        source = seq - 1 if seq > 1 else None
     task_id = step.get("task_id")
     if not source or not task_id:
+        logger.warning(f"document step: no source step bound (source={source!r}, task={task_id!r})")
         return ""
     from app.tasks.executor import get_task_steps
 
     for row in get_task_steps(str(task_id)):
         if int(row.get("seq") or 0) == int(source) and str(row.get("status") or "") == "passed":
             return str(row.get("result") or "")
+    logger.warning(f"document step: source step {source} of task {task_id} carries no passed result")
     return ""
+
+
+# A file name as a person writes it: inside quotes, with a known-looking suffix.
+QUOTED_FILE = re.compile(r"[\"«“„']([^\"»”'«]{1,140}?\.[A-Za-z0-9]{1,6})[\"»”']")
+
+
+def _quoted_file_name(text: str) -> str:
+    """The first quoted file name in ``text``, or an empty string.
+
+    A planner that omits ``extra.name`` leaves the whole goal as the only name, and the
+    goal is the instruction ("Write the forecast to \"weather.doc\""). Measured 2026-11-27:
+    that became a file called "Записать полученный прогноз … .doc".md, twice.
+    """
+    match = QUOTED_FILE.search(str(text or ""))
+    return match.group(1).strip() if match else ""
 
 
 def _run_document_step(context: DirectStepContext) -> Any:
@@ -834,12 +858,21 @@ def _run_document_step(context: DirectStepContext) -> Any:
     content = str(extra.get("content") or "")
     if not content:
         content = _source_step_text(context.step)
+    # The plan may omit the name (measured 2026-11-27: ``extra`` came empty), and the goal
+    # is an instruction, not a file name. The request names the file the person wants.
+    name = str(extra.get("name") or "").strip()
+    if not name:
+        name = _quoted_file_name(str(context.step.get("goal") or "")) or _quoted_file_name(
+            context.task_request
+        )
     try:
         written = write_document_file(
             context.user_id,
-            str(extra.get("name") or context.step.get("goal") or "document"),
+            name or str(context.step.get("goal") or "document"),
             content=content,
-            fmt=str(extra.get("format") or "md"),
+            # Empty means "derive from the name": forcing markdown here turned a
+            # requested ".txt" into ".md" (measured 2026-11-27).
+            fmt=str(extra.get("format") or ""),
             rows=extra.get("rows") if isinstance(extra.get("rows"), list) else None,
             append=bool(extra.get("append")),
         )

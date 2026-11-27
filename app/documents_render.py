@@ -4,9 +4,9 @@ The tool's input is text and rows, never a binary blob: a model produces words, 
 a zip container. This module does the conversion, so the write path stays the same
 for every format — naming, quota and the row are `documents_write`'s business.
 
-Markup is deliberately small: `#`, `##`, `###` headings, `-`/`*` bullets, blank lines
-between paragraphs. Anything else is text. A file that promises a layout it cannot
-render is worse than a plain one.
+Markup is deliberately small: `#`, `##`, `###` headings, `-`/`*` bullets, `**bold**`,
+`*italic*` and `code` inside a line, blank lines between paragraphs. Anything else is
+text. A file that promises a layout it cannot render is worse than a plain one.
 
 PDF needs a font with Cyrillic; DejaVu ships with the image (and is added explicitly
 in the Dockerfile). Without it the renderer refuses instead of producing squares.
@@ -17,6 +17,8 @@ from __future__ import annotations
 import io
 import os
 import re
+from typing import NamedTuple
+from xml.sax.saxutils import escape
 
 MAX_SHEETS = 5
 MAX_ROWS = 5000
@@ -35,6 +37,7 @@ BOLD_CANDIDATES = (
 
 HEADING = re.compile(r"^(#{1,3})\s+(.*)$")
 BULLET = re.compile(r"^[-*]\s+(.*)$")
+INLINE = re.compile(r"\*\*(?P<bold>[^*\n]+)\*\*|\*(?P<italic>[^*\n]+)\*|`(?P<code>[^`\n]+)`")
 
 # A cell that starts with one of these is a formula to a spreadsheet, not text.
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -79,21 +82,59 @@ def blocks(text: str) -> list[tuple[str, str]]:
     return [item for item in result if item[1]]
 
 
+class Run(NamedTuple):
+    """One formatting run of a line: its text and whether it is emphasised."""
+
+    text: str
+    bold: bool = False
+    italic: bool = False
+
+
+def inline_runs(value: str) -> list[Run]:
+    """Split a line into runs, keeping ``**bold**``, ``*italic*`` and ``code``.
+
+    Inline markup used to reach the reader as literal asterisks: a Word report said
+    "**Date:**" (measured 2026-11-27). A code span is rendered as plain text.
+    """
+    runs: list[Run] = []
+    position = 0
+    for match in INLINE.finditer(value):
+        if match.start() > position:
+            runs.append(Run(value[position:match.start()]))
+        if match.group("bold") is not None:
+            runs.append(Run(match.group("bold"), bold=True))
+        elif match.group("italic") is not None:
+            runs.append(Run(match.group("italic"), italic=True))
+        else:
+            runs.append(Run(match.group("code")))
+        position = match.end()
+    if position < len(value):
+        runs.append(Run(value[position:]))
+    return [run for run in runs if run.text]
+
+
+def _fill(paragraph, value: str) -> None:
+    """Add ``value`` to a docx paragraph as formatting runs, not literal markup."""
+    for run in inline_runs(value):
+        item = paragraph.add_run(run.text)
+        if run.bold:
+            item.bold = True
+        if run.italic:
+            item.italic = True
+
+
 def render_docx(text: str) -> bytes:
     from docx import Document
 
     document = Document()
     for kind, value in blocks(text):
-        if kind == "h1":
-            document.add_heading(value, level=1)
-        elif kind == "h2":
-            document.add_heading(value, level=2)
-        elif kind == "h3":
-            document.add_heading(value, level=3)
+        if kind.startswith("h") and kind[1:].isdigit():
+            paragraph = document.add_heading("", level=int(kind[1:]))
         elif kind == "li":
-            document.add_paragraph(value, style="List Bullet")
+            paragraph = document.add_paragraph(style="List Bullet")
         else:
-            document.add_paragraph(value)
+            paragraph = document.add_paragraph()
+        _fill(paragraph, value)
     buffer = io.BytesIO()
     document.save(buffer)
     return buffer.getvalue()
@@ -128,9 +169,20 @@ def _pdf_styles(font_name: str):
     }
 
 
-def render_pdf(text: str, title: str = "") -> bytes:
-    from xml.sax.saxutils import escape
+def _pdf_markup(value: str, bold_available: bool) -> str:
+    """Escape a line and keep its bold runs; italic stays plain on purpose.
 
+    The image ships no oblique DejaVu face, and a synthesised slant is worse than
+    upright text.
+    """
+    parts: list[str] = []
+    for run in inline_runs(value):
+        text = escape(run.text)
+        parts.append(f"<b>{text}</b>" if run.bold and bold_available else text)
+    return "".join(parts)
+
+
+def render_pdf(text: str, title: str = "") -> bytes:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
     from reportlab.pdfbase import pdfmetrics
@@ -146,6 +198,9 @@ def render_pdf(text: str, title: str = "") -> bytes:
         pdfmetrics.registerFont(TTFont("FLAIDejaVu", regular))
         if bold:
             pdfmetrics.registerFont(TTFont("FLAIDejaVu-Bold", bold))
+            # Bold runs resolve through the family; a registered font alone is not
+            # enough for reportlab to render "<b>".
+            pdfmetrics.registerFontFamily("FLAIDejaVu", normal="FLAIDejaVu", bold="FLAIDejaVu-Bold")
 
     styles = _pdf_styles("FLAIDejaVu")
     buffer = io.BytesIO()
@@ -160,11 +215,11 @@ def render_pdf(text: str, title: str = "") -> bytes:
     )
     story = []
     for kind, value in blocks(text):
-        safe = escape(value)
+        markup = _pdf_markup(value, bool(bold))
         if kind == "li":
-            story.append(Paragraph(safe, styles["li"], bulletText="•"))
+            story.append(Paragraph(markup, styles["li"], bulletText="•"))
         else:
-            story.append(Paragraph(safe, styles.get(kind, styles["body"])))
+            story.append(Paragraph(markup, styles.get(kind, styles["body"])))
         if kind.startswith("h"):
             story.append(Spacer(1, 2))
     if not story:

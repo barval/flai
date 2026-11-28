@@ -985,7 +985,11 @@ def chat_completions():
         message = _("Task %s is still running and was not cancelled") % task_id
         return api_error(408, "server_error", "task_timeout", message)
     except ApiTaskError as exc:
-        return api_error(500, "server_error", "task_failed", exc.localized(_))
+        # A subsystem that named its own status (camera: 404 unknown room, 403
+        # denied, 503 down) keeps it; everything else stays a server error.
+        status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 500
+        err_type = "invalid_request_error" if status < 500 else "server_error"
+        return api_error(status, err_type, "task_failed", exc.localized(_))
     finally:
         _release_wait_slot()
 

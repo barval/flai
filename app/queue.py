@@ -1529,7 +1529,14 @@ class RedisRequestQueue:
                 )
         return None, None
 
-    def _build_error_response(self, session_id: str, error: str, process_time: float, lang: str) -> dict[str, Any]:
+    def _build_error_response(
+        self,
+        session_id: str,
+        error: str,
+        process_time: float,
+        lang: str,
+        http_status: int | None = None,
+    ) -> dict[str, Any]:
         """Build a standardized error response dict and save to DB.
 
         response_time is stored in DB (for analytics) but intentionally omitted
@@ -1563,6 +1570,11 @@ class RedisRequestQueue:
             )
         return {
             "error": prefix + error,
+            # A subsystem that already knows the right status (camera: 404 for an
+            # unknown room, 403 for a denied one, 503 when the service is down)
+            # passes it on, so the OpenAI-compatible API can answer 4xx instead of
+            # a blanket 500 (measured 2026-11-28: an unknown room returned 500).
+            **({"http_status": int(http_status)} if http_status else {}),
             "session_id": session_id,
             "assistant_timestamp": completion_time,
             "is_error": True,
@@ -4318,7 +4330,13 @@ class RedisRequestQueue:
         camera_time = round(time.time() - camera_start, 1)
 
         if not camera_result["success"]:
-            return self._build_error_response(session_id, camera_result["error"], camera_time, lang)
+            return self._build_error_response(
+                session_id,
+                camera_result["error"],
+                camera_time,
+                lang,
+                http_status=camera_result.get("status_code"),
+            )
 
         first_message = self._save_camera_message(session_id, user_id, lang, camera_result, camera_time, response_style)
 
@@ -4898,7 +4916,13 @@ class RedisRequestQueue:
         camera_time = round(time.time() - camera_start, 1)
 
         if not camera_result["success"]:
-            return self._build_error_response(session_id, camera_result["error"], camera_time, lang)
+            return self._build_error_response(
+                session_id,
+                camera_result["error"],
+                camera_time,
+                lang,
+                http_status=camera_result.get("status_code"),
+            )
 
         template = self.app.modules["base"]._("Camera snapshot: {room_name}", lang=lang)
         prefix = template.replace("{room_name}", "")

@@ -51,7 +51,13 @@ class ApiLocalizedError(Exception):
 
 
 class ApiTaskError(ApiLocalizedError):
-    """Raised when the queue reports a terminal error for an API task."""
+    """Raised when the queue reports a terminal error for an API task.
+
+    ``status_code`` is the HTTP status the failing subsystem named (a camera
+    refusing an unknown room reports 404), or None when it named none.
+    """
+
+    status_code: int | None = None
 
 
 class ApiTaskTimeoutError(Exception):
@@ -793,13 +799,28 @@ def _register_requeued_api_task(login: str, previous_id: str, next_id: str) -> b
     )
 
 
+def _task_error(message: str, inner: dict[str, Any]) -> ApiTaskError:
+    """An ApiTaskError that keeps the HTTP status the subsystem named.
+
+    The queue result carries ``http_status`` when the failing subsystem knows
+    the right code (camera: 404 unknown room, 403 denied, 503 down); the route
+    turns it into a 4xx/5xx answer instead of a blanket 500.
+    """
+    exc = ApiTaskError(message)
+    try:
+        exc.status_code = int(inner.get("http_status") or 0) or None
+    except (TypeError, ValueError):
+        exc.status_code = None
+    return exc
+
+
 def _resolve_terminal(task_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Turn a terminal queue payload into the inner result or raise."""
     if payload.get("status") == "error":
         inner = payload.get("result") or {}
         error = inner.get("error") or payload.get("error")
         if isinstance(error, str) and error.startswith("⚠️ "):
-            raise ApiTaskError(error)
+            raise _task_error(error, inner)
         raise ApiTaskError("Task %s failed", task_id)
 
     inner = payload.get("result")
@@ -811,7 +832,7 @@ def _resolve_terminal(task_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         # chat shows, matching OpenAI's "the model answered" semantics.
         error = inner.get("error")
         if isinstance(error, str) and error.startswith("⚠️ "):
-            raise ApiTaskError(error)
+            raise _task_error(error, inner)
         raise ApiTaskError("Task %s failed", task_id)
     nxt = _next_task_id({"result": inner})
     if nxt:

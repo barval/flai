@@ -242,6 +242,21 @@ class TestChatCompletions:
         assert body["error"]["type"] == "server_error"
         assert body["error"]["message"].startswith("⚠️ ")
 
+    def test_a_subsystem_status_is_kept_instead_of_a_blanket_500(self, client, api_token, chat_stub):
+        """Measured 2026-11-28: an unknown camera room answered HTTP 500."""
+        from app.api_bridge import ApiTaskError
+
+        error = ApiTaskError("⚠️ Unknown room: test")
+        error.status_code = 404
+        chat_stub["raise_on_wait"] = error
+
+        response = post_chat(client, api_token, {"messages": [{"role": "user", "content": "Show test"}]})
+
+        assert response.status_code == 404
+        body = response.get_json()
+        assert body["error"]["type"] == "invalid_request_error"
+        assert "Unknown room" in body["error"]["message"]
+
     def test_unusable_image_url_returns_400_without_enqueueing(self, client, api_token, chat_stub):
         response = post_chat(
             client,

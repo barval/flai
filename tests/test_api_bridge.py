@@ -517,6 +517,19 @@ class TestWaitForResult:
 
         assert "⚠️ " in str(excinfo.value)
 
+    def test_a_subsystem_http_status_is_carried_on_the_error(self):
+        """The camera names 404 for an unknown room; the route must keep it."""
+        with pytest.raises(ApiTaskError) as excinfo:
+            _resolve_terminal(
+                "task-1",
+                {
+                    "status": "completed",
+                    "result": {"is_error": True, "error": "⚠️ Unknown room: test", "http_status": 404},
+                },
+            )
+
+        assert excinfo.value.status_code == 404
+
     def test_foreign_or_raw_queue_error_is_not_exposed_in_stream(self):
         from app.api_bridge import _stream_terminal
 

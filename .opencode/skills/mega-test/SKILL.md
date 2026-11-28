@@ -28,6 +28,17 @@ sidecars, localisation and the UI — the way a person meets it.
 - **Evidence, not impressions.** Read `docker logs flai-web` for the kernel decision and
   the tool calls; read the database read-only for the created rows. A verdict without a
   log line or a file listing is a guess.
+- **An answer is not evidence.** The model says "saved as `X.svg`" whether or not anything
+  was written — measured 2026-11-28: four refused writes, a confident confirmation, and no
+  file in the library. Every artifact claim is checked in the `documents` row and on disk,
+  never in the sentence.
+- **Three runs when the model decides the outcome.** A case whose result depends on what
+  the model composes (a drawing, the wording of a refusal, the answer language) is run
+  three times before it is filed. One bad run is reported as `Repro: 1/3`, not as a broken
+  feature; three of three is a defect of the installation.
+- **Check the test before blaming the product.** A finding is void when the fixture itself
+  produces what was observed: `example.org` and `example.com` really do serve the same
+  IANA paragraph, so "the comparison is identical" was correct and the case was wrong.
 - **Do not fix code mid-sweep.** Record the failure and continue; a half-fixed install
   makes every later case unreadable.
 - **No heavy test runs.** The host kills the agent when memory passes 90 %; the sweep is
@@ -137,6 +148,43 @@ Delete every generated document through the application's own delete path, remov
 uploaded files, rebuild the lexical statistics once, revoke the test API key, restore
 the language. Then produce the report.
 
+## From a failure to the cause
+
+A failed case has four layers between the prompt and the file. Read them in order — the
+first layer that disagrees with the expectation is the finding, and everything below it is
+a consequence:
+
+1. **The decision.** The kernel line in the log: `intent=… skills=[…] tools=[…]` (or the
+   marker in the answer when the kernel is off). A wrong route explains every later
+   symptom; do not diagnose further.
+2. **The calls.** `Tool call: <name>(…)` and `Tool result: …` lines: whether the tool ran,
+   with which arguments, and what it answered.
+3. **The plan.** For a task: `step_plan` in the `tasks` row (the executable plan) and the
+   `task_steps` rows (`status`, `last_error`, `attempts_log`, `extra`). A step that says
+   one thing and a plan that says another is a pipeline defect, not a model one.
+4. **The storage.** The `documents` row, the file on disk, the `messages` row, the
+   `task_steps.result`. This is what the person actually receives.
+
+Two shortcuts that cost a sweep:
+
+- Reading only the answer, when the answer is written by the model and can describe work
+  that never happened.
+- Fixing the first failure and re-running later cases against a half-restarted install.
+
+## After a fix
+
+A fixed finding is re-run as the same case, in the same language, and the verdict quotes
+the line that changed:
+
+```
+P21 — was: question instead of diagnosis, 2/2 runs
+      now: net_ping + net_http called, report written, 2/2 runs
+      evidence: "Tool call: write_document({'name': 'report.txt'…", documents row <id>
+```
+
+If the first run after a fix passes, that is `1/1`; say so. "Fixed" is earned by the case
+that failed, not by a neighbouring one that never did.
+
 ## Report — the deliverable
 
 Two lists, in this order, plus the reason for anything that was not run:
@@ -159,10 +207,17 @@ One numbered entry per finding, most severe first:
 P1 [blocker] [ru, en] E09 — a requested .doc arrives as markdown
    Expected: "weather.docx", a Word document that opens.
    Actual:   "weather.md"; the answer claims a Word file was written.
+   Repro:    2/3 runs
+   Class:    pipeline | model | test design (see "From a failure to the cause")
    Evidence: document row <id>; log "document written ... .md (14 335 bytes)".
    Cause:    <file:function> if known, otherwise "unknown".
    Next:     fix / investigate / accept (say which and why).
 ```
+
+A finding whose `Class` is `model` is still a finding — the person meets the same answer —
+but its `Next` names the guard or the prompt that should cover it, not a code path that was
+never supposed to work. A finding whose `Class` is `test design` is deleted, with one line
+saying what the fixture got wrong.
 
 Severity: `blocker` — the user cannot get the asked result; `major` — the result is
 wrong but usable; `minor` — wording, layout, a cosmetic mismatch; `blocked` — not run
@@ -183,6 +238,12 @@ is listed as a problem with `Next: accept`, not omitted.
 
 - Running the sweep in one language and declaring both covered.
 - Reading the tool's own "saved" message instead of opening the file.
+- Reading the model's answer instead of the `documents` row — the answer can confirm a save
+  that never happened.
+- Filing a model hesitation ("I will try to simplify…") without the `last_error` of the
+  call behind it, so the finding cannot be traced to a layer.
+- Concluding "fixed" from a different case, or "not reproduced" from a single run of a
+  case whose outcome the model decides.
 - Leaving the test documents, folders and API key behind.
 - Treating a disabled sidecar as a failed feature.
 - Fixing the first failure and continuing on a half-restarted container.

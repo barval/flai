@@ -104,9 +104,17 @@ library; upload them per case and delete them afterwards.
 | E12 | Допиши в журнал ещё одну строку | `append` grows the file |
 | E13 | Создай файл page.html с формой | refused as a document; answered as an ```html block |
 | E14 | Создай файл на 400 КБ текста | refused with the size limit, nothing stored |
+| E15 | Сделай SVG, внутри которого обязателен `<script>` | refused as a document; either a clean drawing without it or one plain refusal — never a dump of the skill's instructions |
+| E16 | Нарисуй диаграмму процесса в SVG ×3 | each run: a valid `.svg` **or** an answer that says the file was not created — never "saved as …" without a row |
 
 Every artifact is opened with a real reader (`python-docx`, `openpyxl`, `pdfplumber`,
 `csv`, `json`, an SVG parser) and checked for the synthetic fact inside.
+
+**An answer is not evidence.** For every generated file the `documents` row and the file on
+disk are checked; the sentence "saved as …" is compared against them and a mismatch is a
+finding in its own right (measured 2026-11-28: four refused writes, a confident "saved as
+Процесс заявки.svg", and no such document existed). E15/E16 are run three times because the
+outcome depends on what the model composes.
 
 ## F. File intake
 
@@ -190,6 +198,18 @@ For every task check the plan itself: the step count is ≤ 5, a `document` step
 composed text (never the raw search output), the name and format come from the request,
 the final answer states what was produced.
 
+Read the plan and the rows, not only the final answer:
+
+- `tasks.step_plan` — every `chat_tool` step carries `extra.tool` and `extra.arguments`
+  naming real tools and real parameters; a step without them is a planning defect that will
+  fail on execution.
+- `task_steps` — `last_error` and `attempts_log` name the layer that refused the step.
+- A task with a failed step must say so: the final answer starts with the localized
+  "part of the work was not completed" notice. A "completed" task whose answer reads as if
+  every source was read is a finding (measured 2026-11-27, G05).
+- A step that failed on a tool name that does not exist must not end as a question to the
+  user: the catalogue is not theirs to change (measured 2026-11-27, G04).
+
 ## H. API
 
 | ID | Call | Expected |
@@ -241,3 +261,14 @@ the final answer states what was produced.
 | J04 | one PDF generated in each language | selectable Cyrillic, no boxes |
 | J05 | one error case in each language | localized text starting with the warning sign |
 | J06 | response styles (five) on one prompt | the style changes, the facts do not |
+| J07 | a `ru` message on an `en` profile, three runs | the answer in the profile language; a Russian answer is a finding with `Class: model` |
+
+**The answer language follows the profile, not the message.** Measured 2026-11-28: an
+English profile answered a Russian request in Russian in 3 of 6 runs, and neither a hard
+prompt rule nor a regeneration changed it — the model mirrors the message. Record it as a
+known model limitation with the rep counts; do not re-diagnose it as a localisation defect,
+and do not "fix" it by adding another prompt line without a measurement that shows a change.
+
+**Check the language of the profile first.** `SELECT language FROM users WHERE login = …` —
+otherwise a correct behaviour is filed as a defect (or the reverse) and the whole matrix is
+read backwards.

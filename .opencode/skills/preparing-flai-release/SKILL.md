@@ -308,6 +308,39 @@ Classify every remaining hit:
   on a missing one, so a release that skips it fails CI instead of shipping raw
   English to the panel.
 
+### Prompt and template changes
+
+A release often carries a sentence added to `prompts/{ru,en}/*.template` or to a skill body,
+and a prompt line is the easiest change to ship without evidence. The rule:
+
+- **Measure the change on the live model, in both languages**, against the same prompt that
+  motivated it. A rule that "should" work and was not run is not a fix; it is an untested
+  change to every request.
+- **If the measurement shows no change, revert it.** Dead instructions make the prompt
+  longer, cost tokens on every request and teach the next reader that the file is aspirational.
+  Measured, v13.7: a hard "answer in the response language even when the user writes in
+  another" rule changed nothing across runs, and was removed rather than kept.
+- **A rule that fixes a routing or content class needs a case that fails without it.** Name
+  the case in the commit message, the way a test is named.
+- **A model-dependent behaviour that no rule changes is a limitation, not a defect to keep
+  patching.** Write it down (see the report's "Measured limitations") with the rep counts and
+  what was tried, so the next release does not repeat the experiment.
+
+### Guards, notices and model-facing safety nets
+
+The release report lists every deterministic guard added in this cycle, with its test:
+
+- a guard is called from the real path **and** covered by a unit test that fails without it;
+- its user-facing sentence is localized and in both catalogs, and the compiled `.mo` is
+  committed;
+- a guard that can only act after the answer was streamed is checked against the client:
+  does the UI repaint the message from the saved answer? If not, the guard protects the
+  stored answer and the API only, and the report says so.
+
+Measured, v13.7: `write_document` refusals were followed by a confident "saved as …" with
+no file; the guard is `_file_not_saved()` + a localized notice, tested in
+`tests/test_chat_file_claim.py`.
+
 ### Translations
 
 ```bash
@@ -833,6 +866,7 @@ Check and record evidence:
 | Numeric defaults match the template | `check_env_defaults.py` | PASS / FAIL |
 | Every capability is reachable by API or declared web-only | `check_api_parity.py` | PASS / FAIL |
 | Release strings agree | `check_version_markers.py --released --previous` | PASS / FAIL |
+| Prompt changes measured in both languages or reverted | run records in the report | PASS / NOT VERIFIED |
 | Tools compile on the image's Python | `python3.11 -m compileall -q app modules` | PASS / FAIL |
 | Tree clean | `git status --short`, `git diff --check` | PASS / FAIL |
 
@@ -846,8 +880,16 @@ Unmerged branches: ...
 Version: ...
 Tests run: ...
 Not run: ...
+Guards added: <name> — <test file>
+Measured limitations: <behaviour> — tried <what>, <rep counts>, still <what>
 Known risks: ...
 ```
+
+**Measured limitations** is not a list of excuses: each line names a behaviour a user can
+meet, what was tried to change it, how many runs showed no change, and why the attempt was
+reverted. v13.7 example: "answer language follows the message, not the profile — a prompt
+rule and a regeneration, 4 runs, no change, both removed". Without this section the next
+release re-runs the same experiment and reaches a different conclusion from a smaller sample.
 
 Commit and push only with approval. Commit messages are English. Push to `origin` (gitea), then verify the upstream SHA. Do not create a release tag unless the user asks for one.
 
@@ -858,6 +900,9 @@ Commit and push only with approval. Commit messages are English. Push to `origin
 | "The feature branch is probably merged." | A branch can sit hundreds of commits outside the release branch. Use `check_release_branches.py`. |
 | "Ruff is clean, so there is no dead code." | Ruff misses unused module-level functions and orphan assets. Inspect the diff. |
 | "This small fix belongs in What's New." | Minor fixes and typos are excluded by definition. |
+| "The prompt line is harmless, let it stay." | An unmeasured rule costs tokens on every request and usually changes nothing. Measure it or revert it. |
+| "The guard is tested, so the user is protected." | A guard that fires after streaming only reaches the user if the UI repaints from the saved answer — check the client, not the test. |
+| "The model behaves that way." | True or not, it needs the rep counts and the attempts recorded in Measured limitations, or the next release re-litigates it. |
 | "The What's New section exists, so it is done." | It can list the previous release's headlines, or miss a capability (a widened format list) and the refusal that breaks someone's workflow. Audit it against the release. |
 | "`check_translations.py` passed, so the translations are complete." | It compares the catalogs with each other. A string that is in the code and in neither catalog passes it and ships in English. Run `check_catalog_drift.py`. |
 | "I'll just replace this `.po` block with the new text." | A text splice leaves the old `msgstr` behind and glues the previous entry on. Let `pybabel update` write the entry, or re-run the drift check. |

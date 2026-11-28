@@ -526,6 +526,9 @@ msgid "IMAGE FILE NAME"
 msgstr "IMAGE FILE NAME"
 
 #: app/queue.py:4722
+msgid "Part of the work was not completed: {count} step(s) failed. The answer below is built from what was available."
+msgstr "Part of the work was not completed: {count} step(s) failed. The answer below is built from what was available."
+
 msgid "Web search is not available"
 msgstr "Web search is not available"
 

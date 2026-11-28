@@ -120,6 +120,10 @@ _MSG_SKIP_VIDEO_NO_SOURCE = N_("Skipped: step {source} produced no image to anim
 # the plan message's chat-style header).
 _LAST_PLANNER_USAGE: dict[str, int] = {}
 _FALLBACK_NO_FINAL = "The final answer could not be generated; please check the step results above."
+_PARTIAL_RESULT_NOTICE = (
+    "Part of the work was not completed: {count} step(s) failed. The answer below is built "
+    "from what was available."
+)
 _FALLBACK_BUDGET_NO_SUMMARY = "Execution budget exhausted; the summary could not be generated."
 
 # Visual continuity sheet (spec §3): the inline corrective notes appended to
@@ -4700,6 +4704,9 @@ class TaskExecutor:
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         final_meta: dict[str, Any] = {}
+        failed_steps = [
+            row for row in get_task_steps(task_id) if str(row.get("status") or "") == "failed"
+        ]
         text = _run_final_summary(app, task, meta_out=final_meta)
         # The final answer is itself a reasoning call — its seconds count into
         # the task total even when the text is reused from the last step.
@@ -4708,6 +4715,14 @@ class TaskExecutor:
             from app.llamacpp_client import _tr
 
             text = f"⚠️ {_tr(_FALLBACK_NO_FINAL, lang=lang)}"
+        if failed_steps:
+            # Measured 2026-11-27: a crawl step failed, the rest passed, and the
+            # task reported success as if every source had been read. A partial
+            # result is fine; presenting it as complete is not.
+            from app.llamacpp_client import _tr
+
+            notice = _tr(_PARTIAL_RESULT_NOTICE, lang=lang).format(count=len(failed_steps))
+            text = f"⚠️ {notice}\n\n{text}"
         # The final summary must not repeat the last step's answer verbatim
         # (a one-step task's summary IS that answer — the user saw it twice).
         last_step = _last_meaningful_step(task_id)

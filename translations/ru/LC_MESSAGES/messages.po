@@ -530,6 +530,9 @@ msgid "IMAGE FILE NAME"
 msgstr "ИМЯ ФАЙЛА С ИЗОБРАЖЕНИЕМ"
 
 #: app/queue.py:4722
+msgid "Part of the work was not completed: {count} step(s) failed. The answer below is built from what was available."
+msgstr "Часть работы не выполнена: шагов с ошибкой — {count}. Ответ ниже построен на том, что удалось получить."
+
 msgid "Web search is not available"
 msgstr "Веб-поиск недоступен"
 

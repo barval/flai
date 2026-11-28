@@ -456,6 +456,19 @@ def _strip_data_url(value: str) -> str:
     return value.split(",", 1)[1] if value.startswith("data:") and "," in value else value
 
 
+def _clear_invalid_source_bindings(steps: list[dict]) -> None:
+    """Drop a ``source_step`` that no longer points behind its own step.
+
+    A plan rewrite renumbers positions; a binding that was valid before the
+    renumber (the reviewer numbered a step 6 and bound it to 5) can end up equal
+    to its own seq, and a step reading itself finds no earlier result.
+    """
+    for step in steps:
+        source = step.get("source_step")
+        if source is not None and not (1 <= int(source) < int(step.get("seq") or 0)):
+            step["source_step"] = None
+
+
 def _valid_source_step(value: Any, own_seq: int) -> int | None:
     """Validate a plan step's ``source_step`` field (producer step seq).
 
@@ -816,11 +829,13 @@ def _task_skills_block(names, lang: str = "ru") -> str:
     return "# SKILLS\n\n" + "\n\n".join(bodies)
 
 
-def _chat_tool_names(lang: str, app: FlaiApp | None = None) -> list[str]:
-    """The tool names a ``chat_tool`` step may use: the live chat catalogue.
+def _chat_tool_signatures(lang: str, app: FlaiApp | None = None) -> list[str]:
+    """``name(required, optional?)`` for every tool a ``chat_tool`` step may use.
 
-    ``activate_skill`` is excluded — the task path gets its skills from the plan,
-    and a step that loaded one by hand would be a second way to do the same thing.
+    The planner used to receive bare names and invented the arguments with them:
+    measured 2026-11-28, ``net_ping`` was called with ``{"domain": …}`` (the tool
+    takes ``host``) and a second step carried no ``extra`` at all. The parameter
+    names come from the same definitions the chat hands the model.
     """
     from app.tools import get_tool_definitions
 
@@ -829,9 +844,19 @@ def _chat_tool_names(lang: str, app: FlaiApp | None = None) -> list[str]:
             definitions = get_tool_definitions(lang)
     else:
         definitions = get_tool_definitions(lang)
-    names = {str(item["function"]["name"]) for item in definitions}
-    names.discard("activate_skill")
-    return sorted(names)
+    signatures: list[str] = []
+    for item in definitions:
+        function = item.get("function") or {}
+        name = str(function.get("name") or "")
+        # The task path gets its skills from the plan, so the loader is not offered
+        # to a step (the runner's gate refuses it too).
+        if not name or name == "activate_skill":
+            continue
+        schema = function.get("parameters") or {}
+        required = {str(key) for key in (schema.get("required") or [])}
+        parts = [f"{key}" if key in required else f"{key}?" for key in (schema.get("properties") or {})]
+        signatures.append(f"{name}({', '.join(parts)})")
+    return sorted(signatures)
 
 
 def _capabilities_section(
@@ -886,12 +911,13 @@ def _capabilities_section(
                 lines.append(f"  {_('Available rooms:')} {', '.join(camera_rooms)}")
             if cap["id"] == "chat_tool":
                 # The capability prose says to name a tool "exactly as the chat
-                # catalogue names it", and the catalogue was never shown: the
-                # planner invented "network_check" (measured 2026-11-27) and the
-                # step failed on every attempt. The live names are the fix.
-                names = _chat_tool_names(lang, app)
-                if names:
-                    lines.append(f"  {_('Available tools:')} {', '.join(names)}")
+                # catalogue names it", and neither the catalogue nor its parameters
+                # used to be shown: the planner invented "network_check" and called
+                # net_ping with "domain" (measured 2026-11-27/28). Names AND their
+                # parameter names are the fix; "?" marks an optional parameter.
+                signatures = _chat_tool_signatures(lang, app)
+                if signatures:
+                    lines.append(f"  {_('Available tools:')} {', '.join(signatures)}")
     return "\n".join(lines)
 
 
@@ -1260,6 +1286,10 @@ def _parse_replan(raw: str, prefix_len: int) -> dict | None:
                 "checkpoint_criteria": str(s.get("checkpoint_criteria", "")),
                 "user_input_expected": bool(s.get("user_input_expected", False)),
                 "source_step": _valid_source_step(s.get("source_step"), own_seq),
+                # The review's own arguments: a `chat_tool` step without `extra`
+                # asks for the tool "" and fails on every attempt (measured
+                # 2026-11-28 — the parser dropped the field the reviewer filled).
+                "extra": s.get("extra") if isinstance(s.get("extra"), dict) else {},
             }
         )
     # A dropped continuity step must not leave a gap: plan positions are
@@ -2986,10 +3016,13 @@ class TaskExecutor:
         steps = list(plan.get("steps") or [])
         todo = list(new_steps)
         reopen_pos: int | None = None
+        redo_cand: dict | None = None
         if idx > 0 and idx - 1 < len(steps) and todo and self._is_redo_of(steps[idx - 1], todo[0]):
             row = next((r for r in get_task_steps(task_id) if int(r["seq"]) == idx), None)
             if row and row.get("status") in ("failed", "skipped"):
                 reopen_pos = self._reopen_redo(row, todo[0])
+                if reopen_pos is not None:
+                    redo_cand = todo[0]
             # Either way the reviewer's duplicate is never a new plan position.
             todo = todo[1:]
         # A paraphrase is not new work: drop any step that repeats an executed
@@ -3057,8 +3090,24 @@ class TaskExecutor:
             )
             return update_task(task_id, step_plan={**plan, "replanned_upto": idx}) or task
         merged = list(steps[:idx]) + todo
+        if reopen_pos is not None and redo_cand is not None:
+            # The plan is what the next execution reads its arguments from, so a
+            # corrected redo has to land here as well as on the row (see
+            # ``_reopen_redo``). Without this the plan kept the arguments that had
+            # already failed, and the redo failed the same way.
+            reopened = dict(merged[reopen_pos])
+            for field in ("goal", "checkpoint_criteria", "extra"):
+                value = redo_cand.get(field)
+                if value:
+                    reopened[field] = value
+            merged[reopen_pos] = reopened
         for pos, s in enumerate(merged):
             s["seq"] = pos + 1
+        # Renumbering can turn a valid binding into a self-reference: the review
+        # numbered step 5 as "6" and bound it to 5, the merge folded a redo and it
+        # became step 5 pointing at itself. The writer then read no source and
+        # refused with "nothing to write" (measured 2026-11-28).
+        _clear_invalid_source_bindings(merged)
         from app.tasks.store import delete_pending_steps_after, move_extra_steps_after
 
         delete_pending_steps_after(task_id, idx)
@@ -3130,6 +3179,14 @@ class TaskExecutor:
             )
             return None
         extra["redos"] = redos + 1
+        # The reviewer's rewrite is the fix, and its arguments are part of it: a
+        # redo that kept the old empty `extra` asked for the tool "" again and
+        # failed twice (measured 2026-11-28, "redo of a failed step re-opened"
+        # followed by word-for-word the same refusal).
+        cand_extra: dict[str, Any] = {}
+        raw_extra = cand.get("extra")
+        if isinstance(raw_extra, dict):
+            cand_extra = dict(raw_extra)
         update_step(
             row["id"],
             status="pending",
@@ -3138,7 +3195,7 @@ class TaskExecutor:
             attempts=0,
             goal=str(cand.get("goal") or row.get("goal") or ""),
             checkpoint_criteria=str(cand.get("checkpoint_criteria") or row.get("checkpoint_criteria") or ""),
-            extra=extra,
+            extra={**extra, **cand_extra},
         )
         logger.info(f"task step {row.get('seq')}: redo of a failed step re-opened (redo {redos + 1}/{redo_max})")
         return int(row["seq"]) - 1
@@ -3343,7 +3400,10 @@ class TaskExecutor:
         row["source_step"] = step.get("source_step")
         plan_extra: dict[str, Any] = dict(step["extra"]) if isinstance(step.get("extra"), dict) else {}
         row_extra: dict[str, Any] = dict(row["extra"]) if isinstance(row.get("extra"), dict) else {}
-        row["extra"] = {**plan_extra, **row_extra}
+        # The plan is the authority on a step's arguments; the row carries runtime
+        # state (attempts, usage, the redo counter). The other order let a stale
+        # argument on the row shadow the corrected one from the plan.
+        row["extra"] = {**row_extra, **plan_extra}
         max_attempts = int(self._cfg("TASK_STEP_MAX_ATTEMPTS", TASK_STEP_MAX_ATTEMPTS))
         plan_text = _plan_text(task.get("step_plan"))
         user_answers = self._user_answers_text(task_id)

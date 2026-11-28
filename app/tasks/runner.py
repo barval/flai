@@ -917,6 +917,11 @@ def _run_chat_tool(context: DirectStepContext) -> Any:
     extra = context.step.get("extra") or {}
     name = str(extra.get("tool") or "").strip()
     allowed = _allowed_chat_tools()
+    if not name:
+        # An empty `extra.tool` is the same failure as an invented one, and the
+        # reviewer fixes it the same way — so it keeps the same marker and says
+        # what is missing instead of naming nothing.
+        raise ValueError(f"tool {name!r} is not in the chat catalogue: extra.tool is empty")
     if name not in allowed:
         # Measured 2026-11-27: the planner wrote "network_check", a name that does
         # not exist, and the plan review had nothing to correct it with. The

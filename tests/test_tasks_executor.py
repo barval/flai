@@ -3280,6 +3280,70 @@ def test_parse_replan_numbers_steps_from_the_global_prefix():
     assert parsed["steps"][0]["tool"] == "image_gen"
 
 
+def test_a_redo_adopts_the_reviewers_arguments(monkeypatch):
+    """A corrected redo must run with its new arguments, not the failed ones.
+
+    Measured 2026-11-28: the reviewer rewrote the step with net_http, the redo
+    kept the old empty ``extra``, and the same refusal repeated word for word.
+    """
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(ex, "update_step", lambda step_id, **fields: captured.update({"id": step_id, **fields}))
+    executor = ex.TaskExecutor()
+    row = {"id": "s3", "seq": 3, "goal": "Проверить HTTP", "checkpoint_criteria": "old", "extra": {"redos": 0}}
+    candidate = {
+        "goal": "Проверить HTTP-ответ",
+        "checkpoint_criteria": "есть код ответа",
+        "extra": {"tool": "net_http", "arguments": {"url": "http://example.org"}},
+    }
+
+    assert executor._reopen_redo(row, candidate) == 2
+    extra = captured["extra"]
+    assert isinstance(extra, dict)
+    assert extra["tool"] == "net_http"
+    assert extra["redos"] == 1, "the runtime counter survives the merge"
+
+
+def test_a_source_binding_is_dropped_when_it_points_at_itself():
+    steps = [
+        {"seq": 4, "source_step": 4},
+        {"seq": 5, "source_step": 4},
+        {"seq": 6, "source_step": None},
+    ]
+
+    ex._clear_invalid_source_bindings(steps)
+
+    assert steps[0]["source_step"] is None
+    assert steps[1]["source_step"] == 4
+    assert steps[2]["source_step"] is None
+
+
+def test_parse_replan_keeps_the_step_arguments():
+    """The reviewer fills ``extra``; dropping it asked for the tool "".
+
+    Measured 2026-11-28: a reviewed chat_tool step carried no arguments, failed
+    with "tool '' is not in the chat catalogue", and the review re-issued the
+    same empty step — the parser, not the model, had discarded the field.
+    """
+    raw = json.dumps(
+        {
+            "changed": True,
+            "reason": "the http step must name its tool",
+            "steps": [
+                {
+                    "goal": "Проверить HTTP-ответ example.org",
+                    "tool": "chat_tool",
+                    "checkpoint_criteria": "есть код ответа",
+                    "extra": {"tool": "net_http", "arguments": {"url": "http://example.org"}},
+                }
+            ],
+        }
+    )
+    parsed = ex._parse_replan(raw, 1)
+
+    assert parsed is not None
+    assert parsed["steps"][0]["extra"] == {"tool": "net_http", "arguments": {"url": "http://example.org"}}
+
+
 def test_parse_replan_ignores_prose_and_reasoning_wrappers():
     raw = 'Thinking…\nhere is the verdict:\n{"changed": true, "steps": [{"goal": "g", "tool": "llm"}]}\nDone.'
     parsed = ex._parse_replan(raw, 0)

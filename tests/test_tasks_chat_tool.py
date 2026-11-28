@@ -136,6 +136,12 @@ def test_the_planner_sees_the_live_chat_tool_names(test_app):
     assert "web_search" in line
     assert "write_document" in line
     assert "activate_skill" not in line
+    # Names alone were not enough: net_ping was called with {"domain": …} while the
+    # tool takes "host" (the sidecar is not up in tests, so the pair is checked on
+    # a tool the catalogue always carries). The parameters travel with the name.
+    assert "rag_search(query" in line
+    # "?" marks an optional parameter, so the planner knows what it may omit.
+    assert "top_k?" in line
 
 
 def test_the_invented_tool_is_recovered_from_the_failure(monkeypatch):
@@ -196,3 +202,13 @@ def test_the_task_fails_instead_of_waiting_for_an_answer(monkeypatch):
     assert out is task
     assert failed and failed[0][0] == "t1"
     assert "network_check" in failed[0][2]
+
+
+def test_a_step_without_a_tool_name_says_what_is_missing(test_app):
+    from app.tasks import runner
+
+    with test_app.app_context():
+        outcome = runner.run_direct_step(test_app, _step(""), "", lambda: False, user_id="alice", verify="off")
+
+    assert outcome["status"] == "error"
+    assert "extra.tool is empty" in outcome["result"]

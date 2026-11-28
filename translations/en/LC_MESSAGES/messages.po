@@ -535,6 +535,9 @@ msgstr "The task was stopped: the plan named «{tool}», a tool this assistant d
 msgid "The file was not created: the write was refused by content validation. The text above is not saved."
 msgstr "The file was not created: the write was refused by content validation. The text above is not saved."
 
+msgid "Could not form an answer. Please rephrase the request."
+msgstr "Could not form an answer. Please rephrase the request."
+
 msgid "Web search is not available"
 msgstr "Web search is not available"
 

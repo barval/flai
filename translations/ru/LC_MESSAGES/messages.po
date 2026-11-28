@@ -539,6 +539,9 @@ msgstr "Задача остановлена: план использовал и�
 msgid "The file was not created: the write was refused by content validation. The text above is not saved."
 msgstr "Файл не создан: запись отклонила проверка содержимого. Текст выше нигде не сохранён."
 
+msgid "The file was not created: the answer printed the tool call as text. The text above is not a saved document."
+msgstr "Файл не создан: ответ напечатал вызов инструмента текстом. Текст выше не является сохранённым документом."
+
 msgid "Could not form an answer. Please rephrase the request."
 msgstr "Не удалось сформировать ответ. Переформулируйте запрос, пожалуйста."
 

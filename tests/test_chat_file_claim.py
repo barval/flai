@@ -56,3 +56,12 @@ def test_a_named_file_that_was_never_written_gets_the_round():
 
     assert _needs_file_round(True, ("web_search",), [("web_search", "results")]) is True
     assert _needs_file_round(True, ("write_document",), [("write_document", SAVED)]) is False
+
+
+def test_a_printed_file_tool_call_is_recognised():
+    """Measured 2026-11-28 (E16): 6 466 chars of `write_document(...)` as the answer."""
+    from app.queue import _leaked_file_call
+
+    assert _leaked_file_call('write_document(name="Схема", format="svg", content="<svg …')
+    assert _leaked_file_call('Some text\n`edit_document(document_id=3, content="…")')
+    assert not _leaked_file_call("I used write_document() to save the file.")

@@ -84,6 +84,9 @@ _FILE_WRITING_TOOLS = frozenset({"write_document", "edit_document", "restore_doc
 _DOCUMENT_NOT_SAVED_NOTICE = (
     "The file was not created: the write was refused by content validation. The text above is not saved."
 )
+_DOCUMENT_LEAKED_CALL_NOTICE = (
+    "The file was not created: the answer printed the tool call as text. The text above is not a saved document."
+)
 
 
 _INSTRUCTION_SHINGLE = 8
@@ -153,6 +156,23 @@ def _file_not_saved(executed_calls: list[tuple[str, str]], saved_drawing: str | 
     if not file_calls or saved_drawing:
         return False
     return not any(not str(result).startswith("⚠️ ") for _, result in file_calls)
+
+
+_LEAKED_FILE_CALL = re.compile(
+    r"(?im)^[\s`]*(?:write_document|edit_document|restore_document_version)\s*\("
+)
+
+
+def _leaked_file_call(text: str) -> bool:
+    """Does the answer print a file-writing tool call instead of making it?
+
+    Measured 2026-11-28 (E16): one drawing run answered with 6 466 characters of
+    ``write_document(name=..., format="svg", content="<svg …`` and wrote no file.
+    The raw call is a dump, not an answer, and the person must be told the file
+    does not exist. Only a call that starts a line counts — a sentence that
+    mentions the tool by name is prose.
+    """
+    return bool(_LEAKED_FILE_CALL.search(str(text or "")))
 
 
 def _requested_file_name(text: str) -> str:
@@ -6675,17 +6695,25 @@ class RedisRequestQueue:
         full_response, saved_drawing = self._document_from_svg_answer(full_response, user_id, lang)
         if saved_drawing:
             self.logger.info(f"svg answer: the pasted drawing was stored as {saved_drawing!r}")
-        if not loop_result.error and _file_not_saved(executed_calls, saved_drawing):
-            file_calls = [c for c in executed_calls if c[0] in _FILE_WRITING_TOOLS]
+        file_calls = [c for c in executed_calls if c[0] in _FILE_WRITING_TOOLS]
+        saved_any = any(not str(result).startswith("⚠️ ") for _, result in file_calls)
+        leaked_call = _leaked_file_call(full_response) and not saved_drawing and not saved_any
+        if not loop_result.error and (_file_not_saved(executed_calls, saved_drawing) or leaked_call):
             # Measured 2026-11-28: every write_document call was refused by the SVG
             # validator, and the answer still said "your diagram is saved as …".
             # The library has no such file, so the turn says so — appended, because
             # that is where the streamed text already ended.
-            notice = "⚠️ " + str(self.app.modules["base"]._(_DOCUMENT_NOT_SAVED_NOTICE, lang=lang))
-            self.logger.warning(
-                f"chat: a file was promised but not written ({len(file_calls)} refused call(s)) — "
-                f"last refusal: {refused_writes[-1][:200] if refused_writes else 'none recorded'}; notice added"
-            )
+            notice_msgid = _DOCUMENT_LEAKED_CALL_NOTICE if leaked_call else _DOCUMENT_NOT_SAVED_NOTICE
+            notice = "⚠️ " + str(self.app.modules["base"]._(notice_msgid, lang=lang))
+            if leaked_call:
+                self.logger.warning(
+                    "chat: the answer printed a file-writing tool call as text — notice added"
+                )
+            else:
+                self.logger.warning(
+                    f"chat: a file was promised but not written ({len(file_calls)} refused call(s)) — "
+                    f"last refusal: {refused_writes[-1][:200] if refused_writes else 'none recorded'}; notice added"
+                )
             if stream:
                 session.on_token(f"\n\n{notice}")
             full_response = f"{full_response}\n\n{notice}" if full_response.strip() else notice

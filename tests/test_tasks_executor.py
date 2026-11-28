@@ -4648,6 +4648,22 @@ def test_task_replan_template_requires_one_action_step_per_enumerated_item():
     assert "exactly one action step" in en
 
 
+def test_task_replan_answer_format_carries_extra_for_chat_tool_steps():
+    """The review's answer example must show the field a chat_tool step needs.
+
+    Measured 2026-11-28: replanned `chat_tool` steps arrived with an empty
+    ``extra`` and could not start ("tool '' is not in the chat catalogue"),
+    because the answer-format example omitted the key the plan example shows.
+    """
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    for path in ("prompts/ru/task_replan.template", "prompts/en/task_replan.template"):
+        text = (root / path).read_text(encoding="utf-8")
+        answer_format = text.split("ANSWER FORMAT")[-1] if "ANSWER FORMAT" in text else text
+        assert '"extra": {{}}' in answer_format, path
+
+
 def test_task_templates_forbid_foreign_style_tails_in_goals():
     """Both planner and reviewer are told not to append English style prompts."""
     from pathlib import Path

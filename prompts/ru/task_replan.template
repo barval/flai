@@ -44,5 +44,5 @@
 # ФОРМАТ ОТВЕТА
 Ответь строго одним JSON-объектом без какого-либо текста до или после.
 Если менять нечего: {{"changed": false}}
-Если менять нужно: {{"changed": true, "reason": "конкретный факт из результатов", "steps": [{{"goal": "...", "tool": "...", "checkpoint_criteria": "...", "user_input_expected": false, "source_step": null}}]}}
+Если менять нужно: {{"changed": true, "reason": "конкретный факт из результатов", "steps": [{{"goal": "...", "tool": "...", "checkpoint_criteria": "...", "user_input_expected": false, "source_step": null, "extra": {{}}}}]}}
 Поле "steps" содержит ПОЛНЫЙ новый список оставшихся шагов по порядку. Пустой список допустим — он значит, что оставшейся работы нет.

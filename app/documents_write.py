@@ -104,6 +104,10 @@ def _display_name(name: str, extension: str) -> str:
     """
     text = str(name or "").replace("\\", "/").rsplit("/", 1)[-1]
     text = re.sub(r"[\x00-\x1f\x7f]", "", text)
+    # A quote inside a name is never part of it: the model wrapped its own name
+    # ("process_diagram.svg\""), the suffix stopped looking like a suffix, and the
+    # library got `process_diagram.svg".svg` (measured 2026-11-28).
+    text = re.sub(r"[\"'\u00ab\u00bb\u201c\u201d\u201e\u2018\u2019]", "", text)
     text = re.sub(r"\s+", " ", text).strip().strip(".")
     stem, suffix = os.path.splitext(text)
     if not suffix or not re.fullmatch(r"\.[A-Za-z0-9]{1,5}", suffix):

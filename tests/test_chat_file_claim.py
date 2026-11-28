@@ -1,0 +1,40 @@
+# tests/test_chat_file_claim.py
+"""A turn that never wrote a file must not say it did.
+
+Measured 2026-11-28: four write_document calls were refused by the SVG validator
+and the answer still read "your diagram is saved as …". The library had no such
+file, so the check looks at the tool outcomes, not at the wording.
+"""
+
+import pytest
+
+pytestmark = pytest.mark.unit
+
+REFUSED = "⚠️ The SVG is not well-formed XML: no element found: line 1, column 0"
+SAVED = "Saved as Plan.svg (3 KB) in your documents."
+
+
+def test_every_write_refused_is_a_file_that_was_not_saved():
+    from app.queue import _file_not_saved
+
+    calls = [("write_document", REFUSED), ("write_document", REFUSED), ("activate_skill", "instructions")]
+
+    assert _file_not_saved(calls) is True
+
+
+def test_one_successful_write_is_a_saved_file():
+    from app.queue import _file_not_saved
+
+    assert _file_not_saved([("write_document", REFUSED), ("write_document", SAVED)]) is False
+
+
+def test_a_drawing_pasted_into_the_answer_counts_as_written():
+    from app.queue import _file_not_saved
+
+    assert _file_not_saved([("write_document", REFUSED)], saved_drawing="Plan.svg") is False
+
+
+def test_no_write_attempt_is_not_a_false_claim():
+    from app.queue import _file_not_saved
+
+    assert _file_not_saved([("web_search", "three results")]) is False

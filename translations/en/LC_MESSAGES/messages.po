@@ -532,6 +532,9 @@ msgstr "Part of the work was not completed: {count} step(s) failed. The answer b
 msgid "The task was stopped: the plan named «{tool}», a tool this assistant does not have. It cannot be continued with that name — restate the request if you still need this done."
 msgstr "The task was stopped: the plan named «{tool}», a tool this assistant does not have. It cannot be continued with that name — restate the request if you still need this done."
 
+msgid "The file was not created: the write was refused by content validation. The text above is not saved."
+msgstr "The file was not created: the write was refused by content validation. The text above is not saved."
+
 msgid "Web search is not available"
 msgstr "Web search is not available"
 

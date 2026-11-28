@@ -536,6 +536,9 @@ msgstr "Часть работы не выполнена: шагов с ошиб�
 msgid "The task was stopped: the plan named «{tool}», a tool this assistant does not have. It cannot be continued with that name — restate the request if you still need this done."
 msgstr "Задача остановлена: план использовал инструмент «{tool}», которого у ассистента нет. Продолжить с таким именем нельзя — переформулируйте запрос, если это всё ещё нужно."
 
+msgid "The file was not created: the write was refused by content validation. The text above is not saved."
+msgstr "Файл не создан: запись отклонила проверка содержимого. Текст выше нигде не сохранён."
+
 msgid "Web search is not available"
 msgstr "Веб-поиск недоступен"
 

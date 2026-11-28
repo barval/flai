@@ -77,6 +77,28 @@ _FILE_NAME_ONLY = _re.compile(
 )
 
 
+# Tools that put a file in the user's library: a turn where every call of one of
+# them was refused must not end with "saved as X" (measured 2026-11-28: four
+# refusals, then a confirmation naming a file that never existed).
+_FILE_WRITING_TOOLS = frozenset({"write_document", "edit_document", "restore_document_version"})
+_DOCUMENT_NOT_SAVED_NOTICE = (
+    "The file was not created: the write was refused by content validation. The text above is not saved."
+)
+
+
+def _file_not_saved(executed_calls: list[tuple[str, str]], saved_drawing: str | None = "") -> bool:
+    """Did this turn try to write a file and fail every single time?
+
+    A refused write followed by a successful retry is not a failure, and a
+    drawing pasted into the answer counts as written. Only a turn where nothing
+    reached the library is one the answer must not call "saved".
+    """
+    file_calls = [(name, result) for name, result in executed_calls if name in _FILE_WRITING_TOOLS]
+    if not file_calls or saved_drawing:
+        return False
+    return not any(not str(result).startswith("⚠️ ") for _, result in file_calls)
+
+
 def _requested_file_name(text: str) -> str:
     """The file name a message asks to save, without the words around it."""
     quoted = _re.search(r"[\"«“„']([^\"»”'«]{1,80})[\"»”']", str(text or ""))
@@ -6128,6 +6150,7 @@ class RedisRequestQueue:
         log_label: str = "Tool call",
         loop_guard: ToolCallLoopGuard | None = None,
         session: ChatSession | None = None,
+        outcomes: list[tuple[str, str]] | None = None,
     ) -> str:
         """Execute tool calls and append assistant/tool messages to history.
 
@@ -6200,6 +6223,11 @@ class RedisRequestQueue:
             }
             tool_result = execute_tool(tool_name, arguments, tool_context)
             last_tool_result = tool_result
+            if outcomes is not None:
+                # What the caller needs to know is whether a file was really
+                # written: the answer text alone said "saved as X" after four
+                # refusals (measured 2026-11-28).
+                outcomes.append((tool_name, tool_result))
 
             self.logger.info(f"Tool result: {tool_result[:200]}")
             session.report_tool_result(
@@ -6444,6 +6472,10 @@ class RedisRequestQueue:
                 return Turn(text=remaining, tool_calls=stream_tool_calls or [])
             return Turn(text=iteration_text, tool_calls=stream_tool_calls or [])
 
+        # Every executed call, in order, so the turn can tell whether a file
+        # really reached the library before the answer claims one did.
+        executed_calls: list[tuple[str, str]] = []
+
         def execute(tool_calls: list[dict[str, Any]], assistant_content: str) -> str:
             label = current_label["value"]
             current_label["value"] = "Tool call"
@@ -6457,6 +6489,7 @@ class RedisRequestQueue:
                 log_label=label,
                 loop_guard=tool_guard,
                 session=session,
+                outcomes=executed_calls,
             )
             self.logger.info(
                 f"Tool calling round: executed {len(tool_calls)} tools: "
@@ -6542,6 +6575,19 @@ class RedisRequestQueue:
         full_response, saved_drawing = self._document_from_svg_answer(full_response, user_id, lang)
         if saved_drawing:
             self.logger.info(f"svg answer: the pasted drawing was stored as {saved_drawing!r}")
+        if not loop_result.error and _file_not_saved(executed_calls, saved_drawing):
+            file_calls = [c for c in executed_calls if c[0] in _FILE_WRITING_TOOLS]
+            # Measured 2026-11-28: every write_document call was refused by the SVG
+            # validator, and the answer still said "your diagram is saved as …".
+            # The library has no such file, so the turn says so — appended, because
+            # that is where the streamed text already ended.
+            notice = "⚠️ " + str(self.app.modules["base"]._(_DOCUMENT_NOT_SAVED_NOTICE, lang=lang))
+            self.logger.warning(
+                f"chat: a file was promised but not written ({len(file_calls)} refused call(s)) — notice added"
+            )
+            if stream:
+                session.on_token(f"\n\n{notice}")
+            full_response = f"{full_response}\n\n{notice}" if full_response.strip() else notice
         last_tool_result = loop_result.last_tool_result
         if not full_response.strip() and not last_tool_result.strip():
             self.logger.warning("Chat model returned empty response after reasoning strip")

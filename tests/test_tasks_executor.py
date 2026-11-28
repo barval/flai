@@ -4857,3 +4857,24 @@ def test_camera_subtask_asks_the_step_goal_not_the_whole_request(db_env, test_ap
 
     assert added["request_data"]["task_question"] == goal
     assert "Гостиная.txt" not in added["request_data"]["task_question"]
+
+
+def test_a_written_file_survives_a_rejected_step_in_the_digest(monkeypatch):
+    """The file exists even when the step that wrote it failed its check.
+
+    Measured 2026-11-28: two spreadsheets were written by failed steps, and the
+    task's final answer told the person the file was not created.
+    """
+    assert ex._written_artifact("Saved as g03-штраф.xlsx (5 KB) in your documents.") != ""
+    assert ex._written_artifact("Updated отчёт.md — version 3 (1 KB).") != ""
+    assert ex._written_artifact("Сумма договора 148 500 ₽") == ""
+
+    steps = [
+        {"seq": 5, "tool": "chat_tool", "kind": "direct", "goal": "write the sheet", "status": "failed",
+         "result": "Saved as g03-штраф.xlsx (5 KB) in your documents.", "last_error": "step attempts exhausted"},
+    ]
+    monkeypatch.setattr(ex, "get_task_steps", lambda task_id: steps)
+    digest = ex._results_digest("t1")
+
+    assert "wrote: Saved as g03-штраф.xlsx" in digest
+    assert "Not delivered" not in digest

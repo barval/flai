@@ -1042,6 +1042,20 @@ def _document_tool_rule_and_note(task: dict, lang: str) -> tuple[str, str]:
         return document_tool_rule, ""
 
 
+_FILE_CONFIRMATION = re.compile(r"^(Saved as|Updated|Restored|Appended to)\b")
+
+
+def _written_artifact(result: str) -> str:
+    """The file a step says it wrote, if its result starts with a confirmation.
+
+    A step can perform its side effect and still be rejected by its checkpoint
+    (measured 2026-11-28: two spreadsheets were written, both steps failed, and
+    the task told the person the file was not created).
+    """
+    first = str(result or "").strip().splitlines()[0] if str(result or "").strip() else ""
+    return first if _FILE_CONFIRMATION.match(first) else ""
+
+
 def _results_digest(task_id: str, char_cap: int = 40000) -> str:
     """The accepted step results (the final-answer corpus).
 
@@ -1060,6 +1074,16 @@ def _results_digest(task_id: str, char_cap: int = 40000) -> str:
             body = (r["result"] or "")[:3000]
             parts.append(f"{label}: {body}" if body else label)
         elif r["status"] in ("failed", "skipped"):
+            artifact = _written_artifact(str(r.get("result") or ""))
+            if artifact:
+                # The side effect happened: the file is in the library even though
+                # the step was rejected. It belongs to the results, not to the
+                # "never delivered" list.
+                parts.append(
+                    f"{label} wrote: {artifact} (the step's own check rejected it afterwards; "
+                    "the file exists in the library and the answer names it as created)"
+                )
+                continue
             reason = str(r.get("last_error") or r.get("checkpoint_result") or "")[:500]
             failures.append(f"{label} → {reason}" if reason else f"{label} → {r['status']}")
     if failures:
@@ -3418,6 +3442,11 @@ class TaskExecutor:
                 from app.llamacpp_client import _tr
 
                 last_reason = str(corrective_note[:300]) if corrective_note else str(row.get("checkpoint_result") or "")
+                if not last_reason:
+                    # A tool that raised never wrote a checkpoint reason: without this
+                    # the exhausted step says only "attempts exhausted" and the person
+                    # reading the task cannot tell what refused (measured 2026-11-28).
+                    last_reason = str(row.get("last_error") or "")[:300]
                 user_error = _tr("step attempts exhausted", lang)
                 if last_reason:
                     user_error += f": {last_reason[:300]}"

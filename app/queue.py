@@ -86,6 +86,20 @@ _DOCUMENT_NOT_SAVED_NOTICE = (
 )
 
 
+def _needs_file_round(
+    file_named: bool, tools_used: tuple[str, ...], executed_calls: list[tuple[str, str]]
+) -> bool:
+    """Does this turn owe the user one more round about a file?
+
+    Either the request named a file that was never written, or every write was
+    refused and the answer would otherwise stand as the last word on a file that
+    does not exist.
+    """
+    if file_named and "write_document" not in tools_used:
+        return True
+    return _file_not_saved(executed_calls)
+
+
 def _file_not_saved(executed_calls: list[tuple[str, str]], saved_drawing: str | None = "") -> bool:
     """Did this turn try to write a file and fail every single time?
 
@@ -6528,26 +6542,39 @@ class RedisRequestQueue:
         # a request whose text travelled in another field (measured: the camera
         # case never reached the corrective round because of it).
         file_named = bool(_FILE_REQUEST.search(str(query or "")))
+        # A refused write is not a dead end: the turn gets ONE round to either fix
+        # the call or say plainly that the file was not created. Measured
+        # 2026-11-28: after a refusal the model answered "I will simplify the SVG…"
+        # and the turn ended on that promise.
+        refused_writes = [
+            result.lstrip("⚠️ ").strip()
+            for name, result in executed_calls
+            if name in _FILE_WRITING_TOOLS and str(result).startswith("⚠️ ")
+        ]
+        write_refused = bool(refused_writes) and _file_not_saved(executed_calls)
         if (
             not loop_result.error
             and not loop_result.cancelled
-            and file_named
-            and "write_document" not in loop_result.tools_used
+            and _needs_file_round(file_named, tuple(loop_result.tools_used), executed_calls)
         ):
             self.logger.info(
                 f"chat: a file was named but not written (tools={list(loop_result.tools_used)}); "
                 "one corrective round"
             )
-            session.messages.append(
-                {
-                    "role": "system",
-                    "content": (
-                        "The user asked for a file and it does not exist yet. Call "
-                        "write_document with the full content now, then answer. Never say "
-                        "the data is ready instead of saving it."
-                    ),
-                }
+            instruction = (
+                "The user asked for a file and it does not exist yet. Call "
+                "write_document with the full content now, then answer. Never say "
+                "the data is ready instead of saving it."
+                if not write_refused
+                else (
+                    "The write was refused: "
+                    + (refused_writes[-1][:300] or "the content did not pass validation")
+                    + ". Fix the call and save the file now, or write one short sentence "
+                    "telling the user plainly that the file was NOT created and why. "
+                    "Never claim a file exists in this turn."
+                )
             )
+            session.messages.append({"role": "system", "content": instruction})
             correction = generate(None)
             if correction.tool_calls and not correction.error:
                 names = tuple(

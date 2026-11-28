@@ -1,5 +1,7 @@
 # tests/test_documents_naming.py
-"""A display name is taken from what the model called the file.
+"""What a write refuses, and how it says so.
+
+A display name is taken from what the model called the file.
 
 Measured 2026-11-28: the model named a drawing `process_diagram.svg"`, the stray
 quote stopped the suffix from looking like one, and the library got
@@ -8,7 +10,7 @@ quote stopped the suffix from looking like one, and the library got
 
 import pytest
 
-from app.documents_write import _display_name
+from app.documents_write import DocumentWriteError, _display_name
 
 pytestmark = pytest.mark.unit
 
@@ -25,3 +27,14 @@ def test_a_name_without_a_suffix_gets_the_formats():
 
 def test_a_foreign_suffix_is_replaced_not_doubled():
     assert _display_name("plan.md", ".svg") == "plan.svg"
+
+
+def test_an_empty_body_is_named_empty_not_malformed():
+    """Measured 2026-11-28: an empty SVG body was reported as "not well-formed
+    XML: no element found", which names the parser, not the missing content."""
+    from app.documents_write import _render
+
+    with pytest.raises(DocumentWriteError) as raised:
+        _render("svg", "", None, None)
+
+    assert raised.value.code == "empty"

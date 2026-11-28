@@ -231,6 +231,12 @@ def _render(format_key: str, content: str, rows, sheets) -> bytes:
     drawn from the same source every time, which is what makes a re-render — and a rollback —
     possible without keeping a copy of the rendered file.
     """
+    if format_key != "csv" and format_key not in BINARY_FORMATS and not str(content or "").strip():
+        # An empty body used to reach the format validator and come back as
+        # "the SVG is not well-formed XML: no element found" (measured
+        # 2026-11-28: the model sent title/desc instead of content). The empty
+        # body is the thing to say, and it is the thing the model can fix.
+        raise DocumentWriteError("empty")
     if format_key in BINARY_FORMATS:
         data = _binary_payload(format_key, content, rows, sheets)
         if len(data) > MAX_BINARY_BYTES:

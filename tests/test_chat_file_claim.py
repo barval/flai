@@ -38,3 +38,21 @@ def test_no_write_attempt_is_not_a_false_claim():
     from app.queue import _file_not_saved
 
     assert _file_not_saved([("web_search", "three results")]) is False
+
+
+def test_a_refused_write_gets_one_more_round():
+    """The turn owed a retry or a plain "not created", not a dangling promise."""
+    from app.queue import _needs_file_round
+
+    calls = [("write_document", REFUSED)]
+
+    assert _needs_file_round(False, ("write_document",), calls) is True
+    assert _needs_file_round(False, ("write_document",), [("write_document", SAVED)]) is False
+    assert _needs_file_round(False, ("web_search",), [("web_search", "results")]) is False
+
+
+def test_a_named_file_that_was_never_written_gets_the_round():
+    from app.queue import _needs_file_round
+
+    assert _needs_file_round(True, ("web_search",), [("web_search", "results")]) is True
+    assert _needs_file_round(True, ("write_document",), [("write_document", SAVED)]) is False

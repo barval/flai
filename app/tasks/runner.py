@@ -587,6 +587,13 @@ def _run_rag_step(
     threshold = app.config.get("RAG_RELEVANCE_THRESHOLD_DEFAULT", 0.3)
     chunks, scores = rag.search(user_id, query, top_k=20, file_coverage=True, doc_ids=doc_ids)
     filtered = [(c, s) for c, s in zip(chunks, scores, strict=False) if s >= threshold or c.get("coverage")]
+    # A task step that found nothing and a step whose fragments the checkpoint
+    # rejected look identical afterwards (measured 2026-11-28: the task said the
+    # contract had nothing while the chat found 43 fragments in the same minute).
+    logger.info(
+        f"rag step: query={query[:80]!r} scoped={bool(doc_ids)} chunks={len(chunks)} "
+        f"kept={len(filtered)} threshold={threshold}"
+    )
     if not filtered:
         with force_locale(lang):
             template: str = _("No relevant documents found for query: {query}")

@@ -4878,3 +4878,14 @@ def test_a_written_file_survives_a_rejected_step_in_the_digest(monkeypatch):
 
     assert "wrote: Saved as g03-штраф.xlsx" in digest
     assert "Not delivered" not in digest
+
+
+def test_an_empty_planner_reply_degrades_to_one_answer_step():
+    """Measured 2026-11-28 (G05): three empty planner replies killed the task."""
+    plan = ex._fallback_plan({"title": "Собери обзор трёх страниц", "step_plan": {}})
+
+    assert len(plan["steps"]) == 1
+    step = plan["steps"][0]
+    assert step["tool"] == "llm"
+    assert step["goal"] == "Собери обзор трёх страниц"
+    assert step["user_input_expected"] is False

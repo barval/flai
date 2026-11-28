@@ -105,7 +105,6 @@ _SUBTASK_TYPE = subtask_types()
 
 # Localized user-facing fallbacks (⚠️ prefix per the project error rule).
 _MSG_PLAN_TEMPLATE_UNAVAILABLE = "Task could not be planned: the plan template is unavailable."
-_MSG_PLAN_UNREADABLE = "Task could not be planned: the planner returned an unreadable plan. Please try again."
 _MSG_UNKNOWN_PLANNED_TOOL = (
     "The task was stopped: the plan named «{tool}», a tool this assistant does not have. "
     "It cannot be continued with that name — restate the request if you still need this done."
@@ -1671,6 +1670,32 @@ def _planner_usage() -> dict[str, int]:
     return {k: int(v) for k, v in totals.items() if isinstance(v, (int, float)) and v > 0}
 
 
+def _fallback_plan(task: dict) -> dict:
+    """One ``llm`` step for the request when the planner returns nothing usable.
+
+    Measured 2026-11-28 (G05): the reasoning model answered with an empty string
+    three times and the whole task died as "could not be planned", although a
+    one-step answer was still worth producing. The task degrades instead — the
+    answer may be weaker, but it exists and says what it is.
+    """
+    request = _request_text(task) or str(task.get("title") or "")
+    return {
+        "title": str(task.get("title") or request)[:120],
+        "steps": [
+            {
+                "seq": 1,
+                "goal": request,
+                "tool": "llm",
+                "checkpoint_criteria": "",
+                "user_input_expected": False,
+                "source_step": None,
+                "extra": {},
+            }
+        ],
+        "skills": [],
+    }
+
+
 def _run_final_summary(app: FlaiApp, task: dict, meta_out: dict[str, Any] | None = None) -> str | None:
     """Reasoning call over the accumulated results (task_final.template).
 
@@ -2878,8 +2903,8 @@ class TaskExecutor:
                 len(raw or ""),
                 (raw or "")[:300],
             )
-            self._fail_task(task_id, lang, _MSG_PLAN_UNREADABLE)
-            return "failed"
+            plan = _fallback_plan(task)
+            logger.warning(f"task {task_id}: planner returned nothing usable — degrading to a single answer step")
 
         # Deep Analysis toggle at submit time: if the user turned on 🔬 but the
         # planner omitted the rlm step, append it now (idempotent). The note in

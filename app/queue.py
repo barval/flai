@@ -6659,7 +6659,8 @@ class RedisRequestQueue:
             # that is where the streamed text already ended.
             notice = "⚠️ " + str(self.app.modules["base"]._(_DOCUMENT_NOT_SAVED_NOTICE, lang=lang))
             self.logger.warning(
-                f"chat: a file was promised but not written ({len(file_calls)} refused call(s)) — notice added"
+                f"chat: a file was promised but not written ({len(file_calls)} refused call(s)) — "
+                f"last refusal: {refused_writes[-1][:200] if refused_writes else 'none recorded'}; notice added"
             )
             if stream:
                 session.on_token(f"\n\n{notice}")

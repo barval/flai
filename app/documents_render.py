@@ -245,6 +245,23 @@ def _check_sheet(rows: list) -> None:
             raise RenderError("too_many_columns", str(len(row)))
 
 
+_SHEET_NAME_FORBIDDEN = re.compile(r"[\\/?*\[\]:]")
+
+
+def _sheet_name(value: str, fallback: str) -> str:
+    """A sheet title Excel accepts.
+
+    openpyxl raises ValueError on a title with / ? * [ ] : and the whole write
+    failed with "The tool could not complete the request" (measured 2026-11-28:
+    the model named a sheet "Курс евро / RUB"). Excel's own limits apply: the
+    forbidden characters go, the title is trimmed to 31 characters and cannot
+    start or end with an apostrophe.
+    """
+    name = _SHEET_NAME_FORBIDDEN.sub(" ", str(value or ""))
+    name = re.sub(r"\s+", " ", name).strip()[:31].strip().strip("'")
+    return name or fallback
+
+
 def render_xlsx(rows: list | None = None, sheets: list | None = None) -> bytes:
     """One workbook; ``sheets`` wins when both are given."""
     from openpyxl import Workbook
@@ -259,7 +276,7 @@ def render_xlsx(rows: list | None = None, sheets: list | None = None) -> bytes:
         for index, sheet in enumerate(sheets, 1):
             if not isinstance(sheet, dict):
                 raise RenderError("bad_sheets")
-            name = str(sheet.get("name") or f"Sheet{index}")[:31]
+            name = _sheet_name(str(sheet.get("name") or ""), f"Sheet{index}")
             values = sheet.get("rows")
             if not isinstance(values, list) or not values:
                 raise RenderError("csv_rows")

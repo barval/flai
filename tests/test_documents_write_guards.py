@@ -38,3 +38,13 @@ def test_an_empty_body_is_named_empty_not_malformed():
         _render("svg", "", None, None)
 
     assert raised.value.code == "empty"
+
+
+def test_a_sheet_title_excel_rejects_is_made_acceptable():
+    """Measured 2026-11-28: "Курс евро / RUB" made openpyxl raise and the write failed."""
+    from app.documents_render import _sheet_name
+
+    assert _sheet_name("Курс евро / RUB", "Sheet1") == "Курс евро RUB"
+    assert _sheet_name("a:b*c?d[e]f", "Sheet1") == "a b c d e f"
+    assert _sheet_name("", "Sheet2") == "Sheet2"
+    assert len(_sheet_name("x" * 60, "Sheet1")) == 31

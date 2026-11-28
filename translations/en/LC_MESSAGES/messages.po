@@ -529,6 +529,9 @@ msgstr "IMAGE FILE NAME"
 msgid "Part of the work was not completed: {count} step(s) failed. The answer below is built from what was available."
 msgstr "Part of the work was not completed: {count} step(s) failed. The answer below is built from what was available."
 
+msgid "The task was stopped: the plan named «{tool}», a tool this assistant does not have. It cannot be continued with that name — restate the request if you still need this done."
+msgstr "The task was stopped: the plan named «{tool}», a tool this assistant does not have. It cannot be continued with that name — restate the request if you still need this done."
+
 msgid "Web search is not available"
 msgstr "Web search is not available"
 
@@ -2394,6 +2397,9 @@ msgid "checkpoint_hint"
 msgstr "Checkpoint hint"
 
 #: app/tasks/executor.py:859
+msgid "Available tools:"
+msgstr "Available tools:"
+
 msgid "Available rooms:"
 msgstr "Available rooms:"
 

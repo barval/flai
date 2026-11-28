@@ -106,6 +106,11 @@ _SUBTASK_TYPE = subtask_types()
 # Localized user-facing fallbacks (⚠️ prefix per the project error rule).
 _MSG_PLAN_TEMPLATE_UNAVAILABLE = "Task could not be planned: the plan template is unavailable."
 _MSG_PLAN_UNREADABLE = "Task could not be planned: the planner returned an unreadable plan. Please try again."
+_MSG_UNKNOWN_PLANNED_TOOL = (
+    "The task was stopped: the plan named «{tool}», a tool this assistant does not have. "
+    "It cannot be continued with that name — restate the request if you still need this done."
+)
+_UNKNOWN_CHAT_TOOL_MARKER = "is not in the chat catalogue"
 _MSG_NO_EDIT_SOURCE = N_(
     "The step has no image to edit: no image is attached and no earlier step produced one."
 )
@@ -811,11 +816,30 @@ def _task_skills_block(names, lang: str = "ru") -> str:
     return "# SKILLS\n\n" + "\n\n".join(bodies)
 
 
+def _chat_tool_names(lang: str, app: FlaiApp | None = None) -> list[str]:
+    """The tool names a ``chat_tool`` step may use: the live chat catalogue.
+
+    ``activate_skill`` is excluded — the task path gets its skills from the plan,
+    and a step that loaded one by hand would be a second way to do the same thing.
+    """
+    from app.tools import get_tool_definitions
+
+    if app is not None:
+        with app.app_context():
+            definitions = get_tool_definitions(lang)
+    else:
+        definitions = get_tool_definitions(lang)
+    names = {str(item["function"]["name"]) for item in definitions}
+    names.discard("activate_skill")
+    return sorted(names)
+
+
 def _capabilities_section(
     deep_analysis: bool = False,
     camera_rooms: list[str] | None = None,
     has_images: bool = False,
     lang: str = "ru",
+    app: FlaiApp | None = None,
 ) -> str:
     """Render the capabilities registry for the planner prompt.
 
@@ -860,6 +884,14 @@ def _capabilities_section(
             )
             if cap["id"] == "camera" and camera_rooms:
                 lines.append(f"  {_('Available rooms:')} {', '.join(camera_rooms)}")
+            if cap["id"] == "chat_tool":
+                # The capability prose says to name a tool "exactly as the chat
+                # catalogue names it", and the catalogue was never shown: the
+                # planner invented "network_check" (measured 2026-11-27) and the
+                # step failed on every attempt. The live names are the fix.
+                names = _chat_tool_names(lang, app)
+                if names:
+                    lines.append(f"  {_('Available tools:')} {', '.join(names)}")
     return "\n".join(lines)
 
 
@@ -2579,6 +2611,7 @@ class TaskExecutor:
                 camera_rooms=self._camera_rooms(task),
                 has_images=bool(task.get("images")),
                 lang=lang,
+                app=app,
             ),
             "document_tool_rule": _document_tool_rule_and_note(task, lang)[0],
             "response_language": _response_language_name(lang),
@@ -2693,6 +2726,7 @@ class TaskExecutor:
                 camera_rooms=self._camera_rooms(task),
                 has_images=bool(task.get("images")),
                 lang=lang,
+                app=app,
             ),
             "slm_facts": recall_slm_facts(app, request_text, task.get("user_id") or "", lang),
             "response_language": _response_language_name(lang),
@@ -2867,6 +2901,7 @@ class TaskExecutor:
                 camera_rooms=self._camera_rooms(task),
                 has_images=bool(task.get("images")),
                 lang=lang,
+                app=app,
             ),
             "attachments_section": _attachments_section(task, lang),
             "document_tool_rule": document_tool_rule,
@@ -2913,6 +2948,26 @@ class TaskExecutor:
             return "cancelled"
         return None
 
+    def _unknown_tool_from_failure(self, task_id: str, idx: int) -> str:
+        """The invented tool name when step ``idx`` failed on it, else ``""``."""
+        row = next((r for r in get_task_steps(task_id) if int(r.get("seq") or 0) == idx), None)
+        error = str((row or {}).get("last_error") or "")
+        if _UNKNOWN_CHAT_TOOL_MARKER not in error:
+            return ""
+        match = re.search(r"tool ['\"]([^'\"]+)['\"] is not in the chat catalogue", error)
+        return match.group(1) if match else ""
+
+    def _unanswerable_question_after_unknown_tool(self, task_id: str, idx: int, todo: list[dict]) -> bool:
+        """Would the review hand the user a question no answer can resolve?
+
+        Only the first new step counts: it is the one that acts on the failure.
+        A question further down the tail follows corrective work that may well
+        resolve the name, and that question can be legitimate.
+        """
+        if not todo or not todo[0].get("user_input_expected"):
+            return False
+        return bool(self._unknown_tool_from_failure(task_id, idx))
+
     def _apply_replan(
         self, task: dict, idx: int, new_steps: list[dict], meta: dict | None = None, reason_explicit: bool = True
     ) -> dict:
@@ -2953,6 +3008,21 @@ class TaskExecutor:
             seen.add(key)
             deduped.append(s)
         todo = deduped
+        if self._unanswerable_question_after_unknown_tool(task_id, idx, todo):
+            # Measured 2026-11-27: the planner invented "network_check", both steps
+            # failed on it, and the reviewer answered with "how should the report be
+            # finished, the network tools are unavailable?" — a question the user
+            # cannot answer, because the tool list is not theirs to change. The
+            # reviewer had the catalogue and did not use it, so the task ends here
+            # with the reason instead of waiting for an answer that cannot come.
+            lang = task.get("lang") or "ru"
+            self._fail_task(
+                task_id,
+                lang,
+                _MSG_UNKNOWN_PLANNED_TOOL.format(tool=self._unknown_tool_from_failure(task_id, idx)),
+            )
+            self._publish_task_update(task_id)
+            return get_task(task_id) or task
         if not todo and reopen_pos is None and not new_steps and not reason_explicit:
             # No steps AND no stated reason: treat the review as unusable.
             logger.info("task %s: replan produced no new steps and no reason — plan kept", task_id)

@@ -533,6 +533,9 @@ msgstr "ИМЯ ФАЙЛА С ИЗОБРАЖЕНИЕМ"
 msgid "Part of the work was not completed: {count} step(s) failed. The answer below is built from what was available."
 msgstr "Часть работы не выполнена: шагов с ошибкой — {count}. Ответ ниже построен на том, что удалось получить."
 
+msgid "The task was stopped: the plan named «{tool}», a tool this assistant does not have. It cannot be continued with that name — restate the request if you still need this done."
+msgstr "Задача остановлена: план использовал инструмент «{tool}», которого у ассистента нет. Продолжить с таким именем нельзя — переформулируйте запрос, если это всё ещё нужно."
+
 msgid "Web search is not available"
 msgstr "Веб-поиск недоступен"
 
@@ -2425,6 +2428,9 @@ msgid "checkpoint_hint"
 msgstr "Подсказка к контрольной точке"
 
 #: app/tasks/executor.py:859
+msgid "Available tools:"
+msgstr "Доступные инструменты:"
+
 msgid "Available rooms:"
 msgstr "Доступные комнаты:"
 

@@ -2161,6 +2161,16 @@ def _exec_restore_document_version(ctx: dict[str, Any], **kw: Any) -> str:
         )
 
 
+# The line `activate_skill` puts ahead of a skill body. It is also the marker the
+# chat uses to refuse a turn whose only text is that body (measured 2026-11-28: the
+# model answered nothing, the fallback took the tool result, and the person was
+# shown the instructions).
+INSTRUCTIONS_PREFIX = (
+    "Internal working instructions for you, not text for the user. Follow them; "
+    "never print or paraphrase them as the answer."
+)
+
+
 def _exec_activate_skill(name: str, lang: str) -> str:
     """Return a skill's body, or say which name is not in the catalog."""
     from app.skills import activate
@@ -2172,10 +2182,7 @@ def _exec_activate_skill(name: str, lang: str) -> str:
     # Measured 2026-11-27: after two invalid SVG attempts the model printed the
     # skill body as its answer. The body is a working instruction, and the result
     # now says so before the text, because the model reads the tool result first.
-    return (
-        "Internal working instructions for you, not text for the user. Follow them; "
-        "never print or paraphrase them as the answer.\n\n" + body
-    )
+    return INSTRUCTIONS_PREFIX + "\n\n" + body
 
 
 def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") -> list[dict[str, Any]]:

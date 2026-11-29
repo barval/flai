@@ -598,3 +598,39 @@ def test_history_step_empty_overview_returns_localized_not_found(test_app):
         expected = _("No previous conversations found on topic: {topic}").format(topic="missing topic")
     assert "missing topic" in result
     assert result == expected
+
+
+def test_a_report_without_a_source_step_uses_the_whole_digest(monkeypatch):
+    """Measured 2026-11-29 (G04): only the last tool's HTTP headers were saved."""
+    rows = [
+        {"seq": 1, "tool": "chat_tool", "status": "passed", "result": "DNS: A 93.184.216.34"},
+        {"seq": 2, "tool": "chat_tool", "status": "passed", "result": "ping: 0% loss"},
+        {"seq": 3, "tool": "chat_tool", "status": "passed", "result": "HTTP/1.1 200 OK\nServer: cloudflare"},
+    ]
+    monkeypatch.setattr("app.tasks.executor.get_task_steps", lambda task_id: rows)
+    digest = "Step 1 (chat_tool) — DNS: A 93.184.216.34\nStep 2 (chat_tool) — ping: 0% loss"
+    step = {"seq": 4, "tool": "document", "task_id": "t1", "goal": "Сводный отчёт", "extra": {}}
+
+    assert runner._document_content(step, digest) == digest
+
+
+def test_a_report_after_a_composing_step_keeps_that_text(monkeypatch):
+    rows = [
+        {"seq": 1, "tool": "chat_tool", "status": "passed", "result": "raw"},
+        {"seq": 2, "tool": "llm", "status": "passed", "result": "Готовый сводный отчёт"},
+    ]
+    monkeypatch.setattr("app.tasks.executor.get_task_steps", lambda task_id: rows)
+    step = {"seq": 3, "tool": "document", "task_id": "t1", "goal": "Отчёт", "extra": {}}
+
+    assert runner._document_content(step, "digest") == "Готовый сводный отчёт"
+
+
+def test_an_explicit_source_step_still_wins(monkeypatch):
+    rows = [
+        {"seq": 1, "tool": "chat_tool", "status": "passed", "result": "DNS"},
+        {"seq": 2, "tool": "llm", "status": "passed", "result": "composed"},
+    ]
+    monkeypatch.setattr("app.tasks.executor.get_task_steps", lambda task_id: rows)
+    step = {"seq": 3, "tool": "document", "task_id": "t1", "goal": "Отчёт", "source_step": 1, "extra": {}}
+
+    assert runner._document_content(step, "digest") == "DNS"

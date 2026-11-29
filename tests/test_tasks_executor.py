@@ -4905,3 +4905,12 @@ def test_an_empty_planner_reply_degrades_to_one_answer_step():
     assert step["tool"] == "llm"
     assert step["goal"] == "Собери обзор трёх страниц"
     assert step["user_input_expected"] is False
+
+
+def test_a_bare_domain_in_a_crawl_goal_becomes_a_url():
+    """Measured 2026-11-29 (G05): the crawl step said «no link in your message»."""
+    assert ex._first_site("Изучи три страницы example.org и собери обзор в обзор2.pdf") == "https://example.org"
+    assert ex._first_site("Проверь https://example.org/page и напиши отчёт") == "https://example.org/page"
+    assert ex._first_site("Сохрани отчёт в обзор2.pdf") == ""
+    assert ex._first_site("Сделай заметку x.md") == ""
+    assert ex._first_site("") == ""

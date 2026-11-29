@@ -808,6 +808,41 @@ def _run_continuity(context: DirectStepContext) -> Any:
 # ``direct``; tests/test_direct_runner_table.py asserts the two agree, so a
 # capability cannot be declared and silently un-runnable.
 
+_COMPOSING_TOOLS = frozenset({"llm", "research", "rlm"})
+
+
+def _step_tool_before(step: dict[str, Any]) -> str:
+    """Tool id of the step immediately above this one, "" when there is none."""
+    task_id = step.get("task_id")
+    seq = int(step.get("seq") or 0)
+    if not task_id or seq <= 1:
+        return ""
+    from app.tasks.executor import get_task_steps
+
+    for row in get_task_steps(str(task_id)):
+        if int(row.get("seq") or 0) == seq - 1:
+            return str(row.get("tool") or "")
+    return ""
+
+
+def _document_content(step: dict[str, Any], digest: str) -> str:
+    """The text a ``document`` step writes.
+
+    A bound source step is exactly what the plan meant. With no binding, the
+    step above is the content only when it *composed* text (an ``llm`` step);
+    after raw tool steps the whole results digest is the report — measured
+    2026-11-29 (G04): a document step after DNS/ping/HTTP saved only the last
+    tool's HTTP header dump while the answer described a full report.
+    """
+    extra = step.get("extra") or {}
+    content = str(extra.get("content") or "")
+    if content:
+        return content
+    if step.get("source_step") or _step_tool_before(step) in _COMPOSING_TOOLS:
+        return _source_step_text(step)
+    return str(digest or "").strip()
+
+
 def _source_step_text(step: dict[str, Any]) -> str:
     """The text a step produced earlier, for a step that consumes it.
 
@@ -872,9 +907,7 @@ def _run_document_step(context: DirectStepContext) -> Any:
     from app.tools import _write_document_message
 
     extra = context.step.get("extra") or {}
-    content = str(extra.get("content") or "")
-    if not content:
-        content = _source_step_text(context.step)
+    content = _document_content(context.step, context.context_digest)
     # The plan may omit the name (measured 2026-11-27: ``extra`` came empty), and the goal
     # is an instruction, not a file name. The request names the file the person wants.
     name = str(extra.get("name") or "").strip()

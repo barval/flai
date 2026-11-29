@@ -449,6 +449,34 @@ def _first_url(text: str) -> str:
     return match.group(0).rstrip(".,;:!?»)]}") if match else ""
 
 
+# A bare domain in a task goal: the planner keeps the user's wording ("изучи
+# example.org"), and the crawl handler used to see only http(s) URLs, so the
+# step failed with the chat sentence "no link in your message" (measured
+# 2026-11-29, G05). The pattern is ASCII-only, which is what keeps a Cyrillic
+# file name such as "обзор2.pdf" from looking like a site.
+_SITE_RE = re.compile(r"(?<![\w@])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})(?![\w])", re.IGNORECASE)
+_FILE_SUFFIXES = frozenset(
+    {
+        "pdf", "doc", "docx", "txt", "md", "csv", "json", "svg", "xlsx", "xls",
+        "png", "jpg", "jpeg", "gif", "webp", "mp3", "wav", "mp4", "avi", "zip",
+        "epub", "fb2", "html", "htm", "xml", "yaml", "yml", "toml", "log",
+    }
+)
+
+
+def _first_site(text: str) -> str:
+    """An http(s) URL, or a bare domain normalized to one; "" when there is none."""
+    url = _first_url(text)
+    if url:
+        return url
+    for match in _SITE_RE.finditer(text or ""):
+        host = match.group(1).rstrip(".").lower()
+        if host.rsplit(".", 1)[-1] in _FILE_SUFFIXES:
+            continue
+        return f"https://{host}"
+    return ""
+
+
 def _strip_data_url(value: str) -> str:
     """Raw base64 payload of a ``data:`` URL (the edit pipeline wants the bytes
     only); a plain base64 string is returned unchanged."""
@@ -4131,8 +4159,9 @@ class TaskExecutor:
             request_data["doc_ids"] = doc_ids
         if tool == "crawl":
             # The site address comes from the user's own request (the planner
-            # keeps it verbatim in the goal); the handler re-extracts it too.
-            request_data["url"] = _first_url(str(step.get("goal") or "")) or _first_url(str(task.get("title") or ""))
+            # keeps it verbatim in the goal); a bare domain is normalized to a
+            # URL here, because the handler only understands http(s).
+            request_data["url"] = _first_site(str(step.get("goal") or "")) or _first_site(str(task.get("title") or ""))
         if tool == "camera":
             # The goal names the room (one step per room); the handler resolves
             # the name against the user's available rooms. The question is the

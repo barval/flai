@@ -118,3 +118,97 @@ def test_a_plan_carries_at_most_two_skills():
     )
 
     assert plan["skills"] == ["a", "b"]
+
+
+def test_the_planner_sees_the_live_chat_tool_names(test_app):
+    """The capability prose says "exactly as the chat catalogue names them".
+
+    Measured 2026-11-27: the planner never saw a single name, invented
+    "network_check", and the step failed on every attempt.
+    """
+    from app.tasks.executor import _capabilities_section
+
+    section = _capabilities_section(lang="en", app=test_app)
+
+    tool_lines = [line for line in section.splitlines() if "Available tools:" in line]
+    assert tool_lines, "chat_tool must list the catalogue"
+    line = tool_lines[0]
+    assert "web_search" in line
+    assert "write_document" in line
+    assert "activate_skill" not in line
+    # Names alone were not enough: net_ping was called with {"domain": …} while the
+    # tool takes "host" (the sidecar is not up in tests, so the pair is checked on
+    # a tool the catalogue always carries). The parameters travel with the name.
+    assert "rag_search(query" in line
+    # "?" marks an optional parameter, so the planner knows what it may omit.
+    assert "top_k?" in line
+
+
+def test_the_invented_tool_is_recovered_from_the_failure(monkeypatch):
+    import app.tasks.executor as ex
+
+    executor = ex.TaskExecutor()
+    monkeypatch.setattr(
+        ex,
+        "get_task_steps",
+        lambda task_id: [
+            {"seq": 1, "status": "failed", "last_error": "tool 'network_check' is not in the chat catalogue; available: …"}
+        ],
+    )
+
+    assert executor._unknown_tool_from_failure("t1", 1) == "network_check"
+    assert executor._unknown_tool_from_failure("t1", 2) == ""
+
+
+def test_a_question_that_cannot_be_answered_is_recognised(monkeypatch):
+    import app.tasks.executor as ex
+
+    executor = ex.TaskExecutor()
+    monkeypatch.setattr(
+        ex,
+        "get_task_steps",
+        lambda task_id: [{"seq": 1, "status": "failed", "last_error": "tool 'network_check' is not in the chat catalogue"}],
+    )
+    question = [{"goal": "How should the report be finished?", "user_input_expected": True}]
+    redo = [{"goal": "Ping the host", "tool": "chat_tool", "extra": {"tool": "net_ping"}}]
+
+    assert executor._unanswerable_question_after_unknown_tool("t1", 1, question) is True
+    assert executor._unanswerable_question_after_unknown_tool("t1", 1, redo) is False
+    assert executor._unanswerable_question_after_unknown_tool("t1", 1, []) is False
+
+
+def test_the_task_fails_instead_of_waiting_for_an_answer(monkeypatch):
+    """A user cannot add a tool to the catalogue, so the question is a dead end."""
+    import app.tasks.executor as ex
+
+    executor = ex.TaskExecutor()
+    task = {"id": "t1", "lang": "ru", "step_plan": {"steps": [{"goal": "ping", "tool": "chat_tool"}]}}
+    failed: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(
+        ex,
+        "get_task_steps",
+        lambda task_id: [{"seq": 1, "status": "failed", "last_error": "tool 'network_check' is not in the chat catalogue"}],
+    )
+    monkeypatch.setattr(ex, "get_task", lambda task_id: task)
+    monkeypatch.setattr(executor, "_plan_dict", lambda t: t["step_plan"])
+    monkeypatch.setattr(executor, "_is_redo_of", lambda prev, cand: False)
+    monkeypatch.setattr(executor, "_fail_task", lambda task_id, lang, message: failed.append((task_id, lang, message)))
+    monkeypatch.setattr(executor, "_publish_task_update", lambda task_id: None)
+
+    out = executor._apply_replan(
+        task, 1, [{"goal": "Как продолжить формирование отчёта?", "tool": "llm", "user_input_expected": True}]
+    )
+
+    assert out is task
+    assert failed and failed[0][0] == "t1"
+    assert "network_check" in failed[0][2]
+
+
+def test_a_step_without_a_tool_name_says_what_is_missing(test_app):
+    from app.tasks import runner
+
+    with test_app.app_context():
+        outcome = runner.run_direct_step(test_app, _step(""), "", lambda: False, user_id="alice", verify="off")
+
+    assert outcome["status"] == "error"
+    assert "extra.tool is empty" in outcome["result"]

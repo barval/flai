@@ -3,6 +3,9 @@ import base64
 import logging
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 
 import requests
 
@@ -185,6 +188,36 @@ class AudioModule(TranslationMixin):
         self.available = False
         return False
 
+    def _normalize_container(self, audio_bytes: bytes, filename: str) -> tuple[bytes, str]:
+        """Rewrite an MP4-family container as mp3 before the ASR call.
+
+        Measured 2026-11-27: the Whisper service answers 200 with an empty segment
+        list for AAC inside mp4/m4a (the same audio as ADTS transcribes fine), and
+        m4a is what a phone's voice recorder produces. ffmpeg is only used when the
+        image carries it: without the binary the bytes are sent as they arrived.
+        """
+        extension = os.path.splitext(filename)[1].lower()
+        if extension not in {".m4a", ".mp4", ".mov", ".mkv", ".3gp"}:
+            return audio_bytes, filename
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            return audio_bytes, filename
+        with tempfile.TemporaryDirectory(prefix="flai-asr-") as temp_dir:
+            source = os.path.join(temp_dir, "source" + extension)
+            target = os.path.join(temp_dir, "audio.mp3")
+            with open(source, "wb") as handle:
+                handle.write(audio_bytes)
+            result = subprocess.run(
+                [ffmpeg, "-y", "-loglevel", "error", "-i", source, "-vn", "-ar", "16000", "-ac", "1", target],
+                capture_output=True,
+                timeout=120,
+            )
+            if result.returncode != 0 or not os.path.exists(target):
+                self.logger.warning(f"ASR container conversion failed: {result.stderr[-200:]!r}")
+                return audio_bytes, filename
+            with open(target, "rb") as handle:
+                return handle.read(), "audio.mp3"
+
     def transcribe(self, audio_data, audio_format="audio/webm", filename="audio.webm", lang="ru"):
         """
         Transcribe audio via Whisper API
@@ -209,6 +242,7 @@ class AudioModule(TranslationMixin):
 
         try:
             audio_bytes = base64.b64decode(audio_data)
+            audio_bytes, filename = self._normalize_container(audio_bytes, filename)
             files = {"audio_file": (filename, audio_bytes, audio_format)}
             params = {
                 "output": "json",

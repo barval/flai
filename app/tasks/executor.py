@@ -105,7 +105,11 @@ _SUBTASK_TYPE = subtask_types()
 
 # Localized user-facing fallbacks (⚠️ prefix per the project error rule).
 _MSG_PLAN_TEMPLATE_UNAVAILABLE = "Task could not be planned: the plan template is unavailable."
-_MSG_PLAN_UNREADABLE = "Task could not be planned: the planner returned an unreadable plan. Please try again."
+_MSG_UNKNOWN_PLANNED_TOOL = (
+    "The task was stopped: the plan named «{tool}», a tool this assistant does not have. "
+    "It cannot be continued with that name — restate the request if you still need this done."
+)
+_UNKNOWN_CHAT_TOOL_MARKER = "is not in the chat catalogue"
 _MSG_NO_EDIT_SOURCE = N_(
     "The step has no image to edit: no image is attached and no earlier step produced one."
 )
@@ -120,6 +124,10 @@ _MSG_SKIP_VIDEO_NO_SOURCE = N_("Skipped: step {source} produced no image to anim
 # the plan message's chat-style header).
 _LAST_PLANNER_USAGE: dict[str, int] = {}
 _FALLBACK_NO_FINAL = "The final answer could not be generated; please check the step results above."
+_PARTIAL_RESULT_NOTICE = (
+    "Part of the work was not completed: {count} step(s) failed. The answer below is built "
+    "from what was available."
+)
 _FALLBACK_BUDGET_NO_SUMMARY = "Execution budget exhausted; the summary could not be generated."
 
 # Visual continuity sheet (spec §3): the inline corrective notes appended to
@@ -441,10 +449,51 @@ def _first_url(text: str) -> str:
     return match.group(0).rstrip(".,;:!?»)]}") if match else ""
 
 
+# A bare domain in a task goal: the planner keeps the user's wording ("study
+# example.org"), and the crawl handler used to see only http(s) URLs, so the
+# step failed with the chat sentence "no link in your message" (measured
+# 2026-11-29, G05). The pattern is ASCII-only, which is what keeps a non-Latin
+# file name from looking like a site.
+_SITE_RE = re.compile(r"(?<![\w@])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})(?![\w])", re.IGNORECASE)
+_FILE_SUFFIXES = frozenset(
+    {
+        "pdf", "doc", "docx", "txt", "md", "csv", "json", "svg", "xlsx", "xls",
+        "png", "jpg", "jpeg", "gif", "webp", "mp3", "wav", "mp4", "avi", "zip",
+        "epub", "fb2", "html", "htm", "xml", "yaml", "yml", "toml", "log",
+    }
+)
+
+
+def _first_site(text: str) -> str:
+    """An http(s) URL, or a bare domain normalized to one; "" when there is none."""
+    url = _first_url(text)
+    if url:
+        return url
+    for match in _SITE_RE.finditer(text or ""):
+        host = match.group(1).rstrip(".").lower()
+        if host.rsplit(".", 1)[-1] in _FILE_SUFFIXES:
+            continue
+        return f"https://{host}"
+    return ""
+
+
 def _strip_data_url(value: str) -> str:
     """Raw base64 payload of a ``data:`` URL (the edit pipeline wants the bytes
     only); a plain base64 string is returned unchanged."""
     return value.split(",", 1)[1] if value.startswith("data:") and "," in value else value
+
+
+def _clear_invalid_source_bindings(steps: list[dict]) -> None:
+    """Drop a ``source_step`` that no longer points behind its own step.
+
+    A plan rewrite renumbers positions; a binding that was valid before the
+    renumber (the reviewer numbered a step 6 and bound it to 5) can end up equal
+    to its own seq, and a step reading itself finds no earlier result.
+    """
+    for step in steps:
+        source = step.get("source_step")
+        if source is not None and not (1 <= int(source) < int(step.get("seq") or 0)):
+            step["source_step"] = None
 
 
 def _valid_source_step(value: Any, own_seq: int) -> int | None:
@@ -807,11 +856,42 @@ def _task_skills_block(names, lang: str = "ru") -> str:
     return "# SKILLS\n\n" + "\n\n".join(bodies)
 
 
+def _chat_tool_signatures(lang: str, app: FlaiApp | None = None) -> list[str]:
+    """``name(required, optional?)`` for every tool a ``chat_tool`` step may use.
+
+    The planner used to receive bare names and invented the arguments with them:
+    measured 2026-11-28, ``net_ping`` was called with ``{"domain": …}`` (the tool
+    takes ``host``) and a second step carried no ``extra`` at all. The parameter
+    names come from the same definitions the chat hands the model.
+    """
+    from app.tools import get_tool_definitions
+
+    if app is not None:
+        with app.app_context():
+            definitions = get_tool_definitions(lang)
+    else:
+        definitions = get_tool_definitions(lang)
+    signatures: list[str] = []
+    for item in definitions:
+        function = item.get("function") or {}
+        name = str(function.get("name") or "")
+        # The task path gets its skills from the plan, so the loader is not offered
+        # to a step (the runner's gate refuses it too).
+        if not name or name == "activate_skill":
+            continue
+        schema = function.get("parameters") or {}
+        required = {str(key) for key in (schema.get("required") or [])}
+        parts = [f"{key}" if key in required else f"{key}?" for key in (schema.get("properties") or {})]
+        signatures.append(f"{name}({', '.join(parts)})")
+    return sorted(signatures)
+
+
 def _capabilities_section(
     deep_analysis: bool = False,
     camera_rooms: list[str] | None = None,
     has_images: bool = False,
     lang: str = "ru",
+    app: FlaiApp | None = None,
 ) -> str:
     """Render the capabilities registry for the planner prompt.
 
@@ -856,6 +936,15 @@ def _capabilities_section(
             )
             if cap["id"] == "camera" and camera_rooms:
                 lines.append(f"  {_('Available rooms:')} {', '.join(camera_rooms)}")
+            if cap["id"] == "chat_tool":
+                # The capability prose says to name a tool "exactly as the chat
+                # catalogue names it", and neither the catalogue nor its parameters
+                # used to be shown: the planner invented "network_check" and called
+                # net_ping with "domain" (measured 2026-11-27/28). Names AND their
+                # parameter names are the fix; "?" marks an optional parameter.
+                signatures = _chat_tool_signatures(lang, app)
+                if signatures:
+                    lines.append(f"  {_('Available tools:')} {', '.join(signatures)}")
     return "\n".join(lines)
 
 
@@ -943,6 +1032,25 @@ def _plan_text(step_plan: Any) -> str:
     return "\n".join(lines)
 
 
+def _document_library_text(user_id: str, limit: int = 8) -> str:
+    """The user's own library as the planner sees it: count + newest names.
+
+    Measured 2026-11-29 (G08): the planner knew nothing about the library and
+    planned a question asking the user to send documents that were already
+    indexed. The count and a few names are enough for it to choose a `rag`
+    step; the router's digest has carried the same hint since v12.8.
+    """
+    try:
+        from app.db import get_user_document_names
+
+        total, names = get_user_document_names(user_id, limit=limit)
+    except Exception:  # noqa: BLE001 — a hint is not worth a failed plan
+        return ""
+    if not total:
+        return "0 documents (the library is empty)"
+    return f"{total} documents; newest: {', '.join(str(name) for name in names)}"
+
+
 def _document_tool_rule_and_note(task: dict, lang: str) -> tuple[str, str]:
     """The localized (document_tool_rule, deep_analysis_note) pair.
 
@@ -980,6 +1088,20 @@ def _document_tool_rule_and_note(task: dict, lang: str) -> tuple[str, str]:
         return document_tool_rule, ""
 
 
+_FILE_CONFIRMATION = re.compile(r"^(Saved as|Updated|Restored|Appended to)\b")
+
+
+def _written_artifact(result: str) -> str:
+    """The file a step says it wrote, if its result starts with a confirmation.
+
+    A step can perform its side effect and still be rejected by its checkpoint
+    (measured 2026-11-28: two spreadsheets were written, both steps failed, and
+    the task told the person the file was not created).
+    """
+    first = str(result or "").strip().splitlines()[0] if str(result or "").strip() else ""
+    return first if _FILE_CONFIRMATION.match(first) else ""
+
+
 def _results_digest(task_id: str, char_cap: int = 40000) -> str:
     """The accepted step results (the final-answer corpus).
 
@@ -998,6 +1120,16 @@ def _results_digest(task_id: str, char_cap: int = 40000) -> str:
             body = (r["result"] or "")[:3000]
             parts.append(f"{label}: {body}" if body else label)
         elif r["status"] in ("failed", "skipped"):
+            artifact = _written_artifact(str(r.get("result") or ""))
+            if artifact:
+                # The side effect happened: the file is in the library even though
+                # the step was rejected. It belongs to the results, not to the
+                # "never delivered" list.
+                parts.append(
+                    f"{label} wrote: {artifact} (the step's own check rejected it afterwards; "
+                    "the file exists in the library and the answer names it as created)"
+                )
+                continue
             reason = str(r.get("last_error") or r.get("checkpoint_result") or "")[:500]
             failures.append(f"{label} → {reason}" if reason else f"{label} → {r['status']}")
     if failures:
@@ -1216,6 +1348,16 @@ def _parse_replan(raw: str, prefix_len: int) -> dict | None:
             logger.warning("re-planner: unknown tool %r in step %d — reply rejected", tool, i + 1)
             return None
         own_seq = prefix_len + i + 1
+        extra: dict[str, Any] = {}
+        raw_extra = s.get("extra")
+        if isinstance(raw_extra, dict):
+            extra = {str(key): value for key, value in raw_extra.items()}
+        if tool == "chat_tool" and not str(extra.get("tool") or "").strip():
+            # A redo that repeats the step without its arguments asks for the
+            # tool "" and fails again (measured 2026-11-29): keep the failed row
+            # and reject this rewrite, so a later review can supply them.
+            logger.warning("re-planner: chat_tool step %d has no extra.tool — reply rejected", i + 1)
+            return None
         steps.append(
             {
                 "seq": own_seq,
@@ -1224,6 +1366,10 @@ def _parse_replan(raw: str, prefix_len: int) -> dict | None:
                 "checkpoint_criteria": str(s.get("checkpoint_criteria", "")),
                 "user_input_expected": bool(s.get("user_input_expected", False)),
                 "source_step": _valid_source_step(s.get("source_step"), own_seq),
+                # The review's own arguments: a `chat_tool` step without `extra`
+                # asks for the tool "" and fails on every attempt (measured
+                # 2026-11-28 — the parser dropped the field the reviewer filled).
+                "extra": extra,
             }
         )
     # A dropped continuity step must not leave a gap: plan positions are
@@ -1276,6 +1422,17 @@ def _parse_plan(raw: str) -> dict | None:
         if tool not in known_tools:
             logger.warning("planner: unknown tool %r in step %d — plan rejected", tool, i + 1)
             return None
+        extra: dict[str, Any] = {}
+        raw_extra = s.get("extra")
+        if isinstance(raw_extra, dict):
+            extra = {str(key): value for key, value in raw_extra.items()}
+        if tool == "chat_tool" and not str(extra.get("tool") or "").strip():
+            # A chat_tool step without its tool name cannot start: the runner
+            # refuses with "tool '' is not in the chat catalogue" on every
+            # attempt (measured 2026-11-29, chat_tool step 2 of a domain task).
+            # The plan is rejected so the retry can produce runnable arguments.
+            logger.warning("planner: chat_tool step %d has no extra.tool — plan rejected", i + 1)
+            return None
         entry: dict[str, Any] = {
             "seq": seq,
             "goal": str(s.get("goal", "")),
@@ -1285,7 +1442,7 @@ def _parse_plan(raw: str) -> dict | None:
             "source_step": _valid_source_step(s.get("source_step"), seq),
             # A step's own parameters (which chat tool, what to write, append or not):
             # without them a `chat_tool` or `document` step arrives with nothing to do.
-            "extra": s.get("extra") if isinstance(s.get("extra"), dict) else {},
+            "extra": extra,
         }
         steps.append(entry)
     if not steps:
@@ -1579,6 +1736,32 @@ def _planner_usage() -> dict[str, int]:
     """
     totals = _LAST_PLANNER_USAGE or {}
     return {k: int(v) for k, v in totals.items() if isinstance(v, (int, float)) and v > 0}
+
+
+def _fallback_plan(task: dict) -> dict:
+    """One ``llm`` step for the request when the planner returns nothing usable.
+
+    Measured 2026-11-28 (G05): the reasoning model answered with an empty string
+    three times and the whole task died as "could not be planned", although a
+    one-step answer was still worth producing. The task degrades instead — the
+    answer may be weaker, but it exists and says what it is.
+    """
+    request = _request_text(task) or str(task.get("title") or "")
+    return {
+        "title": str(task.get("title") or request)[:120],
+        "steps": [
+            {
+                "seq": 1,
+                "goal": request,
+                "tool": "llm",
+                "checkpoint_criteria": "",
+                "user_input_expected": False,
+                "source_step": None,
+                "extra": {},
+            }
+        ],
+        "skills": [],
+    }
 
 
 def _run_final_summary(app: FlaiApp, task: dict, meta_out: dict[str, Any] | None = None) -> str | None:
@@ -2575,6 +2758,7 @@ class TaskExecutor:
                 camera_rooms=self._camera_rooms(task),
                 has_images=bool(task.get("images")),
                 lang=lang,
+                app=app,
             ),
             "document_tool_rule": _document_tool_rule_and_note(task, lang)[0],
             "response_language": _response_language_name(lang),
@@ -2689,6 +2873,7 @@ class TaskExecutor:
                 camera_rooms=self._camera_rooms(task),
                 has_images=bool(task.get("images")),
                 lang=lang,
+                app=app,
             ),
             "slm_facts": recall_slm_facts(app, request_text, task.get("user_id") or "", lang),
             "response_language": _response_language_name(lang),
@@ -2696,6 +2881,7 @@ class TaskExecutor:
             "document_tool_rule": document_tool_rule,
             "current_time": get_current_time_in_timezone(app) or "",
             "attachments_section": attachments,
+            "document_library": _document_library_text(str(task.get("user_id") or "")),
             "plan_audit_section": "",
             "skills_catalog": _skills_catalog(lang),
         }
@@ -2726,7 +2912,10 @@ class TaskExecutor:
             plan = None
             raw, usage = "", {}
             attempts = 0
-            for _attempt in range(2):
+            # Three attempts, not two: an empty reply is a known transient of the
+            # reasoning model (thinking-only output, measured 2026-11-27: 0 chars
+            # twice, and the task died before its first step).
+            for _attempt in range(3):
                 raw = _run_planner(app, prompt, cancel_check, lang, status_callback=_on_model_loaded)
                 usage = _planner_usage()
                 attempts = _attempt + 1
@@ -2783,8 +2972,8 @@ class TaskExecutor:
                 len(raw or ""),
                 (raw or "")[:300],
             )
-            self._fail_task(task_id, lang, _MSG_PLAN_UNREADABLE)
-            return "failed"
+            plan = _fallback_plan(task)
+            logger.warning(f"task {task_id}: planner returned nothing usable — degrading to a single answer step")
 
         # Deep Analysis toggle at submit time: if the user turned on 🔬 but the
         # planner omitted the rlm step, append it now (idempotent). The note in
@@ -2860,6 +3049,7 @@ class TaskExecutor:
                 camera_rooms=self._camera_rooms(task),
                 has_images=bool(task.get("images")),
                 lang=lang,
+                app=app,
             ),
             "attachments_section": _attachments_section(task, lang),
             "document_tool_rule": document_tool_rule,
@@ -2906,6 +3096,26 @@ class TaskExecutor:
             return "cancelled"
         return None
 
+    def _unknown_tool_from_failure(self, task_id: str, idx: int) -> str:
+        """The invented tool name when step ``idx`` failed on it, else ``""``."""
+        row = next((r for r in get_task_steps(task_id) if int(r.get("seq") or 0) == idx), None)
+        error = str((row or {}).get("last_error") or "")
+        if _UNKNOWN_CHAT_TOOL_MARKER not in error:
+            return ""
+        match = re.search(r"tool ['\"]([^'\"]+)['\"] is not in the chat catalogue", error)
+        return match.group(1) if match else ""
+
+    def _unanswerable_question_after_unknown_tool(self, task_id: str, idx: int, todo: list[dict]) -> bool:
+        """Would the review hand the user a question no answer can resolve?
+
+        Only the first new step counts: it is the one that acts on the failure.
+        A question further down the tail follows corrective work that may well
+        resolve the name, and that question can be legitimate.
+        """
+        if not todo or not todo[0].get("user_input_expected"):
+            return False
+        return bool(self._unknown_tool_from_failure(task_id, idx))
+
     def _apply_replan(
         self, task: dict, idx: int, new_steps: list[dict], meta: dict | None = None, reason_explicit: bool = True
     ) -> dict:
@@ -2924,10 +3134,13 @@ class TaskExecutor:
         steps = list(plan.get("steps") or [])
         todo = list(new_steps)
         reopen_pos: int | None = None
+        redo_cand: dict | None = None
         if idx > 0 and idx - 1 < len(steps) and todo and self._is_redo_of(steps[idx - 1], todo[0]):
             row = next((r for r in get_task_steps(task_id) if int(r["seq"]) == idx), None)
             if row and row.get("status") in ("failed", "skipped"):
                 reopen_pos = self._reopen_redo(row, todo[0])
+                if reopen_pos is not None:
+                    redo_cand = todo[0]
             # Either way the reviewer's duplicate is never a new plan position.
             todo = todo[1:]
         # A paraphrase is not new work: drop any step that repeats an executed
@@ -2946,6 +3159,21 @@ class TaskExecutor:
             seen.add(key)
             deduped.append(s)
         todo = deduped
+        if self._unanswerable_question_after_unknown_tool(task_id, idx, todo):
+            # Measured 2026-11-27: the planner invented "network_check", both steps
+            # failed on it, and the reviewer answered with "how should the report be
+            # finished, the network tools are unavailable?" — a question the user
+            # cannot answer, because the tool list is not theirs to change. The
+            # reviewer had the catalogue and did not use it, so the task ends here
+            # with the reason instead of waiting for an answer that cannot come.
+            lang = task.get("lang") or "ru"
+            self._fail_task(
+                task_id,
+                lang,
+                _MSG_UNKNOWN_PLANNED_TOOL.format(tool=self._unknown_tool_from_failure(task_id, idx)),
+            )
+            self._publish_task_update(task_id)
+            return get_task(task_id) or task
         if not todo and reopen_pos is None and not new_steps and not reason_explicit:
             # No steps AND no stated reason: treat the review as unusable.
             logger.info("task %s: replan produced no new steps and no reason — plan kept", task_id)
@@ -2980,8 +3208,24 @@ class TaskExecutor:
             )
             return update_task(task_id, step_plan={**plan, "replanned_upto": idx}) or task
         merged = list(steps[:idx]) + todo
+        if reopen_pos is not None and redo_cand is not None:
+            # The plan is what the next execution reads its arguments from, so a
+            # corrected redo has to land here as well as on the row (see
+            # ``_reopen_redo``). Without this the plan kept the arguments that had
+            # already failed, and the redo failed the same way.
+            reopened = dict(merged[reopen_pos])
+            for field in ("goal", "checkpoint_criteria", "extra"):
+                value = redo_cand.get(field)
+                if value:
+                    reopened[field] = value
+            merged[reopen_pos] = reopened
         for pos, s in enumerate(merged):
             s["seq"] = pos + 1
+        # Renumbering can turn a valid binding into a self-reference: the review
+        # numbered step 5 as "6" and bound it to 5, the merge folded a redo and it
+        # became step 5 pointing at itself. The writer then read no source and
+        # refused with "nothing to write" (measured 2026-11-28).
+        _clear_invalid_source_bindings(merged)
         from app.tasks.store import delete_pending_steps_after, move_extra_steps_after
 
         delete_pending_steps_after(task_id, idx)
@@ -3053,6 +3297,14 @@ class TaskExecutor:
             )
             return None
         extra["redos"] = redos + 1
+        # The reviewer's rewrite is the fix, and its arguments are part of it: a
+        # redo that kept the old empty `extra` asked for the tool "" again and
+        # failed twice (measured 2026-11-28, "redo of a failed step re-opened"
+        # followed by word-for-word the same refusal).
+        cand_extra: dict[str, Any] = {}
+        raw_extra = cand.get("extra")
+        if isinstance(raw_extra, dict):
+            cand_extra = dict(raw_extra)
         update_step(
             row["id"],
             status="pending",
@@ -3061,7 +3313,7 @@ class TaskExecutor:
             attempts=0,
             goal=str(cand.get("goal") or row.get("goal") or ""),
             checkpoint_criteria=str(cand.get("checkpoint_criteria") or row.get("checkpoint_criteria") or ""),
-            extra=extra,
+            extra={**extra, **cand_extra},
         )
         logger.info(f"task step {row.get('seq')}: redo of a failed step re-opened (redo {redos + 1}/{redo_max})")
         return int(row["seq"]) - 1
@@ -3261,12 +3513,15 @@ class TaskExecutor:
         # The plan's own fields live in the plan, not in ``task_steps``: the
         # runner needs ``source_step`` and the step's ``extra`` (a document name
         # and format). Measured 2026-11-27: without them the writer named the
-        # file after the goal — "Запиши описание … 'Кабинет.txt'.md" — and every
-        # checkpoint retry added another copy.
+        # file after the whole goal, with a second suffix, and every checkpoint
+        # retry added another copy.
         row["source_step"] = step.get("source_step")
         plan_extra: dict[str, Any] = dict(step["extra"]) if isinstance(step.get("extra"), dict) else {}
         row_extra: dict[str, Any] = dict(row["extra"]) if isinstance(row.get("extra"), dict) else {}
-        row["extra"] = {**plan_extra, **row_extra}
+        # The plan is the authority on a step's arguments; the row carries runtime
+        # state (attempts, usage, the redo counter). The other order let a stale
+        # argument on the row shadow the corrected one from the plan.
+        row["extra"] = {**row_extra, **plan_extra}
         max_attempts = int(self._cfg("TASK_STEP_MAX_ATTEMPTS", TASK_STEP_MAX_ATTEMPTS))
         plan_text = _plan_text(task.get("step_plan"))
         user_answers = self._user_answers_text(task_id)
@@ -3281,6 +3536,11 @@ class TaskExecutor:
                 from app.llamacpp_client import _tr
 
                 last_reason = str(corrective_note[:300]) if corrective_note else str(row.get("checkpoint_result") or "")
+                if not last_reason:
+                    # A tool that raised never wrote a checkpoint reason: without this
+                    # the exhausted step says only "attempts exhausted" and the person
+                    # reading the task cannot tell what refused (measured 2026-11-28).
+                    last_reason = str(row.get("last_error") or "")[:300]
                 user_error = _tr("step attempts exhausted", lang)
                 if last_reason:
                     user_error += f": {last_reason[:300]}"
@@ -3940,8 +4200,9 @@ class TaskExecutor:
             request_data["doc_ids"] = doc_ids
         if tool == "crawl":
             # The site address comes from the user's own request (the planner
-            # keeps it verbatim in the goal); the handler re-extracts it too.
-            request_data["url"] = _first_url(str(step.get("goal") or "")) or _first_url(str(task.get("title") or ""))
+            # keeps it verbatim in the goal); a bare domain is normalized to a
+            # URL here, because the handler only understands http(s).
+            request_data["url"] = _first_site(str(step.get("goal") or "")) or _first_site(str(task.get("title") or ""))
         if tool == "camera":
             # The goal names the room (one step per room); the handler resolves
             # the name against the user's available rooms. The question is the
@@ -4697,6 +4958,9 @@ class TaskExecutor:
         task_id = task["id"]
         lang = task.get("lang") or "ru"
         final_meta: dict[str, Any] = {}
+        failed_steps = [
+            row for row in get_task_steps(task_id) if str(row.get("status") or "") == "failed"
+        ]
         text = _run_final_summary(app, task, meta_out=final_meta)
         # The final answer is itself a reasoning call — its seconds count into
         # the task total even when the text is reused from the last step.
@@ -4705,6 +4969,14 @@ class TaskExecutor:
             from app.llamacpp_client import _tr
 
             text = f"⚠️ {_tr(_FALLBACK_NO_FINAL, lang=lang)}"
+        if failed_steps:
+            # Measured 2026-11-27: a crawl step failed, the rest passed, and the
+            # task reported success as if every source had been read. A partial
+            # result is fine; presenting it as complete is not.
+            from app.llamacpp_client import _tr
+
+            notice = _tr(_PARTIAL_RESULT_NOTICE, lang=lang).format(count=len(failed_steps))
+            text = f"⚠️ {notice}\n\n{text}"
         # The final summary must not repeat the last step's answer verbatim
         # (a one-step task's summary IS that answer — the user saw it twice).
         last_step = _last_meaningful_step(task_id)

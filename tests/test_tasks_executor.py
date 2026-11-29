@@ -3280,6 +3280,70 @@ def test_parse_replan_numbers_steps_from_the_global_prefix():
     assert parsed["steps"][0]["tool"] == "image_gen"
 
 
+def test_a_redo_adopts_the_reviewers_arguments(monkeypatch):
+    """A corrected redo must run with its new arguments, not the failed ones.
+
+    Measured 2026-11-28: the reviewer rewrote the step with net_http, the redo
+    kept the old empty ``extra``, and the same refusal repeated word for word.
+    """
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(ex, "update_step", lambda step_id, **fields: captured.update({"id": step_id, **fields}))
+    executor = ex.TaskExecutor()
+    row = {"id": "s3", "seq": 3, "goal": "Проверить HTTP", "checkpoint_criteria": "old", "extra": {"redos": 0}}
+    candidate = {
+        "goal": "Проверить HTTP-ответ",
+        "checkpoint_criteria": "есть код ответа",
+        "extra": {"tool": "net_http", "arguments": {"url": "http://example.org"}},
+    }
+
+    assert executor._reopen_redo(row, candidate) == 2
+    extra = captured["extra"]
+    assert isinstance(extra, dict)
+    assert extra["tool"] == "net_http"
+    assert extra["redos"] == 1, "the runtime counter survives the merge"
+
+
+def test_a_source_binding_is_dropped_when_it_points_at_itself():
+    steps = [
+        {"seq": 4, "source_step": 4},
+        {"seq": 5, "source_step": 4},
+        {"seq": 6, "source_step": None},
+    ]
+
+    ex._clear_invalid_source_bindings(steps)
+
+    assert steps[0]["source_step"] is None
+    assert steps[1]["source_step"] == 4
+    assert steps[2]["source_step"] is None
+
+
+def test_parse_replan_keeps_the_step_arguments():
+    """The reviewer fills ``extra``; dropping it asked for the tool "".
+
+    Measured 2026-11-28: a reviewed chat_tool step carried no arguments, failed
+    with "tool '' is not in the chat catalogue", and the review re-issued the
+    same empty step — the parser, not the model, had discarded the field.
+    """
+    raw = json.dumps(
+        {
+            "changed": True,
+            "reason": "the http step must name its tool",
+            "steps": [
+                {
+                    "goal": "Проверить HTTP-ответ example.org",
+                    "tool": "chat_tool",
+                    "checkpoint_criteria": "есть код ответа",
+                    "extra": {"tool": "net_http", "arguments": {"url": "http://example.org"}},
+                }
+            ],
+        }
+    )
+    parsed = ex._parse_replan(raw, 1)
+
+    assert parsed is not None
+    assert parsed["steps"][0]["extra"] == {"tool": "net_http", "arguments": {"url": "http://example.org"}}
+
+
 def test_parse_replan_ignores_prose_and_reasoning_wrappers():
     raw = 'Thinking…\nhere is the verdict:\n{"changed": true, "steps": [{"goal": "g", "tool": "llm"}]}\nDone.'
     parsed = ex._parse_replan(raw, 0)
@@ -4584,6 +4648,22 @@ def test_task_replan_template_requires_one_action_step_per_enumerated_item():
     assert "exactly one action step" in en
 
 
+def test_task_replan_answer_format_carries_extra_for_chat_tool_steps():
+    """The review's answer example must show the field a chat_tool step needs.
+
+    Measured 2026-11-28: replanned `chat_tool` steps arrived with an empty
+    ``extra`` and could not start ("tool '' is not in the chat catalogue"),
+    because the answer-format example omitted the key the plan example shows.
+    """
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    for path in ("prompts/ru/task_replan.template", "prompts/en/task_replan.template"):
+        text = (root / path).read_text(encoding="utf-8")
+        answer_format = text.split("ANSWER FORMAT")[-1] if "ANSWER FORMAT" in text else text
+        assert '"extra": {{}}' in answer_format, path
+
+
 def test_task_templates_forbid_foreign_style_tails_in_goals():
     """Both planner and reviewer are told not to append English style prompts."""
     from pathlib import Path
@@ -4793,3 +4873,102 @@ def test_camera_subtask_asks_the_step_goal_not_the_whole_request(db_env, test_ap
 
     assert added["request_data"]["task_question"] == goal
     assert "Гостиная.txt" not in added["request_data"]["task_question"]
+
+
+def test_a_written_file_survives_a_rejected_step_in_the_digest(monkeypatch):
+    """The file exists even when the step that wrote it failed its check.
+
+    Measured 2026-11-28: two spreadsheets were written by failed steps, and the
+    task's final answer told the person the file was not created.
+    """
+    assert ex._written_artifact("Saved as g03-штраф.xlsx (5 KB) in your documents.") != ""
+    assert ex._written_artifact("Updated отчёт.md — version 3 (1 KB).") != ""
+    assert ex._written_artifact("Сумма договора 148 500 ₽") == ""
+
+    steps = [
+        {"seq": 5, "tool": "chat_tool", "kind": "direct", "goal": "write the sheet", "status": "failed",
+         "result": "Saved as g03-штраф.xlsx (5 KB) in your documents.", "last_error": "step attempts exhausted"},
+    ]
+    monkeypatch.setattr(ex, "get_task_steps", lambda task_id: steps)
+    digest = ex._results_digest("t1")
+
+    assert "wrote: Saved as g03-штраф.xlsx" in digest
+    assert "Not delivered" not in digest
+
+
+def test_an_empty_planner_reply_degrades_to_one_answer_step():
+    """Measured 2026-11-28 (G05): three empty planner replies killed the task."""
+    plan = ex._fallback_plan({"title": "Собери обзор трёх страниц", "step_plan": {}})
+
+    assert len(plan["steps"]) == 1
+    step = plan["steps"][0]
+    assert step["tool"] == "llm"
+    assert step["goal"] == "Собери обзор трёх страниц"
+    assert step["user_input_expected"] is False
+
+
+def test_a_bare_domain_in_a_crawl_goal_becomes_a_url():
+    """Measured 2026-11-29 (G05): the crawl step said «no link in your message»."""
+    assert ex._first_site("Изучи три страницы example.org и собери обзор в обзор2.pdf") == "https://example.org"
+    assert ex._first_site("Проверь https://example.org/page и напиши отчёт") == "https://example.org/page"
+    assert ex._first_site("Сохрани отчёт в обзор2.pdf") == ""
+    assert ex._first_site("Сделай заметку x.md") == ""
+    assert ex._first_site("") == ""
+
+
+def test_the_planner_sees_the_document_library(monkeypatch):
+    """Measured 2026-11-29 (G08): the planner asked for documents that existed."""
+    monkeypatch.setattr(
+        "app.db.get_user_document_names", lambda user_id, limit=8: (137, ["contract.docx", "scan.pdf"])
+    )
+    assert ex._document_library_text("u") == "137 documents; newest: contract.docx, scan.pdf"
+
+    monkeypatch.setattr("app.db.get_user_document_names", lambda user_id, limit=8: (0, []))
+    assert ex._document_library_text("u") == "0 documents (the library is empty)"
+
+
+def test_a_broken_library_lookup_does_not_fail_the_plan(monkeypatch):
+    def _boom(user_id, limit=8):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr("app.db.get_user_document_names", _boom)
+    assert ex._document_library_text("u") == ""
+
+
+def test_a_plan_tool_step_without_arguments_is_unusable():
+    """Measured 2026-11-29: a chat_tool step without extra.tool failed on every attempt."""
+    import json
+
+    no_args = json.dumps(
+        {"title": "t", "steps": [{"goal": "ping the host", "tool": "chat_tool", "extra": {}}]}
+    )
+    assert ex._parse_plan(no_args) is None
+
+    with_args = json.dumps(
+        {
+            "title": "t",
+            "steps": [
+                {
+                    "goal": "ping the host",
+                    "tool": "chat_tool",
+                    "extra": {"tool": "net_ping", "arguments": {"host": "example.org"}},
+                }
+            ],
+        }
+    )
+    parsed = ex._parse_plan(with_args)
+    assert parsed is not None
+    assert parsed["steps"][0]["extra"]["tool"] == "net_ping"
+
+
+def test_a_replan_tool_step_without_arguments_is_rejected():
+    import json
+
+    raw = json.dumps(
+        {
+            "changed": True,
+            "reason": "retry the step",
+            "steps": [{"goal": "ping the host", "tool": "chat_tool", "extra": {}}],
+        }
+    )
+    assert ex._parse_replan(raw, 1) is None

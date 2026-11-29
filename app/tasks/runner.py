@@ -587,6 +587,13 @@ def _run_rag_step(
     threshold = app.config.get("RAG_RELEVANCE_THRESHOLD_DEFAULT", 0.3)
     chunks, scores = rag.search(user_id, query, top_k=20, file_coverage=True, doc_ids=doc_ids)
     filtered = [(c, s) for c, s in zip(chunks, scores, strict=False) if s >= threshold or c.get("coverage")]
+    # A task step that found nothing and a step whose fragments the checkpoint
+    # rejected look identical afterwards (measured 2026-11-28: the task said the
+    # contract had nothing while the chat found 43 fragments in the same minute).
+    logger.info(
+        f"rag step: query={query[:80]!r} scoped={bool(doc_ids)} chunks={len(chunks)} "
+        f"kept={len(filtered)} threshold={threshold}"
+    )
     if not filtered:
         with force_locale(lang):
             template: str = _("No relevant documents found for query: {query}")
@@ -801,6 +808,41 @@ def _run_continuity(context: DirectStepContext) -> Any:
 # ``direct``; tests/test_direct_runner_table.py asserts the two agree, so a
 # capability cannot be declared and silently un-runnable.
 
+_COMPOSING_TOOLS = frozenset({"llm", "research", "rlm"})
+
+
+def _step_tool_before(step: dict[str, Any]) -> str:
+    """Tool id of the step immediately above this one, "" when there is none."""
+    task_id = step.get("task_id")
+    seq = int(step.get("seq") or 0)
+    if not task_id or seq <= 1:
+        return ""
+    from app.tasks.executor import get_task_steps
+
+    for row in get_task_steps(str(task_id)):
+        if int(row.get("seq") or 0) == seq - 1:
+            return str(row.get("tool") or "")
+    return ""
+
+
+def _document_content(step: dict[str, Any], digest: str) -> str:
+    """The text a ``document`` step writes.
+
+    A bound source step is exactly what the plan meant. With no binding, the
+    step above is the content only when it *composed* text (an ``llm`` step);
+    after raw tool steps the whole results digest is the report — measured
+    2026-11-29 (G04): a document step after DNS/ping/HTTP saved only the last
+    tool's HTTP header dump while the answer described a full report.
+    """
+    extra = step.get("extra") or {}
+    content = str(extra.get("content") or "")
+    if content:
+        return content
+    if step.get("source_step") or _step_tool_before(step) in _COMPOSING_TOOLS:
+        return _source_step_text(step)
+    return str(digest or "").strip()
+
+
 def _source_step_text(step: dict[str, Any]) -> str:
     """The text a step produced earlier, for a step that consumes it.
 
@@ -832,6 +874,14 @@ def _source_step_text(step: dict[str, Any]) -> str:
 
 # A file name as a person writes it: inside quotes, with a known-looking suffix.
 QUOTED_FILE = re.compile(r"[\"«“„']([^\"»”'«]{1,140}?\.[A-Za-z0-9]{1,6})[\"»”']")
+# The planner also writes "save the summary to forecast.docx" without quotes; the
+# quoted pattern missed it and the whole goal became the file name (measured
+# 2026-11-27: a document called "Save the forecast to file weather.docx").
+BARE_FILE = re.compile(
+    r"(?:файл|документ|file|document)\s+(?:по имени\s+|named\s+)?"
+    r"([^\s,;:()\"'«»]{1,60}?\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc))",
+    re.IGNORECASE,
+)
 
 
 def _quoted_file_name(text: str) -> str:
@@ -839,9 +889,11 @@ def _quoted_file_name(text: str) -> str:
 
     A planner that omits ``extra.name`` leaves the whole goal as the only name, and the
     goal is the instruction ("Write the forecast to \"weather.doc\""). Measured 2026-11-27:
-    that became a file called "Записать полученный прогноз … .doc".md, twice.
+    that became a file named after the instruction, with a second suffix, twice.
     """
     match = QUOTED_FILE.search(str(text or ""))
+    if not match:
+        match = BARE_FILE.search(str(text or ""))
     return match.group(1).strip() if match else ""
 
 
@@ -855,9 +907,7 @@ def _run_document_step(context: DirectStepContext) -> Any:
     from app.tools import _write_document_message
 
     extra = context.step.get("extra") or {}
-    content = str(extra.get("content") or "")
-    if not content:
-        content = _source_step_text(context.step)
+    content = _document_content(context.step, context.context_digest)
     # The plan may omit the name (measured 2026-11-27: ``extra`` came empty), and the goal
     # is an instruction, not a file name. The request names the file the person wants.
     name = str(extra.get("name") or "").strip()
@@ -907,8 +957,24 @@ def _run_chat_tool(context: DirectStepContext) -> Any:
     extra = context.step.get("extra") or {}
     name = str(extra.get("tool") or "").strip()
     allowed = _allowed_chat_tools()
+    if not name:
+        # An empty `extra.tool` is the same failure as an invented one, and the
+        # reviewer fixes it the same way — so it keeps the same marker and says
+        # what is missing instead of naming nothing.
+        raise ValueError(f"tool {name!r} is not in the chat catalogue: extra.tool is empty")
     if name not in allowed:
-        raise ValueError(f"tool {name!r} is not in the chat catalogue")
+        # Measured 2026-11-27: the planner wrote "network_check", a name that does
+        # not exist, and the plan review had nothing to correct it with. The
+        # closest real name — or the list itself — is what makes the rewrite work.
+        import difflib
+
+        closest = difflib.get_close_matches(name, allowed, n=1)
+        hint = (
+            f"; did you mean {closest[0]!r}?"
+            if closest
+            else "; available: " + ", ".join(sorted(allowed))
+        )
+        raise ValueError(f"tool {name!r} is not in the chat catalogue{hint}")
     arguments = extra.get("arguments") or {}
     if not isinstance(arguments, dict):
         raise ValueError("chat_tool arguments must be an object")

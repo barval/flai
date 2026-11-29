@@ -104,6 +104,10 @@ def _display_name(name: str, extension: str) -> str:
     """
     text = str(name or "").replace("\\", "/").rsplit("/", 1)[-1]
     text = re.sub(r"[\x00-\x1f\x7f]", "", text)
+    # A quote inside a name is never part of it: the model wrapped its own name
+    # ("process_diagram.svg\""), the suffix stopped looking like a suffix, and the
+    # library got `process_diagram.svg".svg` (measured 2026-11-28).
+    text = re.sub(r"[\"'\u00ab\u00bb\u201c\u201d\u201e\u2018\u2019]", "", text)
     text = re.sub(r"\s+", " ", text).strip().strip(".")
     stem, suffix = os.path.splitext(text)
     if not suffix or not re.fullmatch(r"\.[A-Za-z0-9]{1,5}", suffix):
@@ -122,7 +126,8 @@ def _append_target(user_id: str, name: str, extension: str):
     file another user also references.
     """
     wanted = _display_name(name, extension)
-    for doc in db.get_user_documents(user_id):
+    docs = db.get_user_documents(user_id)
+    for doc in docs:
         if doc.get("filename") != wanted:
             continue
         # `source` is the whole guard: a generated document never registers a blob, and
@@ -130,7 +135,22 @@ def _append_target(user_id: str, name: str, extension: str):
         if doc.get("source") != "generated":
             raise DocumentWriteError("append_target", wanted)
         return doc
-    return None
+    # The model writes "the journal", the file is a numbered copy: resolve the base
+    # only when exactly one document matches it. Several are named back instead of
+    # starting another copy (measured 2026-11-29, E12).
+    key = _stem_key(wanted)
+    if not key:
+        return None
+    matches = [doc for doc in docs if _stem_key(str(doc.get("filename") or "")) == key]
+    if not matches:
+        return None
+    if len(matches) > 1:
+        names = ", ".join(sorted(str(doc.get("filename") or "") for doc in matches)[:8])
+        raise DocumentWriteError("ambiguous", names)
+    only = matches[0]
+    if only.get("source") != "generated":
+        raise DocumentWriteError("append_target", str(only.get("filename") or wanted))
+    return only
 
 
 def _refuse_uploaded_name(user_id: str, filename: str) -> None:
@@ -227,6 +247,12 @@ def _render(format_key: str, content: str, rows, sheets) -> bytes:
     drawn from the same source every time, which is what makes a re-render — and a rollback —
     possible without keeping a copy of the rendered file.
     """
+    if format_key != "csv" and format_key not in BINARY_FORMATS and not str(content or "").strip():
+        # An empty body used to reach the format validator and come back as
+        # "the SVG is not well-formed XML: no element found" (measured
+        # 2026-11-28: the model sent title/desc instead of content). The empty
+        # body is the thing to say, and it is the thing the model can fix.
+        raise DocumentWriteError("empty")
     if format_key in BINARY_FORMATS:
         data = _binary_payload(format_key, content, rows, sheets)
         if len(data) > MAX_BINARY_BYTES:
@@ -378,6 +404,15 @@ def _format_of(doc: dict) -> str:
     return key
 
 
+_COPY_SUFFIX_RE = re.compile(r"\s*\(\d+\)$")
+
+
+def _stem_key(filename: str) -> str:
+    """A name's base for a short-name match: no extension, no " (N)" copy suffix."""
+    stem = os.path.splitext(str(filename or ""))[0]
+    return _COPY_SUFFIX_RE.sub("", stem).strip().casefold()
+
+
 def _generated_target(user_id: str, target: str) -> dict:
     """A document this assistant wrote, by id or by display name.
 
@@ -397,14 +432,98 @@ def _generated_target(user_id: str, target: str) -> dict:
         if not matches:
             folded = wanted.casefold()
             matches = [item for item in docs if str(item.get("filename") or "").casefold() == folded]
-        if len(matches) > 1:
-            raise DocumentWriteError("ambiguous", wanted)
-        doc = matches[0] if matches else None
+        if not matches:
+            # A request says "the report", not a numbered copy: match the base of the
+            # name. Measured 2026-11-29 (E10): the assistant asked for the file name
+            # although the report was in the library. One match resolves; several
+            # are named back so the model can ask which one.
+            key = _stem_key(wanted)
+            if key:
+                matches = [item for item in docs if _stem_key(str(item.get("filename") or "")) == key]
+        if matches:
+            # Two uploads may share a file name (measured 2026-11-29: the same
+            # register was uploaded twice), and an upload is never editable. The
+            # generated document is the only candidate; if there is none, the
+            # refusal says "upload" instead of listing one name twice.
+            generated = [item for item in matches if str(item.get("source") or "upload") == "generated"]
+            if not generated:
+                raise DocumentWriteError("not_generated", str(matches[0].get("filename") or wanted))
+            if len(generated) > 1:
+                names = ", ".join(sorted(str(item.get("filename") or "") for item in generated)[:8])
+                raise DocumentWriteError("ambiguous", names or wanted)
+            doc = generated[0]
     if doc is None:
         raise DocumentWriteError("not_found", wanted)
     if str(doc.get("source") or "upload") != "generated":
         raise DocumentWriteError("not_generated", str(doc.get("filename") or wanted))
     return doc
+
+
+@dataclass(frozen=True)
+class ReadDocument:
+    """The stored text of a document, bounded, with its version."""
+
+    filename: str
+    format: str
+    version: int
+    text: str
+    truncated: bool
+
+
+def read_document_text(user_id: str, target: str, limit: int = 20000) -> ReadDocument:
+    """The text a document currently holds, so it can be edited without guessing.
+
+    ``edit_document`` replaces the whole body, so the model has to know what is
+    there. Measured 2026-11-29 (E10): with only the file name the assistant
+    refused to edit because it could not see the body.
+
+    Only a document this assistant wrote is readable: an upload's content is
+    answered from by RAG, and its bytes may be shared.
+    """
+    doc = _generated_target(user_id, target)
+    fmt = _format_of(doc)
+    try:
+        wanted = max(1000, min(int(limit or 20000), 50000))
+    except (TypeError, ValueError):
+        wanted = 20000
+    versions = db.get_document_versions(doc["id"])
+    row = db.get_document_version(doc["id"], int(versions[0]["version"])) if versions else None
+    text = ""
+    version = 0
+    if row is not None:
+        version = int(row.get("version") or 0)
+        text = str(row.get("content") or "")
+        if not text.strip():
+            rows = row.get("rows") or []
+            sheets = row.get("sheets") or []
+            if rows:
+                text = json.dumps(rows, ensure_ascii=False, indent=2)
+            elif sheets:
+                text = json.dumps(sheets, ensure_ascii=False, indent=2)
+    if not text.strip():
+        # A document written before version history existed: only a text file
+        # can be read back; a rendered container has no plain-text body.
+        if fmt in BINARY_FORMATS:
+            raise DocumentWriteError("read_unavailable", str(doc.get("filename") or target))
+        try:
+            root = os.path.realpath(_documents_root())
+            absolute = os.path.join(root, str(doc.get("file_path") or ""))
+            if not str(doc.get("file_path") or "") or not os.path.realpath(absolute).startswith(root + os.sep):
+                raise DocumentWriteError("read_unavailable", str(doc.get("filename") or target))
+            with open(absolute, encoding="utf-8", errors="replace") as handle:
+                text = handle.read(wanted + 1)
+        except OSError as exc:
+            raise DocumentWriteError("read_unavailable", str(doc.get("filename") or target)) from exc
+    if not text.strip():
+        raise DocumentWriteError("read_empty", str(doc.get("filename") or target))
+    truncated = len(text) > wanted
+    return ReadDocument(
+        filename=str(doc.get("filename") or ""),
+        format=fmt,
+        version=version,
+        text=text[:wanted],
+        truncated=truncated,
+    )
 
 
 def _replace_document(user_id: str, doc: dict, data: bytes, fmt: str, content, rows, sheets, note: str) -> WrittenDocument:

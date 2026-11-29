@@ -985,7 +985,14 @@ def chat_completions():
         message = _("Task %s is still running and was not cancelled") % task_id
         return api_error(408, "server_error", "task_timeout", message)
     except ApiTaskError as exc:
-        return api_error(500, "server_error", "task_failed", exc.localized(_))
+        # A subsystem that named its own status (camera: 404 unknown room, 403
+        # denied, 503 down) keeps it; everything else stays a server error.
+        status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 500
+        err_type = "invalid_request_error" if status < 500 else "server_error"
+        # The code follows the type: a 4xx answered "task_failed" reads like a
+        # failed server task (measured 2026-11-29, P15).
+        code = "invalid_request" if status < 500 else "task_failed"
+        return api_error(status, err_type, code, exc.localized(_))
     finally:
         _release_wait_slot()
 
@@ -1269,10 +1276,16 @@ def _serialize_api_file(doc: dict[str, Any]) -> dict[str, Any]:
     if created_at is not None and hasattr(created_at, "timestamp"):
         created_at = created_at.timestamp()
     else:
+        # ``get_user_documents`` hands the timestamp over as an ISO string with an
+        # offset, which the bare strptime below could not read: every file in the
+        # list reported created_at 0.0 (measured 2026-11-27).
         try:
-            created_at = datetime.strptime(str(created_at)[:19], "%Y-%m-%d %H:%M:%S").timestamp()
+            created_at = datetime.fromisoformat(str(created_at)).timestamp()
         except (TypeError, ValueError):
-            created_at = 0.0
+            try:
+                created_at = datetime.strptime(str(created_at)[:19], "%Y-%m-%d %H:%M:%S").timestamp()
+            except (TypeError, ValueError):
+                created_at = 0.0
     return {
         "id": doc["id"],
         "object": "file",

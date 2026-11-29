@@ -26,6 +26,8 @@ Choose exactly one:
 - Past tense about the conversation itself is history, not the action it mentions. Past tense about the world —
   yesterday's news, last week's events — is search.
 - A request to extract facts that live in the user's documents is rag, even when it describes past events.
+- A question about a record in the user's own register, table or access list — who owns an address, what a row
+  says — is rag, never none or search: whois answers about the public internet, not about the user's records.
 - A question about a specific person by first and last name — age, biography, résumé, dates, a family
   detail — is rag, not search: those records live in the user's own files. The marker router has always
   stated this rule and the kernel omitted it, so the same question routed to a web search on one path
@@ -51,6 +53,10 @@ Choose exactly one:
   even when the content must be found first ("find the weather and save it to a file"): the
   chat loop searches and then calls write_document in the same turn. Reasoning is code or
   prose that stays in the answer; a search engine cannot write a file.
+- A message that asks for SEVERAL things at once is none, even when one part is a search or a
+  definition: "find the definition of X, check example.org and make a note x.md" is none with
+  web_search, net_whois and write_document — the chat loop runs them in one turn, while search
+  and reasoning each perform only their own single step.
 - A request that names a document format ("svg-документ", "an SVG file", ".pdf", ".csv",
   "как файл") is none with write_document, never image or video — even when it describes a
   picture, a character or a scene. image means a raster picture; a drawing made of shapes and

@@ -89,6 +89,20 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
   available as `POST /v1/audio/isolations`. It is deliberately not applied before recognition:
   measured with `large-v3-turbo`, cleaning did not improve the transcript. → [VOICE.md](docs/VOICE.md)
 
+- **Ask for a document by the name you use.** "Fix section 2 in the report" now works even when
+  the report was written in an earlier session: the assistant lists its own documents, resolves a
+  short name when it is unique, reads the body before editing, and appends to an existing log
+  instead of creating another copy. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+
+- **A multi-step request finishes its steps.** A turn that asks for several things performs them
+  before answering — no more "I'll ping the first one now" — and a requested file is actually
+  written; a failed task step names what refused it, and a file the task wrote is not denied in
+  the summary. → [TASKS.md](docs/TASKS.md)
+
+- **API refusals carry the right status.** An unknown camera room or an over-long prompt answers
+  4xx with `invalid_request` instead of 500 `task_failed`, and the error body keeps the localized
+  warning. → [API.md](docs/API.md)
+
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🖼 Demo

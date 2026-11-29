@@ -47,6 +47,10 @@ class LoopResult:
     error: str = ""
     cancelled: bool = False
     rounds: int = 0
+    # Which tools actually ran: the caller uses it to notice a request that asked
+    # for a file and never reached the writer (measured 2026-11-27: the model
+    # answered "the data is ready" and produced nothing).
+    tools_used: tuple[str, ...] = ()
 
 
 def run_tool_loop(
@@ -68,24 +72,34 @@ def run_tool_loop(
     last_tool_result = ""
     text = ""
     rounds = 0
+    used: list[str] = []
 
     for iteration in range(max_iterations):
         if is_cancelled():
-            return LoopResult(text=text, last_tool_result=last_tool_result, cancelled=True, rounds=rounds)
+            return LoopResult(
+                text=text, last_tool_result=last_tool_result, cancelled=True, rounds=rounds,
+                tools_used=tuple(used),
+            )
 
         round_tool_choice = tool_choice_for_iteration(iteration, max_iterations)
         turn = generate(round_tool_choice)
         rounds = iteration + 1
 
         if turn.error:
-            return LoopResult(text="", last_tool_result=last_tool_result, error=turn.error, rounds=rounds)
+            return LoopResult(
+                text="", last_tool_result=last_tool_result, error=turn.error, rounds=rounds,
+                tools_used=tuple(used),
+            )
 
         if is_cancelled():
             # The text is already on the user's screen for a streamed turn, so
             # the caller saves it; only the tools are abandoned.
             if on_cancelled is not None:
                 on_cancelled()
-            return LoopResult(text=turn.text, last_tool_result=last_tool_result, cancelled=True, rounds=rounds)
+            return LoopResult(
+                text=turn.text, last_tool_result=last_tool_result, cancelled=True, rounds=rounds,
+                tools_used=tuple(used),
+            )
 
         if turn.tool_calls:
             if round_tool_choice == "none":
@@ -93,12 +107,18 @@ def run_tool_loop(
                 # would burn a call the loop has no room for, and keeping the
                 # result would end the turn by showing raw tool output.
                 on_final_round()
-                return LoopResult(text=turn.text, last_tool_result="", rounds=rounds)
+                return LoopResult(text=turn.text, last_tool_result="", rounds=rounds,
+                                  tools_used=tuple(used))
+            used.extend(
+                str((call.get("function") or {}).get("name") or "")
+                for call in turn.tool_calls
+            )
             last_tool_result = execute(turn.tool_calls, turn.text)
             continue
 
         text = turn.text
-        return LoopResult(text=text, last_tool_result=last_tool_result, rounds=rounds)
+        return LoopResult(text=text, last_tool_result=last_tool_result, rounds=rounds,
+                          tools_used=tuple(used))
 
     # Rounds exhausted without an answer; the caller decides between the last
     # tool result and an empty-response error.

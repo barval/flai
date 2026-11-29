@@ -241,3 +241,19 @@ def test_extract_text_from_file(tmp_path):
     file.write_text(content, encoding="utf-8")
     extracted = extract_text_from_file(str(file))
     assert extracted == content
+
+
+def test_rtf_text_is_recovered_without_striprtf():
+    """An RTF upload indexed as empty: the control words became the document."""
+    from app.utils import _rtf_to_text
+
+    raw = (b'{\\rtf1\\ansi\x20{\\fonttbl{\\f0 Arial;}}'
+           b'\\f0 Hello \\u1055?\\u1088?\\u1080?\\u1074?\\u1077?\\u1090?'
+           b'\\par Second line}')
+
+    text = _rtf_to_text(raw)
+
+    assert "Hello" in text
+    assert "Привет" in text
+    assert "Second line" in text
+    assert "fonttbl" not in text

@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import re
+import re as _re
 import subprocess
 import tempfile
 import threading
@@ -30,7 +31,7 @@ from .db import (
     save_message,
     update_document_index_status,
 )
-from .engine.loop import Turn, run_tool_loop
+from .engine.loop import LoopResult, Turn, run_tool_loop
 from .engine.session import ChatSession
 from .events import get_events_publisher
 from .leaked_calls import LeakedCallFilter, parse_leaked_tool_calls
@@ -68,6 +69,188 @@ from .utils import (
     get_current_time_in_timezone_for_db,
     get_image_dimensions,
     save_uploaded_file,
+)
+
+_FILE_NAME_ONLY = _re.compile(
+    r"[^\s/\\]+\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc)\b",
+    _re.IGNORECASE,
+)
+
+
+# Tools that put a file in the user's library: a turn where every call of one of
+# them was refused must not end with "saved as X" (measured 2026-11-28: four
+# refusals, then a confirmation naming a file that never existed).
+_FILE_WRITING_TOOLS = frozenset({"write_document", "edit_document", "restore_document_version"})
+_DOCUMENT_NOT_SAVED_NOTICE = (
+    "The file was not created: the write was refused by content validation. The text above is not saved."
+)
+_DOCUMENT_LEAKED_CALL_NOTICE = (
+    "The file was not created: the answer printed the tool call as text. The text above is not a saved document."
+)
+
+
+_INSTRUCTION_SHINGLE = 8
+_INSTRUCTION_LEAK_MIN = 12
+
+
+def _is_instructions_result(text: str) -> bool:
+    """Did a tool result carry a skill body rather than work product?"""
+    from app.tools import INSTRUCTIONS_PREFIX
+
+    return str(text or "").strip().startswith(INSTRUCTIONS_PREFIX)
+
+
+def _repeats_instructions(text: str, bodies: list[str]) -> bool:
+    """Does the answer reproduce a skill body it was given as instructions?
+
+    Measured 2026-11-27: after two invalid drawings the model printed the skill's
+    body as its answer. The check is on word sequences, not on headings, so a
+    paraphrase of the instructions still passes — that is not what was measured.
+    """
+    if not bodies or not str(text or "").strip():
+        return False
+
+    def shingles(value: str) -> set[tuple[str, ...]]:
+        words = re.findall(r"\w+", value.lower())
+        size = _INSTRUCTION_SHINGLE
+        return {tuple(words[i : i + size]) for i in range(max(0, len(words) - size + 1))}
+
+    answer = shingles(str(text))
+    if not answer:
+        return False
+    for body in bodies:
+        body_shingles = shingles(body)
+        if not body_shingles:
+            continue
+        shared = len(answer & body_shingles)
+        # A leak is the body standing in for the answer, not an answer that
+        # borrows a phrase: the share is measured against the shorter side, so a
+        # long body does not need to be copied whole to be recognised.
+        if shared >= _INSTRUCTION_LEAK_MIN and shared / min(len(answer), len(body_shingles)) >= 0.5:
+            return True
+    return False
+
+
+def _needs_file_round(
+    file_named: bool, tools_used: tuple[str, ...], executed_calls: list[tuple[str, str]]
+) -> bool:
+    """Does this turn owe the user one more round about a file?
+
+    Either the request named a file that was never written, or every write was
+    refused and the answer would otherwise stand as the last word on a file that
+    does not exist.
+    """
+    if file_named and "write_document" not in tools_used:
+        return True
+    return _file_not_saved(executed_calls)
+
+
+def _file_not_saved(executed_calls: list[tuple[str, str]], saved_drawing: str | None = "") -> bool:
+    """Did this turn try to write a file and fail every single time?
+
+    A refused write followed by a successful retry is not a failure, and a
+    drawing pasted into the answer counts as written. Only a turn where nothing
+    reached the library is one the answer must not call "saved".
+    """
+    file_calls = [(name, result) for name, result in executed_calls if name in _FILE_WRITING_TOOLS]
+    if not file_calls or saved_drawing:
+        return False
+    return not any(not str(result).startswith("⚠️ ") for _, result in file_calls)
+
+
+_LEAKED_FILE_CALL = re.compile(
+    r"(?im)^[\s`]*(?:write_document|edit_document|restore_document_version)\s*\("
+)
+
+
+def _leaked_file_call(text: str) -> bool:
+    """Does the answer print a file-writing tool call instead of making it?
+
+    Measured 2026-11-28 (E16): one drawing run answered with 6 466 characters of
+    ``write_document(name=..., format="svg", content="<svg …`` and wrote no file.
+    The raw call is a dump, not an answer, and the person must be told the file
+    does not exist. Only a call that starts a line counts — a sentence that
+    mentions the tool by name is prose.
+    """
+    return bool(_LEAKED_FILE_CALL.search(str(text or "")))
+
+
+# A completed creation claim, not an intention: the infinitive "to save" in a
+# plan is not a claim, the past tense is. Measured 2026-11-29 (E07): the answer
+# said it had created a spreadsheet with no tool call and no row, and the
+# corrective round did not fire because the request named no file.
+_FILE_CLAIM_RE = re.compile(
+    r"(?i)\b(?:создал[аи]?|создан[аоы]?|сохранил[аи]?|сохран[её]н[аоы]?|"
+    r"записал[аи]?|записан[аоы]?|сформировал[аи]?|сформирован[аоы]?|"
+    r"saved|created|wrote|written|generated)\b"
+)
+
+
+# A promise of an action that has not happened: "Now I'll ping the first one".
+# Measured 2026-11-29 (D02): the loop accepted that sentence as the answer and
+# ended the turn after the search, with no ping and no report. The verb list is
+# deliberately small and paired with a first-person future marker, so an answer
+# that merely says "I'll explain" does not trigger a round.
+_PROMISE_ACTION_RE = re.compile(
+    r"(?i)(?:\b(?:i'?ll|i will|let me|i'?m going to)\b.{0,80}?"
+    r"\b(?:ping|search|find|check|save|create|write|read|run|look)\b|"
+    r"\b(?:сейчас|далее|затем|следом)\b.{0,80}?"
+    r"\b(?:провер|найд|сохран|созда|запиш|посмотр|запущ|выполн)\w*\b)"
+)
+
+
+def _promises_action(text: str) -> bool:
+    """Does the answer announce an action instead of performing it?"""
+    return bool(_PROMISE_ACTION_RE.search(str(text or "")))
+
+
+# "Save a report" names no file, so the file-name pattern missed it and the turn
+# could end without writing anything (measured 2026-11-29, D02 run 3: the ping
+# was reported, no file existed). The verb+noun pair is what marks the request
+# as asking for a written artifact.
+_SAVE_FILE_ASK_RE = re.compile(
+    r"(?i)(?:\b(?:save|write|create|make|produce)\b.{0,60}?"
+    r"\b(?:file|report|document|note|table|spreadsheet|diagram|list)\b|"
+    r"\b(?:сохран|запиш|созда|оформ|сдела)\w*\b.{0,60}?"
+    r"\b(?:файл|отчёт|документ|заметк|таблиц|схем|список)\w*)"
+)
+
+
+def _file_asked(text: str) -> bool:
+    """Does the request ask for a written artifact, with or without a file name?"""
+    body = str(text or "")
+    return bool(_FILE_REQUEST.search(body)) or bool(_SAVE_FILE_ASK_RE.search(body))
+
+
+def _answer_claims_file(text: str) -> bool:
+    """Does the answer say it created a file? (The library is checked separately.)
+
+    A negated claim — the localized "the file was not created" notice — is not a
+    claim: without this the guard would fire on its own warning sentence.
+    """
+    body = str(text or "")
+    if not _FILE_REQUEST.search(body):
+        return False
+    for match in _FILE_CLAIM_RE.finditer(body):
+        prefix = body[max(0, match.start() - 12) : match.start()].casefold()
+        if re.search(r"(?:не|not)\s*$", prefix) or prefix.rstrip().endswith("n't"):
+            continue
+        return True
+    return False
+
+
+def _requested_file_name(text: str) -> str:
+    """The file name a message asks to save, without the words around it."""
+    quoted = _re.search(r"[\"«“„']([^\"»”'«]{1,80})[\"»”']", str(text or ""))
+    if quoted and _FILE_NAME_ONLY.fullmatch(quoted.group(1).strip()):
+        return quoted.group(1).strip()
+    matches = _FILE_NAME_ONLY.findall(str(text or ""))
+    return matches[-1] if matches else ""
+
+
+_FILE_REQUEST = _re.compile(
+    r"\b[\w\- .()]{1,60}\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc)\b",
+    _re.IGNORECASE,
 )
 
 # A chat edit that explicitly asks to change the picture's lighting or colour
@@ -1430,7 +1613,28 @@ class RedisRequestQueue:
                 )
         return None, None
 
-    def _build_error_response(self, session_id: str, error: str, process_time: float, lang: str) -> dict[str, Any]:
+    def _request_error_status(self, error: str, lang: str) -> int | None:
+        """The HTTP status for a request-validation error, or None.
+
+        The prompt-size guard returns the same localized sentence everywhere;
+        comparing against the msgid (not a hardcoded phrase list) keeps this
+        correct in both languages. Measured 2026-11-29 (E14): an over-long
+        request answered 500 although nothing on the server had failed.
+        """
+        base = self.app.modules.get("base")
+        if base is None:
+            return None
+        too_long = str(base._("Request too long, please simplify your request", lang))
+        return 400 if too_long and too_long in str(error or "") else None
+
+    def _build_error_response(
+        self,
+        session_id: str,
+        error: str,
+        process_time: float,
+        lang: str,
+        http_status: int | None = None,
+    ) -> dict[str, Any]:
         """Build a standardized error response dict and save to DB.
 
         response_time is stored in DB (for analytics) but intentionally omitted
@@ -1464,6 +1668,11 @@ class RedisRequestQueue:
             )
         return {
             "error": prefix + error,
+            # A subsystem that already knows the right status (camera: 404 for an
+            # unknown room, 403 for a denied one, 503 when the service is down)
+            # passes it on, so the OpenAI-compatible API can answer 4xx instead of
+            # a blanket 500 (measured 2026-11-28: an unknown room returned 500).
+            **({"http_status": int(http_status)} if http_status else {}),
             "session_id": session_id,
             "assistant_timestamp": completion_time,
             "is_error": True,
@@ -4172,6 +4381,25 @@ class RedisRequestQueue:
             # Reload multimodal model for next interaction
             self._preload_multimodal_sync()
 
+    def _save_camera_answer_as_document(
+        self, message_text: str, answer: str, user_id: str, lang: str
+    ) -> None:
+        """Write the camera answer to the file the request named, if it named one."""
+        requested = _requested_file_name(message_text)
+        if not answer.strip() or not requested:
+            return
+        try:
+            from app.tools import execute_tool
+
+            written = execute_tool(
+                "write_document",
+                {"name": requested, "content": answer},
+                {"app": self.app, "user_id": user_id, "lang": lang},
+            )
+            self.logger.info(f"camera answer saved as {requested!r}: {written[:120]}")
+        except Exception as exc:  # noqa: BLE001 - a failed save must not lose the answer
+            self.logger.warning(f"camera answer was not saved as a document: {exc}")
+
     def _process_camera_task(
         self,
         query: str,
@@ -4200,7 +4428,13 @@ class RedisRequestQueue:
         camera_time = round(time.time() - camera_start, 1)
 
         if not camera_result["success"]:
-            return self._build_error_response(session_id, camera_result["error"], camera_time, lang)
+            return self._build_error_response(
+                session_id,
+                camera_result["error"],
+                camera_time,
+                lang,
+                http_status=camera_result.get("status_code"),
+            )
 
         first_message = self._save_camera_message(session_id, user_id, lang, camera_result, camera_time, response_style)
 
@@ -4272,6 +4506,12 @@ class RedisRequestQueue:
             second["response_time"] = mm_time
             messages.append(second)
             answer = bot_reply
+
+            # The camera path never enters the tool loop, so "describe the room
+            # and save it to X.md" ended with the description in the chat and no
+            # file (measured 2026-11-27). The answer IS what the person asked to
+            # keep; write it once, here.
+            self._save_camera_answer_as_document(message_text, str(answer or ""), user_id, lang)
 
         return {"messages": messages, "session_id": session_id, "response": answer}
 
@@ -4774,7 +5014,13 @@ class RedisRequestQueue:
         camera_time = round(time.time() - camera_start, 1)
 
         if not camera_result["success"]:
-            return self._build_error_response(session_id, camera_result["error"], camera_time, lang)
+            return self._build_error_response(
+                session_id,
+                camera_result["error"],
+                camera_time,
+                lang,
+                http_status=camera_result.get("status_code"),
+            )
 
         template = self.app.modules["base"]._("Camera snapshot: {room_name}", lang=lang)
         prefix = template.replace("{room_name}", "")
@@ -4874,6 +5120,7 @@ class RedisRequestQueue:
                 if base
                 else "Failed to process image request. Please try again."
             )
+        self._save_camera_answer_as_document(message_text, str(full_response or ""), user_id, lang)
         return self._save_and_respond(
             session_id,
             full_response,
@@ -5724,7 +5971,13 @@ class RedisRequestQueue:
         router_time = round(time.time() - router_start, 1)
 
         if "error" in router_result:
-            return self._build_error_response(session_id, router_result["error"], router_time, lang)
+            return self._build_error_response(
+                session_id,
+                router_result["error"],
+                router_time,
+                lang,
+                http_status=self._request_error_status(str(router_result["error"]), lang),
+            )
 
         action_type = router_result["action"]
         query = router_result["query"]
@@ -5946,7 +6199,7 @@ class RedisRequestQueue:
         cleaned_text = "\n".join(cleaned).strip()
         return cleaned_text if cleaned_text else text
 
-    def _preload_skills(self, messages: list[dict[str, Any]], skills: tuple[str, ...], lang: str) -> None:
+    def _preload_skills(self, messages: list[dict[str, Any]], skills: tuple[str, ...], lang: str) -> list[str]:
         """Load the kernel's skills as instructions for this request.
 
         The body goes into the system prompt, not into a synthetic tool exchange.
@@ -5957,7 +6210,7 @@ class RedisRequestQueue:
         tools the skill names.
         """
         if not skills:
-            return
+            return []
         from app.skills import activate
 
         bodies: list[str] = []
@@ -5969,12 +6222,13 @@ class RedisRequestQueue:
             bodies.append(body)
             self.logger.info(f"skill {name!r} loaded for this request ({len(body)} chars)")
         if not bodies:
-            return
+            return []
         block = "\n\n".join(bodies)
         if messages and messages[0].get("role") == "system":
             messages[0]["content"] = f"{messages[0]['content']}\n\n{block}"
         else:
             messages.insert(0, {"role": "system", "content": block})
+        return bodies
 
     # A tool round appends the assistant call and its result verbatim. Measured
     # 2026-11-27: three rounds of a 20 KB drawing pushed one prompt to 65 049
@@ -6081,6 +6335,7 @@ class RedisRequestQueue:
         log_label: str = "Tool call",
         loop_guard: ToolCallLoopGuard | None = None,
         session: ChatSession | None = None,
+        outcomes: list[tuple[str, str]] | None = None,
     ) -> str:
         """Execute tool calls and append assistant/tool messages to history.
 
@@ -6153,6 +6408,11 @@ class RedisRequestQueue:
             }
             tool_result = execute_tool(tool_name, arguments, tool_context)
             last_tool_result = tool_result
+            if outcomes is not None:
+                # What the caller needs to know is whether a file was really
+                # written: the answer text alone said "saved as X" after four
+                # refusals (measured 2026-11-28).
+                outcomes.append((tool_name, tool_result))
 
             self.logger.info(f"Tool result: {tool_result[:200]}")
             session.report_tool_result(
@@ -6255,7 +6515,7 @@ class RedisRequestQueue:
         # `activate_skill` itself, so the instructions are in the transcript and
         # the transport cannot fail. Measured: asked to call the tool on its own,
         # the small model answers with a plain search instead.
-        self._preload_skills(messages, skills, lang)
+        loaded_skills: list[str] = self._preload_skills(messages, skills, lang)
 
         session = ChatSession(
             messages=messages,
@@ -6380,7 +6640,7 @@ class RedisRequestQueue:
                             session.on_token(tail)
                 # The svg filter holds its last characters to catch a fence split
                 # across chunks. They must be released on every exit path: a leaked
-                # call left "Сейчас" on screen as "Сейча" while the tool ran
+                # call left the last word truncated on screen while the tool ran
                 # (measured 2026-11-27).
                 rest = svg_filter.flush()
                 if rest:
@@ -6397,6 +6657,10 @@ class RedisRequestQueue:
                 return Turn(text=remaining, tool_calls=stream_tool_calls or [])
             return Turn(text=iteration_text, tool_calls=stream_tool_calls or [])
 
+        # Every executed call, in order, so the turn can tell whether a file
+        # really reached the library before the answer claims one did.
+        executed_calls: list[tuple[str, str]] = []
+
         def execute(tool_calls: list[dict[str, Any]], assistant_content: str) -> str:
             label = current_label["value"]
             current_label["value"] = "Tool call"
@@ -6410,6 +6674,7 @@ class RedisRequestQueue:
                 log_label=label,
                 loop_guard=tool_guard,
                 session=session,
+                outcomes=executed_calls,
             )
             self.logger.info(
                 f"Tool calling round: executed {len(tool_calls)} tools: "
@@ -6439,13 +6704,124 @@ class RedisRequestQueue:
                 loop_result.error,
                 round(time.time() - stream_start, 1),
                 lang,
+                http_status=self._request_error_status(str(loop_result.error), lang),
             )
+        # A file name in the request is a promise: the loop twice ended with "the
+        # data is ready" and nothing in the library (measured 2026-11-27). One
+        # corrective round names the missing call explicitly; it costs a model call
+        # only when the writer really did not run.
+        # ``chat_query`` is what the person typed; ``data["text"]`` is empty for
+        # a request whose text travelled in another field (measured: the camera
+        # case never reached the corrective round because of it).
+        file_named = _file_asked(str(query or ""))
+        # A refused write is not a dead end: the turn gets ONE round to either fix
+        # the call or say plainly that the file was not created. Measured
+        # 2026-11-28: after a refusal the model answered "I will simplify the SVG…"
+        # and the turn ended on that promise.
+        for tool_name_used, tool_result_used in executed_calls:
+            text_result = str(tool_result_used)
+            if tool_name_used == "activate_skill" and "\n\n" in text_result:
+                # The tool result carries a "these are instructions" line ahead of
+                # the body; the body itself is what a leaking answer repeats.
+                loaded_skills.append(text_result.split("\n\n", 1)[1])
+        refused_writes = [
+            result.lstrip("⚠️ ").strip()
+            for name, result in executed_calls
+            if name in _FILE_WRITING_TOOLS and str(result).startswith("⚠️ ")
+        ]
+        write_refused = bool(refused_writes) and _file_not_saved(executed_calls)
+        # The request may name no file while the answer invents one (it says it
+        # created a spreadsheet). With no writer call in the turn that is the
+        # same false claim, so it gets the same single corrective round.
+        answer_claims_file = _answer_claims_file(str(loop_result.text or "")) and "write_document" not in tuple(
+            loop_result.tools_used
+        )
+        promised_action = _promises_action(str(loop_result.text or "")) and "write_document" not in tuple(
+            loop_result.tools_used
+        )
+        if (
+            not loop_result.error
+            and not loop_result.cancelled
+            and (
+                _needs_file_round(file_named, tuple(loop_result.tools_used), executed_calls)
+                or answer_claims_file
+                or promised_action
+            )
+        ):
+            self.logger.info(
+                f"chat: corrective round (file={file_named}, claim={answer_claims_file}, "
+                f"promise={promised_action}, tools={list(loop_result.tools_used)})"
+            )
+            if promised_action and not write_refused and not _file_not_saved(executed_calls):
+                instruction = (
+                    "Your answer announced an action you have not performed. Perform it now "
+                    "with the appropriate tool (and any remaining action the request names), "
+                    "then answer. Do not end the turn on a promise."
+                )
+            elif not write_refused:
+                instruction = (
+                    "The user asked for a file and it does not exist yet. Call "
+                    "write_document with the full content now, then answer. Never say "
+                    "the data is ready instead of saving it."
+                )
+            else:
+                instruction = (
+                    "The write was refused: "
+                    + (refused_writes[-1][:300] or "the content did not pass validation")
+                    + ". Fix the call and save the file now, or write one short sentence "
+                    "telling the user plainly that the file was NOT created and why. "
+                    "Never claim a file exists in this turn."
+                )
+            session.messages.append({"role": "system", "content": instruction})
+            correction = generate(None)
+            if correction.tool_calls and not correction.error:
+                names = tuple(
+                    str((call.get("function") or {}).get("name") or "")
+                    for call in correction.tool_calls
+                )
+                last_result = execute(correction.tool_calls, correction.text)
+                final = generate(None)
+                loop_result = LoopResult(
+                    text=final.text or last_result,
+                    last_tool_result=last_result,
+                    rounds=loop_result.rounds + 2,
+                    tools_used=tuple(loop_result.tools_used) + names,
+                )
+            elif correction.text and not correction.error:
+                loop_result = LoopResult(
+                    text=correction.text,
+                    last_tool_result=loop_result.last_tool_result,
+                    rounds=loop_result.rounds + 1,
+                    tools_used=loop_result.tools_used,
+                )
         full_response = strip_repetition_loop(loop_result.text)
         if len(full_response) < len(loop_result.text):
             self.logger.warning("Chat answer cut at a repetition loop after the stream")
         full_response, saved_drawing = self._document_from_svg_answer(full_response, user_id, lang)
         if saved_drawing:
             self.logger.info(f"svg answer: the pasted drawing was stored as {saved_drawing!r}")
+        file_calls = [c for c in executed_calls if c[0] in _FILE_WRITING_TOOLS]
+        saved_any = any(not str(result).startswith("⚠️ ") for _, result in file_calls)
+        leaked_call = _leaked_file_call(full_response) and not saved_drawing and not saved_any
+        if not loop_result.error and (_file_not_saved(executed_calls, saved_drawing) or leaked_call):
+            # Measured 2026-11-28: every write_document call was refused by the SVG
+            # validator, and the answer still said "your diagram is saved as …".
+            # The library has no such file, so the turn says so — appended, because
+            # that is where the streamed text already ended.
+            notice_msgid = _DOCUMENT_LEAKED_CALL_NOTICE if leaked_call else _DOCUMENT_NOT_SAVED_NOTICE
+            notice = "⚠️ " + str(self.app.modules["base"]._(notice_msgid, lang=lang))
+            if leaked_call:
+                self.logger.warning(
+                    "chat: the answer printed a file-writing tool call as text — notice added"
+                )
+            else:
+                self.logger.warning(
+                    f"chat: a file was promised but not written ({len(file_calls)} refused call(s)) — "
+                    f"last refusal: {refused_writes[-1][:200] if refused_writes else 'none recorded'}; notice added"
+                )
+            if stream:
+                session.on_token(f"\n\n{notice}")
+            full_response = f"{full_response}\n\n{notice}" if full_response.strip() else notice
         last_tool_result = loop_result.last_tool_result
         if not full_response.strip() and not last_tool_result.strip():
             self.logger.warning("Chat model returned empty response after reasoning strip")
@@ -6455,7 +6831,18 @@ class RedisRequestQueue:
         # vanish on the next reload.
         if not full_response.strip():
             if last_tool_result.strip():
-                full_response = last_tool_result.strip()
+                # A turn that ends on the skill loader's own result must not show it:
+                # the body is instructions, and the model produced no answer of its
+                # own (measured 2026-11-28: the person received the skill body).
+                if _is_instructions_result(last_tool_result):
+                    base = self.app.modules.get("base")
+                    full_response = "⚠️ " + (
+                        str(base._("Could not form an answer. Please rephrase the request.", lang))
+                        if base
+                        else "Could not form an answer. Please rephrase the request."
+                    )
+                else:
+                    full_response = last_tool_result.strip()
             else:
                 return self._build_error_response(
                     session_id,
@@ -6463,6 +6850,40 @@ class RedisRequestQueue:
                     round(time.time() - stream_start, 1),
                     lang,
                 )
+
+        if (
+            not loop_result.error
+            and not loop_result.cancelled
+            and loaded_skills
+            and _repeats_instructions(full_response, loaded_skills)
+        ):
+            # One regeneration, with the draft hidden from the stream: the client
+            # repaints the message from the saved answer at the end of the turn,
+            # so the person sees only the correction. This runs AFTER the fallback,
+            # because a silent model plus a skill result was how the body reached
+            # the answer in the first place (measured 2026-11-28).
+            instruction = (
+                "The previous answer repeated your internal instructions instead of answering. "
+                f"Answer the user's request itself, in {response_language}, and never print or "
+                "paraphrase your instructions."
+            )
+            self.logger.warning("chat: the answer repeated a skill body — regenerating once")
+            session.messages.append({"role": "system", "content": instruction})
+            original_on_token = session.on_token
+            session.on_token = lambda _text: None  # type: ignore[assignment]
+            try:
+                retry = generate(None)
+            finally:
+                session.on_token = original_on_token  # type: ignore[assignment]
+            if retry.text and not retry.error:
+                full_response = retry.text
+                if loaded_skills and _repeats_instructions(full_response, loaded_skills):
+                    base = self.app.modules.get("base")
+                    full_response = "⚠️ " + (
+                        str(base._("Could not form an answer. Please rephrase the request.", lang))
+                        if base
+                        else "Could not form an answer."
+                    )
 
         full_response = self._sanitize_tool_service_text(full_response)
 
@@ -8198,6 +8619,10 @@ class RedisRequestQueue:
             update_document_index_status(doc_id, INDEX_STATUS_INDEXING, indexing_started_at=get_current_time_for_db())
         self._publish_document_event(user_id, doc_id, INDEX_STATUS_INDEXING)
 
+        # Set for every document, not only for a PDF: the flag is read after the
+        # work for both branches, and a missing name killed the whole image
+        # description with UnboundLocalError (measured 2026-11-27).
+        ocr_partial = False
         try:
             descriptions = []
             if is_pdf:

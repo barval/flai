@@ -526,6 +526,21 @@ msgid "IMAGE FILE NAME"
 msgstr "IMAGE FILE NAME"
 
 #: app/queue.py:4722
+msgid "Part of the work was not completed: {count} step(s) failed. The answer below is built from what was available."
+msgstr "Part of the work was not completed: {count} step(s) failed. The answer below is built from what was available."
+
+msgid "The task was stopped: the plan named «{tool}», a tool this assistant does not have. It cannot be continued with that name — restate the request if you still need this done."
+msgstr "The task was stopped: the plan named «{tool}», a tool this assistant does not have. It cannot be continued with that name — restate the request if you still need this done."
+
+msgid "The file was not created: the write was refused by content validation. The text above is not saved."
+msgstr "The file was not created: the write was refused by content validation. The text above is not saved."
+
+msgid "The file was not created: the answer printed the tool call as text. The text above is not a saved document."
+msgstr "The file was not created: the answer printed the tool call as text. The text above is not a saved document."
+
+msgid "Could not form an answer. Please rephrase the request."
+msgstr "Could not form an answer. Please rephrase the request."
+
 msgid "Web search is not available"
 msgstr "Web search is not available"
 
@@ -2391,6 +2406,9 @@ msgid "checkpoint_hint"
 msgstr "Checkpoint hint"
 
 #: app/tasks/executor.py:859
+msgid "Available tools:"
+msgstr "Available tools:"
+
 msgid "Available rooms:"
 msgstr "Available rooms:"
 
@@ -6583,3 +6601,39 @@ msgstr "Longest accepted song (seconds)"
 
 msgid "Output format: wav, mp3, flac, opus or aac"
 msgstr "Output format: wav, mp3, flac, opus or aac"
+
+msgid "Documents found: {count}"
+msgstr "Documents found: {count}"
+
+msgid "No document name contains \"{query}\"."
+msgstr "No document name contains \"{query}\"."
+
+msgid "The document library is empty."
+msgstr "The document library is empty."
+
+msgid "Showing the first {shown} of {count}."
+msgstr "Showing the first {shown} of {count}."
+
+msgid "Document: {name} (version {version}, {format})"
+msgstr "Document: {name} (version {version}, {format})"
+
+msgid "… (truncated: the document is longer than the returned text)"
+msgstr "… (truncated: the document is longer than the returned text)"
+
+msgid "This document has no stored text to read: {detail}"
+msgstr "This document has no stored text to read: {detail}"
+
+msgid "The document is empty: {detail}"
+msgstr "The document is empty: {detail}"
+
+msgid "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
+msgstr "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
+
+msgid "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."
+msgstr "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."
+
+msgid "Multi-step deep analysis over the documents attached to the task, its images and web pages. It needs attachments: a task with none must use rag instead."
+msgstr "Multi-step deep analysis over the documents attached to the task, its images and web pages. It needs attachments: a task with none must use rag instead."
+
+msgid "Save text as a document of the user, or append a line to one this assistant wrote. Use append for a log that grows: sightings, measurements, a running list. The text is extra.content when you write it yourself, or the result of the step named in source_step — or of the step above, if you leave it out."
+msgstr "Save text as a document of the user, or append a line to one this assistant wrote. Use append for a log that grows: sightings, measurements, a running list. The text is extra.content when you write it yourself, or the result of the step named in source_step — or of the step above, if you leave it out."

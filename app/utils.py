@@ -376,8 +376,14 @@ def reasoning_budget_tokens(ctx_size: int) -> int:
     return max(1024, min(int(ctx_size * 0.4), spare))
 
 
-def get_current_time_in_timezone(app=None) -> str | None:
-    """Returns current time in configured timezone in readable format."""
+def get_current_time_in_timezone(app=None, lang: str | None = None) -> str | None:
+    """Returns current time in the configured timezone in a readable format.
+
+    ``lang`` is the language of the caller's request. The session is the second
+    choice and exists only for callers inside a web request: an API call has no
+    session, and reading one made every answer about time Russian for an English
+    account (measured 2026-11-27).
+    """
     if app is None:
         app = current_app
     tz = app.config.get("TIMEZONE")
@@ -387,14 +393,14 @@ def get_current_time_in_timezone(app=None) -> str | None:
     try:
         utc_now = datetime.now(pytz.UTC)
         local_time = utc_now.astimezone(tz)
-        # Get language from session, fallback to 'ru'
-        lang = "ru"
-        try:
-            from flask import session
+        if not lang:
+            lang = "ru"
+            try:
+                from flask import session
 
-            lang = session.get("language", "ru")
-        except Exception:
-            pass
+                lang = session.get("language", "ru")
+            except Exception:
+                pass
         # Localized weekday names
         weekdays = {
             "ru": {
@@ -542,6 +548,24 @@ def _load_skill_catalog(lang: str = "ru") -> str:
             "BEFORE using any other tool and follow the instructions it returns:"
         )
     return f"{header}\n{lines}"
+
+
+def strip_nul(value: Any) -> Any:
+    """Remove U+0000 from strings, recursively.
+
+    PostgreSQL cannot store a NUL byte in ``text`` or in a JSONB string, and a
+    retrieved chunk that carries one made the whole task step fail
+    (measured 2026-11-29: an EPUB chunk with 86 NUL bytes raised
+    ``psycopg2 ValueError: A string literal cannot contain NUL (0x00)``).
+    Every value that reaches the database from retrieved text goes through this.
+    """
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {key: strip_nul(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [strip_nul(item) for item in value]
+    return value
 
 
 def format_prompt(template_name: str, variables: dict[str, Any], lang: str = "ru") -> str | None:
@@ -1108,18 +1132,53 @@ def _extract_odt(file_path: str) -> str:
         return _extract_plain_text(file_path)
 
 
+def _rtf_to_text(content: bytes) -> str:
+    """Reduce RTF to its visible text without a dependency.
+
+    The previous fallback read the file as plain text, so the control words became
+    the document and an RTF upload indexed as empty (measured 2026-11-27). Only the
+    constructs a word processor writes are handled: destinations, paragraphs, tabs,
+    \\uN escapes (the form Word uses for Cyrillic) and \\'hh code-page bytes.
+    """
+    text = content.decode("latin-1", errors="replace")
+    # Destinations carry no visible text (font tables, styles, metadata). Only
+    # the known ones are dropped: a blanket brace match deleted the whole body of
+    # a document that happens to have no nested groups.
+    text = re.sub(
+        r"\{\\(?:\*|fonttbl|colortbl|stylesheet|info|pict|header|footer)[^{}]*\}", " ", text
+    )
+    text = re.sub(r"\\par[d]?\b", "\n", text)
+    text = re.sub(r"\\line\b", "\n", text)
+    text = re.sub(r"\\tab\b", "\t", text)
+
+    def _unicode(match: re.Match[str]) -> str:
+        code = int(match.group(1))
+        if code < 0:
+            code += 65536
+        return chr(code)
+
+    text = re.sub(r"\\u(-?\d+)\??", _unicode, text)
+    text = re.sub(
+        r"\\'([0-9a-fA-F]{2})",
+        lambda match: bytes([int(match.group(1), 16)]).decode("cp1251", errors="replace"),
+        text,
+    )
+    text = re.sub(r"\\[a-zA-Z]+-?\d* ?", "", text)
+    text = text.replace("{", "").replace("}", "")
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
 def _extract_rtf(file_path: str) -> str:
     """Extract text from RTF and convert to Markdown."""
+    with open(file_path, "rb") as handle:
+        content = handle.read()
     try:
         import striprtf
 
-        with open(file_path, "rb") as f:
-            content = f.read()
         text = striprtf.parse_rtf(content)  # type: ignore[attr-defined]
-        return _pdf_to_markdown(text)
     except ImportError:
-        current_app.logger.warning("striprtf not installed, using plain text for RTF")
-        return _extract_plain_text(file_path)
+        text = _rtf_to_text(content)
+    return _pdf_to_markdown(text)
 
 
 def _extract_csv(file_path: str) -> str:

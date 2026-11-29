@@ -573,7 +573,12 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "same everywhere; headings are written as '# ', '## ', '### ' and bullets as '- ', "
             "and **bold** or *italic* inside a line is kept. A legacy '.doc' request is saved "
             "as .docx, the Word format that opens everywhere. "
-            "Use svg for vector graphics — diagrams, charts, icons — with the SVG markup as content."
+            "Use svg for vector graphics — diagrams, charts, icons — with the SVG markup as content. "
+            "The whole document is ONE content string: for an SVG the markup is that string, never "
+            "separate title, desc, defs or g fields. "
+            "An HTML page is not a document: answer it as a ```html block in the chat, never as a file. "
+            "When the user says 'допиши/append to X', pass append=true with only the new line — "
+            "writing the whole text under the same name makes a second file."
         ),
         "parameters": {
             "type": "object",
@@ -626,6 +631,62 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
     },
 }
 
+LIST_DOCUMENTS_TOOL = "list_documents"
+
+_LIST_DOCUMENTS_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": LIST_DOCUMENTS_TOOL,
+        "description": (
+            "List the documents in the user's library, newest first. Call it when the request "
+            "refers to a document by a short name (\"the report\", \"the journal\"), asks what "
+            "files exist, or when a name is needed for edit_document, restore_document_version "
+            "or write_document with append. It returns the exact display names. When several "
+            "names match what the user said, ask which one they mean."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Return only names containing this text (case-insensitive); omit for the newest documents",
+                },
+                "limit": {"type": "integer", "description": "How many names to return (default 20, max 50)"},
+            },
+            "required": [],
+        },
+    },
+}
+
+READ_DOCUMENT_TOOL = "read_document"
+
+_READ_DOCUMENT_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": READ_DOCUMENT_TOOL,
+        "description": (
+            "Read the text of a document this assistant wrote (its newest version). "
+            "Call it before edit_document, which replaces the whole body: without the current "
+            "text the edit cannot preserve the parts the user did not ask to change. "
+            "Call list_documents first when the name is short or not exact."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "document": {
+                    "type": "string",
+                    "description": "The document's display name, e.g. 'October report.md'",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "How many characters to return (default 20000, max 50000)",
+                },
+            },
+            "required": ["document"],
+        },
+    },
+}
+
 EDIT_DOCUMENT_TOOL = "edit_document"
 RESTORE_DOCUMENT_VERSION_TOOL = "restore_document_version"
 
@@ -634,7 +695,9 @@ _EDIT_DOCUMENT_DEFINITION: dict[str, Any] = {
     "function": {
         "name": EDIT_DOCUMENT_TOOL,
         "description": (
-            "Replace the contents of a document this assistant wrote. Only a generated "
+            "Replace the contents of a document this assistant wrote. Call it whenever the "
+            "user names a document and asks to change it — the document lives in the library, "
+            "not at a URL, so never try to open it with read_page. Only a generated "
             "document can be changed: an uploaded file is never modified in place, because "
             "its bytes may be shared — write a NEW document from it with write_document "
             "instead. The format stays what it was and the whole new body is passed, not a "
@@ -841,6 +904,8 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
             _WRITE_DOCUMENT_DEFINITION,
             _EDIT_DOCUMENT_DEFINITION,
             _RESTORE_DOCUMENT_VERSION_DEFINITION,
+            _LIST_DOCUMENTS_DEFINITION,
+            _READ_DOCUMENT_DEFINITION,
         ]
         + _scheduler_definitions()
         + skill_tool_definitions()
@@ -944,10 +1009,10 @@ def _exec_get_current_time(ctx: dict[str, Any]) -> str:
     from app.utils import get_current_time_in_timezone
 
     app = ctx.get("app")
-    time_str = get_current_time_in_timezone(app)
+    lang = ctx.get("lang", "ru")
+    time_str = get_current_time_in_timezone(app, lang=lang)
     if time_str:
         return time_str
-    lang = ctx.get("lang", "ru")
     with force_locale(lang):
         return str(_("Current time unavailable"))
 
@@ -1953,6 +2018,8 @@ _EXECUTOR_MAP: dict[str, Any] = {
     "time_calc": lambda ctx, **kw: _exec_time_calc(ctx, **kw),
     "activate_skill": lambda ctx, **kw: _exec_activate_skill(kw.get("name", ""), kw.get("lang", "ru")),
     WRITE_DOCUMENT_TOOL: lambda ctx, **kw: _exec_write_document(ctx, **kw),
+    LIST_DOCUMENTS_TOOL: lambda ctx, **kw: _exec_list_documents(ctx, **kw),
+    READ_DOCUMENT_TOOL: lambda ctx, **kw: _exec_read_document(ctx, **kw),
     EDIT_DOCUMENT_TOOL: lambda ctx, **kw: _exec_edit_document(ctx, **kw),
     RESTORE_DOCUMENT_VERSION_TOOL: lambda ctx, **kw: _exec_restore_document_version(ctx, **kw),
     "start_task": lambda ctx, **kw: _exec_start_task(ctx, **kw),
@@ -2021,6 +2088,8 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
             "ambiguous": _("More than one document matches {detail}; name one exactly"),
             "no_versions": _("There is no earlier version of {detail}"),
             "version_not_found": _("There is no version {detail} of that document"),
+            "read_unavailable": _("This document has no stored text to read: {detail}"),
+            "read_empty": _("The document is empty: {detail}"),
         }
         text = messages.get(code, _("The document could not be written"))
         if "{detail}" in text:
@@ -2042,6 +2111,23 @@ def _exec_write_document(ctx: dict[str, Any], **kw: Any) -> str:
         with force_locale(lang):
             return "⚠️ " + str(_("User not identified for documents"))
 
+    known = {"name", "format", "content", "rows", "append", "sheets"}
+    unknown = [key for key in kw if key not in known]
+    body_missing = (
+        not str(kw.get("content") or "").strip() and not kw.get("rows") and not kw.get("sheets")
+    )
+    if unknown and body_missing:
+        # Measured 2026-11-29 (E05): the model sent title/desc (and once defs/g)
+        # instead of content, the tool said "content is empty", and the turn ended
+        # with "the server blocks SVG". Naming the unknown fields is the fact the
+        # model needs to fix the call.
+        with force_locale(lang):
+            return "⚠️ " + str(
+                _(
+                    "The document body goes in `content`: this call used {fields} instead. "
+                    "Pass the whole document (the SVG markup for an SVG) as one content string."
+                )
+            ).format(fields=", ".join(sorted(unknown)))
     try:
         written = documents_write.write_document_file(
             login,
@@ -2088,6 +2174,88 @@ def _exec_write_document(ctx: dict[str, Any], **kw: Any) -> str:
                 name=written.filename, size=size_kb
             )
         )
+
+
+def _exec_list_documents(ctx: dict[str, Any], query: str = "", limit: Any = 20) -> str:
+    """The user's own library as exact display names (newest first)."""
+    from app.db import get_user_documents
+
+    lang = ctx.get("lang", "ru")
+    login = str(ctx.get("user_id") or "")
+    if not login:
+        with force_locale(lang):
+            return "⚠️ " + str(_("User not identified for documents"))
+    try:
+        wanted = max(1, min(int(limit or 20), 50))
+    except (TypeError, ValueError):
+        wanted = 20
+    try:
+        documents = get_user_documents(login, include_shared=True) or []
+    except Exception:  # noqa: BLE001 — a list failure is a sentence, not a crash
+        logger.exception("list_documents failed")
+        with force_locale(lang):
+            return "⚠️ " + str(_("The tool could not complete the request."))
+
+    needle = str(query or "").strip().casefold()
+    matched = [doc for doc in documents if not needle or needle in str(doc.get("filename") or "").casefold()]
+    shown = matched[:wanted]
+    with force_locale(lang):
+        if not shown:
+            if needle:
+                return str(_("No document name contains \"{query}\".").format(query=query))
+            return str(_("The document library is empty."))
+        lines = [str(_("Documents found: {count}").format(count=len(matched)))]
+        for doc in shown:
+            size_kb = max(1, round(int(doc.get("file_size") or 0) / 1024)) if doc.get("file_size") else 0
+            source = "generated" if str(doc.get("source") or "") == "generated" else "uploaded"
+            indexed = "indexed" if str(doc.get("index_status") or "") == "indexed" else "not indexed"
+            shared = str(doc.get("shared_by") or "")
+            suffix = f", shared by {shared}" if shared else ""
+            lines.append(f"- {doc.get('filename')} — {source}, {size_kb} KB, {indexed}{suffix}")
+        if len(matched) > len(shown):
+            lines.append(str(_("Showing the first {shown} of {count}.").format(shown=len(shown), count=len(matched))))
+        return "\n".join(lines)
+
+
+def _exec_read_document(ctx: dict[str, Any], document: str = "", limit: Any = 20000) -> str:
+    """The stored text of a generated document, so an edit can keep the rest."""
+    from app import documents_write
+
+    lang = ctx.get("lang", "ru")
+    login = str(ctx.get("user_id") or "")
+    if not login:
+        with force_locale(lang):
+            return "⚠️ " + str(_("User not identified for documents"))
+    try:
+        read = documents_write.read_document_text(login, str(document or ""), limit=limit)
+    except documents_write.DocumentWriteError as exc:
+        if exc.code == "not_generated":
+            # The writer's sentence talks about editing; a reader has to say what
+            # to do instead (measured 2026-11-29: the model tried to read an
+            # uploaded spreadsheet and ended the turn on the tool error).
+            with force_locale(lang):
+                return "⚠️ " + str(
+                    _(
+                        "Only a document this assistant wrote can be read back: {detail} is an upload. "
+                        "Search its content with rag_search instead."
+                    )
+                ).format(detail=exc.detail)
+        return _write_document_message(exc.code, exc.detail, lang)
+    except Exception:  # noqa: BLE001 — a failed read is a sentence, not a crash
+        logger.exception("read_document failed")
+        with force_locale(lang):
+            return "⚠️ " + str(_("The tool could not complete the request."))
+
+    with force_locale(lang):
+        header = str(
+            _("Document: {name} (version {version}, {format})").format(
+                name=read.filename, version=read.version, format=read.format.upper()
+            )
+        )
+        tail = ""
+        if read.truncated:
+            tail = "\n\n" + str(_("… (truncated: the document is longer than the returned text)"))
+        return f"{header}\n\n{read.text}{tail}"
 
 
 def _exec_edit_document(ctx: dict[str, Any], **kw: Any) -> str:
@@ -2156,6 +2324,16 @@ def _exec_restore_document_version(ctx: dict[str, Any], **kw: Any) -> str:
         )
 
 
+# The line `activate_skill` puts ahead of a skill body. It is also the marker the
+# chat uses to refuse a turn whose only text is that body (measured 2026-11-28: the
+# model answered nothing, the fallback took the tool result, and the person was
+# shown the instructions).
+INSTRUCTIONS_PREFIX = (
+    "Internal working instructions for you, not text for the user. Follow them; "
+    "never print or paraphrase them as the answer."
+)
+
+
 def _exec_activate_skill(name: str, lang: str) -> str:
     """Return a skill's body, or say which name is not in the catalog."""
     from app.skills import activate
@@ -2164,7 +2342,10 @@ def _exec_activate_skill(name: str, lang: str) -> str:
     if body is None:
         with force_locale(lang):
             return str(_("Unknown skill: {name}").format(name=name))
-    return body
+    # Measured 2026-11-27: after two invalid SVG attempts the model printed the
+    # skill body as its answer. The body is a working instruction, and the result
+    # now says so before the text, because the model reads the tool result first.
+    return INSTRUCTIONS_PREFIX + "\n\n" + body
 
 
 def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") -> list[dict[str, Any]]:
@@ -2193,6 +2374,8 @@ def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") 
         WRITE_DOCUMENT_TOOL,
         EDIT_DOCUMENT_TOOL,
         RESTORE_DOCUMENT_VERSION_TOOL,
+        LIST_DOCUMENTS_TOOL,
+        READ_DOCUMENT_TOOL,
         ISOLATE_VOICE_TOOL,
         *SCHEDULER_TOOLS,
     ):

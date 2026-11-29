@@ -33,6 +33,7 @@ from app.utils import (
     format_chunk_entry,
     format_prompt,
     get_current_time_in_timezone,
+    strip_nul,
 )
 from modules.base import get_style_instruction, response_language_name
 
@@ -337,6 +338,11 @@ class RagModule:
         if not chunks:
             self.logger.error(f"index_document: no text chunks generated from {file_path}")
             return False, "No text chunks generated"
+        # EPUB/FB2/PDF extraction can leave NUL bytes; PostgreSQL cannot store
+        # them and a retrieved one used to crash a task step (measured
+        # 2026-11-29). Clean before embedding so the vectors describe the text
+        # that is actually stored and returned.
+        chunks = [strip_nul(chunk) for chunk in chunks]
         self.logger.info(f"index_document: generated {len(chunks)} chunks")
 
         # 2b. A re-index replaces the text, so the graph built from the old text
@@ -517,7 +523,7 @@ class RagModule:
         """Rebuild the source's points as this document's own points."""
         copied = []
         for position, point in enumerate(points):
-            payload = dict(point.payload or {})
+            payload = {**dict(point.payload or {}), "text": strip_nul(str((point.payload or {}).get("text") or ""))}
             index = payload.get("chunk_index", position)
             payload.update(
                 {
@@ -574,6 +580,10 @@ class RagModule:
         try:
             from app.db import store_rag_chunks
 
+            # EPUB, FB2 and PDF extractions can carry NUL; PostgreSQL text cannot
+            # hold it, and one such chunk silently removed the whole document from
+            # the lexical half (measured 2026-11-27).
+            chunks = [chunk.replace("\x00", "") for chunk in chunks]
             store_rag_chunks(user_id, doc_id, filename, chunks, refresh=refresh, lemma_source=lemma_source)
         except Exception as exc:  # noqa: BLE001 — the lexical index must never break indexing
             self.logger.warning(f"rag_chunks mirror failed for doc_id={doc_id}: {exc}")
@@ -726,7 +736,12 @@ class RagModule:
             self.logger.debug(f"search: could not read {doc_id} whole: {exc}")
             return chunks, scores
         ordered = sorted(points, key=lambda point: (point.payload or {}).get("chunk_index", 0))
-        payloads = [dict(point.payload or {}) for point in ordered]
+        # Old points may hold a NUL byte (indexed before the ingestion guard);
+        # passing the document whole must not put it back into the context.
+        payloads = [
+            {**dict(point.payload or {}), "text": strip_nul(str((point.payload or {}).get("text") or ""))}
+            for point in ordered
+        ]
         if len(payloads) <= 1 or not all(str(payload.get("text") or "") for payload in payloads):
             return chunks, scores
         full = sum(self._chunk_tokens(payload.get("text"), lang) for payload in payloads)
@@ -872,7 +887,9 @@ class RagModule:
             search_result.sort(key=lambda hit: hit.score, reverse=True)
         search_result = search_result[:fetch_limit]
 
-        chunks = [hit.payload for hit in search_result]
+        # Old points were indexed before the NUL guard; clean on the way out so
+        # no consumer (prompt, task step, API answer) meets one.
+        chunks = [{**dict(hit.payload or {}), "text": strip_nul(str((hit.payload or {}).get("text") or ""))} for hit in search_result]
         scores = [hit.score for hit in search_result]
 
         if self.hybrid_enabled:

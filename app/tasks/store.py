@@ -15,6 +15,7 @@ from typing import Any
 
 from app.database import get_db
 from app.monitoring.archive import archive_task
+from app.utils import strip_nul
 
 # Columns updated via update_task/update_step; values may be datetime objects
 # or ISO strings for timestamptz columns, dicts for JSONB columns.
@@ -70,7 +71,12 @@ def _cast_for(field: str) -> str:
 
 
 def _prepare_value(field: str, value: Any) -> Any:
-    """Adapt a field value for a parameterized query (JSONB dicts → JSON)."""
+    """Adapt a field value for a parameterized query (JSONB dicts → JSON).
+
+    A NUL byte is legal in neither ``text`` nor JSONB, and retrieved document
+    text can carry one; sanitising here covers every column of both tables.
+    """
+    value = strip_nul(value)
     if field in _JSONB_FIELDS and isinstance(value, (dict, list)):
         return json.dumps(value, ensure_ascii=False)
     return value
@@ -130,7 +136,7 @@ def create_task(
                 task_id,
                 user_id,
                 task_class,
-                title,
+                strip_nul(title),
                 lang,
                 response_style,
                 _prepare_value("doc_ids", doc_ids or []),
@@ -204,7 +210,17 @@ def add_step(
         c.execute(
             """INSERT INTO task_steps (id, task_id, seq, parent_step_id, kind, status, goal, tool,
                checkpoint_criteria, attempts, extra) VALUES (%s, %s, %s, %s, %s, 'pending', %s, %s, %s, 0, %s)""",
-            (step_id, task_id, seq, parent_step_id, kind, goal, tool, checkpoint_criteria, json.dumps(extra or {})),
+            (
+                step_id,
+                task_id,
+                seq,
+                parent_step_id,
+                kind,
+                strip_nul(goal),
+                strip_nul(tool),
+                strip_nul(checkpoint_criteria),
+                json.dumps(strip_nul(extra or {}), ensure_ascii=False),
+            ),
         )
     return step_id
 

@@ -181,7 +181,10 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
         task_type="rlm_analysis",
         badge=("🔬", N_("Deep analysis")),
         label=N_("Deep analysis"),
-        description=N_("Multi-step deep analysis over selected documents, images and web pages."),
+        description=N_(
+            "Multi-step deep analysis over the documents attached to the task, its images "
+            "and web pages. It needs attachments: a task with none must use rag instead."
+        ),
         checkpoint_hint=N_("Name the documents and the question the analysis must answer."),
     ),
     ToolSpec(

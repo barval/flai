@@ -530,6 +530,21 @@ msgid "IMAGE FILE NAME"
 msgstr "ИМЯ ФАЙЛА С ИЗОБРАЖЕНИЕМ"
 
 #: app/queue.py:4722
+msgid "Part of the work was not completed: {count} step(s) failed. The answer below is built from what was available."
+msgstr "Часть работы не выполнена: шагов с ошибкой — {count}. Ответ ниже построен на том, что удалось получить."
+
+msgid "The task was stopped: the plan named «{tool}», a tool this assistant does not have. It cannot be continued with that name — restate the request if you still need this done."
+msgstr "Задача остановлена: план использовал инструмент «{tool}», которого у ассистента нет. Продолжить с таким именем нельзя — переформулируйте запрос, если это всё ещё нужно."
+
+msgid "The file was not created: the write was refused by content validation. The text above is not saved."
+msgstr "Файл не создан: запись отклонила проверка содержимого. Текст выше нигде не сохранён."
+
+msgid "The file was not created: the answer printed the tool call as text. The text above is not a saved document."
+msgstr "Файл не создан: ответ напечатал вызов инструмента текстом. Текст выше не является сохранённым документом."
+
+msgid "Could not form an answer. Please rephrase the request."
+msgstr "Не удалось сформировать ответ. Переформулируйте запрос, пожалуйста."
+
 msgid "Web search is not available"
 msgstr "Веб-поиск недоступен"
 
@@ -2422,6 +2437,9 @@ msgid "checkpoint_hint"
 msgstr "Подсказка к контрольной точке"
 
 #: app/tasks/executor.py:859
+msgid "Available tools:"
+msgstr "Доступные инструменты:"
+
 msgid "Available rooms:"
 msgstr "Доступные комнаты:"
 
@@ -6639,3 +6657,39 @@ msgstr "Максимальная длительность песни (секун
 
 msgid "Output format: wav, mp3, flac, opus or aac"
 msgstr "Формат файла: wav, mp3, flac, opus или aac"
+
+msgid "Documents found: {count}"
+msgstr "Документов найдено: {count}"
+
+msgid "No document name contains \"{query}\"."
+msgstr "Ни одно имя документа не содержит «{query}»."
+
+msgid "The document library is empty."
+msgstr "Библиотека документов пуста."
+
+msgid "Showing the first {shown} of {count}."
+msgstr "Показаны первые {shown} из {count}."
+
+msgid "Document: {name} (version {version}, {format})"
+msgstr "Документ: {name} (версия {version}, {format})"
+
+msgid "… (truncated: the document is longer than the returned text)"
+msgstr "… (обрезано: документ длиннее показанного текста)"
+
+msgid "This document has no stored text to read: {detail}"
+msgstr "У этого документа нет сохранённого текста для чтения: {detail}"
+
+msgid "The document is empty: {detail}"
+msgstr "Документ пуст: {detail}"
+
+msgid "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
+msgstr "Прочитать можно только документ, созданный ассистентом: {detail} — загруженный файл. Ищи его содержимое через rag_search."
+
+msgid "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."
+msgstr "Тело документа передаётся в `content`: в этом вызове вместо него использованы поля {fields}. Передай весь документ (для SVG — его разметку) одной строкой content."
+
+msgid "Multi-step deep analysis over the documents attached to the task, its images and web pages. It needs attachments: a task with none must use rag instead."
+msgstr "Многошаговый глубокий анализ по документам, приложенным к задаче, её изображениям и веб-страницам. Нужны вложения: задача без них должна использовать rag вместо этого."
+
+msgid "Save text as a document of the user, or append a line to one this assistant wrote. Use append for a log that grows: sightings, measurements, a running list. The text is extra.content when you write it yourself, or the result of the step named in source_step — or of the step above, if you leave it out."
+msgstr "Сохранить текст как документ пользователя или дописать строку в документ, созданный ассистентом. Используй append для растущего журнала: наблюдения, измерения, текущий список. Текст берётся из extra.content, если ты пишешь его сам, или из результата шага, указанного в source_step, — либо шага выше, если поле не указано."

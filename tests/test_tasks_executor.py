@@ -4914,3 +4914,22 @@ def test_a_bare_domain_in_a_crawl_goal_becomes_a_url():
     assert ex._first_site("Сохрани отчёт в обзор2.pdf") == ""
     assert ex._first_site("Сделай заметку x.md") == ""
     assert ex._first_site("") == ""
+
+
+def test_the_planner_sees_the_document_library(monkeypatch):
+    """Measured 2026-11-29 (G08): the planner asked for documents that existed."""
+    monkeypatch.setattr(
+        "app.db.get_user_document_names", lambda user_id, limit=8: (137, ["contract.docx", "scan.pdf"])
+    )
+    assert ex._document_library_text("u") == "137 documents; newest: contract.docx, scan.pdf"
+
+    monkeypatch.setattr("app.db.get_user_document_names", lambda user_id, limit=8: (0, []))
+    assert ex._document_library_text("u") == "0 documents (the library is empty)"
+
+
+def test_a_broken_library_lookup_does_not_fail_the_plan(monkeypatch):
+    def _boom(user_id, limit=8):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr("app.db.get_user_document_names", _boom)
+    assert ex._document_library_text("u") == ""

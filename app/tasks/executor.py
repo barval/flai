@@ -1032,6 +1032,25 @@ def _plan_text(step_plan: Any) -> str:
     return "\n".join(lines)
 
 
+def _document_library_text(user_id: str, limit: int = 8) -> str:
+    """The user's own library as the planner sees it: count + newest names.
+
+    Measured 2026-11-29 (G08): the planner knew nothing about the library and
+    planned a question asking the user to send documents that were already
+    indexed. The count and a few names are enough for it to choose a `rag`
+    step; the router's digest has carried the same hint since v12.8.
+    """
+    try:
+        from app.db import get_user_document_names
+
+        total, names = get_user_document_names(user_id, limit=limit)
+    except Exception:  # noqa: BLE001 — a hint is not worth a failed plan
+        return ""
+    if not total:
+        return "0 documents (the library is empty)"
+    return f"{total} documents; newest: {', '.join(str(name) for name in names)}"
+
+
 def _document_tool_rule_and_note(task: dict, lang: str) -> tuple[str, str]:
     """The localized (document_tool_rule, deep_analysis_note) pair.
 
@@ -2841,6 +2860,7 @@ class TaskExecutor:
             "document_tool_rule": document_tool_rule,
             "current_time": get_current_time_in_timezone(app) or "",
             "attachments_section": attachments,
+            "document_library": _document_library_text(str(task.get("user_id") or "")),
             "plan_audit_section": "",
             "skills_catalog": _skills_catalog(lang),
         }

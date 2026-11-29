@@ -142,3 +142,15 @@ def test_reading_an_upload_says_to_use_search(test_app, monkeypatch):
 
     assert "is an upload" in result
     assert "rag_search" in result
+
+
+def test_a_document_call_without_content_names_the_wrong_fields(test_app):
+    """Measured 2026-11-29 (E05): title/desc instead of content ended in a false blame."""
+    from app.tools import _exec_write_document
+
+    with test_app.app_context():
+        result = _exec_write_document({"user_id": "u", "lang": "en"}, name="diagram", title="t", desc="d")
+
+    assert result.startswith("⚠️ ")
+    assert "title" in result and "desc" in result
+    assert "content" in result

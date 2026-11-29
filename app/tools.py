@@ -574,6 +574,8 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "and **bold** or *italic* inside a line is kept. A legacy '.doc' request is saved "
             "as .docx, the Word format that opens everywhere. "
             "Use svg for vector graphics — diagrams, charts, icons — with the SVG markup as content. "
+            "The whole document is ONE content string: for an SVG the markup is that string, never "
+            "separate title, desc, defs or g fields. "
             "An HTML page is not a document: answer it as a ```html block in the chat, never as a file. "
             "When the user says 'допиши/append to X', pass append=true with only the new line — "
             "writing the whole text under the same name makes a second file."
@@ -2109,6 +2111,23 @@ def _exec_write_document(ctx: dict[str, Any], **kw: Any) -> str:
         with force_locale(lang):
             return "⚠️ " + str(_("User not identified for documents"))
 
+    known = {"name", "format", "content", "rows", "append", "sheets"}
+    unknown = [key for key in kw if key not in known]
+    body_missing = (
+        not str(kw.get("content") or "").strip() and not kw.get("rows") and not kw.get("sheets")
+    )
+    if unknown and body_missing:
+        # Measured 2026-11-29 (E05): the model sent title/desc (and once defs/g)
+        # instead of content, the tool said "content is empty", and the turn ended
+        # with "the server blocks SVG". Naming the unknown fields is the fact the
+        # model needs to fix the call.
+        with force_locale(lang):
+            return "⚠️ " + str(
+                _(
+                    "The document body goes in `content`: this call used {fields} instead. "
+                    "Pass the whole document (the SVG markup for an SVG) as one content string."
+                )
+            ).format(fields=", ".join(sorted(unknown)))
     try:
         written = documents_write.write_document_file(
             login,

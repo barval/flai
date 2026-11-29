@@ -6628,3 +6628,6 @@ msgstr "The document is empty: {detail}"
 
 msgid "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
 msgstr "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
+
+msgid "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."
+msgstr "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."

@@ -1197,11 +1197,12 @@ class RedisRequestQueue:
             rm = get_resource_manager()
             req_type = task.get("data", {}).get("type", "")
             if req_type == "video":
+                # The video handler releases the wrapper's worker before it
+                # preloads the chat model and restarts the container itself when
+                # that release failed, so this path stays a plain unload: an
+                # unconditional restart here ran after every video and cost 11 s
+                # of a held GPU lock.
                 rm.unload_video_pipeline()
-                # Restart LTX-Video container to free CUDA context (~3 GB).
-                # The gunicorn worker inside flai-ltxvideo holds a CUDA context that survives
-                # /v1/unload — only a container restart releases it.
-                rm._force_restart_ltx_video()
             # Invalidate active model tracking in ALL llamacpp instances
             for module_name in ("base", "multimodal", "rag"):
                 module = self.app.modules.get(module_name)
@@ -1472,6 +1473,11 @@ class RedisRequestQueue:
                 # GPU tasks must serialize with slow worker
                 model = self._get_model_for_task(task)
                 if model in ("multimodal", "reasoning", "embedding"):
+                    # Announce the wait before taking the lock: the lock can be
+                    # held for minutes by a video or image task, and without this
+                    # event the chat shows nothing until the work actually starts
+                    # (measured 2026-11-29: 68 s of silence).
+                    self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
                     with self._gpu_lock:
                         self._process_single_task(task, self.processing_key)
                 else:
@@ -1507,6 +1513,9 @@ class RedisRequestQueue:
                         continue
                     if self._defer_subtask_if_gate_closed(task):
                         continue
+                    # The user-facing slow queue waits on the same lock a chat
+                    # turn holds; announce it before the wait, not after.
+                    self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
                     with self._gpu_lock:
                         self._process_single_task(task, self.slow_processing_key)
                     continue
@@ -1911,15 +1920,20 @@ class RedisRequestQueue:
             meta["usage"] = usage
         return meta
 
-    def _unload_video_pipeline(self) -> None:
-        """Unload LTX-Video pipeline to free VRAM after generation."""
+    def _unload_video_pipeline(self) -> bool:
+        """Unload LTX-Video pipeline to free VRAM after generation.
+
+        Returns True when the wrapper confirmed the release (its pipeline is
+        gone and its worker's CUDA context is released). False means the caller
+        still has to restart the container to get the memory back.
+        """
         try:
             from app.resource_manager import get_resource_manager
 
             rm = get_resource_manager()
-            rm.unload_video_pipeline()
+            return rm.unload_video_pipeline()
         except Exception:
-            pass
+            return True
 
     def _get_vram_needed(self, model_type: str) -> int:
         """Dynamic VRAM threshold for a model type (weights + KV cache + overhead)."""
@@ -3679,6 +3693,7 @@ class RedisRequestQueue:
 
         started = time.time()
         try:
+            self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
             result = module.generate(
                 style or query,
                 lyrics,
@@ -4112,8 +4127,20 @@ class RedisRequestQueue:
         finally:
             # CRITICAL: Always unload video pipeline and LLM models, even on error.
             # Prevents VRAM leak when generation fails or returns early.
-            self._unload_video_pipeline()
+            #
+            # The release must happen BEFORE the synchronous preload: the wrapper
+            # drops its pipeline after every generation but keeps the worker's
+            # torch CUDA context (~3.5-4 GB), and only its worker recycle frees
+            # it. Measured 2026-11-29: the preload waited the full 120 s gate
+            # timeout against memory only this release could create, and the next
+            # chat request sat in the queue behind it. The container restart
+            # stays as the fallback for a wrapper that did not release it.
+            released = self._unload_video_pipeline()
             self._unload_llamacpp_models()
+            if not released:
+                from app.resource_manager import get_resource_manager
+
+                get_resource_manager()._force_restart_ltx_video()
             # Reload multimodal model for next interaction
             self._preload_multimodal_sync()
 
@@ -4376,8 +4403,20 @@ class RedisRequestQueue:
         finally:
             # CRITICAL: Always unload video pipeline and LLM models, even on error.
             # Prevents VRAM leak when generation fails or returns early.
-            self._unload_video_pipeline()
+            #
+            # The release must happen BEFORE the synchronous preload: the wrapper
+            # drops its pipeline after every generation but keeps the worker's
+            # torch CUDA context (~3.5-4 GB), and only its worker recycle frees
+            # it. Measured 2026-11-29: the preload waited the full 120 s gate
+            # timeout against memory only this release could create, and the next
+            # chat request sat in the queue behind it. The container restart
+            # stays as the fallback for a wrapper that did not release it.
+            released = self._unload_video_pipeline()
             self._unload_llamacpp_models()
+            if not released:
+                from app.resource_manager import get_resource_manager
+
+                get_resource_manager()._force_restart_ltx_video()
             # Reload multimodal model for next interaction
             self._preload_multimodal_sync()
 

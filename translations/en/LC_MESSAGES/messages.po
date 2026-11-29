@@ -6046,6 +6046,14 @@ msgstr "tool_net_speed"
 msgid "Preparing resources..."
 msgstr "⏳ Preparing resources..."
 
+#: app/templates/chat.html:450
+msgid "Waiting for the GPU..."
+msgstr "⏳ Waiting for the GPU..."
+
+#: app/templates/chat.html:451
+msgid "Generating music..."
+msgstr "🎵 Generating music..."
+
 #: app/templates/chat.html:450 app/templates/chat.html:451
 msgid "Analyzing request..."
 msgstr "🔍 Analyzing request..."

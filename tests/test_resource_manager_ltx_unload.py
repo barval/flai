@@ -1,7 +1,8 @@
 """Tests for ResourceManager.unload_video_pipeline — LTX-Video unload optimizations.
 
 Covers the v8.8 fixes:
-  - Pre-flight GET /v1/vram_info: skip HTTP when pipeline not loaded
+  - Pre-flight GET /v1/vram_info: skip HTTP when the worker is idle
+  - A dropped pipeline does not mean a released CUDA context (v13.7)
   - Reachable success condition (clamped to total - 1GB)
   - 30s result cache (eliminates double-call overhead)
   - 3 consecutive HTTP timeouts trigger docker restart
@@ -43,13 +44,14 @@ def _patch_sleep():
 class TestUnloadVideoPipelinePreflight:
     """A1: GET /v1/vram_info pre-flight check."""
 
-    def test_preflight_skips_unload_when_pipeline_not_loaded(self, rm):
+    def test_preflight_skips_unload_when_worker_is_idle(self, rm):
         with (
             _patch_sleep(),
             patch("app.resource_manager.requests.get") as mock_get,
             patch("app.resource_manager.requests.post") as mock_post,
         ):
-            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False})
+            # A wrapper that has not served a generation: no pipeline, no context.
+            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False, "process_reserved_mb": 0})
 
             result = rm.unload_video_pipeline()
 
@@ -61,6 +63,43 @@ class TestUnloadVideoPipelinePreflight:
             assert rm._last_ltx_unload_at > 0
             # Hang counter should be reset
             assert rm._ltx_unload_consecutive_timeouts == 0
+
+    def test_preflight_unloads_when_worker_holds_a_cuda_context(self, rm):
+        """The wrapper drops its pipeline after a generation but keeps ~3.5 GB
+        of torch CUDA context; only /v1/unload (worker recycle) frees it."""
+        with (
+            _patch_sleep(),
+            patch("app.resource_manager.requests.get") as mock_get,
+            patch("app.resource_manager.requests.post") as mock_post,
+            patch.object(rm, "_poll_vram"),
+            patch.object(rm, "_ltx_worker_idle", return_value=True),
+        ):
+            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False, "process_reserved_mb": 3800})
+            mock_post.return_value = _mock_response(200)
+
+            result = rm.unload_video_pipeline()
+
+            assert result is True
+            assert mock_post.call_count == 1
+            assert "/v1/unload" in mock_post.call_args.args[0]
+
+    def test_preflight_unloads_when_wrapper_does_not_report_its_reservation(self, rm):
+        """An older wrapper answers only `pipeline_loaded`; it may still hold the
+        context, so the unload must be attempted rather than skipped."""
+        with (
+            _patch_sleep(),
+            patch("app.resource_manager.requests.get") as mock_get,
+            patch("app.resource_manager.requests.post") as mock_post,
+            patch.object(rm, "_poll_vram"),
+            patch.object(rm, "_ltx_worker_idle", return_value=True),
+        ):
+            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False})
+            mock_post.return_value = _mock_response(200)
+
+            result = rm.unload_video_pipeline()
+
+            assert result is True
+            assert mock_post.call_count == 1
 
     def test_unload_proceeds_when_pipeline_loaded(self, rm):
         with (
@@ -121,7 +160,7 @@ class TestUnloadVideoPipelineCache:
             _patch_sleep(),
             patch("app.resource_manager.requests.get") as mock_get,
         ):
-            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False})
+            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False, "process_reserved_mb": 0})
 
             # Prime cache
             rm.unload_video_pipeline()
@@ -137,7 +176,7 @@ class TestUnloadVideoPipelineCache:
             _patch_sleep(),
             patch("app.resource_manager.requests.get") as mock_get,
         ):
-            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False})
+            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False, "process_reserved_mb": 0})
 
             # Prime cache
             rm.unload_video_pipeline()
@@ -290,3 +329,27 @@ class TestUnloadVideoPipelineDockerRestart:
             assert rm._ltx_unload_consecutive_timeouts == 0
             assert rm._last_ltx_unload_at == 0.0
             assert rm._ltx_restart_initiated_at > 0
+
+
+@pytest.mark.unit
+class TestLtxWorkerIdle:
+    """The wrapper's own reservation is the signal, not the card-wide figure."""
+
+    def test_idle_worker_reports_no_pipeline_and_no_reservation(self, rm):
+        with patch("app.resource_manager.requests.get") as mock_get:
+            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False, "process_reserved_mb": 0})
+            assert rm._ltx_worker_idle("http://test:7872") is True
+
+    def test_worker_holding_a_context_is_not_idle(self, rm):
+        with patch("app.resource_manager.requests.get") as mock_get:
+            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False, "process_reserved_mb": 3800})
+            assert rm._ltx_worker_idle("http://test:7872") is False
+
+    def test_wrapper_without_the_field_is_not_assumed_idle(self, rm):
+        with patch("app.resource_manager.requests.get") as mock_get:
+            mock_get.return_value = _mock_response(200, {"pipeline_loaded": False})
+            assert rm._ltx_worker_idle("http://test:7872") is False
+
+    def test_unreachable_wrapper_is_not_idle(self, rm):
+        with patch("app.resource_manager.requests.get", side_effect=ConnectionError("down")):
+            assert rm._ltx_worker_idle("http://test:7872") is False

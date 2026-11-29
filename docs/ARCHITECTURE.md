@@ -139,12 +139,12 @@ strictly one at a time under the same GPU lock; see `docs/VIDEO.md`.
 
 3. **Embedding (bge-m3 Q8_0, 0.5 GiB)** — runs on the fast worker (RAG search only). TTL=1s → unloaded 1 second after use.
 
-4. **SD / LTX-Video / Wan** — before generation, llama-swap is asked to unload all models via `POST /api/models/unload` (implemented in `resource_manager.py:unload_llamacpp_model()`). This frees ~6 GiB VRAM (multimodal + mmproj). The LTX-Video container is **always** restarted after video generation (`_force_restart_ltx_video()`, no rate-limiting) to free its CUDA context (~3 GB). Wan runs as a one-shot `sd-cli` process in the sd.cpp container (the driver reclaims its VRAM when it exits), but `unload_video_pipeline()` still releases a resident LTX pipeline before the Wan gate — a back-to-back LTX→Wan run would otherwise leave it loaded and starve the Wan fit. Multimodal is then reloaded via `_preload_multimodal_sync()`.
+4. **SD / LTX-Video / Wan** — before generation, llama-swap is asked to unload all models via `POST /api/models/unload` (implemented in `resource_manager.py:unload_llamacpp_model()`). This frees ~6 GiB VRAM (multimodal + mmproj). After generation the LTX-Video wrapper has dropped its pipeline but still holds its gunicorn worker's CUDA context (~3.5–4 GB), which `torch.cuda.empty_cache()` does not release: `unload_video_pipeline()` releases it through `/v1/unload`, which recycles that worker, and a container restart (`_force_restart_ltx_video()`) is the fallback when the unload did not free the memory. The release runs **before** the synchronous preload — skipping it left the card short for the full 120 s VRAM gate and queued the next request behind it (v13.7). Wan runs as a one-shot `sd-cli` process in the sd.cpp container (the driver reclaims its VRAM when it exits), but `unload_video_pipeline()` still releases a resident LTX pipeline before the Wan gate — a back-to-back LTX→Wan run would otherwise leave it loaded and starve the Wan fit. Multimodal is then reloaded via `_preload_multimodal_sync()`.
 
 ### Example: Video Generation Request
 router (multimodal, resident) → [-VIDEO-] → multimodal generates video params (still resident)
 → video pipeline loads (multimodal swapped out / unloaded first) → video generated
-→ container restart (CUDA context freed)
+→ worker recycle (CUDA context freed)
 → _preload_multimodal_sync() → multimodal reloaded
 → next user request is instant
 

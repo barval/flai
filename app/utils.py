@@ -550,6 +550,24 @@ def _load_skill_catalog(lang: str = "ru") -> str:
     return f"{header}\n{lines}"
 
 
+def strip_nul(value: Any) -> Any:
+    """Remove U+0000 from strings, recursively.
+
+    PostgreSQL cannot store a NUL byte in ``text`` or in a JSONB string, and a
+    retrieved chunk that carries one made the whole task step fail
+    (measured 2026-11-29: an EPUB chunk with 86 NUL bytes raised
+    ``psycopg2 ValueError: A string literal cannot contain NUL (0x00)``).
+    Every value that reaches the database from retrieved text goes through this.
+    """
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {key: strip_nul(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [strip_nul(item) for item in value]
+    return value
+
+
 def format_prompt(template_name: str, variables: dict[str, Any], lang: str = "ru") -> str | None:
     """Load template and substitute variables.
 

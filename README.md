@@ -103,6 +103,12 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
   4xx with `invalid_request` instead of 500 `task_failed`, and the error body keeps the localized
   warning. → [API.md](docs/API.md)
 
+- **A video no longer holds up the chat.** The video sidecar used to keep its CUDA context after
+  the clip was ready, so the next question waited about two minutes for memory nothing would
+  release. It is released before the chat model reloads, and a request that waits for the card
+  now says so — "Waiting for the GPU…" — while a song shows "Generating music…".
+  → [VRAM_MANAGEMENT.md](docs/VRAM_MANAGEMENT.md)
+
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🖼 Demo

@@ -116,8 +116,10 @@ class TestTranscribeTaskAudioList:
         assert calls == ["clip.wav"]
         assert "error" not in result
         assert requeued[0]["type"] == "text"
-        assert requeued[0]["text"].startswith("Что здесь сказано?")
-        assert "hello" in requeued[0]["text"]
+        # The router reads the typed utterance alone; the labelled transcript travels
+        # in voice_context for the answering turn (v13.7), not in the router text.
+        assert requeued[0]["text"] == "Что здесь сказано?"
+        assert "hello" in requeued[0]["voice_context"]
 
     def test_the_recording_leads_the_audio_files(self, monkeypatch):
         calls, _saved, requeued, _result = self._run(

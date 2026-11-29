@@ -6,7 +6,11 @@ from unittest.mock import patch
 
 import pytest
 
-from app.tools import SKILL_LOADER_TOOL, get_tool_definitions, select_tool_definitions
+from app.tools import (
+    NARROWING_EXEMPT_TOOLS,
+    get_tool_definitions,
+    select_tool_definitions,
+)
 
 _FAKE = {
     "type": "function",
@@ -46,16 +50,8 @@ def test_the_kernel_selection_can_name_an_mcp_tool(app):
     app.config["MCP_ENABLED"] = True
     with app.app_context(), patch("app.mcp_registry.tool_definitions", return_value=[_FAKE]):
         selected = select_tool_definitions(("mcp__rooms__ping",), "en")
-    # The skill loader, the document writer and the scheduler tools ride along.
-    kept = {
-        SKILL_LOADER_TOOL,
-        "write_document",
-        "edit_document",
-        "restore_document_version",
-        "schedule_reminder",
-        "schedule_action",
-        "isolate_voice",
-    }
+    # The tools that survive narrowing ride along; the list is the code's own.
+    kept = set(NARROWING_EXEMPT_TOOLS)
     names = [item["function"]["name"] for item in selected if item["function"]["name"] not in kept]
     assert names == ["mcp__rooms__ping"]
 

@@ -55,7 +55,9 @@ def capture(monkeypatch):
         "app.tasks.executor.get_task_steps",
         lambda task_id: [
             {"seq": 1, "status": "passed", "result": "Снимок с камеры: гостиная"},
-            {"seq": 2, "status": "passed", "result": SOURCE_TEXT},
+            # A composing step: the no-source_step fallback carries its text into
+            # the document only when the step above is an llm step (v13.7, G04).
+            {"seq": 2, "status": "passed", "tool": "llm", "result": SOURCE_TEXT},
             {"seq": 3, "status": "running", "result": ""},
         ],
     )

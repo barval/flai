@@ -441,21 +441,29 @@ def test_plan_phase_creates_steps(db_env, test_app, gate_open, monkeypatch):
     assert kinds == ["direct", "question"], "user_input_expected ⇒ question kind"
 
 
-def test_plan_parse_failure_marks_task_failed(db_env, test_app, gate_open, monkeypatch, caplog):
-    """Planner output unparseable after retry ⇒ localized ⚠️ error step, task failed."""
+def test_plan_parse_failure_degrades_to_one_answer_step(db_env, test_app, gate_open, monkeypatch, caplog):
+    """An unusable plan does not kill the task: it degrades to one answer step.
+
+    Measured 2026-11-28 (G05): the model returned an empty plan three times and the
+    whole task died as "could not be planned", although a one-step answer was still
+    worth producing (CHANGELOG v13.7).
+    """
     store = db_env
     task_id = _mk_task(store)
     monkeypatch.setattr(ex, "_run_planner", lambda *a, **k: "not json at all")
+    monkeypatch.setattr(ex, "run_direct_step", lambda *a, **k: _ok_step_result())
 
     with caplog.at_level("WARNING", logger="app.tasks.executor"):
         _cycle(test_app)
 
     t = store.get_task(task_id)
-    assert t["status"] == "failed"
+    assert t["status"] == "completed"
     assert t["completed_at"] is not None
     steps = store.get_task_steps(task_id)
-    assert steps and steps[-1]["status"] == "failed"
-    assert steps[-1]["result"].startswith("⚠️"), "user-facing error must carry the ⚠️ prefix"
+    plan_steps = [s for s in steps if s["kind"] == "direct"]
+    assert len(plan_steps) == 1, "the fallback plan is one step"
+    assert plan_steps[0]["status"] == "passed"
+    assert t["step_plan"]["steps"][0]["tool"] == "llm"
     # The raw reply is logged so a mangled (not genuinely unusable) answer is
     # diagnosable without reproducing the run.
     assert any("not json at all" in r.getMessage() for r in caplog.records), "raw planner head must be logged"
@@ -501,12 +509,13 @@ def test_plan_failure_clears_the_stage(db_env, test_app, gate_open, monkeypatch)
             cleared.append(True)
 
     monkeypatch.setattr(ex, "_run_planner", lambda *a, **k: "not json at all")
+    monkeypatch.setattr(ex, "run_direct_step", lambda *a, **k: _ok_step_result())
     monkeypatch.setattr("app.tasks.events.publish_task_stage", _fake_stage)
 
     _cycle(test_app)
 
-    assert store.get_task(task_id)["status"] == "failed"
-    assert cleared, "the finally clause must clear the stage on the failure path too"
+    assert store.get_task(task_id)["status"] == "completed"
+    assert cleared, "the finally clause must clear the stage on the degraded path too"
 
 
 # ── 9. executor thread lifecycle (no DB) ─────────────────────────────────

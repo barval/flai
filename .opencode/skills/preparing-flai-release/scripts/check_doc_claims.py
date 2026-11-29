@@ -54,6 +54,10 @@ EXTERNAL_KEYS = {"CAMERAS_CONF", "CAMERAS_AUTH", "ROOMS_I18N"}
 FLASK_COMMAND = re.compile(r"\bflask\s+([a-z][a-z0-9-]{2,})")
 PROFILE = re.compile(r"\bwith-[a-z][a-z0-9-]{2,}")
 ENV_KEY = re.compile(r"`([A-Z][A-Z0-9]{2,}(?:_[A-Z0-9]+)+)`")
+#: A GGUF quantization name shares the shape of an environment key (`Q4_K_M`,
+#: `PTQ1_0`, `PQ2_0`, `IQ2_XXS`). BENCHMARKS names the format it measured, and
+#: no code can resolve it — it is a model format, not a setting.
+QUANT_NAME = re.compile(r"^(?:I?Q|PQ|PTQ)\d+(?:_[A-Z0-9]+)+$")
 
 
 def _project_commands() -> set[str]:
@@ -144,7 +148,7 @@ def main() -> int:
                 if profile not in profiles:
                     findings.append({"kind": "profile", "file": relative, "line": str(number), "value": profile})
             for key in ENV_KEY.findall(line):
-                if key in EXTERNAL_KEYS:
+                if key in EXTERNAL_KEYS or QUANT_NAME.match(key):
                     continue
                 if key not in env_cache:
                     env_cache[key] = _exists_outside_documentation(key)

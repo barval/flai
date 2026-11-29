@@ -76,3 +76,26 @@ def test_an_invented_file_claim_is_recognised():
     assert not _answer_claims_file("В отчёте report.docx сказано, что срок — март.")
     assert not _answer_claims_file("⚠️ Файл не создан: запись отклонила проверка содержимого.")
     assert not _answer_claims_file("The file was not created; nothing was saved.")
+
+
+def test_a_promised_action_is_recognised():
+    """Measured 2026-11-29 (D02): "Now I'll ping the first one" ended the turn."""
+    from app.queue import _promises_action
+
+    assert _promises_action("Now I'll ping the first one and save the report.")
+    assert _promises_action("I will check the domain next.")
+    assert _promises_action("Сейчас проверю пинг и сохраню отчёт.")
+    assert not _promises_action("I'll explain the results below.")
+    assert not _promises_action("The report was saved as report.md.")
+    assert not _promises_action("")
+
+
+def test_a_request_to_save_a_report_counts_as_a_file_request():
+    """Measured 2026-11-29 (D02): "save a report" named no file and nothing was written."""
+    from app.queue import _file_asked
+
+    assert _file_asked("Find every IP in the register, ping the first one and save a report")
+    assert _file_asked("Сохрани таблицу расходов")
+    assert _file_asked("Сделай заметку о встрече")
+    assert not _file_asked("What is the weather in Kazan?")
+    assert not _file_asked("I'll explain the results below.")

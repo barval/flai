@@ -186,6 +186,42 @@ _FILE_CLAIM_RE = re.compile(
 )
 
 
+# A promise of an action that has not happened: "Now I'll ping the first one".
+# Measured 2026-11-29 (D02): the loop accepted that sentence as the answer and
+# ended the turn after the search, with no ping and no report. The verb list is
+# deliberately small and paired with a first-person future marker, so an answer
+# that merely says "I'll explain" does not trigger a round.
+_PROMISE_ACTION_RE = re.compile(
+    r"(?i)(?:\b(?:i'?ll|i will|let me|i'?m going to)\b.{0,80}?"
+    r"\b(?:ping|search|find|check|save|create|write|read|run|look)\b|"
+    r"\b(?:сейчас|далее|затем|следом)\b.{0,80}?"
+    r"\b(?:провер|найд|сохран|созда|запиш|посмотр|запущ|выполн)\w*\b)"
+)
+
+
+def _promises_action(text: str) -> bool:
+    """Does the answer announce an action instead of performing it?"""
+    return bool(_PROMISE_ACTION_RE.search(str(text or "")))
+
+
+# "Save a report" names no file, so the file-name pattern missed it and the turn
+# could end without writing anything (measured 2026-11-29, D02 run 3: the ping
+# was reported, no file existed). The verb+noun pair is what marks the request
+# as asking for a written artifact.
+_SAVE_FILE_ASK_RE = re.compile(
+    r"(?i)(?:\b(?:save|write|create|make|produce)\b.{0,60}?"
+    r"\b(?:file|report|document|note|table|spreadsheet|diagram|list)\b|"
+    r"\b(?:сохран|запиш|созда|оформ|сдела)\w*\b.{0,60}?"
+    r"\b(?:файл|отчёт|документ|заметк|таблиц|схем|список)\w*)"
+)
+
+
+def _file_asked(text: str) -> bool:
+    """Does the request ask for a written artifact, with or without a file name?"""
+    body = str(text or "")
+    return bool(_FILE_REQUEST.search(body)) or bool(_SAVE_FILE_ASK_RE.search(body))
+
+
 def _answer_claims_file(text: str) -> bool:
     """Does the answer say it created a file? (The library is checked separately.)
 
@@ -6677,7 +6713,7 @@ class RedisRequestQueue:
         # ``chat_query`` is what the person typed; ``data["text"]`` is empty for
         # a request whose text travelled in another field (measured: the camera
         # case never reached the corrective round because of it).
-        file_named = bool(_FILE_REQUEST.search(str(query or "")))
+        file_named = _file_asked(str(query or ""))
         # A refused write is not a dead end: the turn gets ONE round to either fix
         # the call or say plainly that the file was not created. Measured
         # 2026-11-28: after a refusal the model answered "I will simplify the SVG…"
@@ -6700,31 +6736,42 @@ class RedisRequestQueue:
         answer_claims_file = _answer_claims_file(str(loop_result.text or "")) and "write_document" not in tuple(
             loop_result.tools_used
         )
+        promised_action = _promises_action(str(loop_result.text or "")) and "write_document" not in tuple(
+            loop_result.tools_used
+        )
         if (
             not loop_result.error
             and not loop_result.cancelled
             and (
                 _needs_file_round(file_named, tuple(loop_result.tools_used), executed_calls)
                 or answer_claims_file
+                or promised_action
             )
         ):
             self.logger.info(
-                f"chat: a file was named but not written (tools={list(loop_result.tools_used)}); "
-                "one corrective round"
+                f"chat: corrective round (file={file_named}, claim={answer_claims_file}, "
+                f"promise={promised_action}, tools={list(loop_result.tools_used)})"
             )
-            instruction = (
-                "The user asked for a file and it does not exist yet. Call "
-                "write_document with the full content now, then answer. Never say "
-                "the data is ready instead of saving it."
-                if not write_refused
-                else (
+            if promised_action and not write_refused and not _file_not_saved(executed_calls):
+                instruction = (
+                    "Your answer announced an action you have not performed. Perform it now "
+                    "with the appropriate tool (and any remaining action the request names), "
+                    "then answer. Do not end the turn on a promise."
+                )
+            elif not write_refused:
+                instruction = (
+                    "The user asked for a file and it does not exist yet. Call "
+                    "write_document with the full content now, then answer. Never say "
+                    "the data is ready instead of saving it."
+                )
+            else:
+                instruction = (
                     "The write was refused: "
                     + (refused_writes[-1][:300] or "the content did not pass validation")
                     + ". Fix the call and save the file now, or write one short sentence "
                     "telling the user plainly that the file was NOT created and why. "
                     "Never claim a file exists in this turn."
                 )
-            )
             session.messages.append({"role": "system", "content": instruction})
             correction = generate(None)
             if correction.tool_calls and not correction.error:

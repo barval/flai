@@ -989,7 +989,10 @@ def chat_completions():
         # denied, 503 down) keeps it; everything else stays a server error.
         status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 500
         err_type = "invalid_request_error" if status < 500 else "server_error"
-        return api_error(status, err_type, "task_failed", exc.localized(_))
+        # The code follows the type: a 4xx answered "task_failed" reads like a
+        # failed server task (measured 2026-11-29, P15).
+        code = "invalid_request" if status < 500 else "task_failed"
+        return api_error(status, err_type, code, exc.localized(_))
     finally:
         _release_wait_slot()
 

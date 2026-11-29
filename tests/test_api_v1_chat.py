@@ -255,6 +255,7 @@ class TestChatCompletions:
         assert response.status_code == 404
         body = response.get_json()
         assert body["error"]["type"] == "invalid_request_error"
+        assert body["error"]["code"] == "invalid_request"
         assert "Unknown room" in body["error"]["message"]
 
     def test_unusable_image_url_returns_400_without_enqueueing(self, client, api_token, chat_stub):

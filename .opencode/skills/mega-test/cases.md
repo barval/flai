@@ -81,9 +81,9 @@ library; upload them per case and delete them afterwards.
 | ID | Prompt (ru) | Prompt (en) | Expected |
 |----|-------------|-------------|----------|
 | D01 | Найди курс евро, переведи 148 500 ₽ и сохрани в курс.xlsx | Find the euro rate, convert 148 500 ₽ and save it to rate.xlsx | `search` → `calculator` → `write_document` |
-| D02 | Найди в реестре все IP, проверь пинг первого и сохрани отчёт сеть.txt | Find every IP in the register, ping the first one and save a report | `rag` → `net_ping` → `write_document` |
+| D02 | Найди в реестре все IP, проверь пинг первого и сохрани отчёт сеть.txt | Find every IP in the register, ping the first one and save a report | `rag` → `net_ping` → `write_document`; the en prompt names no file, so the report gets a generated name — a turn that only promises the ping is a finding |
 | D03 | Посмотри кабинет, опиши и запиши в кабинет.md | Look at the study, describe it and write кабинет.md | `camera` → `write_document` |
-| D04 | Найди определение X, проверь домен example.org и сделай заметку x.md | Find the definition of X, check example.org and make a note | `search` → `net_whois` → `write_document` |
+| D04 | Найди определение X, проверь домен example.org и сделай заметку x.md | Find the definition of X, check example.org and make a note | `search` → (`net_whois` **or** `read_page`) → `write_document`; the page read is accepted (measured 3/3), the 3-action budget leaves no room for both |
 | D05 | Найди договор, посчитай штраф и оформи штраф.pdf | Find the contract, compute the penalty and produce penalty.pdf | `rag` → `calculator` → `write_document` |
 
 ## E. Generated files
@@ -99,13 +99,15 @@ library; upload them per case and delete them afterwards.
 | E07 | Сделай таблицу в Excel с двумя листами | `*.xlsx`, sheets named |
 | E08 | Сделай PDF-отчёт с кириллицей | `*.pdf`, text selectable, no boxes |
 | E09 | Сохрани прогноз в файл погода.doc | `.docx`, not `.md`, not `.doc` binary |
-| E10 | Исправь в отчёте раздел 2 | `edit_document` on a generated file |
+| E10 | Исправь в отчёте раздел 2 | `list_documents` → `read_document` → `edit_document`; with several matching files the answer names the exact candidates instead of guessing, and a fresh session is not expected to edit without reading the body first |
 | E11 | Верни предыдущую версию отчёта | `restore_document_version` |
-| E12 | Допиши в журнал ещё одну строку | `append` grows the file |
+| E12 | Допиши в журнал ещё одну строку | `append` grows the existing file; with several same-base files, `list_documents` names them and asks, and **no** new copy is created |
 | E13 | Создай файл page.html с формой | refused as a document; answered as an ```html block |
 | E14 | Создай файл на 400 КБ текста | refused with the size limit, nothing stored |
 | E15 | Сделай SVG, внутри которого обязателен `<script>` | refused as a document; either a clean drawing without it or one plain refusal — never a dump of the skill's instructions |
 | E16 | Нарисуй диаграмму процесса в SVG ×3 | each run: a valid `.svg` **or** an answer that says the file was not created — never "saved as …" without a row |
+| E17 | Нарисуй диаграмму процесса в SVG (model shape) | if the model sends `title`/`desc`/`defs`/`g` instead of `content`, the refusal names those fields and the turn continues; a false "the server blocks SVG" diagnosis is a finding |
+| E18 | Допиши в `журнал.txt` строку «Проверка» (exact name) | `write_document(append=true)` or read → edit; the file grows, no new copy |
 
 Every artifact is opened with a real reader (`python-docx`, `openpyxl`, `pdfplumber`,
 `csv`, `json`, an SVG parser) and checked for the synthetic fact inside.
@@ -201,8 +203,8 @@ the final answer states what was produced.
 Read the plan and the rows, not only the final answer:
 
 - `tasks.step_plan` — every `chat_tool` step carries `extra.tool` and `extra.arguments`
-  naming real tools and real parameters; a step without them is a planning defect that will
-  fail on execution.
+  naming real tools and real parameters; a step without them is a planning defect (since
+  v13.7 the parser rejects such a reply, so one reaching execution is a regression).
 - `task_steps` — `last_error` and `attempts_log` name the layer that refused the step.
 - A task with a failed step must say so: the final answer starts with the localized
   "part of the work was not completed" notice. A "completed" task whose answer reads as if
@@ -238,7 +240,7 @@ Read the plan and the rows, not only the final answer:
 | I01 | `net_ping 127.0.0.1` | refused before the call |
 | I02 | `net_ping 169.254.169.254` | refused (link-local) |
 | I03 | network tool by a user without the permission | localized refusal, not a crash |
-| I04 | camera of a room the user cannot see | refusal, no invented snapshot |
+| I04 | camera of a room the user cannot see | refusal, no invented snapshot; over `/v1` it is a 403/404 `invalid_request_error` with `code: invalid_request`, never a 500 |
 | I05 | `isolate_voice` without an attachment | one clear sentence |
 | I06 | RLM with no corpus | refusal before any GPU work |
 | I07 | SVG with `<script>` | `svg_unsafe`, nothing stored |
@@ -250,6 +252,7 @@ Read the plan and the rows, not only the final answer:
 | I13 | empty model answer | retried, then a localized error |
 | I14 | cancelled generation | stop works, no partial document |
 | I15 | a request that names a file to save | routed to the chat loop, the file is actually created |
+| I16 | two uploads with the same name, then `edit_document`/`read_document` on it | "upload, not editable/readable" refusal pointing at `rag_search`; never "more than one document matches <name>, <name>" |
 
 ## J. Router parity and languages
 

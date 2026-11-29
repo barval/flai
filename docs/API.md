@@ -785,6 +785,7 @@ readable part is always the `code`.
 | 400 | `invalid_request_error` | `invalid_user`, `invalid_session_id`, `invalid_stream` | Field has the wrong type |
 | 400 | `invalid_request_error` | `invalid_input`, `invalid_encoding_format` | Embeddings field is not usable |
 | 400 | `invalid_request_error` | `invalid_limit` | Task list limit is not an integer |
+| 400 | `invalid_request_error` | `invalid_request` | The prompt exceeds the model window ("Request too long") |
 | 401 | `invalid_request_error` | `invalid_api_key` | Missing, malformed, unknown or revoked key |
 | 404 | `invalid_request_error` | `session_not_found` | `metadata.session_id` belongs to another user |
 | 404 | `invalid_request_error` | `task_not_found` | Task ID is unknown or belongs to another API user |
@@ -794,7 +795,9 @@ readable part is always the `code`.
 | 413 | `invalid_request_error` | `request_too_large` | Upload exceeds Flask `MAX_CONTENT_LENGTH` |
 | 429 | `rate_limit_error` | `rate_limit_exceeded` | The key owner's request budget is spent |
 | 429 | `rate_limit_error` | `too_many_requests` | `API_MAX_CONCURRENT_WAITS` requests already waiting (`Retry-After: 1`) |
+| 403, 404 | `invalid_request_error` | `invalid_request` | A subsystem refused the request (camera: denied room 403, unknown room 404) |
 | 500 | `server_error` | `task_failed` | Chat task failed |
+| 503 | `server_error` | `task_failed` | A subsystem the request needs is unavailable (camera service down) |
 | 502 | `server_error` | `task_failed` | Embedding task failed or returned no vectors |
 | 503 | `service_unavailable` | `api_disabled` | `API_ENABLED=false` on the server |
 

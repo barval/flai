@@ -78,7 +78,9 @@ skills, and still said eleven categories while the router had fourteen.
 "what can you do?" from. Measured: the list named ten things while page reading, crawling,
 network diagnostics, reminders, file writing, deep analysis, background tasks, memory and
 skills all worked. An unowned tool, a missing phrase in either language, or lists of unequal
-length is a finding.
+length is a finding. A new chat tool is covered only when its entry in `TOOL_OWNER` names a
+capability **and** a bullet in both languages mentions it: measured, v13.7 added
+`list_documents` and `read_document` and the gate failed until both were declared.
 
 `check_mypy_ratchet.py` reads the `ignore_errors` list from `pyproject.toml`, checks those
 modules again with the silence lifted, and fails when an entry reports nothing — a fixed

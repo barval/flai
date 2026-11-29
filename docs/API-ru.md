@@ -787,6 +787,7 @@ curl -X DELETE http://localhost:5000/v1/flai/sessions/{session_id} \
 | 400 | `invalid_request_error` | `invalid_user`, `invalid_session_id`, `invalid_stream` | У поля неверный тип |
 | 400 | `invalid_request_error` | `invalid_input`, `invalid_encoding_format` | Поле эмбеддингов непригодно для использования |
 | 400 | `invalid_request_error` | `invalid_limit` | Лимит списка задач не является целым числом |
+| 400 | `invalid_request_error` | `invalid_request` | Запрос превышает окно модели («Request too long») |
 | 401 | `invalid_request_error` | `invalid_api_key` | Ключ отсутствует, некорректен, неизвестен или отозван |
 | 404 | `invalid_request_error` | `session_not_found` | `metadata.session_id` принадлежит другому пользователю |
 | 404 | `invalid_request_error` | `task_not_found` | ID задачи неизвестен или принадлежит другому пользователю API |
@@ -796,7 +797,9 @@ curl -X DELETE http://localhost:5000/v1/flai/sessions/{session_id} \
 | 413 | `invalid_request_error` | `request_too_large` | Загрузка превышает `MAX_CONTENT_LENGTH` Flask |
 | 429 | `rate_limit_error` | `rate_limit_exceeded` | Бюджет запросов владельца ключа исчерпан |
 | 429 | `rate_limit_error` | `too_many_requests` | Уже ожидает `API_MAX_CONCURRENT_WAITS` запросов (`Retry-After: 1`) |
+| 403, 404 | `invalid_request_error` | `invalid_request` | Подсистема отклонила запрос (камера: нет доступа 403, неизвестная комната 404) |
 | 500 | `server_error` | `task_failed` | Чат-задача завершилась ошибкой |
+| 503 | `server_error` | `task_failed` | Нужная запросу подсистема недоступна (сервис камер не работает) |
 | 502 | `server_error` | `task_failed` | Задача эмбеддингов завершилась ошибкой или не вернула векторы |
 | 503 | `service_unavailable` | `api_disabled` | На сервере `API_ENABLED=false` |
 

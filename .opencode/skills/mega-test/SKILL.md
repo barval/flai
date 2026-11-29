@@ -107,9 +107,11 @@ kernel is off), tools called, answer language, artifact, duration.
 
 Block E. Every format the writer supports — `md`, `csv`, `json`, `txt`, `svg`, `docx`,
 `xlsx`, `pdf` — plus a `.doc` request (must become `.docx`), `edit_document`,
-`restore_document_version`, `append`, and a refusal of an unsupported format. Open each
-file with a real reader: a file nobody can open is a failed case even if the tool said
-"written".
+`restore_document_version`, `append`, and a refusal of an unsupported format. The library
+tools are part of the block: `list_documents` must return the exact display names (newest
+first, filter and cap), `read_document` must return the stored body before an edit, and a
+short name ("the report") must resolve by the base of the file. Open each file with a real
+reader: a file nobody can open is a failed case even if the tool said "written".
 
 ### 4. File intake
 
@@ -140,7 +142,7 @@ sessions, tasks, and the documented refusals.
 
 Block I. Every limit: too many images, too large a file, a private address for the
 network tools, a forbidden camera room, a missing corpus for deep analysis, an SVG with
-a script, a malformed tool call, a cancelled task.
+a script, a malformed tool call, two uploads with one name, a cancelled task.
 
 ### 9. Cleanup and report
 
@@ -160,8 +162,11 @@ a consequence:
 2. **The calls.** `Tool call: <name>(…)` and `Tool result: …` lines: whether the tool ran,
    with which arguments, and what it answered.
 3. **The plan.** For a task: `step_plan` in the `tasks` row (the executable plan) and the
-   `task_steps` rows (`status`, `last_error`, `attempts_log`, `extra`). A step that says
-   one thing and a plan that says another is a pipeline defect, not a model one.
+   `task_steps` rows (`status`, `last_error`, `attempts_log`). The executable arguments are
+   the **plan's** `extra`, merged into the row at run time; `task_steps.extra` holds runtime
+   bookkeeping (usage, attempts log), so judge a step's tool and arguments in `step_plan`.
+   A step that says one thing and a plan that says another is a pipeline defect, not a model
+   one; a `chat_tool` step without `extra.tool` is rejected before execution since v13.7.
 4. **The storage.** The `documents` row, the file on disk, the `messages` row, the
    `task_steps.result`. This is what the person actually receives.
 
@@ -240,6 +245,10 @@ is listed as a problem with `Next: accept`, not omitted.
 - Reading the tool's own "saved" message instead of opening the file.
 - Reading the model's answer instead of the `documents` row — the answer can confirm a save
   that never happened.
+- Filing an answer that announces the action ("Now I'll ping the first one") as a result:
+  the action did not run, and the turn is a finding even without an error line.
+- Looking for a step's tool in `task_steps.extra`: the arguments live in `tasks.step_plan`
+  and are merged into the row only at run time.
 - Filing a model hesitation ("I will try to simplify…") without the `last_error` of the
   call behind it, so the finding cannot be traced to a layer.
 - Concluding "fixed" from a different case, or "not reproduced" from a single run of a

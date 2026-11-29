@@ -20,6 +20,7 @@ EXPECTED_PLACEHOLDERS: dict[str, set[str]] = {
         "current_time",
         "plan_audit_section",
         "skills_catalog",
+        "document_library",
     },
     "task_step": {
         "task_request",
@@ -90,6 +91,7 @@ DUMMY_VALUES: dict[str, str] = {
     "skills_catalog": "- web-research: search the web and cite the sources",
     "current_time": "15 October 2026, time 12:00:00 Thursday (UTC+3)",
     "plan_audit_section": "Plan review: steps 3 and 4 need a checkpoint.",
+    "document_library": "- weather.docx (indexed)\n- report.pdf (newest file of the person)",
 }
 
 

@@ -2348,6 +2348,23 @@ def _exec_activate_skill(name: str, lang: str) -> str:
     return INSTRUCTIONS_PREFIX + "\n\n" + body
 
 
+#: Tools the kernel's narrowing never removes. A turn that picked any other tool
+#: would otherwise lose the skill loader, the only way to hand the user a file,
+#: the only way to reach an earlier document, or the only way to clean an
+#: attached recording. Exported so a test does not repeat the list — v13.7 added
+#: three tools here and the copies in two tests stayed behind, which CI caught.
+NARROWING_EXEMPT_TOOLS: tuple[str, ...] = (
+    SKILL_LOADER_TOOL,
+    WRITE_DOCUMENT_TOOL,
+    EDIT_DOCUMENT_TOOL,
+    RESTORE_DOCUMENT_VERSION_TOOL,
+    LIST_DOCUMENTS_TOOL,
+    READ_DOCUMENT_TOOL,
+    ISOLATE_VOICE_TOOL,
+    *SCHEDULER_TOOLS,
+)
+
+
 def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") -> list[dict[str, Any]]:
     """Advertise only the tools the request kernel chose.
 
@@ -2369,16 +2386,7 @@ def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") 
     chosen = [item for item in definitions if item.get("function", {}).get("name") in wanted]
     if not chosen:
         return definitions
-    for keep in (
-        SKILL_LOADER_TOOL,
-        WRITE_DOCUMENT_TOOL,
-        EDIT_DOCUMENT_TOOL,
-        RESTORE_DOCUMENT_VERSION_TOOL,
-        LIST_DOCUMENTS_TOOL,
-        READ_DOCUMENT_TOOL,
-        ISOLATE_VOICE_TOOL,
-        *SCHEDULER_TOOLS,
-    ):
+    for keep in NARROWING_EXEMPT_TOOLS:
         # They survive narrowing: a turn that picked any other tool would otherwise
         # lose the skill loader, the only way to hand the user a file, or the only
         # way to clean an attached recording.

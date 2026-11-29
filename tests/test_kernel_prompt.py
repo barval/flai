@@ -24,13 +24,13 @@ def test_catalog_is_small():
 
     The ceiling is a guard against a catalogue that grows into a prompt (the
     schemas cost ~2 600 tokens), not a fixed budget: it moved from 200 to 240
-    when the camera tools — `list_rooms` and a longer `camera_snapshot`
-    description — joined the chat catalogue.
+    when the camera tools joined the chat catalogue, and to 280 when v13.7 added
+    the document-listing, voice-isolation and music tools (measured 255).
     """
     from app.tools import TOOL_DEFINITIONS
 
     tokens = estimate_tokens(build_kernel_catalog(TOOL_DEFINITIONS), "multimodal", "en")
-    assert tokens < 240, tokens
+    assert tokens < 280, tokens
 
 
 @pytest.mark.unit

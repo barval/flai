@@ -6,23 +6,17 @@ import pytest
 
 from app.tools import (
     EDIT_DOCUMENT_TOOL,
+    NARROWING_EXEMPT_TOOLS,
     RESTORE_DOCUMENT_VERSION_TOOL,
-    SCHEDULER_TOOLS,
     SKILL_LOADER_TOOL,
     WRITE_DOCUMENT_TOOL,
     get_tool_definitions,
     select_tool_definitions,
 )
 
-# Kept on purpose when the kernel narrows the list: the skill loader, the only way to
-# hand the user a file, and the scheduling tools. They are not part of "what was chosen".
-ALWAYS_KEPT = {
-    SKILL_LOADER_TOOL,
-    WRITE_DOCUMENT_TOOL,
-    EDIT_DOCUMENT_TOOL,
-    RESTORE_DOCUMENT_VERSION_TOOL,
-    *SCHEDULER_TOOLS,
-}
+# Kept on purpose when the kernel narrows the list: the code's own set, so a tool
+# added there cannot make these tests stale (v13.7 added three and CI caught it).
+ALWAYS_KEPT = set(NARROWING_EXEMPT_TOOLS)
 
 
 def _names(definitions):

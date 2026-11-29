@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 
 from app.skills import Skill
-from app.tools import execute_tool, get_tool_definitions, select_tool_definitions
+from app.tools import INSTRUCTIONS_PREFIX, execute_tool, get_tool_definitions, select_tool_definitions
 
 _SKILL = Skill(
     name="web-research",
@@ -50,7 +50,10 @@ def test_the_kernel_cannot_prune_the_activation_tool(app):
 def test_activation_returns_the_body(app):
     with app.app_context(), patch("app.skills.discover", return_value=[_SKILL]):
         body = execute_tool("activate_skill", {"name": "web-research"}, {"app": app, "lang": "en"})
-    assert body.startswith("1. Search.")
+    # The body is wrapped in the line that tells the model it is instructions, not
+    # an answer (v13.7: the model once printed the skill body as its reply).
+    assert INSTRUCTIONS_PREFIX in body
+    assert "1. Search." in body
 
 
 @pytest.mark.unit

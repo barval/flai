@@ -26,6 +26,8 @@ Choose exactly one:
 - Past tense about the conversation itself is history, not the action it mentions. Past tense about the world —
   yesterday's news, last week's events — is search.
 - A request to extract facts that live in the user's documents is rag, even when it describes past events.
+- A question about a record in the user's own register, table or access list — who owns an address, what a row
+  says — is rag, never none or search: whois answers about the public internet, not about the user's records.
 - A question about a specific person by first and last name — age, biography, résumé, dates, a family
   detail — is rag, not search: those records live in the user's own files. The marker router has always
   stated this rule and the kernel omitted it, so the same question routed to a web search on one path

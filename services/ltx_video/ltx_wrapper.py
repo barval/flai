@@ -67,6 +67,9 @@ _pipeline_config_dict = None
 _model_path = None
 _upscaler_path = None
 _pipeline_lock = threading.Lock()
+# Set while an inference is running: the post-unload worker recycle must not
+# kill a worker that has already started the next generation.
+_generation_active = False
 
 
 def load_pipeline_config(config_name: str) -> dict:
@@ -524,6 +527,11 @@ def vram_info():
 
     flai-web calls this to compute the dynamic estimate_video_vram_needed()
     without needing direct filesystem access to /app/models.
+
+    ``process_reserved_mb`` is this worker's own CUDA reservation, not the
+    card-wide figure: after a generation the pipeline is dropped but torch
+    keeps its context (~3.5-4 GB), and that reservation is what the caller
+    must see to know that an unload still has something to release.
     """
     try:
         components = {
@@ -541,6 +549,13 @@ def vram_info():
             else:
                 sizes_mb[name] = 0
 
+        # Read the process reservation before mem_get_info(): the latter creates
+        # a CUDA context in a worker that has not served a generation yet.
+        reserved_mb = 0
+        if torch.cuda.is_available() and torch.cuda.is_initialized():
+            with contextlib.suppress(Exception):
+                reserved_mb = int(torch.cuda.memory_reserved() // (1024 * 1024))
+
         free_mem, total_mem = (0, 0)
         if torch.cuda.is_available():
             with contextlib.suppress(Exception):
@@ -551,6 +566,7 @@ def vram_info():
                 "component_sizes_mb": sizes_mb,
                 "current_used_mb": (total_mem - free_mem) // (1024 * 1024) if total_mem else 0,
                 "total_vram_mb": total_mem // (1024 * 1024) if total_mem else 0,
+                "process_reserved_mb": reserved_mb,
                 "pipeline_loaded": _pipeline is not None,
             }
         )
@@ -561,7 +577,13 @@ def vram_info():
 
 @app.route("/v1/unload", methods=["POST"])
 def unload_pipeline():
-    """Unload the pipeline and free GPU memory for other services (SD, LLM)."""
+    """Unload the pipeline and recycle this worker to free its CUDA context.
+
+    The response leaves the process before ``os._exit(0)``: the recycle runs on
+    a timer, so the caller gets its 200 instead of a dropped connection (which
+    is what an immediate exit produced — measured, ``requests`` raised
+    ``RemoteDisconnected`` and the caller never saw the unload as successful).
+    """
     global _pipeline, _pipeline_config_dict, _model_path, _upscaler_path
     if _pipeline is not None:
         del _pipeline
@@ -595,9 +617,16 @@ def unload_pipeline():
     # step finds only ~12.5 GB free on a 16 GB GPU and the reasoning model
     # (Qwen3.6-35B-A3B-UD-Q2_K_XL, need 13.7 GB) fails with "GPU memory
     # unavailable".  The gunicorn master creates a fresh worker immediately.
-    import os
-    import sys
+    threading.Thread(target=_recycle_worker_after_response, name="cuda-context-recycle", daemon=True).start()
+    return jsonify({"msg": "ok"})
 
+
+def _recycle_worker_after_response(delay: float = 0.5) -> None:
+    """Exit the worker once the unload response is on the wire."""
+    time.sleep(delay)
+    if _generation_active:
+        logger.info("worker recycle skipped: a generation started meanwhile")
+        return
     logger.info("recycling gunicorn worker to reclaim CUDA context")
     sys.stdout.flush()
     sys.stderr.flush()
@@ -606,8 +635,9 @@ def unload_pipeline():
 
 @app.route("/v1/video/generations", methods=["POST"])
 def generate_video():
-    global _pipeline
+    global _pipeline, _generation_active
     gen_start = time.time()
+    _generation_active = True
 
     try:
         data = request.get_json(force=True)
@@ -669,6 +699,7 @@ def generate_video():
         logger.error(f"Inference error: {e}", exc_info=True)
         return jsonify({"success": False, "error": str(e)}), 500
     finally:
+        _generation_active = False
         elapsed = time.time() - gen_start
         logger.info(f"Total request time: {elapsed:.1f}s")
         # Clean up CUDA to avoid fragmentation for next request

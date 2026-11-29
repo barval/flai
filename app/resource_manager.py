@@ -38,6 +38,11 @@ KV_PER_TOKEN_MB: dict[str, float] = {
 # Grace on top of a module's own timeout before its busy flag is abandoned.
 BUSY_FLAG_MARGIN_S = 120.0
 
+# A CUDA context and its torch allocator (the LTX wrapper's ~3.5-4 GB, a Whisper
+# worker's ~0.5 GB) survive torch.cuda.empty_cache(); anything above this is a
+# live process that an unload still has to release, not an idle worker.
+IDLE_CUDA_RESERVED_MB = 512
+
 
 class HardwareInfo:
     """Detected hardware capabilities."""
@@ -1088,14 +1093,32 @@ class ResourceManager:
             return True
 
         # Pre-flight: ask ltxvideo if pipeline is loaded at all
-        # /v1/vram_info is cheap and side-effect-free; if pipeline_loaded=false
-        # the 8×1s polling loop is pure waste
+        # /v1/vram_info is cheap and side-effect-free; a wrapper that has served
+        # nothing yet skips the 8×1s polling loop.
+        #
+        # "No pipeline" is NOT "nothing to release": the wrapper drops its
+        # pipeline after every generation but keeps the worker's CUDA context
+        # (~3.5-4 GB measured), and only /v1/unload — which recycles that worker
+        # — releases it. Skipping on _pipeline alone left the card short for the
+        # full 120 s gate wait and made the next chat request queue behind it
+        # (2026-11-29). The process's own reservation is the honest signal; a
+        # wrapper too old to report it gets the unload, because correctness here
+        # costs seconds and the wrong answer costs two minutes.
         try:
             resp = requests.get(f"{ltx_url.rstrip('/')}/v1/vram_info", timeout=2)
             if resp.status_code == 200:
                 info = resp.json()
-                if not info.get("pipeline_loaded", False):
-                    logger.debug("LTX-Video pipeline not loaded — skipping unload")
+                pipeline_loaded = bool(info.get("pipeline_loaded", False))
+                reserved = info.get("process_reserved_mb")
+                if (
+                    not pipeline_loaded
+                    and isinstance(reserved, (int, float))
+                    and reserved <= IDLE_CUDA_RESERVED_MB
+                ):
+                    logger.debug(
+                        f"LTX-Video pipeline not loaded and worker holds "
+                        f"{reserved}MB — skipping unload"
+                    )
                     self._last_ltx_unload_at = time.time()
                     self._ltx_unload_consecutive_timeouts = 0
                     return True
@@ -1134,7 +1157,9 @@ class ResourceManager:
 
             # Success target: either +3000 MB freed OR total-1GB reached
             # (the latter is the physical ceiling when LTX-Video was small
-            # relative to total VRAM, or wasn't loaded at all)
+            # relative to total VRAM, or wasn't loaded at all). The wrapper's
+            # own reservation dropping to zero is the exact signal, and it does
+            # not depend on what else shares the card.
             target = min(total - 1000, free_before + 3000)
             for _ in range(8):
                 self._poll_vram()
@@ -1143,6 +1168,10 @@ class ResourceManager:
                         f"LTX-Video pipeline unloaded — VRAM freed "
                         f"({free_before}MB → {self.hardware.available_vram_mb}MB)"
                     )
+                    self._last_ltx_unload_at = time.time()
+                    return True
+                if self._ltx_worker_idle(ltx_url):
+                    logger.info("LTX-Video worker recycled — CUDA context released")
                     self._last_ltx_unload_at = time.time()
                     return True
                 time.sleep(0.5)
@@ -1155,6 +1184,27 @@ class ResourceManager:
                 time.sleep(2)
 
         return False
+
+    @staticmethod
+    def _ltx_worker_idle(ltx_url: str) -> bool:
+        """True when the wrapper reports neither a pipeline nor a live context.
+
+        The unload returns its 200 before the worker actually exits, so the
+        caller cannot treat the response itself as proof. A wrapper that does
+        not report its reservation answers False, which keeps the caller on its
+        VRAM-delta criterion instead of trusting silence.
+        """
+        try:
+            resp = requests.get(f"{ltx_url.rstrip('/')}/v1/vram_info", timeout=2)
+            if resp.status_code != 200:
+                return False
+            info = resp.json()
+        except Exception:
+            return False
+        reserved = info.get("process_reserved_mb")
+        if not isinstance(reserved, (int, float)):
+            return False
+        return not info.get("pipeline_loaded", False) and reserved <= IDLE_CUDA_RESERVED_MB
 
     def _maybe_restart_ltx_video(self) -> None:
         """If LTX-Video container is unresponsive (3 consecutive timeouts), restart it.
@@ -1173,10 +1223,11 @@ class ResourceManager:
     def _force_restart_ltx_video(self) -> None:
         """Force-restart LTX-Video to free CUDA context overhead (~3 GB).
 
-        Called after every video generation task completes. The gunicorn worker
-        inside flai-ltxvideo holds a CUDA context that survives /v1/unload —
-        only a container restart releases it. Unconditional: Docker handles
-        concurrent restart gracefully (returns error if already restarting).
+        A fallback, not the normal path: ``unload_video_pipeline()`` now asks
+        the wrapper to recycle its worker, and the video task restarts the
+        container only when that unload did not free the memory (an old wrapper,
+        or an unresponsive process). Cancelling a running generation also
+        restarts here, because the process itself must die.
         """
         logger.warning("Force-restarting LTX-Video container to free CUDA context")
         self._restart_ltx_container()

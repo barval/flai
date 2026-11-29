@@ -48,6 +48,15 @@ def test_every_stage_has_a_label_and_a_translation():
         assert f"'{key}'" in html, f"{stage} has no translation in chat.html"
 
 
+def test_the_queue_and_music_stages_render():
+    """The GPU wait and the music render are long silent stretches otherwise."""
+    js = Path("app/static/js/events.js").read_text(encoding="utf-8")
+    html = Path("app/templates/chat.html").read_text(encoding="utf-8")
+    for stage in ("waiting_for_gpu", "generating_music"):
+        assert f"{stage}: 'stage_{stage}'" in js, f"{stage} is not mapped in events.js"
+        assert f"'stage_{stage}'" in html, f"{stage} has no translation in chat.html"
+
+
 class _FakeStream:
     """Just enough of a requests response to drive the SSE parser."""
 

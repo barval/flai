@@ -311,7 +311,27 @@ different from LTX:
 Three-part fix in `resource_manager.py:unload_video_pipeline()`:
 
 ### A1 — Pre-flight Check
-`GET /v1/vram_info` before HTTP unload. If `pipeline_loaded=false`, return `True` immediately — skips 3×POST + 8s×8 polling (~28s saved per call).
+`GET /v1/vram_info` before HTTP unload. The answer carries the worker's own
+`process_reserved_mb`: when no pipeline is loaded **and** that reservation is at
+or below `IDLE_CUDA_RESERVED_MB` (512 MB), return `True` immediately — skips
+3×POST + 8s×8 polling (~28s saved per call). A wrapper too old to report the
+field is unloaded anyway, because correctness here costs seconds and the wrong
+answer costs two minutes.
+
+### A1b — A dropped pipeline is not a released context (v13.7)
+The wrapper drops `_pipeline` after every generation but keeps the gunicorn
+worker's torch CUDA context (~3.5–4 GB measured on the 16 GB reference card),
+and `torch.cuda.empty_cache()` does not return it — only `/v1/unload`, which
+recycles that worker, does. Skipping the unload on `pipeline_loaded=false` alone
+therefore left the card short: the video task's synchronous preload waited the
+full 120 s `VRAM_WAIT_TIMEOUT_S` for room only the unload could create, and the
+next chat request queued behind the held GPU lock (measured 2026-11-29: 68 s of
+silence in the chat, then an 11 s container restart). Now the unload runs
+whenever the worker still holds memory; `/v1/unload` answers 200 and recycles
+the worker on a timer **after** the response (an immediate `os._exit(0)` dropped
+the connection, so `requests` raised `RemoteDisconnected` and never saw the
+success); and the success check accepts either the VRAM delta or the worker
+reporting `process_reserved_mb <= 512`.
 
 ### A3 — 30s Result Cache
 `_last_ltx_unload_at` timestamp prevents double-call within 30s (queue.py calls unload twice per image request: once explicitly, once via `ensure_vram_for`).
@@ -323,10 +343,16 @@ Changed from `free_before + 3000` to `min(total - 1000, free_before + 3000)`. Or
 `_maybe_restart_ltx_video()` restarts `flai-ltxvideo` container via Docker socket (`POST /containers/flai-ltxvideo/restart`) after 3 consecutive `ReadTimeout` exceptions. Rate-limited to 1 restart per 5 minutes.
 
 ### Tests
-`tests/test_resource_manager_ltx_unload.py` — 11 tests across 4 classes (Preflight, Cache, SuccessCondition, DockerRestart).
+`tests/test_resource_manager_ltx_unload.py` — 17 tests across 5 classes (Preflight, Cache, SuccessCondition, DockerRestart, LtxWorkerIdle).
 
-## LTX-Video Unconditional Restart
-`_force_restart_ltx_video()` called after every video task without rate-limiting. Docker handles concurrent restart gracefully. Frees ~3 GB CUDA context from gunicorn worker.
+## LTX-Video Restart Is a Fallback (v13.7)
+`_force_restart_ltx_video()` is no longer called after every video task. The
+video handlers release the wrapper's worker before the synchronous preload and
+restart the container only when that release failed (an old wrapper, or an
+unresponsive process). Cancelling a running generation still restarts, because
+the process itself must die there. Measured after the change: the video task
+went from 131 s of dead waiting to 22 s, of which 19 s is the chat model
+actually loading.
 
 ## Video Cancel Checker
 `_start_cancel_checker()` spawns a daemon thread that polls Redis every 2s for `task:cancel:{task_id}`. On detection:
@@ -339,7 +365,7 @@ Changed from `free_before + 3000` to `min(total - 1000, free_before + 3000)`. Or
 For image gen/edit: only pre/post checks (tasks are fast, no mid-generation interrupt). `_is_task_cancelled()` checked before `generate_image_params()` and before `image._call_wrapper()` / `image.edit_image()`.
 
 ## Dead Torch Code Cleanup
-All `torch.cuda.empty_cache()` and `torch.cuda.synchronize()` calls removed from `app/queue.py`, `app/resource_manager.py`, `modules/video.py` (~60 lines). `flai-web` has no CUDA context — all torch calls were silent no-ops. VRAM cleanup is managed entirely by llama-swap TTL + `_force_restart_ltx_video()`.
+All `torch.cuda.empty_cache()` and `torch.cuda.synchronize()` calls removed from `app/queue.py`, `app/resource_manager.py`, `modules/video.py` (~60 lines). `flai-web` has no CUDA context — all torch calls were silent no-ops. VRAM cleanup is managed entirely by llama-swap TTL and `unload_video_pipeline()`.
 
 ## Historical VRAM Problems & Solutions (v8.8+)
 ### Problems

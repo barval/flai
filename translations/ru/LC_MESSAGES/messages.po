@@ -6101,6 +6101,14 @@ msgstr "Меряю скорость…"
 msgid "Preparing resources..."
 msgstr "⏳ Подготовка ресурсов..."
 
+#: app/templates/chat.html:450
+msgid "Waiting for the GPU..."
+msgstr "⏳ Ожидаю видеокарту..."
+
+#: app/templates/chat.html:451
+msgid "Generating music..."
+msgstr "🎵 Генерирую музыку..."
+
 #: app/templates/chat.html:450 app/templates/chat.html:451
 msgid "Analyzing request..."
 msgstr "🔍 Анализирую запрос..."

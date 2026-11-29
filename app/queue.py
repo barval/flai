@@ -175,6 +175,34 @@ def _leaked_file_call(text: str) -> bool:
     return bool(_LEAKED_FILE_CALL.search(str(text or "")))
 
 
+# A completed creation claim, not an intention: "сохранить" in a plan is not a
+# claim, "сохранил"/"saved" is. Measured 2026-11-29 (E07): the answer said "Я
+# создал файл таблица (4).xlsx" with no tool call and no row, and the corrective
+# round did not fire because the request named no file.
+_FILE_CLAIM_RE = re.compile(
+    r"(?i)\b(?:создал[аи]?|создан[аоы]?|сохранил[аи]?|сохран[её]н[аоы]?|"
+    r"записал[аи]?|записан[аоы]?|сформировал[аи]?|сформирован[аоы]?|"
+    r"saved|created|wrote|written|generated)\b"
+)
+
+
+def _answer_claims_file(text: str) -> bool:
+    """Does the answer say it created a file? (The library is checked separately.)
+
+    A negated claim — the localized "the file was not created" notice — is not a
+    claim: without this the guard would fire on its own warning sentence.
+    """
+    body = str(text or "")
+    if not _FILE_REQUEST.search(body):
+        return False
+    for match in _FILE_CLAIM_RE.finditer(body):
+        prefix = body[max(0, match.start() - 12) : match.start()].casefold()
+        if re.search(r"(?:не|not)\s*$", prefix) or prefix.rstrip().endswith("n't"):
+            continue
+        return True
+    return False
+
+
 def _requested_file_name(text: str) -> str:
     """The file name a message asks to save, without the words around it."""
     quoted = _re.search(r"[\"«“„']([^\"»”'«]{1,80})[\"»”']", str(text or ""))
@@ -1548,6 +1576,20 @@ class RedisRequestQueue:
                     f"RAG generate_answer returned error: {error} for query: {query[:80]}... user_id={user_id}"
                 )
         return None, None
+
+    def _request_error_status(self, error: str, lang: str) -> int | None:
+        """The HTTP status for a request-validation error, or None.
+
+        The prompt-size guard returns the same localized sentence everywhere;
+        comparing against the msgid (not a hardcoded phrase list) keeps this
+        correct in both languages. Measured 2026-11-29 (E14): an over-long
+        request answered 500 although nothing on the server had failed.
+        """
+        base = self.app.modules.get("base")
+        if base is None:
+            return None
+        too_long = str(base._("Request too long, please simplify your request", lang))
+        return 400 if too_long and too_long in str(error or "") else None
 
     def _build_error_response(
         self,
@@ -5893,7 +5935,13 @@ class RedisRequestQueue:
         router_time = round(time.time() - router_start, 1)
 
         if "error" in router_result:
-            return self._build_error_response(session_id, router_result["error"], router_time, lang)
+            return self._build_error_response(
+                session_id,
+                router_result["error"],
+                router_time,
+                lang,
+                http_status=self._request_error_status(str(router_result["error"]), lang),
+            )
 
         action_type = router_result["action"]
         query = router_result["query"]
@@ -6620,6 +6668,7 @@ class RedisRequestQueue:
                 loop_result.error,
                 round(time.time() - stream_start, 1),
                 lang,
+                http_status=self._request_error_status(str(loop_result.error), lang),
             )
         # A file name in the request is a promise: the loop twice ended with "the
         # data is ready" and nothing in the library (measured 2026-11-27). One
@@ -6645,10 +6694,19 @@ class RedisRequestQueue:
             if name in _FILE_WRITING_TOOLS and str(result).startswith("⚠️ ")
         ]
         write_refused = bool(refused_writes) and _file_not_saved(executed_calls)
+        # The request may name no file while the answer invents one ("Я создал
+        # файл таблица (4).xlsx"). With no writer call in the turn that is the
+        # same false claim, so it gets the same single corrective round.
+        answer_claims_file = _answer_claims_file(str(loop_result.text or "")) and "write_document" not in tuple(
+            loop_result.tools_used
+        )
         if (
             not loop_result.error
             and not loop_result.cancelled
-            and _needs_file_round(file_named, tuple(loop_result.tools_used), executed_calls)
+            and (
+                _needs_file_round(file_named, tuple(loop_result.tools_used), executed_calls)
+                or answer_claims_file
+            )
         ):
             self.logger.info(
                 f"chat: a file was named but not written (tools={list(loop_result.tools_used)}); "

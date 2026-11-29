@@ -65,3 +65,14 @@ def test_a_printed_file_tool_call_is_recognised():
     assert _leaked_file_call('write_document(name="Схема", format="svg", content="<svg …')
     assert _leaked_file_call('Some text\n`edit_document(document_id=3, content="…")')
     assert not _leaked_file_call("I used write_document() to save the file.")
+
+
+def test_an_invented_file_claim_is_recognised():
+    """Measured 2026-11-29 (E07): «Я создал файл таблица (4).xlsx» with no row."""
+    from app.queue import _answer_claims_file
+
+    assert _answer_claims_file("Я создал файл **таблица (4).xlsx** с двумя листами.")
+    assert _answer_claims_file("The report was saved as report.md.")
+    assert not _answer_claims_file("В отчёте report.docx сказано, что срок — март.")
+    assert not _answer_claims_file("⚠️ Файл не создан: запись отклонила проверка содержимого.")
+    assert not _answer_claims_file("The file was not created; nothing was saved.")

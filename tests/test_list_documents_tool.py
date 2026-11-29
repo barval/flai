@@ -126,3 +126,19 @@ def test_read_document_refusal_is_the_writer_sentence(test_app, monkeypatch):
 
     assert result.startswith("⚠️ ")
     assert "There is no document named missing.md" in result
+
+
+def test_reading_an_upload_says_to_use_search(test_app, monkeypatch):
+    from app import documents_write
+    from app.tools import _exec_read_document
+
+    def _upload(login, target, limit=20000):
+        raise documents_write.DocumentWriteError("not_generated", "registry.xlsx")
+
+    monkeypatch.setattr("app.documents_write.read_document_text", _upload)
+
+    with test_app.app_context():
+        result = _exec_read_document({"user_id": "u", "lang": "en"}, "registry.xlsx")
+
+    assert "is an upload" in result
+    assert "rag_search" in result

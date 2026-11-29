@@ -6681,3 +6681,6 @@ msgstr "У этого документа нет сохранённого тек�
 
 msgid "The document is empty: {detail}"
 msgstr "Документ пуст: {detail}"
+
+msgid "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
+msgstr "Прочитать можно только документ, созданный ассистентом: {detail} — загруженный файл. Ищи его содержимое через rag_search."

@@ -2210,6 +2210,17 @@ def _exec_read_document(ctx: dict[str, Any], document: str = "", limit: Any = 20
     try:
         read = documents_write.read_document_text(login, str(document or ""), limit=limit)
     except documents_write.DocumentWriteError as exc:
+        if exc.code == "not_generated":
+            # The writer's sentence talks about editing; a reader has to say what
+            # to do instead (measured 2026-11-29: the model tried to read an
+            # uploaded spreadsheet and ended the turn on the tool error).
+            with force_locale(lang):
+                return "⚠️ " + str(
+                    _(
+                        "Only a document this assistant wrote can be read back: {detail} is an upload. "
+                        "Search its content with rag_search instead."
+                    )
+                ).format(detail=exc.detail)
         return _write_document_message(exc.code, exc.detail, lang)
     except Exception:  # noqa: BLE001 — a failed read is a sentence, not a crash
         logger.exception("read_document failed")

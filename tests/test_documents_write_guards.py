@@ -195,3 +195,34 @@ def test_a_rendered_document_without_history_cannot_be_read(monkeypatch):
         documents_write.read_document_text("u", "scan", limit=1000)
 
     assert excinfo.value.code == "read_unavailable"
+
+
+def test_two_uploads_with_one_name_are_an_upload_refusal(monkeypatch):
+    """Measured 2026-11-29: the same register was uploaded twice, and the error
+    listed "registry.xlsx, registry.xlsx" instead of saying it is an upload."""
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents",
+        lambda user_id: [_fake_doc("registry.xlsx", source="upload"), _fake_doc("registry.xlsx", source="upload")],
+    )
+
+    with pytest.raises(DocumentWriteError) as excinfo:
+        documents_write._generated_target("u", "registry.xlsx")
+
+    assert excinfo.value.code == "not_generated"
+    assert excinfo.value.detail == "registry.xlsx"
+
+
+def test_a_generated_file_wins_over_an_upload_of_the_same_name(monkeypatch):
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents",
+        lambda user_id: [
+            _fake_doc("report.md", source="upload"),
+            _fake_doc("report.md", source="generated"),
+        ],
+    )
+
+    assert documents_write._generated_target("u", "report.md")["source"] == "generated"

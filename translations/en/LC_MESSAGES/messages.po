@@ -6625,3 +6625,6 @@ msgstr "This document has no stored text to read: {detail}"
 
 msgid "The document is empty: {detail}"
 msgstr "The document is empty: {detail}"
+
+msgid "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
+msgstr "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."

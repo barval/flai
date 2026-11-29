@@ -440,12 +440,18 @@ def _generated_target(user_id: str, target: str) -> dict:
             key = _stem_key(wanted)
             if key:
                 matches = [item for item in docs if _stem_key(str(item.get("filename") or "")) == key]
-                if len(matches) == 1 and str(matches[0].get("source") or "upload") != "generated":
-                    raise DocumentWriteError("not_generated", str(matches[0].get("filename") or wanted))
-        if len(matches) > 1:
-            names = ", ".join(sorted(str(item.get("filename") or "") for item in matches)[:8])
-            raise DocumentWriteError("ambiguous", names or wanted)
-        doc = matches[0] if matches else None
+        if matches:
+            # Two uploads may share a file name (measured 2026-11-29: the same
+            # register was uploaded twice), and an upload is never editable. The
+            # generated document is the only candidate; if there is none, the
+            # refusal says "upload" instead of listing one name twice.
+            generated = [item for item in matches if str(item.get("source") or "upload") == "generated"]
+            if not generated:
+                raise DocumentWriteError("not_generated", str(matches[0].get("filename") or wanted))
+            if len(generated) > 1:
+                names = ", ".join(sorted(str(item.get("filename") or "") for item in generated)[:8])
+                raise DocumentWriteError("ambiguous", names or wanted)
+            doc = generated[0]
     if doc is None:
         raise DocumentWriteError("not_found", wanted)
     if str(doc.get("source") or "upload") != "generated":

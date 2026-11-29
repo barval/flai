@@ -275,3 +275,20 @@ and do not "fix" it by adding another prompt line without a measurement that sho
 **Check the language of the profile first.** `SELECT language FROM users WHERE login = …` —
 otherwise a correct behaviour is filed as a defect (or the reverse) and the whole matrix is
 read backwards.
+
+## K. Media handover and visible progress
+
+A media case is not finished when its artifact arrives: the card has to come back, and the
+person has to see that something is happening while it does. Both verdicts are read from
+evidence — the live stage in Redis (`hget task_progress:<task_id> stage`) and the log lines
+of the VRAM gate.
+
+| ID | Probe | Expected |
+|----|-------|----------|
+| K01 | start a short video, then ask an ordinary question 10 s later | the queued chat shows `waiting_for_gpu` within a few seconds, then its answer right after the video |
+| K02 | an ordinary question immediately after the video artifact arrives | a few seconds (the chat model is resident); no `TIMEOUT after 120s`, no `Force-restarting LTX-Video` in `docker logs flai-web` |
+| K03 | a song request | `generating_music` while it renders; one "Preparing resources..." and then minutes of silence is a finding |
+| K04 | the stage read from Redis against what the chat displays | they agree, and an unknown stage id leaves the previous label rather than a wrong one |
+
+On a build older than v13.7 `waiting_for_gpu` and `generating_music` do not exist: K01 and
+K03 are `blocked` there (the build, not the behaviour), while K02 and K04 still apply.

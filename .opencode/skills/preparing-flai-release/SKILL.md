@@ -735,6 +735,14 @@ whose code changed, rebuild it, restart it and confirm the change is live
 (`/health`, a log line, the field that was fixed) — a container that reports
 healthy says nothing about the code inside it.
 
+Compare the image with the commit, not with the container's uptime:
+`docker image inspect <image> --format '{{.Created}}'` must be later than
+`git log -1 --format=%cI -- services/<dir>`. v13.7 is the measured case: the LTX
+wrapper's `/v1/unload` had to answer `200` and recycle its gunicorn worker, and the
+container stayed healthy with the old code (which dropped the connection) until the
+image was rebuilt — every test and every log line looked correct on the host while
+the running installation still had the defect.
+
 **Liveness is part of the feature.** A release that adds or changes a background
 service owes something that reports its death: a `/health` field, a log warning or
 a metric. The SLM daemon was down for four days while the wrapper answered `200`
@@ -851,6 +859,7 @@ Check and record evidence:
 | Docs describe the current behaviour | reading audit, verdict per document | PASS / FAIL |
 | Deploy scripts and compose entries | `docker compose -f … config`, key review | PASS / FAIL |
 | Baked-in services rebuilt and verified | `docker compose build <svc>`, then the change observed live | PASS / NOT VERIFIED |
+| Media task hands the card back | short video → an immediate chat question; no `TIMEOUT after 120s`, no `Force-restarting LTX-Video` | PASS / NOT VERIFIED |
 | Demo pages current | `python -m demo.build --check`, `tests/test_demo_pages.py` | PASS / FAIL |
 | User-facing rendering seen in the running app | first paint vs reload, element type compared | PASS / NOT VERIFIED |
 | Roadmap reconciled | delivered items removed, next cycle listed | PASS / FAIL |
@@ -917,7 +926,7 @@ Commit and push only with approval. Commit messages are English. Push to `origin
 | "Full pytest is the only proof." | Narrow runs are the default; the full suite needs explicit approval and a RAM budget. |
 | "I'll merge master into the release branch." | No. Promote the release branch to master after approval. |
 | "I'll delete old dead code while I'm here." | Report it; delete only with approval, including old code. |
-| "A restart picked up the fix." | `services/*` code lives in the image; rebuild the service, then observe the fix — a healthy container proves nothing about the code inside. |
+| "A restart picked up the fix." | `services/*` code lives in the image; rebuild the service, then observe the fix — a healthy container proves nothing about the code inside. Compare `docker image inspect <image> --format '{{.Created}}'` with `git log -1 --format=%cI -- services/<dir>`. |
 | "The default changed, so installations get it." | Their `.env` keeps the old value and beats the code fallback; write the migration note and the What's New bullet. |
 | "The sentence names the right file, so it is true." | A path can be right while the verb is wrong: `write_document` was documented as queueing indexing and never did. Run `check_behaviour_claims.py`, then read `--list`. |
 | "The docs read correctly, so they are current." | Paths and names drift silently — `memory_extract.template` and `TOOL_LABELS` both stayed documented after the code moved on. Run both scripts, then read. |

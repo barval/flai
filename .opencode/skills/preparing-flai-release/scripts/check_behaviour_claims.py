@@ -107,6 +107,22 @@ CLAIMS: tuple[Claim, ...] = (
         code_must=r"SCHEDULER_RUN_ROUNDS",
         note="the documented ceiling is the value the runner reads",
     ),
+    Claim(
+        id="video-releases-the-context-before-the-preload",
+        doc="docs/ARCHITECTURE.md",
+        doc_pattern=r"release runs \*\*before\*\* the synchronous preload",
+        code="app/queue.py",
+        code_must=r"released = self\._unload_video_pipeline\(\)",
+        note="a video task frees the LTX CUDA context before it preloads the chat model",
+    ),
+    Claim(
+        id="ltx-preflight-reads-the-process-reservation",
+        doc="docs/VRAM_MANAGEMENT.md",
+        doc_pattern=r"process_reserved_mb",
+        code="app/resource_manager.py",
+        code_must=r"process_reserved_mb",
+        note="the unload pre-flight must not trust pipeline_loaded alone: the worker keeps its CUDA context",
+    ),
 )
 
 @dataclass(frozen=True)

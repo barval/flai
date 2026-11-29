@@ -32,6 +32,12 @@ sidecars, localisation and the UI — the way a person meets it.
   was written — measured 2026-11-28: four refused writes, a confident confirmation, and no
   file in the library. Every artifact claim is checked in the `documents` row and on disk,
   never in the sentence.
+- **Progress is part of the result.** A long request is judged on what the chat shows while
+  it runs, not only on what it finally answers. A queued task announces `waiting_for_gpu`
+  before it takes the card, and a media task its own stage. Read the live stage from Redis
+  (`hget task_progress:<task_id> stage`), never from the final sentence — measured
+  2026-11-29: a video left the chat silent for 68 s, and a song spent minutes on one
+  "Preparing resources..." because no later stage existed.
 - **Three runs when the model decides the outcome.** A case whose result depends on what
   the model composes (a drawing, the wording of a refusal, the answer language) is run
   three times before it is filed. One bad run is reported as `Repro: 1/3`, not as a broken
@@ -138,8 +144,29 @@ Block H. The OpenAI-compatible surface: chat (sync and streaming), async chat wi
 polling, embeddings, speech, transcription, isolation, images, video, files, documents,
 sessions, tasks, and the documented refusals.
 
-### 8. Negatives
+### 7.5 Media handover and progress
 
+A media task changes the card state for every request after it, and the person watches the
+chat while it runs. Each media case gets three more verdicts, all from evidence:
+
+- **Time to first status.** Start the media request, then read the chat: an indicator must
+  appear within seconds, not when the GPU is finally free. Read the stage from Redis
+  (`hget task_progress:<task_id> stage`): `waiting_for_gpu` while another task holds the
+  card, then the task's own stage. A request silent until it acquires `_gpu_lock` is a
+  finding (measured 2026-11-29: 68 s of nothing behind a video task).
+- **The next request after the artifact.** Ask an ordinary question immediately after the
+  video or song lands, and time it. Two minutes with
+  `ensure_vram_for ... TIMEOUT after 120s` in `docker logs flai-web` means the sidecar kept
+  its CUDA context; a `Force-restarting LTX-Video` line in the same window means the
+  normal release path failed and a container restart covered for it. Both are findings even
+  when the artifact itself is correct.
+- **A song announces its render.** `generating_music` must appear; a single
+  "Preparing resources..." followed by minutes of silence is the same defect in another
+  task.
+
+A media artifact that arrives is not a pass for the requests behind it.
+
+### 8. Negatives
 Block I. Every limit: too many images, too large a file, a private address for the
 network tools, a forbidden camera room, a missing corpus for deep analysis, an SVG with
 a script, a malformed tool call, two uploads with one name, a cancelled task.
@@ -254,6 +281,12 @@ is listed as a problem with `Next: accept`, not omitted.
 - Concluding "fixed" from a different case, or "not reproduced" from a single run of a
   case whose outcome the model decides.
 - Leaving the test documents, folders and API key behind.
+- Judging a media case by its artifact and not by the request that follows it: a video can
+  be perfect while the next chat waits two minutes for VRAM the sidecar never returned.
+- Reading the final sentence of a long task instead of the stage timeline
+  (`task_progress:<task_id>` in Redis).
+- Treating a `Force-restarting ...` log line as normal cleanup: it means the release path
+  that should have freed the memory did not work.
 - Treating a disabled sidecar as a failed feature.
 - Fixing the first failure and continuing on a half-restarted container.
 - Using a real document "just to check retrieval" — the fixture exists for that.

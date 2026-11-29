@@ -6605,8 +6605,8 @@ msgstr "Output format: wav, mp3, flac, opus or aac"
 msgid "Documents found: {count}"
 msgstr "Documents found: {count}"
 
-msgid "No document name contains "{query}"."
-msgstr "No document name contains "{query}"."
+msgid "No document name contains \"{query}\"."
+msgstr "No document name contains \"{query}\"."
 
 msgid "The document library is empty."
 msgstr "The document library is empty."
@@ -6631,3 +6631,9 @@ msgstr "Only a document this assistant wrote can be read back: {detail} is an up
 
 msgid "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."
 msgstr "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."
+
+msgid "Multi-step deep analysis over the documents attached to the task, its images and web pages. It needs attachments: a task with none must use rag instead."
+msgstr "Multi-step deep analysis over the documents attached to the task, its images and web pages. It needs attachments: a task with none must use rag instead."
+
+msgid "Save text as a document of the user, or append a line to one this assistant wrote. Use append for a log that grows: sightings, measurements, a running list. The text is extra.content when you write it yourself, or the result of the step named in source_step — or of the step above, if you leave it out."
+msgstr "Save text as a document of the user, or append a line to one this assistant wrote. Use append for a log that grows: sightings, measurements, a running list. The text is extra.content when you write it yourself, or the result of the step named in source_step — or of the step above, if you leave it out."

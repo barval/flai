@@ -6661,7 +6661,7 @@ msgstr "Формат файла: wav, mp3, flac, opus или aac"
 msgid "Documents found: {count}"
 msgstr "Документов найдено: {count}"
 
-msgid "No document name contains "{query}"."
+msgid "No document name contains \"{query}\"."
 msgstr "Ни одно имя документа не содержит «{query}»."
 
 msgid "The document library is empty."
@@ -6687,3 +6687,9 @@ msgstr "Прочитать можно только документ, созда�
 
 msgid "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."
 msgstr "Тело документа передаётся в `content`: в этом вызове вместо него использованы поля {fields}. Передай весь документ (для SVG — его разметку) одной строкой content."
+
+msgid "Multi-step deep analysis over the documents attached to the task, its images and web pages. It needs attachments: a task with none must use rag instead."
+msgstr "Многошаговый глубокий анализ по документам, приложенным к задаче, её изображениям и веб-страницам. Нужны вложения: задача без них должна использовать rag вместо этого."
+
+msgid "Save text as a document of the user, or append a line to one this assistant wrote. Use append for a log that grows: sightings, measurements, a running list. The text is extra.content when you write it yourself, or the result of the step named in source_step — or of the step above, if you leave it out."
+msgstr "Сохранить текст как документ пользователя или дописать строку в документ, созданный ассистентом. Используй append для растущего журнала: наблюдения, измерения, текущий список. Текст берётся из extra.content, если ты пишешь его сам, или из результата шага, указанного в source_step, — либо шага выше, если поле не указано."

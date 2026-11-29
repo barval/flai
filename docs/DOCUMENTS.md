@@ -147,6 +147,14 @@ to the document quota.
 An edit marks an indexed document `stale`: search must not keep serving the old body until
 the person ticks the index switch again.
 
+The library is also reachable by name without the panel: `list_documents` returns the exact
+display names (newest first, with an optional filter), `read_document` returns the stored body,
+and the writer resolves a short name — "the report" or "the journal" — by the base of the file
+when exactly one document matches it. Several matches are named back instead of guessed, and an
+upload stays out of both edit and read: its content is answered from by document search.
+`write_document` with `append` grows an existing text document, so a log does not become
+another copy; two uploads with one file name are reported as an upload, not as an ambiguity.
+
 ## 1. Configure RAG in Admin Panel
 
 After starting the services, log in as admin and go to **Admin Panel → Models** tab. Scroll down to the **Chunks** section. Here you can fine-tune RAG behavior:

@@ -175,10 +175,10 @@ def _leaked_file_call(text: str) -> bool:
     return bool(_LEAKED_FILE_CALL.search(str(text or "")))
 
 
-# A completed creation claim, not an intention: "сохранить" in a plan is not a
-# claim, "сохранил"/"saved" is. Measured 2026-11-29 (E07): the answer said "Я
-# создал файл таблица (4).xlsx" with no tool call and no row, and the corrective
-# round did not fire because the request named no file.
+# A completed creation claim, not an intention: the infinitive "to save" in a
+# plan is not a claim, the past tense is. Measured 2026-11-29 (E07): the answer
+# said it had created a spreadsheet with no tool call and no row, and the
+# corrective round did not fire because the request named no file.
 _FILE_CLAIM_RE = re.compile(
     r"(?i)\b(?:создал[аи]?|создан[аоы]?|сохранил[аи]?|сохран[её]н[аоы]?|"
     r"записал[аи]?|записан[аоы]?|сформировал[аи]?|сформирован[аоы]?|"
@@ -6640,7 +6640,7 @@ class RedisRequestQueue:
                             session.on_token(tail)
                 # The svg filter holds its last characters to catch a fence split
                 # across chunks. They must be released on every exit path: a leaked
-                # call left "Сейчас" on screen as "Сейча" while the tool ran
+                # call left the last word truncated on screen while the tool ran
                 # (measured 2026-11-27).
                 rest = svg_filter.flush()
                 if rest:
@@ -6730,8 +6730,8 @@ class RedisRequestQueue:
             if name in _FILE_WRITING_TOOLS and str(result).startswith("⚠️ ")
         ]
         write_refused = bool(refused_writes) and _file_not_saved(executed_calls)
-        # The request may name no file while the answer invents one ("Я создал
-        # файл таблица (4).xlsx"). With no writer call in the turn that is the
+        # The request may name no file while the answer invents one (it says it
+        # created a spreadsheet). With no writer call in the turn that is the
         # same false claim, so it gets the same single corrective round.
         answer_claims_file = _answer_claims_file(str(loop_result.text or "")) and "write_document" not in tuple(
             loop_result.tools_used

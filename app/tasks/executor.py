@@ -449,11 +449,11 @@ def _first_url(text: str) -> str:
     return match.group(0).rstrip(".,;:!?»)]}") if match else ""
 
 
-# A bare domain in a task goal: the planner keeps the user's wording ("изучи
+# A bare domain in a task goal: the planner keeps the user's wording ("study
 # example.org"), and the crawl handler used to see only http(s) URLs, so the
 # step failed with the chat sentence "no link in your message" (measured
-# 2026-11-29, G05). The pattern is ASCII-only, which is what keeps a Cyrillic
-# file name such as "обзор2.pdf" from looking like a site.
+# 2026-11-29, G05). The pattern is ASCII-only, which is what keeps a non-Latin
+# file name from looking like a site.
 _SITE_RE = re.compile(r"(?<![\w@])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})(?![\w])", re.IGNORECASE)
 _FILE_SUFFIXES = frozenset(
     {
@@ -3513,8 +3513,8 @@ class TaskExecutor:
         # The plan's own fields live in the plan, not in ``task_steps``: the
         # runner needs ``source_step`` and the step's ``extra`` (a document name
         # and format). Measured 2026-11-27: without them the writer named the
-        # file after the goal — "Запиши описание … 'Кабинет.txt'.md" — and every
-        # checkpoint retry added another copy.
+        # file after the whole goal, with a second suffix, and every checkpoint
+        # retry added another copy.
         row["source_step"] = step.get("source_step")
         plan_extra: dict[str, Any] = dict(step["extra"]) if isinstance(step.get("extra"), dict) else {}
         row_extra: dict[str, Any] = dict(row["extra"]) if isinstance(row.get("extra"), dict) else {}

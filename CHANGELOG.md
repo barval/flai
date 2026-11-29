@@ -1,4 +1,4 @@
-## [v13.7] — 2026-11-26
+## [v13.7] — 2026-11-29
 
 ### Added
 
@@ -95,6 +95,20 @@
   (plus `VOICE_ISOLATION_VRAM_MB=1800`), or change the same values in Admin →
   Settings → Voice, which overrides `.env`. A CPU-only install needs no change
   beyond the two numbers; the CUDA image is built by the NVIDIA compose file.
+
+- **A task plan is validated before its first step, and a dead step says why.** A `chat_tool` step without its tool name was executed three times and failed every attempt; the parser now rejects such a plan (and such a replan), so the planner retries with runnable arguments instead of spending attempts on a call that cannot start. A planner that returns nothing usable degrades to one answer step rather than failing the task, and a step whose own check rejected a file still counts as written, so the final answer no longer denies the file the person can see in the library.
+
+- **A task's document step saved the last tool's dump instead of the report.** After DNS, ping and HTTP steps, the `document` step wrote only the HTTP headers while the answer described a full report. A document step now takes the step above only when that step composed text (`llm`/`research`/`rlm`); after raw tool steps it takes the whole results digest. A crawl step also accepts a bare domain (`example.org` → `https://example.org`) instead of failing with the chat sentence "no link in your message".
+
+- **A NUL byte in a retrieved chunk crashed a task step.** One EPUB chunk in the vector store carried `\x00`, and PostgreSQL rejects it in both `text` and JSONB: the step failed three times with no reason and the executor cycle died. Chunks are cleaned before embedding, every retrieval path strips NUL on the way out, and the task store sanitises every value it writes.
+
+- **The assistant can find and read its own documents by the name a person uses.** `list_documents` returns the exact display names (newest first, filter, cap, shared ones marked), `read_document` returns the stored body before an edit, and `edit_document`/`restore_document_version`/`write_document(append=true)` resolve "the report" by the base of the file — one match is used, several are named back, uploads stay refused. Two uploads with one name no longer produce "matches X, X": they are reported as an upload, and `rag_search` is the path. Measured: a read → edit produced version 3 with one section changed and the rest preserved; three "fix the report" turns answer from the library instead of asking for a file name.
+
+- **A chat turn performs the actions it announces.** "Find the IPs, ping the first and save a report" ended with "Now I'll ping the first one" after the search; a first-person future marker next to an action verb now gets one round that performs it, and a request to save a report by verb and noun counts as a file request even without a name. A file-writing call printed as text instead of made is not accepted as a saved document: the turn appends the localized "the file was not created" notice with its own wording.
+
+- **Routing and API corrections.** A question about a record in the user's own register, table or access list is `rag`, not `whois` (measured 3/3: the public TEST-NET range was answered instead of the owner). An over-long prompt answers `400 invalid_request` instead of `500`, a subsystem refusal keeps its own status (camera: unknown room 404, denied 403) with `code: invalid_request`, and a 5xx keeps `task_failed`.
+
+- **A document call that invents fields is told what the body field is.** Some SVG runs sent `title`/`desc` (once `defs`/`g`) instead of `content`, got "the content is empty", and the answer blamed the server for blocking SVG. The refusal now names the fields and the description states that the whole document is one `content` string. Measured after: 9 of 10 drawing runs produced a valid SVG, one gave an honest refusal naming SMIL animation, none blamed the server.
 
 ## [v13.6] — 2026-11-24
 

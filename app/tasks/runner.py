@@ -889,7 +889,7 @@ def _quoted_file_name(text: str) -> str:
 
     A planner that omits ``extra.name`` leaves the whole goal as the only name, and the
     goal is the instruction ("Write the forecast to \"weather.doc\""). Measured 2026-11-27:
-    that became a file called "Записать полученный прогноз … .doc".md, twice.
+    that became a file named after the instruction, with a second suffix, twice.
     """
     match = QUOTED_FILE.search(str(text or ""))
     if not match:

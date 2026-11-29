@@ -135,9 +135,9 @@ def _append_target(user_id: str, name: str, extension: str):
         if doc.get("source") != "generated":
             raise DocumentWriteError("append_target", wanted)
         return doc
-    # The model writes "the journal", the file is "журнал (2).txt": resolve the base
+    # The model writes "the journal", the file is a numbered copy: resolve the base
     # only when exactly one document matches it. Several are named back instead of
-    # starting a fifth copy (measured 2026-11-29, E12).
+    # starting another copy (measured 2026-11-29, E12).
     key = _stem_key(wanted)
     if not key:
         return None
@@ -433,7 +433,7 @@ def _generated_target(user_id: str, target: str) -> dict:
             folded = wanted.casefold()
             matches = [item for item in docs if str(item.get("filename") or "").casefold() == folded]
         if not matches:
-            # A request says "the report", not "отчёт (2).md": match the base of the
+            # A request says "the report", not a numbered copy: match the base of the
             # name. Measured 2026-11-29 (E10): the assistant asked for the file name
             # although the report was in the library. One match resolves; several
             # are named back so the model can ask which one.

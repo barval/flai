@@ -253,7 +253,7 @@ def _sheet_name(value: str, fallback: str) -> str:
 
     openpyxl raises ValueError on a title with / ? * [ ] : and the whole write
     failed with "The tool could not complete the request" (measured 2026-11-28:
-    the model named a sheet "Курс евро / RUB"). Excel's own limits apply: the
+    the model named a sheet after a currency pair). Excel's own limits apply: the
     forbidden characters go, the title is trimmed to 31 characters and cannot
     start or end with an apostrophe.
     """

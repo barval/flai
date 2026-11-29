@@ -6613,3 +6613,15 @@ msgstr "The document library is empty."
 
 msgid "Showing the first {shown} of {count}."
 msgstr "Showing the first {shown} of {count}."
+
+msgid "Document: {name} (version {version}, {format})"
+msgstr "Document: {name} (version {version}, {format})"
+
+msgid "… (truncated: the document is longer than the returned text)"
+msgstr "… (truncated: the document is longer than the returned text)"
+
+msgid "This document has no stored text to read: {detail}"
+msgstr "This document has no stored text to read: {detail}"
+
+msgid "The document is empty: {detail}"
+msgstr "The document is empty: {detail}"

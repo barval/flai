@@ -656,6 +656,35 @@ _LIST_DOCUMENTS_DEFINITION: dict[str, Any] = {
     },
 }
 
+READ_DOCUMENT_TOOL = "read_document"
+
+_READ_DOCUMENT_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": READ_DOCUMENT_TOOL,
+        "description": (
+            "Read the text of a document this assistant wrote (its newest version). "
+            "Call it before edit_document, which replaces the whole body: without the current "
+            "text the edit cannot preserve the parts the user did not ask to change. "
+            "Call list_documents first when the name is short or not exact."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "document": {
+                    "type": "string",
+                    "description": "The document's display name, e.g. 'October report.md'",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "How many characters to return (default 20000, max 50000)",
+                },
+            },
+            "required": ["document"],
+        },
+    },
+}
+
 EDIT_DOCUMENT_TOOL = "edit_document"
 RESTORE_DOCUMENT_VERSION_TOOL = "restore_document_version"
 
@@ -874,6 +903,7 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
             _EDIT_DOCUMENT_DEFINITION,
             _RESTORE_DOCUMENT_VERSION_DEFINITION,
             _LIST_DOCUMENTS_DEFINITION,
+            _READ_DOCUMENT_DEFINITION,
         ]
         + _scheduler_definitions()
         + skill_tool_definitions()
@@ -1987,6 +2017,7 @@ _EXECUTOR_MAP: dict[str, Any] = {
     "activate_skill": lambda ctx, **kw: _exec_activate_skill(kw.get("name", ""), kw.get("lang", "ru")),
     WRITE_DOCUMENT_TOOL: lambda ctx, **kw: _exec_write_document(ctx, **kw),
     LIST_DOCUMENTS_TOOL: lambda ctx, **kw: _exec_list_documents(ctx, **kw),
+    READ_DOCUMENT_TOOL: lambda ctx, **kw: _exec_read_document(ctx, **kw),
     EDIT_DOCUMENT_TOOL: lambda ctx, **kw: _exec_edit_document(ctx, **kw),
     RESTORE_DOCUMENT_VERSION_TOOL: lambda ctx, **kw: _exec_restore_document_version(ctx, **kw),
     "start_task": lambda ctx, **kw: _exec_start_task(ctx, **kw),
@@ -2055,6 +2086,8 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
             "ambiguous": _("More than one document matches {detail}; name one exactly"),
             "no_versions": _("There is no earlier version of {detail}"),
             "version_not_found": _("There is no version {detail} of that document"),
+            "read_unavailable": _("This document has no stored text to read: {detail}"),
+            "read_empty": _("The document is empty: {detail}"),
         }
         text = messages.get(code, _("The document could not be written"))
         if "{detail}" in text:
@@ -2163,6 +2196,36 @@ def _exec_list_documents(ctx: dict[str, Any], query: str = "", limit: Any = 20) 
         if len(matched) > len(shown):
             lines.append(str(_("Showing the first {shown} of {count}.").format(shown=len(shown), count=len(matched))))
         return "\n".join(lines)
+
+
+def _exec_read_document(ctx: dict[str, Any], document: str = "", limit: Any = 20000) -> str:
+    """The stored text of a generated document, so an edit can keep the rest."""
+    from app import documents_write
+
+    lang = ctx.get("lang", "ru")
+    login = str(ctx.get("user_id") or "")
+    if not login:
+        with force_locale(lang):
+            return "⚠️ " + str(_("User not identified for documents"))
+    try:
+        read = documents_write.read_document_text(login, str(document or ""), limit=limit)
+    except documents_write.DocumentWriteError as exc:
+        return _write_document_message(exc.code, exc.detail, lang)
+    except Exception:  # noqa: BLE001 — a failed read is a sentence, not a crash
+        logger.exception("read_document failed")
+        with force_locale(lang):
+            return "⚠️ " + str(_("The tool could not complete the request."))
+
+    with force_locale(lang):
+        header = str(
+            _("Document: {name} (version {version}, {format})").format(
+                name=read.filename, version=read.version, format=read.format.upper()
+            )
+        )
+        tail = ""
+        if read.truncated:
+            tail = "\n\n" + str(_("… (truncated: the document is longer than the returned text)"))
+        return f"{header}\n\n{read.text}{tail}"
 
 
 def _exec_edit_document(ctx: dict[str, Any], **kw: Any) -> str:
@@ -2282,6 +2345,7 @@ def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") 
         EDIT_DOCUMENT_TOOL,
         RESTORE_DOCUMENT_VERSION_TOOL,
         LIST_DOCUMENTS_TOOL,
+        READ_DOCUMENT_TOOL,
         ISOLATE_VOICE_TOOL,
         *SCHEDULER_TOOLS,
     ):

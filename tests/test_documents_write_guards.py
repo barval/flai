@@ -51,10 +51,13 @@ def test_a_sheet_title_excel_rejects_is_made_acceptable():
 
 
 def _fake_doc(name: str, source: str = "generated", **kw):
+    import os
+
     return {
         "id": name,
         "filename": name,
         "source": source,
+        "file_ext": os.path.splitext(name)[1],
         "file_size": 100,
         "file_path": name,
         "index_status": "indexed",
@@ -123,3 +126,72 @@ def test_append_finds_a_copy_by_base_name(monkeypatch):
     )
 
     assert documents_write._append_target("u", "журнал", ".txt")["filename"] == "журнал (4).txt"
+
+
+def test_read_document_returns_the_newest_version(monkeypatch):
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents", lambda user_id: [_fake_doc("отчёт.md")]
+    )
+    monkeypatch.setattr("app.documents_write.db.get_document_versions", lambda doc_id: [{"version": 2}])
+    monkeypatch.setattr(
+        "app.documents_write.db.get_document_version",
+        lambda doc_id, version: {"version": version, "content": "Раздел 1\nРаздел 2"},
+    )
+
+    read = documents_write.read_document_text("u", "отчёт", limit=1000)
+
+    assert read.filename == "отчёт.md"
+    assert read.version == 2
+    assert read.text.startswith("Раздел 1")
+    assert read.truncated is False
+
+
+def test_read_document_truncates_and_says_so(monkeypatch):
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents", lambda user_id: [_fake_doc("отчёт.md")]
+    )
+    monkeypatch.setattr("app.documents_write.db.get_document_versions", lambda doc_id: [{"version": 1}])
+    monkeypatch.setattr(
+        "app.documents_write.db.get_document_version",
+        lambda doc_id, version: {"version": version, "content": "x" * 1500},
+    )
+
+    read = documents_write.read_document_text("u", "отчёт", limit=1000)
+
+    assert len(read.text) == 1000
+    assert read.truncated is True
+
+
+def test_read_document_returns_rows_as_text(monkeypatch):
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents", lambda user_id: [_fake_doc("таблица.csv")]
+    )
+    monkeypatch.setattr("app.documents_write.db.get_document_versions", lambda doc_id: [{"version": 1}])
+    monkeypatch.setattr(
+        "app.documents_write.db.get_document_version",
+        lambda doc_id, version: {"version": version, "content": "", "rows": [["a", "b"], ["1", "2"]]},
+    )
+
+    read = documents_write.read_document_text("u", "таблица", limit=1000)
+
+    assert '"a"' in read.text and '"2"' in read.text
+
+
+def test_a_rendered_document_without_history_cannot_be_read(monkeypatch):
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents", lambda user_id: [_fake_doc("scan.pdf")]
+    )
+    monkeypatch.setattr("app.documents_write.db.get_document_versions", lambda doc_id: [])
+
+    with pytest.raises(DocumentWriteError) as excinfo:
+        documents_write.read_document_text("u", "scan", limit=1000)
+
+    assert excinfo.value.code == "read_unavailable"

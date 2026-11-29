@@ -6669,3 +6669,15 @@ msgstr "Библиотека документов пуста."
 
 msgid "Showing the first {shown} of {count}."
 msgstr "Показаны первые {shown} из {count}."
+
+msgid "Document: {name} (version {version}, {format})"
+msgstr "Документ: {name} (версия {version}, {format})"
+
+msgid "… (truncated: the document is longer than the returned text)"
+msgstr "… (обрезано: документ длиннее показанного текста)"
+
+msgid "This document has no stored text to read: {detail}"
+msgstr "У этого документа нет сохранённого текста для чтения: {detail}"
+
+msgid "The document is empty: {detail}"
+msgstr "Документ пуст: {detail}"

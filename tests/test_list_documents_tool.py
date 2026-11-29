@@ -30,7 +30,9 @@ def test_the_tool_is_advertised_and_survives_narrowing(test_app):
         narrowed = [d["function"]["name"] for d in select_tool_definitions(("web_search",))]
 
     assert "list_documents" in names
+    assert "read_document" in names
     assert "list_documents" in narrowed
+    assert "read_document" in narrowed
 
 
 def test_a_name_filter_returns_the_matching_documents(test_app, monkeypatch):
@@ -89,3 +91,38 @@ def test_an_empty_library_is_a_sentence_not_an_error(test_app, monkeypatch):
         assert "No document name contains" in _exec_list_documents(
             {"user_id": "u", "lang": "en"}, query="missing"
         )
+
+
+def test_read_document_reports_the_version_and_truncation(test_app, monkeypatch):
+    from app import documents_write
+    from app.tools import _exec_read_document
+
+    read = documents_write.ReadDocument(
+        filename="отчёт.md", format="md", version=3, text="Раздел 1\nРаздел 2", truncated=True
+    )
+    monkeypatch.setattr(
+        "app.documents_write.read_document_text", lambda login, target, limit=20000: read
+    )
+
+    with test_app.app_context():
+        result = _exec_read_document({"user_id": "u", "lang": "en"}, "отчёт")
+
+    assert "Document: отчёт.md (version 3, MD)" in result
+    assert "Раздел 1" in result
+    assert "truncated" in result
+
+
+def test_read_document_refusal_is_the_writer_sentence(test_app, monkeypatch):
+    from app import documents_write
+    from app.tools import _exec_read_document
+
+    def _missing(login, target, limit=20000):
+        raise documents_write.DocumentWriteError("not_found", "missing.md")
+
+    monkeypatch.setattr("app.documents_write.read_document_text", _missing)
+
+    with test_app.app_context():
+        result = _exec_read_document({"user_id": "u", "lang": "en"}, "missing")
+
+    assert result.startswith("⚠️ ")
+    assert "There is no document named missing.md" in result

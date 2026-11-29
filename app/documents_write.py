@@ -453,6 +453,73 @@ def _generated_target(user_id: str, target: str) -> dict:
     return doc
 
 
+@dataclass(frozen=True)
+class ReadDocument:
+    """The stored text of a document, bounded, with its version."""
+
+    filename: str
+    format: str
+    version: int
+    text: str
+    truncated: bool
+
+
+def read_document_text(user_id: str, target: str, limit: int = 20000) -> ReadDocument:
+    """The text a document currently holds, so it can be edited without guessing.
+
+    ``edit_document`` replaces the whole body, so the model has to know what is
+    there. Measured 2026-11-29 (E10): with only the file name the assistant
+    refused to edit because it could not see the body.
+
+    Only a document this assistant wrote is readable: an upload's content is
+    answered from by RAG, and its bytes may be shared.
+    """
+    doc = _generated_target(user_id, target)
+    fmt = _format_of(doc)
+    try:
+        wanted = max(1000, min(int(limit or 20000), 50000))
+    except (TypeError, ValueError):
+        wanted = 20000
+    versions = db.get_document_versions(doc["id"])
+    row = db.get_document_version(doc["id"], int(versions[0]["version"])) if versions else None
+    text = ""
+    version = 0
+    if row is not None:
+        version = int(row.get("version") or 0)
+        text = str(row.get("content") or "")
+        if not text.strip():
+            rows = row.get("rows") or []
+            sheets = row.get("sheets") or []
+            if rows:
+                text = json.dumps(rows, ensure_ascii=False, indent=2)
+            elif sheets:
+                text = json.dumps(sheets, ensure_ascii=False, indent=2)
+    if not text.strip():
+        # A document written before version history existed: only a text file
+        # can be read back; a rendered container has no plain-text body.
+        if fmt in BINARY_FORMATS:
+            raise DocumentWriteError("read_unavailable", str(doc.get("filename") or target))
+        try:
+            root = os.path.realpath(_documents_root())
+            absolute = os.path.join(root, str(doc.get("file_path") or ""))
+            if not str(doc.get("file_path") or "") or not os.path.realpath(absolute).startswith(root + os.sep):
+                raise DocumentWriteError("read_unavailable", str(doc.get("filename") or target))
+            with open(absolute, encoding="utf-8", errors="replace") as handle:
+                text = handle.read(wanted + 1)
+        except OSError as exc:
+            raise DocumentWriteError("read_unavailable", str(doc.get("filename") or target)) from exc
+    if not text.strip():
+        raise DocumentWriteError("read_empty", str(doc.get("filename") or target))
+    truncated = len(text) > wanted
+    return ReadDocument(
+        filename=str(doc.get("filename") or ""),
+        format=fmt,
+        version=version,
+        text=text[:wanted],
+        truncated=truncated,
+    )
+
+
 def _replace_document(user_id: str, doc: dict, data: bytes, fmt: str, content, rows, sheets, note: str) -> WrittenDocument:
     """Rewrite a generated document's bytes and record the new state. Caller holds the lock."""
     root = os.path.realpath(_documents_root())

@@ -6601,3 +6601,15 @@ msgstr "Longest accepted song (seconds)"
 
 msgid "Output format: wav, mp3, flac, opus or aac"
 msgstr "Output format: wav, mp3, flac, opus or aac"
+
+msgid "Documents found: {count}"
+msgstr "Documents found: {count}"
+
+msgid "No document name contains "{query}"."
+msgstr "No document name contains "{query}"."
+
+msgid "The document library is empty."
+msgstr "The document library is empty."
+
+msgid "Showing the first {shown} of {count}."
+msgstr "Showing the first {shown} of {count}."

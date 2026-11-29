@@ -6657,3 +6657,15 @@ msgstr "Максимальная длительность песни (секун
 
 msgid "Output format: wav, mp3, flac, opus or aac"
 msgstr "Формат файла: wav, mp3, flac, opus или aac"
+
+msgid "Documents found: {count}"
+msgstr "Документов найдено: {count}"
+
+msgid "No document name contains "{query}"."
+msgstr "Ни одно имя документа не содержит «{query}»."
+
+msgid "The document library is empty."
+msgstr "Библиотека документов пуста."
+
+msgid "Showing the first {shown} of {count}."
+msgstr "Показаны первые {shown} из {count}."

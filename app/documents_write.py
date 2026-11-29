@@ -126,7 +126,8 @@ def _append_target(user_id: str, name: str, extension: str):
     file another user also references.
     """
     wanted = _display_name(name, extension)
-    for doc in db.get_user_documents(user_id):
+    docs = db.get_user_documents(user_id)
+    for doc in docs:
         if doc.get("filename") != wanted:
             continue
         # `source` is the whole guard: a generated document never registers a blob, and
@@ -134,7 +135,22 @@ def _append_target(user_id: str, name: str, extension: str):
         if doc.get("source") != "generated":
             raise DocumentWriteError("append_target", wanted)
         return doc
-    return None
+    # The model writes "the journal", the file is "журнал (2).txt": resolve the base
+    # only when exactly one document matches it. Several are named back instead of
+    # starting a fifth copy (measured 2026-11-29, E12).
+    key = _stem_key(wanted)
+    if not key:
+        return None
+    matches = [doc for doc in docs if _stem_key(str(doc.get("filename") or "")) == key]
+    if not matches:
+        return None
+    if len(matches) > 1:
+        names = ", ".join(sorted(str(doc.get("filename") or "") for doc in matches)[:8])
+        raise DocumentWriteError("ambiguous", names)
+    only = matches[0]
+    if only.get("source") != "generated":
+        raise DocumentWriteError("append_target", str(only.get("filename") or wanted))
+    return only
 
 
 def _refuse_uploaded_name(user_id: str, filename: str) -> None:
@@ -388,6 +404,15 @@ def _format_of(doc: dict) -> str:
     return key
 
 
+_COPY_SUFFIX_RE = re.compile(r"\s*\(\d+\)$")
+
+
+def _stem_key(filename: str) -> str:
+    """A name's base for a short-name match: no extension, no " (N)" copy suffix."""
+    stem = os.path.splitext(str(filename or ""))[0]
+    return _COPY_SUFFIX_RE.sub("", stem).strip().casefold()
+
+
 def _generated_target(user_id: str, target: str) -> dict:
     """A document this assistant wrote, by id or by display name.
 
@@ -407,8 +432,19 @@ def _generated_target(user_id: str, target: str) -> dict:
         if not matches:
             folded = wanted.casefold()
             matches = [item for item in docs if str(item.get("filename") or "").casefold() == folded]
+        if not matches:
+            # A request says "the report", not "отчёт (2).md": match the base of the
+            # name. Measured 2026-11-29 (E10): the assistant asked for the file name
+            # although the report was in the library. One match resolves; several
+            # are named back so the model can ask which one.
+            key = _stem_key(wanted)
+            if key:
+                matches = [item for item in docs if _stem_key(str(item.get("filename") or "")) == key]
+                if len(matches) == 1 and str(matches[0].get("source") or "upload") != "generated":
+                    raise DocumentWriteError("not_generated", str(matches[0].get("filename") or wanted))
         if len(matches) > 1:
-            raise DocumentWriteError("ambiguous", wanted)
+            names = ", ".join(sorted(str(item.get("filename") or "") for item in matches)[:8])
+            raise DocumentWriteError("ambiguous", names or wanted)
         doc = matches[0] if matches else None
     if doc is None:
         raise DocumentWriteError("not_found", wanted)

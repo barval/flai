@@ -48,3 +48,78 @@ def test_a_sheet_title_excel_rejects_is_made_acceptable():
     assert _sheet_name("a:b*c?d[e]f", "Sheet1") == "a b c d e f"
     assert _sheet_name("", "Sheet2") == "Sheet2"
     assert len(_sheet_name("x" * 60, "Sheet1")) == 31
+
+
+def _fake_doc(name: str, source: str = "generated", **kw):
+    return {
+        "id": name,
+        "filename": name,
+        "source": source,
+        "file_size": 100,
+        "file_path": name,
+        "index_status": "indexed",
+        **kw,
+    }
+
+
+def test_a_short_document_name_resolves_one_generated_file(monkeypatch):
+    """Measured 2026-11-29 (E10): "the report" must find "отчёт (2).md"."""
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents", lambda user_id: [_fake_doc("отчёт (2).md")]
+    )
+
+    assert documents_write._generated_target("u", "отчёт")["filename"] == "отчёт (2).md"
+
+
+def test_a_short_name_with_several_matches_names_them(monkeypatch):
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents",
+        lambda user_id: [_fake_doc("отчёт.md"), _fake_doc("отчёт (2).md")],
+    )
+
+    with pytest.raises(DocumentWriteError) as excinfo:
+        documents_write._generated_target("u", "отчёт")
+
+    assert excinfo.value.code == "ambiguous"
+    assert "отчёт.md" in excinfo.value.detail
+    assert "отчёт (2).md" in excinfo.value.detail
+
+
+def test_an_exact_name_still_wins_over_the_base_match(monkeypatch):
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents",
+        lambda user_id: [_fake_doc("отчёт.md"), _fake_doc("отчёт (2).md")],
+    )
+
+    assert documents_write._generated_target("u", "отчёт.md")["filename"] == "отчёт.md"
+
+
+def test_a_short_name_matching_an_upload_is_refused(monkeypatch):
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents",
+        lambda user_id: [_fake_doc("договор.pdf", source="upload")],
+    )
+
+    with pytest.raises(DocumentWriteError) as excinfo:
+        documents_write._generated_target("u", "договор")
+
+    assert excinfo.value.code == "not_generated"
+
+
+def test_append_finds_a_copy_by_base_name(monkeypatch):
+    """Measured 2026-11-29 (E12): "the journal" must grow журнал.txt, not make a new file."""
+    from app import documents_write
+
+    monkeypatch.setattr(
+        "app.documents_write.db.get_user_documents", lambda user_id: [_fake_doc("журнал (4).txt")]
+    )
+
+    assert documents_write._append_target("u", "журнал", ".txt")["filename"] == "журнал (4).txt"

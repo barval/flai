@@ -629,6 +629,33 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
     },
 }
 
+LIST_DOCUMENTS_TOOL = "list_documents"
+
+_LIST_DOCUMENTS_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": LIST_DOCUMENTS_TOOL,
+        "description": (
+            "List the documents in the user's library, newest first. Call it when the request "
+            "refers to a document by a short name (\"the report\", \"the journal\"), asks what "
+            "files exist, or when a name is needed for edit_document, restore_document_version "
+            "or write_document with append. It returns the exact display names. When several "
+            "names match what the user said, ask which one they mean."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Return only names containing this text (case-insensitive); omit for the newest documents",
+                },
+                "limit": {"type": "integer", "description": "How many names to return (default 20, max 50)"},
+            },
+            "required": [],
+        },
+    },
+}
+
 EDIT_DOCUMENT_TOOL = "edit_document"
 RESTORE_DOCUMENT_VERSION_TOOL = "restore_document_version"
 
@@ -846,6 +873,7 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
             _WRITE_DOCUMENT_DEFINITION,
             _EDIT_DOCUMENT_DEFINITION,
             _RESTORE_DOCUMENT_VERSION_DEFINITION,
+            _LIST_DOCUMENTS_DEFINITION,
         ]
         + _scheduler_definitions()
         + skill_tool_definitions()
@@ -1958,6 +1986,7 @@ _EXECUTOR_MAP: dict[str, Any] = {
     "time_calc": lambda ctx, **kw: _exec_time_calc(ctx, **kw),
     "activate_skill": lambda ctx, **kw: _exec_activate_skill(kw.get("name", ""), kw.get("lang", "ru")),
     WRITE_DOCUMENT_TOOL: lambda ctx, **kw: _exec_write_document(ctx, **kw),
+    LIST_DOCUMENTS_TOOL: lambda ctx, **kw: _exec_list_documents(ctx, **kw),
     EDIT_DOCUMENT_TOOL: lambda ctx, **kw: _exec_edit_document(ctx, **kw),
     RESTORE_DOCUMENT_VERSION_TOOL: lambda ctx, **kw: _exec_restore_document_version(ctx, **kw),
     "start_task": lambda ctx, **kw: _exec_start_task(ctx, **kw),
@@ -2095,6 +2124,47 @@ def _exec_write_document(ctx: dict[str, Any], **kw: Any) -> str:
         )
 
 
+def _exec_list_documents(ctx: dict[str, Any], query: str = "", limit: Any = 20) -> str:
+    """The user's own library as exact display names (newest first)."""
+    from app.db import get_user_documents
+
+    lang = ctx.get("lang", "ru")
+    login = str(ctx.get("user_id") or "")
+    if not login:
+        with force_locale(lang):
+            return "⚠️ " + str(_("User not identified for documents"))
+    try:
+        wanted = max(1, min(int(limit or 20), 50))
+    except (TypeError, ValueError):
+        wanted = 20
+    try:
+        documents = get_user_documents(login, include_shared=True) or []
+    except Exception:  # noqa: BLE001 — a list failure is a sentence, not a crash
+        logger.exception("list_documents failed")
+        with force_locale(lang):
+            return "⚠️ " + str(_("The tool could not complete the request."))
+
+    needle = str(query or "").strip().casefold()
+    matched = [doc for doc in documents if not needle or needle in str(doc.get("filename") or "").casefold()]
+    shown = matched[:wanted]
+    with force_locale(lang):
+        if not shown:
+            if needle:
+                return str(_("No document name contains \"{query}\".").format(query=query))
+            return str(_("The document library is empty."))
+        lines = [str(_("Documents found: {count}").format(count=len(matched)))]
+        for doc in shown:
+            size_kb = max(1, round(int(doc.get("file_size") or 0) / 1024)) if doc.get("file_size") else 0
+            source = "generated" if str(doc.get("source") or "") == "generated" else "uploaded"
+            indexed = "indexed" if str(doc.get("index_status") or "") == "indexed" else "not indexed"
+            shared = str(doc.get("shared_by") or "")
+            suffix = f", shared by {shared}" if shared else ""
+            lines.append(f"- {doc.get('filename')} — {source}, {size_kb} KB, {indexed}{suffix}")
+        if len(matched) > len(shown):
+            lines.append(str(_("Showing the first {shown} of {count}.").format(shown=len(shown), count=len(matched))))
+        return "\n".join(lines)
+
+
 def _exec_edit_document(ctx: dict[str, Any], **kw: Any) -> str:
     """Replace a generated document's body; the previous state stays as a version."""
     from app import documents_write
@@ -2211,6 +2281,7 @@ def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") 
         WRITE_DOCUMENT_TOOL,
         EDIT_DOCUMENT_TOOL,
         RESTORE_DOCUMENT_VERSION_TOOL,
+        LIST_DOCUMENTS_TOOL,
         ISOLATE_VOICE_TOOL,
         *SCHEDULER_TOOLS,
     ):

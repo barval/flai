@@ -49,6 +49,7 @@ TOOL_OWNER: dict[str, str] = {
     "write_document": "files",
     "edit_document": "files",
     "restore_document_version": "files",
+    "list_documents": "files",
     "start_task": "scheduler",
     "schedule_reminder": "scheduler",
     "schedule_action": "scheduler",

@@ -15,8 +15,14 @@ All numbers are **synthetic measurements** on an RTX 5060 Ti 16 GB (Blackwell, 4
 | Qwen3.8-27B | Reasoning | UD Q2_K_XL | 9.14 GiB | 763 t/s | 33.2 t/s | Dense 27B |
 | **Swift-1.5-Qwen3.8-27B** | Reasoning | IQ3_XXS | 9.40 GiB | 705 t/s | **33.1 t/s** | Dense 27B fine-tune; measured **10.9 GB** VRAM at 24 576 ctx |
 | Muse-Glimmer-30B | Reasoning | UD Q2_K_XL | 11.58 GiB | 664 t/s | 26.1 t/s | Dense 30B |
+| Ternary-Bonsai-2-27B | Reasoning | Q2_0 | 7.10 GiB | 785 t/s* | 44.8 t/s* | Bonsai 2 — upstream b12407 |
+| Ternary-Bonsai-2.5-27B | Reasoning | Q2_0 | 7.15 GiB | 765 t/s* | 44.6 t/s* | Bonsai 2.5 — upstream b12407 |
+| Ternary-Bonsai-2.5-27B | Reasoning | PTQ1_0 | 5.80 GiB | 829 t/s* | 59.7 t/s* | Prism fork b12220, plain |
+| Ternary-Bonsai-2.5-27B | Reasoning | PTQ1_0 + MTP | 5.80 GiB | 687 t/s* | **89.8 t/s*** | Prism fork, built-in draft head, 1.50× |
 | **Qwen3VL-8B-Instruct** | Multimodal | Q4_K_M | 4.68 GiB | 3343 t/s | **74.8 t/s** | **Current multimodal model** — fastest vision model |
 | bge-m3-Q8_0 | Embedding | Q8_0 | 0.60 GiB | 31500 t/s | 550 t/s | Embedding (RAG) only |
+
+> **\* Bonsai rows — server timings, not `llama-bench`.** Measured on the same RTX 5060 Ti 16 GB through `llama-server` chat completions (≈573-token prompt, 128 generated tokens), `q4_0` KV, Flash Attention on, all layers on GPU. `Q2_0` ran on upstream b12407; `PTQ1_0` and the MTP head on the PrismML fork b12220. The same method on the current Qwen3.6-35B-A3B gives **2 145 t/s prompt / 117.4 t/s generation**. The MTP row uses the built-in draft head (`--spec-type draft-mtp`, n-max 3, p-min 0.1); the prefill drop is its documented cost.
 
 > **Current stack: CPU vs GPU (the three models FLAI uses by default).**
 
@@ -40,9 +46,11 @@ The CPU column in the table below was measured **live on the previous 12-core CP
 
 > **Qwen3.6-35B-A3B for reasoning:** MoE architecture (35B total, ~3B active) delivers **107.5 t/s** — only 10% slower than gpt-oss-20b. The best option when gpt-oss-20b quality is not enough.
 
-> **Why MTP doesn't help on 128-bit GPUs:** Multi-Token Prediction (MTP) predicts draft tokens with a small head, then verifies them in parallel. On high-bandwidth GPUs (256/512-bit), this yields 1.4–2.2× speedup. On RTX 5060 Ti's 128-bit bus (448 GB/s), the draft model's extra memory reads saturate the already-limited bandwidth. MTP accordingly provides no meaningful speedup over a plain Q4_K_M of the same size, so MTP variants are not used.
+> **MTP does help on 128-bit GPUs — the earlier blanket conclusion was wrong.** Measured on the same RTX 5060 Ti: Bonsai 2.5 `PTQ1_0` decodes 59.7 t/s plain and **89.8 t/s with the built-in MTP head (1.50×)** at ~17 % more prompt time; a community run of the previous Ternary-Bonsai with a DSpark drafter agrees (44.4 → 79.1 t/s, 1.78×). The earlier note generalised one Qwen MTP experiment, where a separate drafter's own weight reads plus young Blackwell kernels ate the gain; that is not a property of a 128-bit bus. MTP needs the Prism fork for the Bonsai head — the plain `Q2_0` file has none.
 
 > **MXFP4 on Blackwell:** RTX 5060 Ti (Blackwell GB206) has 5th-gen Tensor cores with native FP4 hardware support. MXFP4 models achieve near-Q4_K_M quality at similar file sizes while benefiting from Blackwell's optimized FP4 pathways.
+
+> **Bonsai 2 / 2.5 in FLAI.** Only `Q2_0` runs on upstream llama.cpp (b11556 or newer); `PTQ1_0`/`PQ2_0` and the built-in MTP head need the PrismML fork. The vision projector ships as `...-mmproj-Q8_0.gguf` and must be **renamed to start with `mmproj`** (FLAI accepts `mmproj*<model>*` or a lone `mmproj*.gguf` in the model's own directory; the shipped name matches neither). With that, both `Q2_0` (upstream) and `PTQ1_0` + MTP (fork) load as universal models with vision; the MTP+fork path crashed once mid-sweep and should be watched before it is offered by default.
 
 ## Media generation (measured)
 

@@ -4933,3 +4933,42 @@ def test_a_broken_library_lookup_does_not_fail_the_plan(monkeypatch):
 
     monkeypatch.setattr("app.db.get_user_document_names", _boom)
     assert ex._document_library_text("u") == ""
+
+
+def test_a_plan_tool_step_without_arguments_is_unusable():
+    """Measured 2026-11-29: a chat_tool step without extra.tool failed on every attempt."""
+    import json
+
+    no_args = json.dumps(
+        {"title": "t", "steps": [{"goal": "ping the host", "tool": "chat_tool", "extra": {}}]}
+    )
+    assert ex._parse_plan(no_args) is None
+
+    with_args = json.dumps(
+        {
+            "title": "t",
+            "steps": [
+                {
+                    "goal": "ping the host",
+                    "tool": "chat_tool",
+                    "extra": {"tool": "net_ping", "arguments": {"host": "example.org"}},
+                }
+            ],
+        }
+    )
+    parsed = ex._parse_plan(with_args)
+    assert parsed is not None
+    assert parsed["steps"][0]["extra"]["tool"] == "net_ping"
+
+
+def test_a_replan_tool_step_without_arguments_is_rejected():
+    import json
+
+    raw = json.dumps(
+        {
+            "changed": True,
+            "reason": "retry the step",
+            "steps": [{"goal": "ping the host", "tool": "chat_tool", "extra": {}}],
+        }
+    )
+    assert ex._parse_replan(raw, 1) is None

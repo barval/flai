@@ -1348,6 +1348,16 @@ def _parse_replan(raw: str, prefix_len: int) -> dict | None:
             logger.warning("re-planner: unknown tool %r in step %d — reply rejected", tool, i + 1)
             return None
         own_seq = prefix_len + i + 1
+        extra: dict[str, Any] = {}
+        raw_extra = s.get("extra")
+        if isinstance(raw_extra, dict):
+            extra = {str(key): value for key, value in raw_extra.items()}
+        if tool == "chat_tool" and not str(extra.get("tool") or "").strip():
+            # A redo that repeats the step without its arguments asks for the
+            # tool "" and fails again (measured 2026-11-29): keep the failed row
+            # and reject this rewrite, so a later review can supply them.
+            logger.warning("re-planner: chat_tool step %d has no extra.tool — reply rejected", i + 1)
+            return None
         steps.append(
             {
                 "seq": own_seq,
@@ -1359,7 +1369,7 @@ def _parse_replan(raw: str, prefix_len: int) -> dict | None:
                 # The review's own arguments: a `chat_tool` step without `extra`
                 # asks for the tool "" and fails on every attempt (measured
                 # 2026-11-28 — the parser dropped the field the reviewer filled).
-                "extra": s.get("extra") if isinstance(s.get("extra"), dict) else {},
+                "extra": extra,
             }
         )
     # A dropped continuity step must not leave a gap: plan positions are
@@ -1412,6 +1422,17 @@ def _parse_plan(raw: str) -> dict | None:
         if tool not in known_tools:
             logger.warning("planner: unknown tool %r in step %d — plan rejected", tool, i + 1)
             return None
+        extra: dict[str, Any] = {}
+        raw_extra = s.get("extra")
+        if isinstance(raw_extra, dict):
+            extra = {str(key): value for key, value in raw_extra.items()}
+        if tool == "chat_tool" and not str(extra.get("tool") or "").strip():
+            # A chat_tool step without its tool name cannot start: the runner
+            # refuses with "tool '' is not in the chat catalogue" on every
+            # attempt (measured 2026-11-29, chat_tool step 2 of a domain task).
+            # The plan is rejected so the retry can produce runnable arguments.
+            logger.warning("planner: chat_tool step %d has no extra.tool — plan rejected", i + 1)
+            return None
         entry: dict[str, Any] = {
             "seq": seq,
             "goal": str(s.get("goal", "")),
@@ -1421,7 +1442,7 @@ def _parse_plan(raw: str) -> dict | None:
             "source_step": _valid_source_step(s.get("source_step"), seq),
             # A step's own parameters (which chat tool, what to write, append or not):
             # without them a `chat_tool` or `document` step arrives with nothing to do.
-            "extra": s.get("extra") if isinstance(s.get("extra"), dict) else {},
+            "extra": extra,
         }
         steps.append(entry)
     if not steps:

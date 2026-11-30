@@ -232,8 +232,8 @@ Verified against tier/hardware combinations in `tests/test_autofit_context.py` (
     + On success: unloads test instance (next user request reloads)
     + On failure: calls `_rollback()` to restore the **previous admin-chosen model** (`rollback_model`) or the previous `context_length` (`rollback_ctx`). A hardcoded fallback model is never used — a fallback not present on disk silently broke multimodal on a deployment (incident 2026-10-09, `Qwen3VL-8B`). With no `rollback_model` and no `rollback_ctx` the rollback refuses (returns `False`) and leaves the config untouched.
   4. **Crash loop watchdog** (app/tasks/health_monitor.py): 60s polling loop:
-    + Reads llama-swap `/running` for active models
-    + Sends tiny health check to each
+    + Reads llama-swap `/running` for active models — `universal` included, because that is what single-model mode runs
+    + Sends a tiny request to each: a chat completion, or `/v1/embeddings` for the embedding server, which answers a chat completion with HTTP 500 (the chat form marked a healthy embedding model unhealthy)
     + Records failures in 5-min sliding window
     + On 3 failures in window → **marks the module unhealthy** (skips further checks for 10 min), it never swaps the model — model choice stays with the admin
     + Skips its whole tick while the GPU is busy (`is_gpu_busy()` or a worker holding `_gpu_lock`) so a long multimodal chat is not mistaken for a crash loop

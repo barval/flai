@@ -123,6 +123,14 @@ CLAIMS: tuple[Claim, ...] = (
         code_must=r"process_reserved_mb",
         note="the unload pre-flight must not trust pipeline_loaded alone: the worker keeps its CUDA context",
     ),
+    Claim(
+        id="watchdog-checks-embeddings-through-embeddings",
+        doc="docs/VRAM_MANAGEMENT.md",
+        doc_pattern=r"`/v1/embeddings`",
+        code="app/tasks/health_monitor.py",
+        code_must=r"/v1/embeddings",
+        note="a chat completion against the embeddings server answers 500 and marks a healthy model unhealthy",
+    ),
 )
 
 @dataclass(frozen=True)

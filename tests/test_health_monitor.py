@@ -107,6 +107,45 @@ class TestTryHealthCheck:
         """Network error → False."""
         assert hm._try_health_check("http://swap:8080", "multimodal") is False
 
+    @patch("requests.post")
+    def test_embedding_is_checked_through_its_own_endpoint(self, mock_post):
+        """The embedding server answers a chat completion with 500; a healthy
+        model must not be marked UNHEALTHY because of the wrong request."""
+        mock_post.return_value = MagicMock(status_code=200)
+        assert hm._try_health_check("http://swap:8080", "embedding") is True
+        url = mock_post.call_args.args[0]
+        assert url.endswith("/v1/embeddings")
+        assert mock_post.call_args.kwargs["json"]["input"] == "."
+
+    def test_the_universal_entry_is_monitored(self):
+        """Single-model mode puts `universal` in /running; the loop used to skip
+        it, so such a host had no crash detection at all."""
+        assert "universal" in hm.WATCHDOG_MODULES
+        waits = []
+
+        class FakeStop:
+            def is_set(self):
+                return False
+
+            def wait(self, seconds):
+                waits.append(seconds)
+                if len(waits) >= 2:
+                    raise KeyboardInterrupt
+                return False
+
+        with (
+            patch.object(hm, "_stop_event_for", return_value=FakeStop()),
+            patch.object(hm, "is_gpu_busy", return_value=False),
+            patch.object(hm, "_queue_gpu_busy", return_value=False),
+            patch.object(hm, "_get_running", return_value=[{"name": "universal", "model_id": "Qwen3.6"}]),
+            patch.object(hm, "_try_health_check", return_value=True) as try_check,
+            pytest.raises(KeyboardInterrupt),
+        ):
+            hm._watchdog_loop(MagicMock())
+
+        try_check.assert_called_once()
+        assert try_check.call_args.args[1] == "universal"
+
 
 class TestStartWatchdog:
     def test_starts_daemon_thread(self):

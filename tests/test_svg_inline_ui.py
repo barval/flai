@@ -73,6 +73,9 @@ def test_the_download_goes_to_the_message_header_like_any_attachment():
     assert "download-link-inline" in source
     assert "data-svg-download" in source
     assert "dataset.svgDownload" in source
+    # Right after the timestamp, like an attachment's ⬇️ — left of 🗣️/📋
+    # (measured 2026-12-01: appended at the end it landed after both).
+    assert "insertBefore(link, firstElement)" in source
 
 
 def test_a_vector_opens_larger_in_the_modal():

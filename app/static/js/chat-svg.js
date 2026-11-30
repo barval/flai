@@ -151,7 +151,15 @@
             if (header) {
                 const link = downloadLink(drawing.src, drawing.name, 'download-link-inline');
                 link.dataset.svgDownload = '1';
-                header.appendChild(link);
+                // Where an attachment's ⬇️ sits: right after the timestamp, ahead
+                // of the model name — and therefore left of 🗣️/📋 (measured
+                // 2026-12-01: appended at the end it landed after both).
+                const firstElement = header.firstElementChild;
+                if (firstElement) {
+                    header.insertBefore(link, firstElement);
+                } else {
+                    header.appendChild(link);
+                }
             } else {
                 drawing.caption.appendChild(downloadLink(drawing.src, drawing.name, 'svg-figure-action'));
             }

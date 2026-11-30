@@ -27,7 +27,7 @@
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v13.7](#-whats-new-in-v137)
+- [🆕 What's New in v13.8](#-whats-new-in-v138)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -78,36 +78,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v13.7
-
-- **Isolate a voice from a recording.** Attach an audio or video file and ask to isolate the voice:
-  music, traffic and other voices go while the speaker's timbre, breaths and laughter stay. The answer
-  is a new mp3 message (a panel setting; wav is available) with a player and a download, and the original file is never touched. It runs on
-  the sidecar that every voice profile starts, is capped at five minutes per request, and tells you how
-  long it will take — seconds on a card, about fifteen times the recording on the CPU. A running clean
-  can be stopped from the chat header, the limit is a panel setting in seconds, and the same job is
-  available as `POST /v1/audio/isolations`. It is deliberately not applied before recognition:
-  measured with `large-v3-turbo`, cleaning did not improve the transcript. → [VOICE.md](docs/VOICE.md)
-
-- **Ask for a document by the name you use.** "Fix section 2 in the report" now works even when
-  the report was written in an earlier session: the assistant lists its own documents, resolves a
-  short name when it is unique, reads the body before editing, and appends to an existing log
-  instead of creating another copy. → [DOCUMENTS.md](docs/DOCUMENTS.md)
-
-- **A multi-step request finishes its steps.** A turn that asks for several things performs them
-  before answering — no more "I'll ping the first one now" — and a requested file is actually
-  written; a failed task step names what refused it, and a file the task wrote is not denied in
-  the summary. → [TASKS.md](docs/TASKS.md)
-
-- **API refusals carry the right status.** An unknown camera room or an over-long prompt answers
-  4xx with `invalid_request` instead of 500 `task_failed`, and the error body keeps the localized
-  warning. → [API.md](docs/API.md)
-
-- **A video no longer holds up the chat.** The video sidecar used to keep its CUDA context after
-  the clip was ready, so the next question waited about two minutes for memory nothing would
-  release. It is released before the chat model reloads, and a request that waits for the card
-  now says so — "Waiting for the GPU…" — while a song shows "Generating music…".
-  → [VRAM_MANAGEMENT.md](docs/VRAM_MANAGEMENT.md)
+## 🆕 What's New in v13.8
 
 Full history: [CHANGELOG.md](CHANGELOG.md).
 

@@ -5,7 +5,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: FLAI 13.7\n"
+"Project-Id-Version: FLAI 13.8\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-20 17:18+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"

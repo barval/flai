@@ -1,4 +1,4 @@
-# Network diagnostics — FLAI v13.7
+# Network diagnostics — FLAI v13.8
 
 FLAI could answer "what does this page say" (`read_page`, the crawler) but not "does
 this host answer at all", "what does DNS say", "which ports are open", "how fast is

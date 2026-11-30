@@ -6,10 +6,10 @@ Contributions are welcome. FLAI is a self-hosted, fully local multimodal AI plat
 
 ## Where to work
 
-Development happens on a numbered main branch (`v13.6`, `v13.7`, …), never on `master`. Branch naming:
+Development happens on a numbered main branch (`v13.7`, `v13.8`, …), never on `master`. Branch naming:
 
-- Feature: `features/v13.7-<short-description>`
-- Fix: `fix/v13.7-<short-description>`
+- Feature: `features/v13.8-<short-description>`
+- Fix: `fix/v13.8-<short-description>`
 
 Do not commit to `master` — it only ever advances through `--no-ff` merges from a development branch, and only after review.
 
@@ -24,17 +24,17 @@ cd flai
 pip install -e ".[dev]"
 
 # 3. Branch from the current main development branch
-git checkout v13.7
-git checkout -b features/v13.7-my-feature
+git checkout v13.8
+git checkout -b features/v13.8-my-feature
 
 # 4. Make your change, then verify it
 ruff check .
 mypy app/ modules/
 pytest -m unit
 
-# 5. Commit, push, open a Pull Request against v13.7
+# 5. Commit, push, open a Pull Request against v13.8
 git commit -m "feat(module): short description of the change"
-git push origin features/v13.7-my-feature
+git push origin features/v13.8-my-feature
 ```
 
 ## Hard constraints

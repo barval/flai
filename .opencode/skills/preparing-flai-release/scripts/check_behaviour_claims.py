@@ -131,6 +131,22 @@ CLAIMS: tuple[Claim, ...] = (
         code_must=r"/v1/embeddings",
         note="a chat completion against the embeddings server answers 500 and marks a healthy model unhealthy",
     ),
+    Claim(
+        id="voice-isolation-defaults-to-mp3",
+        doc="README.md",
+        doc_pattern=r"mp3 by default",
+        code="app/config.py",
+        code_must=r'VOICE_ISOLATION_FORMAT", "mp3"',
+        note="README said WAV while the setting defaults to mp3; the sentence must follow the default",
+    ),
+    Claim(
+        id="music-on-cpu-is-a-deploy-flag",
+        doc="docs/MUSIC.md",
+        doc_pattern=r"only when\s+the deploy script is asked for it",
+        code="deploy.sh",
+        code_must=r"--with-music",
+        note="the CPU music path is selected by --with-music, not by a removed MUSIC_ALLOW_CPU variable",
+    ),
 )
 
 @dataclass(frozen=True)

@@ -23,8 +23,9 @@ speaks its REST API.
 | Speed, 30 s song | 12–15 s | 4–5 min (~8x real time) |
 | Enable | `./deploy.sh --with-music` | `./deploy.sh --cpu --with-music` (the script warns when the host is tight) |
 
-AMD and Intel hosts have no CUDA image: they run the CPU stack, where music is the opt-in
-CPU path described below. That combination is not measured.
+AMD and Intel hosts have no CUDA image: they run the CPU stack, where music runs only when
+the deploy script is asked for it with `--with-music` (the CPU path is described below).
+That combination is not measured.
 
 The 8–12 GB tiers run the 2B pair after the chat model is evicted from the card; the music
 container releases VRAM when the song is done, so chat reloads on its next message. The XL 4B

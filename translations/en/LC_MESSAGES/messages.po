@@ -6625,6 +6625,9 @@ msgstr "Showing the first {shown} of {count}."
 msgid "Document: {name} (version {version}, {format})"
 msgstr "Document: {name} (version {version}, {format})"
 
+msgid "Document: {name} ({format})"
+msgstr "Document: {name} ({format})"
+
 msgid "… (truncated: the document is longer than the returned text)"
 msgstr "… (truncated: the document is longer than the returned text)"
 
@@ -6633,9 +6636,6 @@ msgstr "This document has no stored text to read: {detail}"
 
 msgid "The document is empty: {detail}"
 msgstr "The document is empty: {detail}"
-
-msgid "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
-msgstr "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
 
 msgid "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."
 msgstr "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."

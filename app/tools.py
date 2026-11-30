@@ -665,7 +665,9 @@ _READ_DOCUMENT_DEFINITION: dict[str, Any] = {
     "function": {
         "name": READ_DOCUMENT_TOOL,
         "description": (
-            "Read the text of a document this assistant wrote (its newest version). "
+            "Read the text of a document from the library — a file this assistant wrote or a "
+            "file the user uploaded. A generated document is read from its newest version; an "
+            "upload is read from its indexed text or extracted on demand, and is never edited. "
             "Call it before edit_document, which replaces the whole body: without the current "
             "text the edit cannot preserve the parts the user did not ask to change. "
             "Call list_documents first when the name is short or not exact."
@@ -2218,7 +2220,7 @@ def _exec_list_documents(ctx: dict[str, Any], query: str = "", limit: Any = 20) 
 
 
 def _exec_read_document(ctx: dict[str, Any], document: str = "", limit: Any = 20000) -> str:
-    """The stored text of a generated document, so an edit can keep the rest."""
+    """The stored text of a document, so an answer or an edit can keep the rest."""
     from app import documents_write
 
     lang = ctx.get("lang", "ru")
@@ -2229,17 +2231,6 @@ def _exec_read_document(ctx: dict[str, Any], document: str = "", limit: Any = 20
     try:
         read = documents_write.read_document_text(login, str(document or ""), limit=limit)
     except documents_write.DocumentWriteError as exc:
-        if exc.code == "not_generated":
-            # The writer's sentence talks about editing; a reader has to say what
-            # to do instead (measured 2026-11-29: the model tried to read an
-            # uploaded spreadsheet and ended the turn on the tool error).
-            with force_locale(lang):
-                return "⚠️ " + str(
-                    _(
-                        "Only a document this assistant wrote can be read back: {detail} is an upload. "
-                        "Search its content with rag_search instead."
-                    )
-                ).format(detail=exc.detail)
         return _write_document_message(exc.code, exc.detail, lang)
     except Exception:  # noqa: BLE001 — a failed read is a sentence, not a crash
         logger.exception("read_document failed")
@@ -2247,11 +2238,16 @@ def _exec_read_document(ctx: dict[str, Any], document: str = "", limit: Any = 20
             return "⚠️ " + str(_("The tool could not complete the request."))
 
     with force_locale(lang):
-        header = str(
-            _("Document: {name} (version {version}, {format})").format(
-                name=read.filename, version=read.version, format=read.format.upper()
+        if read.version:
+            header = str(
+                _("Document: {name} (version {version}, {format})").format(
+                    name=read.filename, version=read.version, format=read.format.upper()
+                )
             )
-        )
+        else:
+            header = str(
+                _("Document: {name} ({format})").format(name=read.filename, format=read.format.upper())
+            )
         tail = ""
         if read.truncated:
             tail = "\n\n" + str(_("… (truncated: the document is longer than the returned text)"))

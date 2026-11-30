@@ -6681,6 +6681,9 @@ msgstr "Показаны первые {shown} из {count}."
 msgid "Document: {name} (version {version}, {format})"
 msgstr "Документ: {name} (версия {version}, {format})"
 
+msgid "Document: {name} ({format})"
+msgstr "Документ: {name} ({format})"
+
 msgid "… (truncated: the document is longer than the returned text)"
 msgstr "… (обрезано: документ длиннее показанного текста)"
 
@@ -6689,9 +6692,6 @@ msgstr "У этого документа нет сохранённого тек�
 
 msgid "The document is empty: {detail}"
 msgstr "Документ пуст: {detail}"
-
-msgid "Only a document this assistant wrote can be read back: {detail} is an upload. Search its content with rag_search instead."
-msgstr "Прочитать можно только документ, созданный ассистентом: {detail} — загруженный файл. Ищи его содержимое через rag_search."
 
 msgid "The document body goes in `content`: this call used {fields} instead. Pass the whole document (the SVG markup for an SVG) as one content string."
 msgstr "Тело документа передаётся в `content`: в этом вызове вместо него использованы поля {fields}. Передай весь документ (для SVG — его разметку) одной строкой content."

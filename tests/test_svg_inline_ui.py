@@ -100,6 +100,15 @@ def test_the_viewer_is_loaded_before_the_renderer_and_called_from_it():
     assert "window.enhanceSvgBlocks(contentDiv)" in messages
 
 
+def test_the_viewer_runs_after_the_message_is_attached_to_the_dom():
+    """The download goes into the message header, and a detached element has no
+    parent to find it from (measured 2026-11-30: the link stayed under the
+    picture)."""
+    messages = MESSAGES_JS.read_text(encoding="utf-8")
+
+    assert messages.index("msgDiv.appendChild(contentDiv)") < messages.index("enhanceSvgBlocks(contentDiv)")
+
+
 def test_every_path_that_renders_an_answer_calls_the_viewer():
     """The live stream finalizes its own markdown, and the task view does too:
     without the call a drawing showed as code until F5 (measured 2026-11-30)."""

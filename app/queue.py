@@ -145,15 +145,16 @@ def _needs_file_round(
     return _file_not_saved(executed_calls)
 
 
-def _file_not_saved(executed_calls: list[tuple[str, str]], saved_drawing: str | None = "") -> bool:
+def _file_not_saved(executed_calls: list[tuple[str, str]]) -> bool:
     """Did this turn try to write a file and fail every single time?
 
-    A refused write followed by a successful retry is not a failure, and a
-    drawing pasted into the answer counts as written. Only a turn where nothing
-    reached the library is one the answer must not call "saved".
+    A refused write followed by a successful retry is not a failure. Only a turn
+    where nothing reached the library is one the answer must not call "saved".
+    A drawing pasted into the answer is no longer a substitute for a file: it is
+    shown, not stored, so it cannot make a failed write look successful.
     """
     file_calls = [(name, result) for name, result in executed_calls if name in _FILE_WRITING_TOOLS]
-    if not file_calls or saved_drawing:
+    if not file_calls:
         return False
     return not any(not str(result).startswith("⚠️ ") for _, result in file_calls)
 
@@ -6322,47 +6323,6 @@ class RedisRequestQueue:
                 f"tool loop: the prompt is still ~{total} tokens against a {budget}-token budget"
             )
 
-    def _document_from_svg_answer(self, text: str, user_id: str, lang: str) -> tuple[str, str | None]:
-        """Store a drawing the model pasted as ```svg and name it in the answer.
-
-        Measured: a 13 000-character block reached the user as code, with no way to
-        open it and nothing in the library. The markup is validated and written by
-        the same writer `write_document` uses; a drawing that fails is left as text
-        rather than silently dropped.
-        """
-        from app import documents_write
-        from app.svg_answer import extract_svg_block, suggested_name
-
-        found = extract_svg_block(text)
-        if not found:
-            return text, None
-        start, end, markup = found
-        with force_locale(lang):
-            from flask_babel import gettext
-
-            # `gettext` spelled out, not aliased: the extractor reads that name.
-            fallback = str(gettext("Drawing"))
-        try:
-            written = documents_write.write_document_file(
-                user_id,
-                suggested_name(markup, fallback),
-                content=markup,
-                fmt="svg",
-            )
-        except Exception as exc:  # noqa: BLE001 - an invalid drawing stays text
-            self.logger.warning(f"svg answer: the pasted drawing was not stored: {exc}")
-            return text, None
-        size_kb = max(1, round(written.size / 1024))
-        with force_locale(lang):
-            from flask_babel import gettext as _
-
-            sentence = str(
-                _("Saved as {name} ({size} KB) in your documents. SVG documents are not indexed.").format(
-                    name=written.filename, size=size_kb
-                )
-            )
-        return text[:start] + sentence + text[end:], written.filename
-
     def _run_tool_calls(
         self,
         task: dict[str, Any],
@@ -6836,13 +6796,10 @@ class RedisRequestQueue:
         full_response = strip_repetition_loop(loop_result.text)
         if len(full_response) < len(loop_result.text):
             self.logger.warning("Chat answer cut at a repetition loop after the stream")
-        full_response, saved_drawing = self._document_from_svg_answer(full_response, user_id, lang)
-        if saved_drawing:
-            self.logger.info(f"svg answer: the pasted drawing was stored as {saved_drawing!r}")
         file_calls = [c for c in executed_calls if c[0] in _FILE_WRITING_TOOLS]
         saved_any = any(not str(result).startswith("⚠️ ") for _, result in file_calls)
-        leaked_call = _leaked_file_call(full_response) and not saved_drawing and not saved_any
-        if not loop_result.error and (_file_not_saved(executed_calls, saved_drawing) or leaked_call):
+        leaked_call = _leaked_file_call(full_response) and not saved_any
+        if not loop_result.error and (_file_not_saved(executed_calls) or leaked_call):
             # Measured 2026-11-28: every write_document call was refused by the SVG
             # validator, and the answer still said "your diagram is saved as …".
             # The library has no such file, so the turn says so — appended, because

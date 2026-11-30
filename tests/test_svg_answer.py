@@ -1,4 +1,8 @@
-"""A drawing the model writes as text: hidden while it streams, stored afterwards."""
+"""A drawing the model writes as text: hidden while it streams, shown afterwards.
+
+The block is displayed inline (chat-svg.js) and stored only when `write_document`
+is called, so the chat itself never writes a file.
+"""
 
 import pytest
 
@@ -65,7 +69,7 @@ def test_a_title_cannot_carry_a_path():
     assert suggested_name('<svg><title>a/b:c</title></svg>', "x") == "a b c.svg"
 
 
-def test_a_drawing_cut_off_mid_tag_is_still_a_document():
+def test_a_drawing_cut_off_mid_tag_is_still_extracted():
     """Measured 2026-11-27: the answer hit the token cap mid-tag, the fence never
     closed, and 7 KB of drawing shipped as chat text."""
     text = (
@@ -80,3 +84,20 @@ def test_a_drawing_cut_off_mid_tag_is_still_a_document():
     assert end == len(text)
     assert markup.endswith("</svg>")
     assert "<svg" in markup
+
+
+def test_the_chat_no_longer_stores_the_drawing():
+    """The block is displayed inline; the library gets a file only when the model
+    calls `write_document` (measured 2026-11-30: a drawing made in passing became
+    a library entry)."""
+    from app.queue import RedisRequestQueue
+
+    assert not hasattr(RedisRequestQueue, "_document_from_svg_answer")
+
+
+def test_a_pasted_drawing_cannot_make_a_failed_write_look_saved():
+    from app.queue import _file_not_saved
+
+    assert _file_not_saved([("write_document", "⚠️ the markup is not safe")]) is True
+    assert _file_not_saved([("write_document", "Saved as diagram.svg (4 KB)")]) is False
+    assert _file_not_saved([]) is False

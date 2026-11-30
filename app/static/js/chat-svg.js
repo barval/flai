@@ -37,16 +37,35 @@
         return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cleaned);
     }
 
+    function label(key, fallback) {
+        return (typeof t === 'function' && t(key)) || fallback;
+    }
+
     function actionButton(symbol, labelKey, onClick) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'svg-figure-action';
         button.textContent = symbol;
-        const label = (typeof t === 'function' && t(labelKey)) || labelKey;
-        button.title = label;
-        button.setAttribute('aria-label', label);
+        const text = label(labelKey, labelKey);
+        button.title = text;
+        button.setAttribute('aria-label', text);
         button.addEventListener('click', onClick);
         return button;
+    }
+
+    function downloadLink(src, name, className) {
+        const link = document.createElement('a');
+        link.className = className;
+        link.href = src;
+        link.download = name;
+        link.textContent = '⬇️';
+        const text = label('download_drawing', 'download_drawing');
+        link.title = text;
+        link.setAttribute('aria-label', text);
+        link.addEventListener('click', function (event) {
+            event.stopPropagation();
+        });
+        return link;
     }
 
     function buildFigure(code) {
@@ -58,7 +77,7 @@
         const pre = code.closest('pre');
         if (!pre || !pre.parentNode) return null;
         const title = svgTitle(markup);
-        const fallback = (typeof t === 'function' && t('image')) || 'image';
+        const fallback = label('image', 'image');
 
         const figure = document.createElement('figure');
         figure.className = 'svg-figure';
@@ -76,43 +95,37 @@
         const caption = document.createElement('figcaption');
         caption.className = 'svg-figure-caption';
         if (title) {
-            const label = document.createElement('span');
-            label.className = 'svg-figure-title';
-            label.textContent = title;
-            caption.appendChild(label);
+            const text = document.createElement('span');
+            text.className = 'svg-figure-title';
+            text.textContent = title;
+            caption.appendChild(text);
         }
-
-        const download = document.createElement('a');
-        download.className = 'svg-figure-action';
-        download.href = src;
-        download.download = (title || fallback) + '.svg';
-        download.textContent = '⬇';
-        const downloadLabel = (typeof t === 'function' && t('download_drawing')) || 'download_drawing';
-        download.title = downloadLabel;
-        download.setAttribute('aria-label', downloadLabel);
-        caption.appendChild(download);
-
         // A re-render restarts the animation without a page reload.
         caption.appendChild(actionButton('↻', 'replay_animation', function () {
             img.src = 'data:image/svg+xml;charset=utf-8,';
             img.src = src;
         }));
-
-        // The raw markup stays available, hidden until asked for.
-        const source = document.createElement('pre');
-        source.className = 'svg-figure-source';
-        source.hidden = true;
-        const sourceCode = document.createElement('code');
-        sourceCode.className = 'language-svg';
-        sourceCode.textContent = markup;
-        source.appendChild(sourceCode);
-        caption.appendChild(actionButton('</>', 'show_source', function () {
-            source.hidden = !source.hidden;
-        }));
-
         figure.appendChild(caption);
-        figure.appendChild(source);
-        return { figure: figure, pre: pre };
+
+        return {
+            figure: figure,
+            pre: pre,
+            src: src,
+            name: (title || fallback) + '.svg',
+            caption: caption,
+        };
+    }
+
+    function renderInto(root) {
+        if (!root || !root.querySelectorAll) return [];
+        const drawings = [];
+        root.querySelectorAll('pre > code.language-svg').forEach(function (code) {
+            const built = buildFigure(code);
+            if (!built) return;
+            built.pre.replaceWith(built.figure);
+            drawings.push(built);
+        });
+        return drawings;
     }
 
     /**
@@ -121,12 +134,27 @@
      * gone, so nothing is processed twice.
      */
     window.enhanceSvgBlocks = function (root) {
-        if (!root || !root.querySelectorAll) return;
-        const blocks = root.querySelectorAll('pre > code.language-svg');
-        blocks.forEach(function (code) {
-            const built = buildFigure(code);
-            if (!built) return;
-            built.pre.replaceWith(built.figure);
+        const drawings = renderInto(root);
+        if (!drawings.length) return;
+
+        // Downloads sit in the message header next to the attachment ones, so a
+        // drawing behaves like any other file the answer carries. The task view
+        // has no such header: there the link stays under the drawing.
+        const message = root.closest && root.closest('.assistant-message, .bot-message');
+        const header = message && message.querySelector('.message-header');
+        if (header) {
+            header.querySelectorAll('a[data-svg-download]').forEach(function (old) {
+                old.remove();
+            });
+        }
+        drawings.forEach(function (drawing) {
+            if (header) {
+                const link = downloadLink(drawing.src, drawing.name, 'download-link-inline');
+                link.dataset.svgDownload = '1';
+                header.appendChild(link);
+            } else {
+                drawing.caption.appendChild(downloadLink(drawing.src, drawing.name, 'svg-figure-action'));
+            }
         });
     };
 })();

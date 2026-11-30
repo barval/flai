@@ -2761,10 +2761,6 @@ body.service-chat .message-input {
 /* A drawing the answer carries: shown as a picture, not as markup (v13.8). */
 .svg-figure {
     margin: 0.6rem 0;
-    padding: 0.5rem;
-    border: 1px solid var(--border-color, #ddd);
-    border-radius: 8px;
-    background: var(--bg-secondary, rgba(127, 127, 127, 0.06));
     text-align: center;
 }
 
@@ -2804,12 +2800,4 @@ body.service-chat .message-input {
 
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
-}
-
-.svg-figure-source {
-    margin: 0.4rem 0 0;
-    text-align: left;
-    max-height: 320px;
-    overflow: auto;
-    font-size: 0.72rem;
 }

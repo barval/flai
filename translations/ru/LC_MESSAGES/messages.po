@@ -5532,9 +5532,6 @@ msgstr "Скачать рисунок"
 msgid "replay_animation"
 msgstr "Проиграть анимацию заново"
 
-msgid "show_source"
-msgstr "Показать исходник"
-
 #: app/templates/chat.html:281
 msgid "download_audio"
 msgstr "Скачать аудио"

@@ -4033,10 +4033,6 @@ body.service-chat .message-input {
 /* A drawing the answer carries: shown as a picture, not as markup (v13.8). */
 .svg-figure {
     margin: 0.6rem 0;
-    padding: 0.5rem;
-    border: 1px solid var(--border-color, #ddd);
-    border-radius: 8px;
-    background: var(--bg-secondary, rgba(127, 127, 127, 0.06));
     text-align: center;
 }
 
@@ -4077,14 +4073,6 @@ body.service-chat .message-input {
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
 }
-
-.svg-figure-source {
-    margin: 0.4rem 0 0;
-    text-align: left;
-    max-height: 320px;
-    overflow: auto;
-    font-size: 0.72rem;
-}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -4109,6 +4097,15 @@ body.service-chat .message-input {
     object-fit: contain;
     border-radius: 8px;
     box-shadow: 0 0 30px rgba(0,0,0,0.5);
+}
+
+/* A raster image is already bigger than the chat column, so the max-width above
+   enlarges it. A vector keeps its intrinsic size and would open at exactly the
+   size it had in the message; this scales it instead. The modal scrolls. */
+.image-modal-content.is-vector {
+    width: min(90vw, 1600px);
+    height: auto;
+    max-height: none;
 }
 
 .image-modal-close {
@@ -9869,10 +9866,6 @@ body.service-chat .message-input {
 /* A drawing the answer carries: shown as a picture, not as markup (v13.8). */
 .svg-figure {
     margin: 0.6rem 0;
-    padding: 0.5rem;
-    border: 1px solid var(--border-color, #ddd);
-    border-radius: 8px;
-    background: var(--bg-secondary, rgba(127, 127, 127, 0.06));
     text-align: center;
 }
 
@@ -9913,14 +9906,6 @@ body.service-chat .message-input {
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
 }
-
-.svg-figure-source {
-    margin: 0.4rem 0 0;
-    text-align: left;
-    max-height: 320px;
-    overflow: auto;
-    font-size: 0.72rem;
-}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -9945,6 +9930,15 @@ body.service-chat .message-input {
     object-fit: contain;
     border-radius: 8px;
     box-shadow: 0 0 30px rgba(0,0,0,0.5);
+}
+
+/* A raster image is already bigger than the chat column, so the max-width above
+   enlarges it. A vector keeps its intrinsic size and would open at exactly the
+   size it had in the message; this scales it instead. The modal scrolls. */
+.image-modal-content.is-vector {
+    width: min(90vw, 1600px);
+    height: auto;
+    max-height: none;
 }
 
 .image-modal-close {
@@ -11981,7 +11975,6 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'download_image': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0438\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435",
     'download_drawing': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0440\u0438\u0441\u0443\u043d\u043e\u043a",
     'replay_animation': "\u041f\u0440\u043e\u0438\u0433\u0440\u0430\u0442\u044c \u0430\u043d\u0438\u043c\u0430\u0446\u0438\u044e \u0437\u0430\u043d\u043e\u0432\u043e",
-    'show_source': "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0438\u0441\u0445\u043e\u0434\u043d\u0438\u043a",
     'download_audio': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0430\u0443\u0434\u0438\u043e",
     'download_video': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0432\u0438\u0434\u0435\u043e",
     'click_to_enlarge': "\u041d\u0430\u0436\u043c\u0438\u0442\u0435 \u0434\u043b\u044f \u0443\u0432\u0435\u043b\u0438\u0447\u0435\u043d\u0438\u044f",
@@ -12364,6 +12357,10 @@ function openImageModal(imgSrc, imgAlt) {
     const captionText = document.getElementById('modal-caption');
     modal.style.display = "block";
     modalImg.src = imgSrc;
+    // A raster image is already larger than the chat column, so max-width alone
+    // enlarges it. A vector keeps its own intrinsic size and would open at
+    // exactly the size it had in the message; the class lets CSS scale it.
+    modalImg.classList.toggle('is-vector', String(imgSrc || '').startsWith('data:image/svg+xml'));
     captionText.textContent = imgAlt;
 }
 
@@ -17008,16 +17005,35 @@ document.addEventListener('DOMContentLoaded', function () {
         return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cleaned);
     }
 
+    function label(key, fallback) {
+        return (typeof t === 'function' && t(key)) || fallback;
+    }
+
     function actionButton(symbol, labelKey, onClick) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'svg-figure-action';
         button.textContent = symbol;
-        const label = (typeof t === 'function' && t(labelKey)) || labelKey;
-        button.title = label;
-        button.setAttribute('aria-label', label);
+        const text = label(labelKey, labelKey);
+        button.title = text;
+        button.setAttribute('aria-label', text);
         button.addEventListener('click', onClick);
         return button;
+    }
+
+    function downloadLink(src, name, className) {
+        const link = document.createElement('a');
+        link.className = className;
+        link.href = src;
+        link.download = name;
+        link.textContent = '⬇️';
+        const text = label('download_drawing', 'download_drawing');
+        link.title = text;
+        link.setAttribute('aria-label', text);
+        link.addEventListener('click', function (event) {
+            event.stopPropagation();
+        });
+        return link;
     }
 
     function buildFigure(code) {
@@ -17029,7 +17045,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const pre = code.closest('pre');
         if (!pre || !pre.parentNode) return null;
         const title = svgTitle(markup);
-        const fallback = (typeof t === 'function' && t('image')) || 'image';
+        const fallback = label('image', 'image');
 
         const figure = document.createElement('figure');
         figure.className = 'svg-figure';
@@ -17047,43 +17063,37 @@ document.addEventListener('DOMContentLoaded', function () {
         const caption = document.createElement('figcaption');
         caption.className = 'svg-figure-caption';
         if (title) {
-            const label = document.createElement('span');
-            label.className = 'svg-figure-title';
-            label.textContent = title;
-            caption.appendChild(label);
+            const text = document.createElement('span');
+            text.className = 'svg-figure-title';
+            text.textContent = title;
+            caption.appendChild(text);
         }
-
-        const download = document.createElement('a');
-        download.className = 'svg-figure-action';
-        download.href = src;
-        download.download = (title || fallback) + '.svg';
-        download.textContent = '⬇';
-        const downloadLabel = (typeof t === 'function' && t('download_drawing')) || 'download_drawing';
-        download.title = downloadLabel;
-        download.setAttribute('aria-label', downloadLabel);
-        caption.appendChild(download);
-
         // A re-render restarts the animation without a page reload.
         caption.appendChild(actionButton('↻', 'replay_animation', function () {
             img.src = 'data:image/svg+xml;charset=utf-8,';
             img.src = src;
         }));
-
-        // The raw markup stays available, hidden until asked for.
-        const source = document.createElement('pre');
-        source.className = 'svg-figure-source';
-        source.hidden = true;
-        const sourceCode = document.createElement('code');
-        sourceCode.className = 'language-svg';
-        sourceCode.textContent = markup;
-        source.appendChild(sourceCode);
-        caption.appendChild(actionButton('</>', 'show_source', function () {
-            source.hidden = !source.hidden;
-        }));
-
         figure.appendChild(caption);
-        figure.appendChild(source);
-        return { figure: figure, pre: pre };
+
+        return {
+            figure: figure,
+            pre: pre,
+            src: src,
+            name: (title || fallback) + '.svg',
+            caption: caption,
+        };
+    }
+
+    function renderInto(root) {
+        if (!root || !root.querySelectorAll) return [];
+        const drawings = [];
+        root.querySelectorAll('pre > code.language-svg').forEach(function (code) {
+            const built = buildFigure(code);
+            if (!built) return;
+            built.pre.replaceWith(built.figure);
+            drawings.push(built);
+        });
+        return drawings;
     }
 
     /**
@@ -17092,12 +17102,27 @@ document.addEventListener('DOMContentLoaded', function () {
      * gone, so nothing is processed twice.
      */
     window.enhanceSvgBlocks = function (root) {
-        if (!root || !root.querySelectorAll) return;
-        const blocks = root.querySelectorAll('pre > code.language-svg');
-        blocks.forEach(function (code) {
-            const built = buildFigure(code);
-            if (!built) return;
-            built.pre.replaceWith(built.figure);
+        const drawings = renderInto(root);
+        if (!drawings.length) return;
+
+        // Downloads sit in the message header next to the attachment ones, so a
+        // drawing behaves like any other file the answer carries. The task view
+        // has no such header: there the link stays under the drawing.
+        const message = root.closest && root.closest('.assistant-message, .bot-message');
+        const header = message && message.querySelector('.message-header');
+        if (header) {
+            header.querySelectorAll('a[data-svg-download]').forEach(function (old) {
+                old.remove();
+            });
+        }
+        drawings.forEach(function (drawing) {
+            if (header) {
+                const link = downloadLink(drawing.src, drawing.name, 'download-link-inline');
+                link.dataset.svgDownload = '1';
+                header.appendChild(link);
+            } else {
+                drawing.caption.appendChild(downloadLink(drawing.src, drawing.name, 'svg-figure-action'));
+            }
         });
     };
 })();

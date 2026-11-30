@@ -128,6 +128,10 @@ function openImageModal(imgSrc, imgAlt) {
     const captionText = document.getElementById('modal-caption');
     modal.style.display = "block";
     modalImg.src = imgSrc;
+    // A raster image is already larger than the chat column, so max-width alone
+    // enlarges it. A vector keeps its own intrinsic size and would open at
+    // exactly the size it had in the message; the class lets CSS scale it.
+    modalImg.classList.toggle('is-vector', String(imgSrc || '').startsWith('data:image/svg+xml'));
     captionText.textContent = imgAlt;
 }
 

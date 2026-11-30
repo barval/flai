@@ -669,6 +669,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     const contentDiv = document.createElement('div');
     contentDiv.className = 'message-content';
     contentDiv.innerHTML = DOMPurify.sanitize(contentHTML.replace('<div class="message-content">', '').replace('</div>', ''));
+    if (typeof window.enhanceSvgBlocks === 'function') window.enhanceSvgBlocks(contentDiv);
     msgDiv.appendChild(contentDiv);
 
     // File display

@@ -5473,6 +5473,15 @@ msgstr "Stop"
 msgid "download_image"
 msgstr "Download image"
 
+msgid "download_drawing"
+msgstr "Download drawing"
+
+msgid "replay_animation"
+msgstr "Replay animation"
+
+msgid "show_source"
+msgstr "Show source"
+
 #: app/templates/chat.html:281
 msgid "download_audio"
 msgstr "Download audio"

@@ -278,6 +278,9 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'speak': {{ _("speak")|tojson }},
     'stop': {{ _("stop")|tojson }},
     'download_image': {{ _("download_image")|tojson }},
+    'download_drawing': {{ _("download_drawing")|tojson }},
+    'replay_animation': {{ _("replay_animation")|tojson }},
+    'show_source': {{ _("show_source")|tojson }},
     'download_audio': {{ _("download_audio")|tojson }},
     'download_video': {{ _("download_video")|tojson }},
     'click_to_enlarge': {{ _("click_to_enlarge")|tojson }},
@@ -509,6 +512,7 @@ if (window.DEBUG_JS) console.log('Chat TRANSLATIONS merged:', window.TRANSLATION
 <script src="{{ url_for('static', filename='js/chat-documents.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-graph.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-tasks.js', v=config.STATIC_VERSION) }}"></script>
+<script src="{{ url_for('static', filename='js/chat-svg.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-messages.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-tts.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-recording.js', v=config.STATIC_VERSION) }}"></script>

@@ -115,11 +115,15 @@ SMIL animation are refused, and `url(...)` may only point at a local `#id`. The 
 served with a sandbox CSP, so a stored drawing is safe both in the panel and when opened
 on its own.
 
-A drawing that arrives as text is still a drawing: when the model writes the markup into the
-answer instead of calling the tool, the first fenced ```svg block is validated the same way and
-stored as a document, and the answer keeps the sentence that names the file in place of the block.
-The block is **not streamed** — the status changes to "Creating an SVG document…" and the markup
-never reaches the chat. A block that fails validation stays text.
+A drawing that arrives as text stays in the answer. When the model writes the markup into the
+answer as a ```svg block instead of calling the tool, the block is **not streamed** — the status
+changes to "Creating an SVG document…" and the raw markup never reaches the chat — and the message
+then shows it as a picture: inline, click to enlarge, with download, replay and a source toggle. Nothing is
+stored; the library gets a drawing only from `write_document` or from an explicit request to save
+it as a document. Animation plays in the message (CSS and SMIL alike, because an image context runs
+no script); a **stored** drawing accepts CSS animation only, since the validator refuses SMIL.
+A block that cannot become an image — broken markup, or more than 300 000 characters — stays
+visible as code.
 
 An HTML page is never a document: there is no `html` format, so a request for one is answered as
 a ```html block in the chat, which the ▶ button opens in the browser under a sandboxed CSP.
@@ -148,12 +152,14 @@ An edit marks an indexed document `stale`: search must not keep serving the old 
 the person ticks the index switch again.
 
 The library is also reachable by name without the panel: `list_documents` returns the exact
-display names (newest first, with an optional filter), `read_document` returns the stored body,
-and the writer resolves a short name — "the report" or "the journal" — by the base of the file
-when exactly one document matches it. Several matches are named back instead of guessed, and an
-upload stays out of both edit and read: its content is answered from by document search.
-`write_document` with `append` grows an existing text document, so a log does not become
-another copy; two uploads with one file name are reported as an upload, not as an ambiguity.
+display names (newest first, with an optional filter), `read_document` returns the text — of a
+generated document from its newest version, of an upload from its indexed chunks or by extracting
+it on demand, bounded, with no OCR inside the call, so a scanned PDF is reported instead of
+rendered — and the writer resolves a short name — "the report" or "the journal" — by the base of
+the file when exactly one document matches it. Several matches are named back instead of guessed.
+Reading an upload is allowed; **editing** one is not: its bytes may be shared, so the answer is a
+new document built from it. `write_document` with `append` grows an existing text document, so a
+log does not become another copy; two same-named uploads are named back, not guessed.
 
 ## 1. Configure RAG in Admin Panel
 

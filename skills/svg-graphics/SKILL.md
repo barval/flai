@@ -14,7 +14,12 @@ interactive (clicks, hover, forms).
 
 ## How to deliver it
 
-Save the drawing as a document:
+Put the drawing in the answer as a ```svg block. The chat shows it as a picture — inline,
+click to enlarge, with download, replay and a source toggle — and the document library is not
+touched, which is what most requests want. The raw markup is not streamed: the answer shows
+the picture instead.
+
+Save it as a document only when the person asks for a document or a file to keep:
 
 ```
 write_document(name="Queue architecture", format="svg", content="<svg ...>...</svg>")
@@ -24,10 +29,9 @@ The call carries plain JSON values: `name` is a file name and `format` is the ba
 Never put `<parameter>`, `<function=` or any other tag inside the call — a model that also prints
 the call as text mixes the two shapes, and the server refuses the value.
 
-The file appears in the user's document library and its card previews it as an image;
-CSS animations play there. Do not paste a wall of markup into the chat — describe the
-result and let the preview show it. SVG documents are not indexed: the markup is not
-useful to document search.
+Then the file appears in the user's document library and its card previews it as an image;
+CSS animations play there. SVG documents are not indexed: the markup is not useful to
+document search.
 
 A page is the exception: when the user asks for an HTML page, deliver it as a ```html
 block in the answer. `write_document` has no html format, so a call for one is refused.

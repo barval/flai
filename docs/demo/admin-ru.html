@@ -4029,6 +4029,62 @@ body.service-chat .message-input {
     opacity: 0.75;
     cursor: pointer;
 }
+
+/* A drawing the answer carries: shown as a picture, not as markup (v13.8). */
+.svg-figure {
+    margin: 0.6rem 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    background: var(--bg-secondary, rgba(127, 127, 127, 0.06));
+    text-align: center;
+}
+
+.svg-figure-image {
+    max-width: 100%;
+    height: auto;
+    cursor: zoom-in;
+    display: block;
+    margin: 0 auto;
+}
+
+.svg-figure-caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+    font-size: 0.78rem;
+}
+
+.svg-figure-title {
+    opacity: 0.8;
+    margin-right: 0.2rem;
+}
+
+.svg-figure-action {
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    padding: 0.05rem 0.35rem;
+    text-decoration: none;
+}
+
+.svg-figure-action:hover {
+    background: rgba(127, 127, 127, 0.15);
+}
+
+.svg-figure-source {
+    margin: 0.4rem 0 0;
+    text-align: left;
+    max-height: 320px;
+    overflow: auto;
+    font-size: 0.72rem;
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -9809,6 +9865,62 @@ body.service-chat .message-input {
     font-size: 0.72rem;
     opacity: 0.75;
     cursor: pointer;
+}
+
+/* A drawing the answer carries: shown as a picture, not as markup (v13.8). */
+.svg-figure {
+    margin: 0.6rem 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    background: var(--bg-secondary, rgba(127, 127, 127, 0.06));
+    text-align: center;
+}
+
+.svg-figure-image {
+    max-width: 100%;
+    height: auto;
+    cursor: zoom-in;
+    display: block;
+    margin: 0 auto;
+}
+
+.svg-figure-caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+    font-size: 0.78rem;
+}
+
+.svg-figure-title {
+    opacity: 0.8;
+    margin-right: 0.2rem;
+}
+
+.svg-figure-action {
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    padding: 0.05rem 0.35rem;
+    text-decoration: none;
+}
+
+.svg-figure-action:hover {
+    background: rgba(127, 127, 127, 0.15);
+}
+
+.svg-figure-source {
+    margin: 0.4rem 0 0;
+    text-align: left;
+    max-height: 320px;
+    overflow: auto;
+    font-size: 0.72rem;
 }
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */

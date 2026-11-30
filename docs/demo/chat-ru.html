@@ -4029,6 +4029,62 @@ body.service-chat .message-input {
     opacity: 0.75;
     cursor: pointer;
 }
+
+/* A drawing the answer carries: shown as a picture, not as markup (v13.8). */
+.svg-figure {
+    margin: 0.6rem 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    background: var(--bg-secondary, rgba(127, 127, 127, 0.06));
+    text-align: center;
+}
+
+.svg-figure-image {
+    max-width: 100%;
+    height: auto;
+    cursor: zoom-in;
+    display: block;
+    margin: 0 auto;
+}
+
+.svg-figure-caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+    font-size: 0.78rem;
+}
+
+.svg-figure-title {
+    opacity: 0.8;
+    margin-right: 0.2rem;
+}
+
+.svg-figure-action {
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    padding: 0.05rem 0.35rem;
+    text-decoration: none;
+}
+
+.svg-figure-action:hover {
+    background: rgba(127, 127, 127, 0.15);
+}
+
+.svg-figure-source {
+    margin: 0.4rem 0 0;
+    text-align: left;
+    max-height: 320px;
+    overflow: auto;
+    font-size: 0.72rem;
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -9809,6 +9865,62 @@ body.service-chat .message-input {
     opacity: 0.75;
     cursor: pointer;
 }
+
+/* A drawing the answer carries: shown as a picture, not as markup (v13.8). */
+.svg-figure {
+    margin: 0.6rem 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    background: var(--bg-secondary, rgba(127, 127, 127, 0.06));
+    text-align: center;
+}
+
+.svg-figure-image {
+    max-width: 100%;
+    height: auto;
+    cursor: zoom-in;
+    display: block;
+    margin: 0 auto;
+}
+
+.svg-figure-caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+    font-size: 0.78rem;
+}
+
+.svg-figure-title {
+    opacity: 0.8;
+    margin-right: 0.2rem;
+}
+
+.svg-figure-action {
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    padding: 0.05rem 0.35rem;
+    text-decoration: none;
+}
+
+.svg-figure-action:hover {
+    background: rgba(127, 127, 127, 0.15);
+}
+
+.svg-figure-source {
+    margin: 0.4rem 0 0;
+    text-align: left;
+    max-height: 320px;
+    overflow: auto;
+    font-size: 0.72rem;
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -11867,6 +11979,9 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'speak': "\u041e\u0437\u0432\u0443\u0447\u0438\u0442\u044c",
     'stop': "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c",
     'download_image': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0438\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435",
+    'download_drawing': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0440\u0438\u0441\u0443\u043d\u043e\u043a",
+    'replay_animation': "\u041f\u0440\u043e\u0438\u0433\u0440\u0430\u0442\u044c \u0430\u043d\u0438\u043c\u0430\u0446\u0438\u044e \u0437\u0430\u043d\u043e\u0432\u043e",
+    'show_source': "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0438\u0441\u0445\u043e\u0434\u043d\u0438\u043a",
     'download_audio': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0430\u0443\u0434\u0438\u043e",
     'download_video': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0432\u0438\u0434\u0435\u043e",
     'click_to_enlarge': "\u041d\u0430\u0436\u043c\u0438\u0442\u0435 \u0434\u043b\u044f \u0443\u0432\u0435\u043b\u0438\u0447\u0435\u043d\u0438\u044f",
@@ -16853,6 +16968,139 @@ document.addEventListener('DOMContentLoaded', function () {
         initTasksView();
     }
 });<\/script>
+<script>/**
+ * A drawing the model pasted as a ```svg block is shown as a picture.
+ *
+ * The server stopped storing such a block as a document (v13.8): a drawing made
+ * in passing belongs in the answer, and the library gets a file only when the
+ * model calls write_document. The markup arrives inside a <pre><code> block, so
+ * this module turns it into an <img> with a data URI.
+ *
+ * An <img> context never executes script, and the page CSP lets an image load
+ * only from 'self', data: and blob:, so a drawing cannot fetch anything remote
+ * either. Animation is preserved: CSS animation and SMIL both play inside an
+ * <img>. DOMPurify runs first as the second line of defence.
+ */
+(function () {
+    'use strict';
+
+    // A drawing larger than this is not worth the render stall; it stays code.
+    const MAX_CHARS = 300000;
+
+    function svgTitle(markup) {
+        const match = /<title[^>]*>([^<]{1,120})<\/title>/i.exec(markup || '');
+        return match ? match[1].trim() : '';
+    }
+
+    function svgDataUri(markup) {
+        let cleaned = String(markup || '').trim();
+        if (!cleaned) return '';
+        if (typeof DOMPurify !== 'undefined') {
+            cleaned = DOMPurify.sanitize(cleaned, { USE_PROFILES: { svg: true, svgFilters: true } });
+        }
+        if (!cleaned.trim()) return '';
+        // DOMPurify drops the namespace declaration; an SVG without it does not
+        // render as an image.
+        if (!/xmlns\s*=/.test(cleaned.slice(0, 400))) {
+            cleaned = cleaned.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+        }
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cleaned);
+    }
+
+    function actionButton(symbol, labelKey, onClick) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'svg-figure-action';
+        button.textContent = symbol;
+        const label = (typeof t === 'function' && t(labelKey)) || labelKey;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.addEventListener('click', onClick);
+        return button;
+    }
+
+    function buildFigure(code) {
+        const markup = code.textContent || '';
+        if (!markup || markup.length > MAX_CHARS) return null;
+        const src = svgDataUri(markup);
+        if (!src) return null;
+
+        const pre = code.closest('pre');
+        if (!pre || !pre.parentNode) return null;
+        const title = svgTitle(markup);
+        const fallback = (typeof t === 'function' && t('image')) || 'image';
+
+        const figure = document.createElement('figure');
+        figure.className = 'svg-figure';
+
+        const img = document.createElement('img');
+        img.className = 'svg-figure-image';
+        img.src = src;
+        img.alt = title || fallback;
+        img.loading = 'lazy';
+        img.addEventListener('click', function () {
+            if (typeof openImageModal === 'function') openImageModal(img.src, title || fallback);
+        });
+        figure.appendChild(img);
+
+        const caption = document.createElement('figcaption');
+        caption.className = 'svg-figure-caption';
+        if (title) {
+            const label = document.createElement('span');
+            label.className = 'svg-figure-title';
+            label.textContent = title;
+            caption.appendChild(label);
+        }
+
+        const download = document.createElement('a');
+        download.className = 'svg-figure-action';
+        download.href = src;
+        download.download = (title || fallback) + '.svg';
+        download.textContent = '⬇';
+        const downloadLabel = (typeof t === 'function' && t('download_drawing')) || 'download_drawing';
+        download.title = downloadLabel;
+        download.setAttribute('aria-label', downloadLabel);
+        caption.appendChild(download);
+
+        // A re-render restarts the animation without a page reload.
+        caption.appendChild(actionButton('↻', 'replay_animation', function () {
+            img.src = 'data:image/svg+xml;charset=utf-8,';
+            img.src = src;
+        }));
+
+        // The raw markup stays available, hidden until asked for.
+        const source = document.createElement('pre');
+        source.className = 'svg-figure-source';
+        source.hidden = true;
+        const sourceCode = document.createElement('code');
+        sourceCode.className = 'language-svg';
+        sourceCode.textContent = markup;
+        source.appendChild(sourceCode);
+        caption.appendChild(actionButton('</>', 'show_source', function () {
+            source.hidden = !source.hidden;
+        }));
+
+        figure.appendChild(caption);
+        figure.appendChild(source);
+        return { figure: figure, pre: pre };
+    }
+
+    /**
+     * Replace every fenced svg code block inside `root` with a picture.
+     * Safe to call on a subtree that was already enhanced: replaced blocks are
+     * gone, so nothing is processed twice.
+     */
+    window.enhanceSvgBlocks = function (root) {
+        if (!root || !root.querySelectorAll) return;
+        const blocks = root.querySelectorAll('pre > code.language-svg');
+        blocks.forEach(function (code) {
+            const built = buildFigure(code);
+            if (!built) return;
+            built.pre.replaceWith(built.figure);
+        });
+    };
+})();
+<\/script>
 <script>// app/static/js/chat-messages.js
 // Message display and loading functions
 
@@ -17524,6 +17772,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     const contentDiv = document.createElement('div');
     contentDiv.className = 'message-content';
     contentDiv.innerHTML = DOMPurify.sanitize(contentHTML.replace('<div class="message-content">', '').replace('</div>', ''));
+    if (typeof window.enhanceSvgBlocks === 'function') window.enhanceSvgBlocks(contentDiv);
     msgDiv.appendChild(contentDiv);
 
     // File display

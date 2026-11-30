@@ -147,6 +147,23 @@ CLAIMS: tuple[Claim, ...] = (
         code_must=r"--with-music",
         note="the CPU music path is selected by --with-music, not by a removed MUSIC_ALLOW_CPU variable",
     ),
+    Claim(
+        id="a-pasted-drawing-is-not-stored",
+        doc="docs/DOCUMENTS.md",
+        doc_pattern=r"Nothing is\s+stored",
+        code="app/queue.py",
+        code_must=r"SvgBlockFilter",
+        code_must_not=r"_document_from_svg_answer",
+        note="the block is rendered inline; the library gets a file only from write_document",
+    ),
+    Claim(
+        id="read-document-reads-an-upload",
+        doc="docs/DOCUMENTS.md",
+        doc_pattern=r"of an upload from its indexed chunks",
+        code="app/documents_write.py",
+        code_must=r"def _uploaded_text",
+        note="reading is not editing: an upload's text is readable while every write path refuses it",
+    ),
 )
 
 @dataclass(frozen=True)

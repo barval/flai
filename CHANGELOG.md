@@ -1,5 +1,25 @@
 ## [v13.8] — Unreleased
 
+### Changed
+
+- **A drawing stays in the answer, and `read_document` reads uploaded files.** A
+  fenced ```svg block used to be stored as a document the moment it appeared, so a
+  drawing made in passing became a library entry and was offered to
+  `edit_document`. It is now rendered inline: a picture in the message (and in a
+  task result) with click-to-enlarge, download, replay and a source toggle, no
+  script execution, and the library is untouched. A file exists only when the
+  model calls `write_document`, which is how an explicit "save it" request is
+  carried out. Animation plays in the message; a **stored** drawing still accepts
+  CSS animation only, because the writer refuses SMIL.
+
+  `read_document` resolved only documents the assistant wrote, so "read the
+  contract and fix clause 3" stopped at the first step. Reading is not editing: an
+  upload is now read from its indexed chunks, or extracted on demand when it was
+  never indexed, under the documents-root containment check and a character limit.
+  A scanned PDF without a text layer is reported, never OCRed inside a tool call.
+  An upload has no version, so the tool header omits it. Editing an upload stays
+  refused.
+
 ## [v13.7] — 2026-11-30
 
 ### Added

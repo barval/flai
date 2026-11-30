@@ -962,6 +962,7 @@ function renderTaskMessage(m, task) {
         // <span> tags.
         body = body.replace(/^\[([^\]]+)\]\n/gm, '<span class="task-search-header">[$1]</span>\n');
         content.innerHTML = DOMPurify.sanitize(marked.parse(body));
+        if (typeof window.enhanceSvgBlocks === 'function') window.enhanceSvgBlocks(content);
     }
     div.appendChild(content);
     if (m.kind === 'final') appendFinalResults(div, m);

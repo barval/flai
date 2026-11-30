@@ -16489,6 +16489,12 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
             // Show error in streaming message if no response text
             contentDiv.innerHTML = DOMPurify.sanitize(result.error);
         }
+        // The live path renders markdown itself, so a drawing pasted into the
+        // answer (a ```svg block) needs the same viewer the reload path gets —
+        // without it the block showed as code until F5.
+        if (contentDiv && typeof window.enhanceSvgBlocks === 'function') {
+            window.enhanceSvgBlocks(contentDiv);
+        }
 
         // Display file attachments (image, video) from result if present
         if (result && (result.file_path || result.file_data)) {

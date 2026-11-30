@@ -16435,6 +16435,7 @@ function renderTaskMessage(m, task) {
         // <span> tags.
         body = body.replace(/^\[([^\]]+)\]\n/gm, '<span class="task-search-header">[$1]</span>\n');
         content.innerHTML = DOMPurify.sanitize(marked.parse(body));
+        if (typeof window.enhanceSvgBlocks === 'function') window.enhanceSvgBlocks(content);
     }
     div.appendChild(content);
     if (m.kind === 'final') appendFinalResults(div, m);
@@ -20373,6 +20374,12 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
         } else if (contentDiv && result && result.error) {
             // Show error in streaming message if no response text
             contentDiv.innerHTML = DOMPurify.sanitize(result.error);
+        }
+        // The live path renders markdown itself, so a drawing pasted into the
+        // answer (a ```svg block) needs the same viewer the reload path gets —
+        // without it the block showed as code until F5.
+        if (contentDiv && typeof window.enhanceSvgBlocks === 'function') {
+            window.enhanceSvgBlocks(contentDiv);
         }
 
         // Display file attachments (image, video) from result if present

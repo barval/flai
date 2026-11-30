@@ -70,6 +70,16 @@ def test_the_viewer_is_loaded_before_the_renderer_and_called_from_it():
     assert "window.enhanceSvgBlocks(contentDiv)" in messages
 
 
+def test_every_path_that_renders_an_answer_calls_the_viewer():
+    """The live stream finalizes its own markdown, and the task view does too:
+    without the call a drawing showed as code until F5 (measured 2026-11-30)."""
+    events = (ROOT / "app" / "static" / "js" / "events.js").read_text(encoding="utf-8")
+    tasks = (ROOT / "app" / "static" / "js" / "chat-tasks.js").read_text(encoding="utf-8")
+
+    assert "enhanceSvgBlocks(contentDiv)" in events
+    assert "enhanceSvgBlocks(content)" in tasks
+
+
 def test_the_figure_has_styles():
     css = CHAT_CSS.read_text(encoding="utf-8")
 

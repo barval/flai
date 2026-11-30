@@ -201,6 +201,31 @@ class TestSdCppModuleGenerate:
                 assert result["cpu_degrade"]["original_size"] == (1024, 1024)
                 assert result["cpu_degrade"]["new_size"] == (512, 512)
 
+    def test_a_cpu_host_does_not_wait_for_vram(self, mock_app):
+        """A host without an accelerator has no VRAM to free: the 20 s wait loop
+        used to log «0 MB free» forty times before every CPU image
+        (measured on lenovo-book, 2026-11-30)."""
+        from modules.sd_cpp import SdCppModule
+
+        with patch("modules.sd_cpp.requests.get") as mock_get:
+            mock_get.return_value = MagicMock(status_code=200)
+            module = SdCppModule(mock_app)
+            mock_b64 = base64.b64encode(b"img").decode("utf-8")
+            fake_rm = self._cpu_resource_manager()
+            fake_rm.hardware.platform = "cpu"
+            fake_rm.hardware.accelerator = "none"
+            fake_rm.hardware.available_vram_mb = 0
+            with (
+                patch("app.resource_manager.get_resource_manager", return_value=fake_rm),
+                patch("modules.sd_cpp.requests.post") as mock_post,
+                patch("modules.sd_cpp.time.sleep") as mock_sleep,
+            ):
+                mock_post.return_value = MagicMock(status_code=200, json=lambda: {"data": [{"b64_json": mock_b64}]})
+                result = module._call_wrapper({"prompt": "test", "steps": 10, "width": 512, "height": 512})
+
+        assert result["success"] is True
+        mock_sleep.assert_not_called()
+
     def test_edit_image_cpu_halves_resolution(self, mock_app):
         """Editing on CPU must halve both the source image and the target size
         (64×64 → 32×32)."""

@@ -26,6 +26,11 @@ WATCHDOG_FAILURE_THRESHOLD = 3  # 3 failures in window triggers unhealthy mark
 WATCHDOG_UNHEALTHY_COOLDOWN_S = 600  # pause health checks for 10 min after marking
 LTX_OOM_WINDOW_S = 3600  # 1 hour sliding window for OOM metric
 
+#: Entries the watchdog may health-check. ``universal`` is the name single-model
+#: mode puts in /running; without it the watchdog monitored nothing at all on
+#: such a host (measured on lenovo-book, 2026-11-30).
+WATCHDOG_MODULES = ("reasoning", "multimodal", "embedding", "universal")
+
 
 def is_gpu_busy() -> bool:
     """True while the GPU queue is running a transaction (SD, video, VRAM wait).
@@ -84,12 +89,26 @@ def _get_running(swap_url: str) -> list[dict[str, Any]]:
 
 
 def _try_health_check(swap_url: str, module: str) -> bool:
-    """Send a tiny completion to verify the model is actually working."""
+    """Send a tiny request to verify the model is actually working.
+
+    The embedding server runs with ``--embeddings`` and answers a chat
+    completion with HTTP 500, so it is checked through its own endpoint: the
+    chat form marked a healthy embedding model UNHEALTHY on every host
+    (measured on lenovo-book, 2026-11-30). The universal entry of single-model
+    mode answers chat like either role it serves.
+    """
     import requests
 
     try:
         # Reasoning models (27B+) need more time to load and generate even 1 token
-        timeout = 60 if module == "reasoning" else 30
+        timeout = 60 if module in ("reasoning", "universal") else 30
+        if module == "embedding":
+            resp = requests.post(
+                f"{swap_url.rstrip('/')}/v1/embeddings",
+                json={"model": module, "input": "."},
+                timeout=timeout,
+            )
+            return resp.status_code == 200
         resp = requests.post(
             f"{swap_url.rstrip('/')}/v1/chat/completions",
             json={
@@ -230,7 +249,7 @@ def _watchdog_loop(app: FlaiApp) -> None:
 
                 for model in running:
                     module = model.get("name", "")
-                    if not module or module not in ("reasoning", "multimodal", "embedding"):
+                    if not module or module not in WATCHDOG_MODULES:
                         continue
 
                     # An unhealthy module pauses health checks until the

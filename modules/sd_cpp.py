@@ -231,15 +231,21 @@ class SdCppModule(TranslationMixin):
         except Exception as e:
             self.logger.warning(f"Failed to unload ltxvideo pipeline: {e}")
 
-        # Verify VRAM is actually free after unloads; wait if needed
-        needed = self._estimate_sd_vram_mb(self.model_type) + 2000
-        deadline = time.time() + 20
-        while time.time() < deadline:
-            rm._poll_vram()
-            if rm.hardware.available_vram_mb >= needed:
-                break
-            self.logger.info(f"VRAM: {rm.hardware.available_vram_mb} MB free, need {needed} MB — waiting for unload...")
-            time.sleep(0.5)
+        # Verify VRAM is actually free after unloads; wait if needed. A host
+        # without an accelerator has no VRAM to wait for: available_vram_mb stays
+        # 0, so this loop ran its full 20 s and logged «0 MB free» forty times
+        # before every CPU image (measured on lenovo-book, 2026-11-30).
+        if rm.hardware.accelerator in ("cuda", "vulkan"):
+            needed = self._estimate_sd_vram_mb(self.model_type) + 2000
+            deadline = time.time() + 20
+            while time.time() < deadline:
+                rm._poll_vram()
+                if rm.hardware.available_vram_mb >= needed:
+                    break
+                self.logger.info(
+                    f"VRAM: {rm.hardware.available_vram_mb} MB free, need {needed} MB — waiting for unload..."
+                )
+                time.sleep(0.5)
 
         # Check VRAM availability after LLM unload
         use_gpu = self._resolve_use_gpu(rm)

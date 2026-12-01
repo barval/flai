@@ -129,27 +129,11 @@
     }
 
     function placeDownload(header, link) {
-        // `.message-header` is a flex row with a gap, so a bare link becomes its
-        // own item and drifts away from the timestamp. An attachment's ⬇️ lives
-        // inside the same item as the date; this keeps the drawing's link there
-        // too (measured 2026-12-01).
-        const first = header.firstChild;
-        if (first && first.nodeType === 3 && first.textContent.trim()) {
-            const holder = document.createElement('span');
-            holder.className = 'message-header-date';
-            header.insertBefore(holder, first);
-            holder.appendChild(first);
-            holder.appendChild(link);
-            return;
-        }
-        const existing = header.querySelector('.message-header-date');
-        if (existing) {
-            existing.appendChild(link);
-            return;
-        }
-        const firstElement = header.firstElementChild;
-        if (firstElement) {
-            header.insertBefore(link, firstElement);
+        // Immediately before the speak button, after the metadata spans:
+        // `⬇️ 🗣️ 📋` (measured 2026-12-01). A header without actions appends.
+        const actions = header.querySelector('.tts-button');
+        if (actions) {
+            header.insertBefore(link, actions);
         } else {
             header.appendChild(link);
         }

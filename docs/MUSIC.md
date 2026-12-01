@@ -41,11 +41,22 @@ Measured on an RTX 5060 Ti (16 GB) with `nvidia-smi` sampled every 200 ms:
 | Peak, 30 s song | 6.9 GB |
 | 30 s song, wall clock | 12–15 s |
 | 45 s song | 14–17 s |
-| Model load | ~21 s (in-process); the first song after the container starts takes ~170 s because the tokenizer and the LM initialise too |
+| Model load | 18–26 s: DiT plus the 0.6B LM (19 s of it is the LM) |
+| Container start until `/health` | 9.2 s (3.2 s command + 6.0 s process) |
+| Cold path, restart to finished song | ~39 s (9.2 + 18 + 12) |
 
-The music module is a full GPU task: the queue unloads llama.cpp before it and the
-container is restarted afterwards, because its CUDA context is not released by the model
-itself. That is the same rule the video pipeline follows.
+The earlier figure of ~170 s for the first song after a container start did not
+reproduce on 2026-12-01 and is withdrawn: the container was up in 9.2 s, `/v1/init`
+took 26 s with the card free and 18–19 s when warm, and a 30 s song took 12.2 s.
+
+The music module is a full GPU task: the queue unloads llama.cpp before it, and the
+sidecar has to be restarted afterwards because its CUDA context is not released by the
+model itself. The restart no longer blocks the answer: it runs in the background
+preload that follows every task (`ensure_vram_for` restarts the sidecar in its
+full-unload branch), so a finished song reaches the chat immediately and the card is
+reclaimed behind it. Measured: the restart costs 9.2 s and the sidecar's process keeps
+about 2.2 GB of CUDA context even after its weights are dropped, which is why a restart
+— not an unload — is what returns the card on a 16 GB installation.
 
 Instrumental music is the same tool called with empty lyrics: the sidecar treats an
 empty lyric as an instrumental piece, and the default 30 s applies.

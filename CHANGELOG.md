@@ -2,6 +2,21 @@
 
 ### Changed
 
+- **A finished song reaches the chat 9.2 s sooner.** The music sidecar keeps ~5.5 GB
+  after a song and has no unload endpoint, so the task used to restart it inside a
+  `finally` — the answer waited for the restart. Measured 2026-12-01: 3.2 s of the
+  docker command plus 6.0 s until the new process answered `/health`. The restart now
+  happens in the background preload that follows every task (`ensure_vram_for`
+  restarts the sidecar in its full-unload branch), so the song arrives immediately
+  and the card is reclaimed behind it. If the next request arrives within that window,
+  the VRAM gate performs the same restart in the request's own thread.
+
+  The same measurement withdrew the old "~170 s for the first song after a container
+  start": the container is up in 9.2 s, `/v1/init` takes 18–26 s (19 s of it the 0.6B
+  LM) and a 30 s song 12.2 s, so a cold path is ~39 s. The sidecar's process also keeps
+  about 2.2 GB of CUDA context after its weights are dropped, which is why a restart,
+  not an unload, is what returns the card on a 16 GB installation.
+
 - **A drawing stays in the answer, and `read_document` reads uploaded files.** A
   fenced ```svg block used to be stored as a document the moment it appeared, so a
   drawing made in passing became a library entry and was offered to

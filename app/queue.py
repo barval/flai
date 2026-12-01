@@ -3709,13 +3709,14 @@ class RedisRequestQueue:
             return self._build_error_response(
                 session_id, base._("Music generation failed", lang=lang), time.time() - started, lang
             )
-        finally:
-            # The sidecar keeps ~5.5 GB resident and has no unload endpoint; a
-            # restart is the only way to give the card back before chat returns.
-            try:
-                get_resource_manager().restart_music_container()
-            except Exception as exc:  # noqa: BLE001 - never fail the answer
-                self.logger.warning(f"Music VRAM release failed: {exc}")
+        # The sidecar keeps ~5.5 GB and has no unload endpoint, so the card is
+        # reclaimed by restarting it. That used to happen here, in a finally,
+        # and made the answer wait 9.2 s (measured 2026-12-01: 3.2 s command +
+        # 6.0 s process). `_cleanup_vram_after_task()` runs right after this
+        # task — `_get_model_for_task("music_gen")` is "multimodal" — and its
+        # background preload calls `ensure_vram_for()`, which restarts the
+        # sidecar in its full-unload branch (resource_manager.py). The song
+        # therefore returns immediately and the card is reclaimed behind it.
 
         file_path = os.path.relpath(result["path"], self.app.config["UPLOAD_FOLDER"])
         file_name = os.path.basename(result["path"])

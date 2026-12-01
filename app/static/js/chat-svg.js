@@ -128,6 +128,33 @@
         return drawings;
     }
 
+    function placeDownload(header, link) {
+        // `.message-header` is a flex row with a gap, so a bare link becomes its
+        // own item and drifts away from the timestamp. An attachment's ⬇️ lives
+        // inside the same item as the date; this keeps the drawing's link there
+        // too (measured 2026-12-01).
+        const first = header.firstChild;
+        if (first && first.nodeType === 3 && first.textContent.trim()) {
+            const holder = document.createElement('span');
+            holder.className = 'message-header-date';
+            header.insertBefore(holder, first);
+            holder.appendChild(first);
+            holder.appendChild(link);
+            return;
+        }
+        const existing = header.querySelector('.message-header-date');
+        if (existing) {
+            existing.appendChild(link);
+            return;
+        }
+        const firstElement = header.firstElementChild;
+        if (firstElement) {
+            header.insertBefore(link, firstElement);
+        } else {
+            header.appendChild(link);
+        }
+    }
+
     /**
      * Replace every fenced svg code block inside `root` with a picture.
      * Safe to call on a subtree that was already enhanced: replaced blocks are
@@ -151,15 +178,7 @@
             if (header) {
                 const link = downloadLink(drawing.src, drawing.name, 'download-link-inline');
                 link.dataset.svgDownload = '1';
-                // Where an attachment's ⬇️ sits: right after the timestamp, ahead
-                // of the model name — and therefore left of 🗣️/📋 (measured
-                // 2026-12-01: appended at the end it landed after both).
-                const firstElement = header.firstElementChild;
-                if (firstElement) {
-                    header.insertBefore(link, firstElement);
-                } else {
-                    header.appendChild(link);
-                }
+                placeDownload(header, link);
             } else {
                 drawing.caption.appendChild(downloadLink(drawing.src, drawing.name, 'svg-figure-action'));
             }

@@ -968,6 +968,10 @@ class RedisRequestQueue:
         # A song is one GPU task, like a video clip.
         if req_type == "music_gen":
             return "slow"
+        # Muxing an attached audio file is ffmpeg: no GPU, so it must not wait
+        # behind a render or evict the chat model.
+        if req_type == "media_mux":
+            return "fast"
         # Transcription is medium — use fast queue
         if task_type == "transcribe_audio":
             return "fast"
@@ -1146,6 +1150,8 @@ class RedisRequestQueue:
             return "multimodal"
         if req_type == "api_image_edit" or task_type == "api_image_edit":
             return "multimodal"
+        if task_type == "media_mux" or req_type == "media_mux":
+            return "none"
         if task_type == "transcribe_audio":
             return "whisper" if getattr(self.app, "config", {}).get("WHISPER_GPU") else "none"
         if req_type == "api_transcribe":
@@ -3639,6 +3645,80 @@ class RedisRequestQueue:
             response_style,
             task=task,
             generation_options=request_data,
+        )
+
+    def _process_media_mux_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Combine an attached clip or still image with an attached audio file.
+
+        Pure ffmpeg: no GPU lock, no model, so the task is answered in seconds and
+        never waits behind a render.
+        """
+        from pathlib import Path
+
+        from app.config import setting
+        from app.media_mux import MediaMuxError, mux_still, mux_video_audio
+
+        data = task.get("data") or {}
+        session_id = task["session_id"]
+        lang = task.get("lang", "ru")
+        base = self.app.modules["base"]
+        visual = str(data.get("visual_path") or "")
+        audio = str(data.get("soundtrack_path") or "")
+        kind = str(data.get("kind") or "still")
+
+        if not visual or not audio:
+            return self._build_error_response(
+                session_id, base._("The attached files could not be read", lang=lang), 0, lang
+            )
+
+        out_dir = Path(self.app.config["UPLOAD_FOLDER"]) / session_id
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_path = out_dir / f"mux_{uuid.uuid4().hex}.mp4"
+        self._publish_stream_event(task, "task_progress", {"stage": "generating_video"})
+
+        timeout_s = int(setting("MEDIA_MUX_TIMEOUT_S", 300))
+        try:
+            if kind == "still":
+                result = mux_still(
+                    visual,
+                    audio,
+                    out_path,
+                    max_seconds=int(setting("MEDIA_STILL_MAX_SECONDS", 300)),
+                    timeout_s=timeout_s,
+                )
+            else:
+                result = mux_video_audio(visual, audio, out_path, timeout_s=timeout_s)
+        except MediaMuxError as exc:
+            self.logger.warning(f"Media mux failed ({exc.code}): {exc.detail}")
+            return self._build_error_response(
+                session_id, base._("Could not combine the video and the audio", lang=lang), 0, lang
+            )
+
+        prefix = "🎬 " + base._("Video with the attached audio", lang=lang)
+        if result.get("truncated"):
+            prefix += base._(
+                " The audio is longer than {seconds} seconds; the video is cut to that length.",
+                lang=lang,
+            ).format(seconds=int(setting("MEDIA_STILL_MAX_SECONDS", 300)))
+        message_text = json.dumps({"prefix": prefix + " ", "text": ""}, ensure_ascii=False)
+        file_path = os.path.relpath(str(out_path), self.app.config["UPLOAD_FOLDER"])
+        return self._save_and_respond(
+            session_id,
+            message_text,
+            "ffmpeg",
+            {"mm_time": 0, "gen_time": result.get("seconds", 0)},
+            file_data=None,
+            file_type="video/mp4",
+            file_name=os.path.basename(str(out_path)),
+            file_path=file_path,
+            extra={
+                "model_type": "video",
+                "file_path": file_path,
+                "file_name": os.path.basename(str(out_path)),
+                "file_size": os.path.getsize(out_path),
+                "file_type": "video/mp4",
+                "metadata": {"kind": kind, "seconds": result.get("seconds"), "reencoded": result.get("reencoded")},
+            },
         )
 
     def _process_music_request(self, task: dict[str, Any]) -> dict[str, Any]:
@@ -7712,6 +7792,8 @@ class RedisRequestQueue:
             return self._process_image_gen_request(task)
         if task_type == "music_gen":
             return self._process_music_request(task)
+        if task_type == "media_mux":
+            return self._process_media_mux_task(task)
         if task_type == "voice_isolate":
             return self._process_voice_isolate_task(task)
         if task_type == "reasoning_task":

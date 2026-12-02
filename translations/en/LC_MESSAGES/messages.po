@@ -430,6 +430,18 @@ msgstr "Video generated from request: {query}"
 msgid "The music could not be generated; the clip has no sound."
 msgstr "The music could not be generated; the clip has no sound."
 
+msgid "Video with the attached audio"
+msgstr "Video with the attached audio"
+
+msgid "Could not combine the video and the audio"
+msgstr "Could not combine the video and the audio"
+
+msgid "The attached files could not be read"
+msgstr "The attached files could not be read"
+
+msgid "The audio is longer than {seconds} seconds; the video is cut to that length."
+msgstr "The audio is longer than {seconds} seconds; the video is cut to that length."
+
 #: app/queue.py:3664 app/queue.py:4380 app/queue.py:6890 app/queue.py:7027
 #: modules/multimodal.py:252 modules/multimodal.py:292
 #: modules/multimodal.py:329 modules/multimodal.py:368

@@ -1244,13 +1244,15 @@ class RedisRequestQueue:
         def _run() -> None:
             from app.warmup import warm_up_chat_model
 
+            # Hold the lock for the whole warm-up, without waiting: a task that
+            # starts in this window would otherwise be evicted mid-run — measured
+            # 2026-12-03, the preload released the music sidecar while a song was
+            # generating and the answer was "Music generation failed". A busy card
+            # means "skip"; the next request loads through the gate anyway.
+            if not self._gpu_lock.acquire(blocking=False):
+                self.logger.debug("Skipping background preload: a GPU task holds the lock")
+                return
             try:
-                # A task dequeued in the meantime owns the GPU: loading here would
-                # evict what it just asked for. The next request loads through the
-                # gate anyway — it only loses the warm start.
-                if self.is_gpu_task_active():
-                    self.logger.debug("Skipping background preload: a GPU task is running")
-                    return
                 with self.app.app_context():
                     # The model has ttl 0 and is usually still resident: an
                     # unconditional warm-up would send a completion request after
@@ -1267,6 +1269,8 @@ class RedisRequestQueue:
                         self.logger.debug("Background multimodal preload did not reach the running state")
             except Exception as e:
                 self.logger.debug(f"Background multimodal preload failed: {e}")
+            finally:
+                self._gpu_lock.release()
 
         thread = threading.Thread(target=_run, daemon=True)
         thread.start()

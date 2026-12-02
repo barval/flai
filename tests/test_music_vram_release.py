@@ -86,3 +86,32 @@ def test_the_song_waits_for_an_empty_card_not_just_free_vram():
 
     assert "self._wait_for_vram(" in body
     assert 'ensure_vram_for("music"' not in body
+
+
+def test_a_song_reloads_a_sidecar_that_was_unloaded_behind_our_back():
+    """The card manager unloads over HTTP; the local `_loaded` flag must not lie.
+
+    Measured 2026-12-03: a 60-second song started with llm_initialized=False and
+    the sidecar answered "Music generation failed: Model not fully initialized",
+    because `_loaded` still said loaded after `/v1/unload`.
+    """
+    source = (ROOT / "modules" / "music.py").read_text(encoding="utf-8")
+    body = source.split("def ensure_loaded(", 1)[1].split("\n    def ", 1)[0]
+
+    assert "def _weights_are_online(" in source
+    assert "if self._loaded and self._weights_are_online():" in body
+    assert 'info.get("models_loaded") or info.get("lm_loaded")' in source
+
+
+def test_the_background_preload_cannot_evict_a_running_task():
+    """A song was generating when the preload released the sidecar's weights.
+
+    The preload now holds the GPU lock for the whole warm-up and skips when it is
+    busy, so no task can start inside that window.
+    """
+    source = QUEUE.read_text(encoding="utf-8")
+    body = source.split("def _preload_chat_model_background(", 1)[1].split("\n    def ", 1)[0]
+
+    assert "if not self._gpu_lock.acquire(blocking=False):" in body
+    assert "self._gpu_lock.release()" in body
+    assert body.index("self._gpu_lock.acquire") < body.index("warm_up_chat_model(self.app")

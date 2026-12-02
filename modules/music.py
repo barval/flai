@@ -144,10 +144,25 @@ class MusicModule:
         self._checked_at = now
         return ok
 
+    def _weights_are_online(self) -> bool:
+        """Does the sidecar still hold its model?
+
+        ``_loaded`` is a local flag, and the card manager unloads the sidecar over
+        HTTP without asking us — measured 2026-12-03: a song started with
+        ``llm_initialized=False`` and failed "Model not fully initialized" while
+        this flag still said loaded. An image without the contract answers
+        ``None`` and the local flag stays authoritative.
+        """
+        info = self.vram_info()
+        if info is None:
+            return True
+        return bool(info.get("models_loaded") or info.get("lm_loaded"))
+
     def ensure_loaded(self) -> bool:
         """Load DiT + LM once. Loading takes ~20 s and is part of the task budget."""
-        if self._loaded:
+        if self._loaded and self._weights_are_online():
             return True
+        self._loaded = False
         with self._lock:
             if self._loaded:
                 return True

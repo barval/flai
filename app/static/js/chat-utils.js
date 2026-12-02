@@ -30,6 +30,17 @@ function decodeHtmlEntities(text) {
     return textarea.value;
 }
 
+// Files are stored under a UUID while the chat shows a readable name. A plain
+// click on a link uses its `download` attribute, but the browser's "Save link
+// as..." takes the name the server sends in Content-Disposition — without this
+// it offered <uuid>.mp3 (measured 2026-12-02). Players and previews keep the
+// plain URL so the file still streams inline.
+function downloadFileUrl(filePath, fileName) {
+    const url = '/api/files/' + filePath;
+    if (!fileName) return url;
+    return url + '?download=' + encodeURIComponent(fileName);
+}
+
 // Build the token-counter header segment shown between the ⏱️ duration and
 // the 🚀 tps sections. Format: "🔢 (▲prompt ▼completion) tok" — ▲ first is
 // the user's OUTGOING request (everything sent to the model: text, images,

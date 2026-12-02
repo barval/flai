@@ -442,7 +442,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         
         let downloadUrl = '';
         if (filePath) {
-            downloadUrl = '/api/files/' + filePath;
+            downloadUrl = downloadFileUrl(filePath, fileName);
         } else if (fileData) {
             downloadUrl = 'data:' + fileType + ';base64,' + fileData;
         }
@@ -474,7 +474,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         
         let downloadUrl = '';
         if (filePath) {
-            downloadUrl = '/api/files/' + filePath;
+            downloadUrl = downloadFileUrl(filePath, fileName);
         } else if (fileData) {
             downloadUrl = 'data:' + fileType + ';base64,' + fileData;
         }

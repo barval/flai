@@ -755,7 +755,7 @@ function appendFinalResults(div, m) {
                 capText.textContent = (i + 1) + '. ' + String(it.goal || it.file_name || '');
                 cap.appendChild(capText);
                 const dl = document.createElement('a');
-                dl.href = '/api/files/' + it.file_path;
+                dl.href = downloadFileUrl(it.file_path, it.file_name);
                 dl.download = it.file_name || 'file';
                 dl.className = 'download-link-inline';
                 dl.title = t('download_image');
@@ -990,7 +990,7 @@ function renderTaskMessage(m, task) {
 
     // Render media (images, video) with filename caption and download button.
     mediaList.forEach(function(media) {
-        const downloadUrl = media.file_path ? '/api/files/' + media.file_path : '';
+        const downloadUrl = media.file_path ? downloadFileUrl(media.file_path, media.file_name) : '';
         const fileName = media.file_name || 'file';
         const caption = document.createElement('div');
         caption.className = 'task-media-caption';

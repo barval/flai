@@ -2,6 +2,17 @@
 
 ### Changed
 
+- **A download link names its file even when the browser is asked to save the link.**
+  Generated media is stored as `session/<uuid>.mp3` while the chat shows
+  `music-2026-12-02_12-23-41.mp3`. A plain click saved the readable name (the
+  anchor's `download` attribute), but "Save link as…" read the response header
+  and offered the UUID — the route sent `Content-Disposition: inline;
+  filename=<uuid>.mp3`. Download links now carry the name as `?download=`, and
+  `/api/files` returns it as `attachment; filename="…"` after stripping path
+  separators and control characters; the name only ever reaches the header and
+  never the filesystem. Players and previews keep the plain URL, so audio and
+  video still stream inline. Measured 2026-12-02 on a generated song.
+
 - **The music sidecar answers a lifecycle contract, so the card is given back without a
   restart.** `services/music/flai_contract.py` imports the upstream FastAPI app and adds
   `GET /v1/vram_info` and `POST /v1/unload` beside it — no upstream file is patched, and

@@ -5,7 +5,6 @@ cannot (vp9/vp8/av1 — a browser recording). The length is the clip's, never th
 audio's: a short track is looped, a long one is cut.
 """
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest

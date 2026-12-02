@@ -6964,6 +6964,10 @@ class RedisRequestQueue:
             self.logger.warning("Tool calls returned on the final round despite tool_choice=none")
             session.report_tool_result("", cap_reached_message(lang))
 
+        # The kernel may narrow the catalogue to a single tool; the model still
+        # sometimes answers in prose instead of calling it (measured 2026-12-02:
+        # "Музыка создаётся" with no generate_music call and no task queued).
+        force_tool = tools[0]["function"]["name"] if tools and len(tools) == 1 else None
         loop_result = run_tool_loop(
             max_iterations=MAX_TOOL_ITERATIONS,
             generate=generate,
@@ -6971,6 +6975,7 @@ class RedisRequestQueue:
             is_cancelled=lambda: self._is_task_cancelled(task["id"]),
             on_final_round=refuse_tool_calls,
             on_cancelled=lambda: session.publish("stream_cancelled", {}),
+            force_tool=force_tool,
         )
         if loop_result.error:
             return self._build_error_response(

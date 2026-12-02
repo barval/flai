@@ -68,6 +68,9 @@ fit.
 Instrumental music is the same tool called with empty lyrics: the sidecar treats an
 empty lyric as an instrumental piece, and the default 30 s applies.
 
+A video clip can carry a soundtrack: the request, the two separate prompts and the
+mux are described in [VIDEO.md](VIDEO.md).
+
 ## What the model needs from the text
 
 Two rules come from measurement, not from taste:

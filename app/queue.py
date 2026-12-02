@@ -3992,6 +3992,14 @@ class RedisRequestQueue:
             mm_time = round(time.time() - mm_start, 1)
             if error:
                 return self._build_error_response(session_id, error, mm_time, lang)
+            # A second, independent call on the same loaded model: it sees only the
+            # user's request, never the visual prompt, and its answer never reaches
+            # the video model. Measured: one JSON carrying both halves bled, the
+            # visual prompt gained "music playing" and the music prompt described
+            # the scene, which makes ACE-Step narrate the clip.
+            music_request: dict[str, Any] = {"music": False, "music_prompt": ""}
+            if self.app.modules.get("music") is not None:
+                music_request = self.app.modules["multimodal"].generate_video_music(video_prompt, lang=lang)
             for option in ("width", "height", "num_frames", "frame_rate", "seed"):
                 if generation_options and option in generation_options:
                     prompt_data[option] = generation_options[option]
@@ -4085,12 +4093,41 @@ class RedisRequestQueue:
                     user_id=user_id,
                 )
 
+            # A soundtrack is added only when the request named one: the video
+            # template sets `music` for "with music" / "with a soundtrack" and
+            # leaves it false otherwise.
+            file_name = video_result["file_name"]
+            file_size = video_result["file_size"]
+            if music_request.get("music") and file_path:
+                music_start = time.time()
+                mixed_path, music_error = self._add_music_to_clip(
+                    file_path, session_id, music_request, lang, task
+                )
+                if mixed_path:
+                    file_path = mixed_path
+                    file_name = os.path.basename(mixed_path)
+                    file_size = os.path.getsize(mixed_path)
+                    gen_time = round(gen_time + (time.time() - music_start), 1)
+                elif music_error == "cancelled":
+                    self._publish_stream_event(task, "stream_cancelled")
+                    return self._build_error_response(
+                        session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time + gen_time, lang
+                    )
+                else:
+                    self.logger.warning(f"Clip answered without music ({music_error})")
+                    note = self.app.modules["base"]._(
+                        "The music could not be generated; the clip has no sound.", lang=lang
+                    )
+                    payload = json.loads(message_text)
+                    payload["prefix"] = payload["prefix"] + note + " "
+                    message_text = json.dumps(payload, ensure_ascii=False)
+
             mm_model = self._get_model_name("multimodal") or "unknown"
             extra = {
                 "task_id": task.get("id") if task else None,
                 "file_path": file_path,
-                "file_name": video_result["file_name"],
-                "file_size": video_result["file_size"],
+                "file_name": file_name,
+                "file_size": file_size,
                 "file_type": video_result["file_type"],
                 "mm_time": mm_time,
                 "gen_time": gen_time,
@@ -4145,6 +4182,111 @@ class RedisRequestQueue:
                 get_resource_manager()._force_restart_ltx_video()
             # Reload multimodal model for next interaction
             self._preload_multimodal_sync()
+
+    def _add_music_to_clip(
+        self,
+        clip_path: str,
+        session_id: str,
+        music_request: dict[str, Any],
+        lang: str,
+        task: dict[str, Any] | None = None,
+    ) -> tuple[str | None, str | None]:
+        """Mux an instrumental track under a generated clip.
+
+        Requested in words only ("with music", "with a soundtrack") — the video
+        prompt template sets ``music`` for exactly those requests. Returns the
+        mixed path, or ``(None, reason)``; on any failure the clip is left
+        untouched and the answer is the silent clip, never a lost video.
+        """
+        from pathlib import Path
+
+        from modules.music import MusicError
+
+        module = self.app.modules.get("music")
+        if module is None:
+            return None, "unavailable"
+
+        clip = Path(clip_path)
+        if not clip.exists():
+            return None, "missing"
+
+        clip_seconds = 0.0
+        try:
+            probe = subprocess.run(
+                [
+                    "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1", str(clip),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            clip_seconds = float((probe.stdout or "").strip() or 0)
+        except Exception as exc:  # noqa: BLE001 - a missing duration only sizes the song
+            self.logger.debug(f"Clip duration probe failed: {exc}")
+
+        # The sidecar refuses anything shorter than 10 s; the mux cuts the rest
+        # with -shortest, so a 5-second clip still gets a usable track.
+        seconds = max(10, int(clip_seconds) + 1)
+
+        from app.resource_manager import get_resource_manager
+        from app.vram_estimate import music_vram_mb
+
+        rm = get_resource_manager()
+        self._unload_video_pipeline()
+        if not rm.ensure_vram_for("music", needed_mb=music_vram_mb(seconds), timeout=180):
+            return None, "vram"
+
+        if task and self._is_task_cancelled(task["id"]):
+            return None, "cancelled"
+        if task:
+            self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
+
+        try:
+            song = module.generate(
+                str(music_request.get("music_prompt") or "cinematic ambient instrumental"),
+                "",
+                duration_s=seconds,
+                language="en",
+                out_dir=clip.parent,
+            )
+        except MusicError as exc:
+            self.logger.warning(f"Clip music failed: {exc}")
+            return None, "music"
+
+        mixed = clip.with_name(f"{clip.stem}_music.mp4")
+        command = [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-i", str(clip), "-i", song["path"],
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+            "-shortest", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+            str(mixed),
+        ]
+        try:
+            mux = subprocess.run(command, capture_output=True, text=True, timeout=300)
+        except Exception as exc:  # noqa: BLE001
+            self.logger.warning(f"Clip mux failed: {exc}")
+            mux = None
+        finally:
+            with contextlib.suppress(Exception):
+                Path(song["path"]).unlink(missing_ok=True)
+
+        if mux is None or mux.returncode != 0 or not mixed.exists():
+            detail = (mux.stderr or "").strip()[:300] if mux is not None else ""
+            self.logger.warning(f"Clip mux failed (rc={getattr(mux, 'returncode', None)}): {detail}")
+            mixed.unlink(missing_ok=True)
+            return None, "mux"
+
+        with contextlib.suppress(Exception):
+            clip.unlink(missing_ok=True)
+        # The card goes back now, not on the next chat request: an unload is
+        # enough (measured 4 s, ~180 MB left), so no container restart is paid.
+        try:
+            rm.release_music_vram()
+        except Exception as exc:  # noqa: BLE001 - never fail an answered clip
+            self.logger.debug(f"Music release after mux failed: {exc}")
+        return str(mixed), None
 
     def _process_video_gen_task_from_image(
         self,

@@ -47,6 +47,20 @@
 
 ### Added
 
+- **A clip can carry a soundtrack, and only when it is asked for.** "With music", "with a
+  soundtrack" or "set to a song" adds an instrumental track under the generated clip: the
+  video pipeline is released, `ensure_vram_for("music")` takes the card, ACE-Step writes a
+  track of the clip's length (never under its 10 s floor) and `ffmpeg` muxes it — video
+  copied, audio AAC 192 kbit/s through EBU R128 `loudnorm`. The answer is one mp4; the
+  silent clip and the raw track are deleted. A plain clip request stays silent.
+
+  The soundtrack is decided by a **second, independent call** on the multimodal model with
+  its own template. One JSON carrying both halves bled in measurement: the visual prompt
+  gained "music playing" (the video model cannot hear and draws artefacts) and the music
+  prompt described the scene (ACE-Step narrated the clip instead of scoring it). The video
+  templates now forbid mentioning sound at all. If the song fails, the clip is still
+  delivered, with a localized note — a soundtrack never costs the video.
+
 - **`./deploy.sh --down` stops the whole installation.** `docker compose down` without a
   profile sees only the services without one — measured on the reference stack, it left
   eleven `flai-*` containers running because they live in profiles, and it never touches

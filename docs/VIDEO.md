@@ -115,6 +115,29 @@ to 5 seconds — shortened the video from 10 s to 5 s»).
 - **Notices.** A downgraded resolution, a shortened clip or a refused generation is written as
   a system message in the chat, so the user learns why the result differs from the request.
 
+## A clip with a soundtrack
+
+Ask for it in words — "a clip with music", "with a soundtrack", "set to a song". A plain clip
+request stays silent; nothing is added by default.
+
+The soundtrack is decided by a **second, independent call** on the multimodal model
+(`prompts/{ru,en}/create_video_music.template`). It never sees the visual prompt, and the
+visual prompt never sees it. One JSON carrying both halves bled in measurement: the visual
+half gained "music playing" (the video model cannot hear, so it draws artefacts) and the
+music half described the scene (ACE-Step then narrated the clip instead of scoring it). The
+video templates therefore forbid mentioning sound at all.
+
+The track is instrumental — no lyrics are passed — and at least 10 s, because the sidecar
+refuses anything shorter; the mux cuts it to the clip with `-shortest`. Video is copied,
+never re-encoded; audio is AAC 192 kbit/s and passes EBU R128 normalisation
+(`loudnorm=I=-16:TP=-1.5:LRA=11`). The answer is one mp4, and the silent clip and the raw
+track are deleted.
+
+Both halves run one after another on the same card: the video pipeline is released,
+`ensure_vram_for("music")` takes the card, and the music sidecar is unloaded after the mux.
+Budget roughly +12–15 s for a 30-second track. If the song fails, the answer is the silent
+clip plus a localized note — a soundtrack never costs the video.
+
 ## Configuration
 
 ```bash

@@ -427,6 +427,9 @@ msgstr ""
 msgid "Video generated from request: {query}"
 msgstr "Video generated from request: {query}"
 
+msgid "The music could not be generated; the clip has no sound."
+msgstr "The music could not be generated; the clip has no sound."
+
 #: app/queue.py:3664 app/queue.py:4380 app/queue.py:6890 app/queue.py:7027
 #: modules/multimodal.py:252 modules/multimodal.py:292
 #: modules/multimodal.py:329 modules/multimodal.py:368

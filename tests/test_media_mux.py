@@ -65,3 +65,60 @@ def test_the_mux_runs_without_a_gpu_or_a_model():
     assert 'if req_type == "media_mux":\n            return "fast"' in source
     assert 'if task_type == "media_mux" or req_type == "media_mux":\n            return "none"' in source
     assert "def _process_media_mux_task(" in source
+
+
+def test_the_still_command_forces_even_dimensions():
+    """libx264 rejects odd width/height; a plain screenshot has both."""
+    command = build_still_command("image.png", "song.mp3", "out.mp4", seconds=10)
+
+    assert "-vf" in command
+    assert any("trunc(iw/2)*2:trunc(ih/2)*2" in part for part in command)
+
+
+def test_the_still_command_carries_an_explicit_duration():
+    command = build_still_command("image.png", "song.mp3", "out.mp4", seconds=42)
+
+    assert command[command.index("-t") + 1] == "42"
+
+
+def test_a_clip_with_no_duration_is_not_replaced():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    body = source.split("def _add_music_to_clip(", 1)[1].split("\n    def ", 1)[0]
+
+    assert "if clip_seconds <= 0:" in body
+
+
+def test_a_long_track_is_cut_to_the_setting(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from app import media_mux
+
+    calls = {}
+    monkeypatch.setattr(media_mux, "probe_duration", lambda path: 500.0)
+
+    def fake_run(command, **kwargs):
+        calls["command"] = command
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(media_mux.subprocess, "run", fake_run)
+    result = media_mux.mux_still("i.png", "a.mp3", tmp_path / "o.mp4", max_seconds=300)
+
+    assert result == {"path": str(tmp_path / "o.mp4"), "seconds": 300.0, "truncated": True}
+    assert calls["command"][calls["command"].index("-t") + 1] == "300"
+
+
+def test_a_short_track_keeps_its_own_length(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from app import media_mux
+
+    monkeypatch.setattr(media_mux, "probe_duration", lambda path: 7.5)
+    monkeypatch.setattr(
+        media_mux.subprocess, "run", lambda command, **kwargs: SimpleNamespace(returncode=0, stderr="")
+    )
+    result = media_mux.mux_still("i.png", "a.mp3", tmp_path / "o.mp4", max_seconds=300)
+
+    assert result["seconds"] == 7.5
+    assert result["truncated"] is False

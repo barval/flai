@@ -3666,8 +3666,11 @@ class RedisRequestQueue:
         session_id = task["session_id"]
         lang = task.get("lang", "ru")
         base = self.app.modules["base"]
-        visual = str(data.get("visual_path") or "")
-        audio = str(data.get("soundtrack_path") or "")
+        upload_root = Path(self.app.config["UPLOAD_FOLDER"])
+        visual = Path(str(data.get("visual_path") or ""))
+        audio = Path(str(data.get("soundtrack_path") or ""))
+        visual = visual if visual.is_absolute() else upload_root / visual
+        audio = audio if audio.is_absolute() else upload_root / audio
         kind = str(data.get("kind") or "still")
 
         if not visual or not audio:
@@ -3684,14 +3687,14 @@ class RedisRequestQueue:
         try:
             if kind == "still":
                 result = mux_still(
-                    visual,
-                    audio,
+                    str(visual),
+                    str(audio),
                     out_path,
                     max_seconds=int(setting("MEDIA_STILL_MAX_SECONDS", 300)),
                     timeout_s=timeout_s,
                 )
             else:
-                result = mux_video_audio(visual, audio, out_path, timeout_s=timeout_s)
+                result = mux_video_audio(str(visual), str(audio), out_path, timeout_s=timeout_s)
         except MediaMuxError as exc:
             self.logger.warning(f"Media mux failed ({exc.code}): {exc.detail}")
             return self._build_error_response(
@@ -3700,8 +3703,8 @@ class RedisRequestQueue:
 
         prefix = "🎬 " + base._("Video with the attached audio", lang=lang)
         if result.get("truncated"):
-            prefix += base._(
-                " The audio is longer than {seconds} seconds; the video is cut to that length.",
+            prefix += " " + base._(
+                "The audio is longer than {seconds} seconds; the video is cut to that length.",
                 lang=lang,
             ).format(seconds=int(setting("MEDIA_STILL_MAX_SECONDS", 300)))
         message_text = json.dumps({"prefix": prefix + " ", "text": ""}, ensure_ascii=False)
@@ -4182,7 +4185,8 @@ class RedisRequestQueue:
             # leaves it false otherwise.
             file_name = video_result["file_name"]
             file_size = video_result["file_size"]
-            if music_request.get("music") and file_path:
+            attached_soundtrack = str(data.get("soundtrack_path") or "") or None
+            if (music_request.get("music") or attached_soundtrack) and file_path:
                 music_start = time.time()
                 mixed_path, music_error = self._add_music_to_clip(
                     file_path,
@@ -4190,7 +4194,7 @@ class RedisRequestQueue:
                     music_request,
                     lang,
                     task,
-                    audio_path=str(data.get("soundtrack_path") or "") or None,
+                    audio_path=attached_soundtrack,
                 )
                 if mixed_path:
                     file_path = mixed_path
@@ -4293,7 +4297,10 @@ class RedisRequestQueue:
 
         from modules.music import MusicError
 
+        upload_root = Path(str(self.app.config["UPLOAD_FOLDER"]))
         clip = Path(clip_path)
+        if not clip.is_absolute():
+            clip = upload_root / clip
         if not clip.exists():
             return None, "missing"
 
@@ -4312,12 +4319,21 @@ class RedisRequestQueue:
         except Exception as exc:  # noqa: BLE001 - a missing duration only sizes the mux
             self.logger.debug(f"Clip duration probe failed: {exc}")
 
+        if clip_seconds <= 0:
+            # A zero-length clip would make `-t 0` produce an empty file and the
+            # original would be deleted; answer the clip as it is.
+            self.logger.warning("Clip duration is unknown — skipping the soundtrack")
+            return None, "duration"
+
         if task and self._is_task_cancelled(task["id"]):
             return None, "cancelled"
 
         song_path: str | None = None
         if audio_path:
-            song_path = audio_path
+            attached = Path(audio_path)
+            if not attached.is_absolute():
+                attached = upload_root / attached
+            song_path = str(attached)
         else:
             module = self.app.modules.get("music")
             if module is None:
@@ -4378,7 +4394,10 @@ class RedisRequestQueue:
                 get_resource_manager().release_music_vram()
             except Exception as exc:  # noqa: BLE001 - never fail an answered clip
                 self.logger.debug(f"Music release after mux failed: {exc}")
-        return str(mixed), None
+        try:
+            return str(mixed.relative_to(upload_root)), None
+        except Exception:
+            return str(mixed), None
 
     def _process_video_gen_task_from_image(
         self,

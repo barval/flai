@@ -55,3 +55,50 @@ def test_the_transcript_carries_the_soundtrack_path_for_a_video_intent():
     source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
 
     assert 'requeue_request_data["soundtrack_path"] = request_data["soundtrack_path"]' in source
+
+
+def test_the_mux_branch_is_reachable_for_media_mux():
+    """It used to sit inside `if request_type == "audio"` — mutually exclusive."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
+
+    assert 'if request_type in ("audio", "media_mux"):' in source
+    assert 'if request_type == "audio":\n        current_app.logger.info' not in source
+
+
+def test_a_picture_counts_even_when_audio_took_the_legacy_slot():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
+
+    assert "has_image=bool(extra_images)" in source
+    assert 'image_b64, image_name = extra_images[0]["data"], extra_images[0]["name"]' in source
+
+
+def test_the_audio_file_is_saved_once():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
+
+    assert "soundtrack_path = file_path" in source
+    assert "soundtrack_path_for_text" not in source
+
+
+def test_the_soundtrack_upload_uses_its_own_limit():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
+
+    assert "MAX_SOUNDTRACK_SIZE_MB" in source
+
+
+def test_the_mux_resolves_uploads_to_absolute_paths():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    body = source.split("def _process_media_mux_task(", 1)[1].split("\n    def ", 1)[0]
+
+    assert 'upload_root = Path(self.app.config["UPLOAD_FOLDER"])' in body
+    assert "visual.is_absolute()" in body
+    assert "audio.is_absolute()" in body

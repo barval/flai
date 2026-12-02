@@ -39,6 +39,7 @@ def build_still_command(image: str | Path, audio: str | Path, out: str | Path, *
         "-loop", "1", "-framerate", str(STILL_FPS), "-i", str(image),
         "-stream_loop", "-1", "-i", str(audio),
         "-map", "0:v:0", "-map", "1:a:0",
+        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
         "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p", "-preset", "veryfast",
         "-c:a", "aac", "-b:a", "192k", "-af", LOUDNORM,
         "-t", f"{seconds:g}", str(out),

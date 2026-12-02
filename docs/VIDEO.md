@@ -138,6 +138,26 @@ Both halves run one after another on the same card: the video pipeline is releas
 Budget roughly +12–15 s for a 30-second track. If the song fails, the answer is the silent
 clip plus a localized note — a soundtrack never costs the video.
 
+## An attached audio file
+
+A microphone recording is always transcribed and used as the text of the request.
+An attached audio file (mp3, wav, ...) depends on the message:
+
+| Message | Result |
+|---|---|
+| audio only | transcribed and answered as text |
+| audio + "clean the voice" | `isolate_voice` |
+| audio + a clip, no text | the clip as is with that audio, cut to the clip's length |
+| audio + a still image, no text | a video of the image for the audio's length, capped by `MEDIA_STILL_MAX_SECONDS` |
+| audio + text or image asking for a video | the generated clip with that audio |
+
+The two mux routes are ffmpeg only: they run in the CPU lane with no model and no GPU
+lock, so a long picture does not wait behind a render. A short track is looped, a long
+one cut; the clip's length always wins. A clip recorded in a browser (VP9/VP8) is
+re-encoded to H.264, because mp4 cannot carry it otherwise. Audio is AAC 192 kbit/s
+through EBU R128 `loudnorm`. The soundtrack upload limit is `MAX_SOUNDTRACK_SIZE_MB`
+(25 MB), separate from the voice-note cap; `MEDIA_MUX_TIMEOUT_S` bounds one ffmpeg run.
+
 ## Configuration
 
 ```bash

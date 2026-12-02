@@ -47,6 +47,19 @@
 
 ### Added
 
+- **A message can carry an audio file as the soundtrack of a video.** A microphone
+  recording is always transcribed and used as the text of the request; an attached audio
+  file depends on the message. Audio alone is transcribed; audio with "clean the voice"
+  is isolated; audio with a clip and no text is muxed as is, cut to the clip's length;
+  audio with a still image and no text becomes a video of the image for the audio's
+  length (capped by `MEDIA_STILL_MAX_SECONDS`, 300 s, editable in Admin -> Settings ->
+  Media generation); audio with text or an image asking for a video gives the generated
+  clip with that audio. The two mux routes are ffmpeg in the CPU lane: no model, no GPU
+  lock, so a long picture does not wait behind a render. A short track is looped and a
+  long one cut; a browser clip (VP9/VP8) is re-encoded to H.264 because mp4 cannot carry
+  it; audio is AAC 192 kbit/s through EBU R128 loudnorm. `MAX_SOUNDTRACK_SIZE_MB` (25)
+  is separate from the voice-note cap.
+
 - **A clip can carry a soundtrack, and only when it is asked for.** "With music", "with a
   soundtrack" or "set to a song" adds an instrumental track under the generated clip: the
   video pipeline is released, `ensure_vram_for("music")` takes the card, ACE-Step writes a

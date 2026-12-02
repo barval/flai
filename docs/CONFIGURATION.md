@@ -44,6 +44,9 @@ MAX_CHAT_AUDIO=4                # Max audio items per message (1 voice + 3 files
 MAX_IMAGE_SIZE_MB=5             # Max upload size of an attached image
 MAX_DOCUMENT_SIZE_MB=25         # Max upload size of a document
 MAX_VOICE_SIZE_MB=5             # Max upload size of a voice note
+MAX_SOUNDTRACK_SIZE_MB=25       # Max upload size of an audio file used as a soundtrack
+MEDIA_STILL_MAX_SECONDS=300     # Cap for a still image shown with an attached audio file
+MEDIA_MUX_TIMEOUT_S=300         # ffmpeg budget for muxing one attached clip
 LTX_VIDEO_TIMEOUT=10800         # Max video generation time (seconds)
 OCR_TIME_BUDGET_S=1800          # Scanned-PDF OCR budget per document task (0 = unlimited)
 ```

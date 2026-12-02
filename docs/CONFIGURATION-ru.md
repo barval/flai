@@ -43,7 +43,10 @@ MAX_CHAT_IMAGES=4               # Max images per chat message (also for deep ana
 MAX_CHAT_AUDIO=4                # Max audio items per message (1 voice + 3 files, or 4 files)
 MAX_IMAGE_SIZE_MB=5             # Max upload size of an attached image
 MAX_DOCUMENT_SIZE_MB=25         # Max upload size of a document
-MAX_VOICE_SIZE_MB=5             # Max upload size of a voice note
+MAX_VOICE_SIZE_MB=5             # Максимальный размер голосового сообщения
+MAX_SOUNDTRACK_SIZE_MB=25       # Максимальный размер аудио-файла как саундтрека
+MEDIA_STILL_MAX_SECONDS=300     # Предел для статичной картинки со звуком
+MEDIA_MUX_TIMEOUT_S=300         # Бюджет ffmpeg на склейку одного клипа
 LTX_VIDEO_TIMEOUT=10800         # Максимальное время генерации видео (сек)
 OCR_TIME_BUDGET_S=1800          # Scanned-PDF OCR budget per document task (0 = unlimited)
 ```

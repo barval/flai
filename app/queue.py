@@ -2798,6 +2798,7 @@ class RedisRequestQueue:
         file_type: str | None = None,
         file_name: str | None = None,
         user_class: int = 2,
+        soundtrack_path: str | None = None,
     ) -> dict[str, Any]:
         """Re-queue a video generation task to the slow queue.
         Called when router detects [-VIDEO-] marker in text/image+text response.
@@ -2812,6 +2813,9 @@ class RedisRequestQueue:
             request_data["file_data"] = file_data
             request_data["file_type"] = file_type
             request_data["file_name"] = file_name
+        if soundtrack_path:
+            # A video request that carried an audio file keeps it as its score.
+            request_data["soundtrack_path"] = soundtrack_path
 
         # Carry the router/multimodal-phase usage into the re-queued task so
         # tokens spent before the video generation merge into the same bill.
@@ -4181,7 +4185,12 @@ class RedisRequestQueue:
             if music_request.get("music") and file_path:
                 music_start = time.time()
                 mixed_path, music_error = self._add_music_to_clip(
-                    file_path, session_id, music_request, lang, task
+                    file_path,
+                    session_id,
+                    music_request,
+                    lang,
+                    task,
+                    audio_path=str(data.get("soundtrack_path") or "") or None,
                 )
                 if mixed_path:
                     file_path = mixed_path
@@ -4270,21 +4279,19 @@ class RedisRequestQueue:
         music_request: dict[str, Any],
         lang: str,
         task: dict[str, Any] | None = None,
+        audio_path: str | None = None,
     ) -> tuple[str | None, str | None]:
-        """Mux an instrumental track under a generated clip.
+        """Mux a soundtrack under a generated clip.
 
-        Requested in words only ("with music", "with a soundtrack") — the video
-        prompt template sets ``music`` for exactly those requests. Returns the
-        mixed path, or ``(None, reason)``; on any failure the clip is left
+        Two sources: an audio file attached to the message (`audio_path`) is used
+        as is, and no music model or music VRAM is touched; otherwise ACE-Step
+        composes a track from `music_request`. The clip keeps its length and the
+        soundtrack is looped or cut to it. On any failure the clip is left
         untouched and the answer is the silent clip, never a lost video.
         """
         from pathlib import Path
 
         from modules.music import MusicError
-
-        module = self.app.modules.get("music")
-        if module is None:
-            return None, "unavailable"
 
         clip = Path(clip_path)
         if not clip.exists():
@@ -4302,55 +4309,59 @@ class RedisRequestQueue:
                 timeout=30,
             )
             clip_seconds = float((probe.stdout or "").strip() or 0)
-        except Exception as exc:  # noqa: BLE001 - a missing duration only sizes the song
+        except Exception as exc:  # noqa: BLE001 - a missing duration only sizes the mux
             self.logger.debug(f"Clip duration probe failed: {exc}")
-
-        # The sidecar refuses anything shorter than 10 s; the mux cuts the rest
-        # with -shortest, so a 5-second clip still gets a usable track.
-        seconds = max(10, int(clip_seconds) + 1)
-
-        from app.resource_manager import get_resource_manager
-        from app.vram_estimate import music_vram_mb
-
-        rm = get_resource_manager()
-        self._unload_video_pipeline()
-        if not rm.ensure_vram_for("music", needed_mb=music_vram_mb(seconds), timeout=180):
-            return None, "vram"
 
         if task and self._is_task_cancelled(task["id"]):
             return None, "cancelled"
-        if task:
-            self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
 
-        try:
-            song = module.generate(
-                str(music_request.get("music_prompt") or "cinematic ambient instrumental"),
-                "",
-                duration_s=seconds,
-                language="en",
-                out_dir=clip.parent,
-            )
-        except MusicError as exc:
-            self.logger.warning(f"Clip music failed: {exc}")
-            return None, "music"
+        song_path: str | None = None
+        if audio_path:
+            song_path = audio_path
+        else:
+            module = self.app.modules.get("music")
+            if module is None:
+                return None, "unavailable"
+            # The sidecar refuses anything shorter than 10 s; the mux loops or
+            # cuts the result to the clip.
+            seconds = max(10, int(clip_seconds) + 1)
+            from app.resource_manager import get_resource_manager
+            from app.vram_estimate import music_vram_mb
+
+            rm = get_resource_manager()
+            self._unload_video_pipeline()
+            if not rm.ensure_vram_for("music", needed_mb=music_vram_mb(seconds), timeout=180):
+                return None, "vram"
+            if task:
+                self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
+            try:
+                song = module.generate(
+                    str(music_request.get("music_prompt") or "cinematic ambient instrumental"),
+                    "",
+                    duration_s=seconds,
+                    language="en",
+                    out_dir=clip.parent,
+                )
+            except MusicError as exc:
+                self.logger.warning(f"Clip music failed: {exc}")
+                return None, "music"
+            song_path = song["path"]
+
+        from app.media_mux import build_clip_music_command
 
         mixed = clip.with_name(f"{clip.stem}_music.mp4")
-        command = [
-            "ffmpeg", "-y", "-loglevel", "error",
-            "-i", str(clip), "-i", song["path"],
-            "-map", "0:v:0", "-map", "1:a:0",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-            "-shortest", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-            str(mixed),
-        ]
+        command = build_clip_music_command(clip, song_path, mixed, seconds=clip_seconds)
         try:
             mux = subprocess.run(command, capture_output=True, text=True, timeout=300)
         except Exception as exc:  # noqa: BLE001
             self.logger.warning(f"Clip mux failed: {exc}")
             mux = None
         finally:
-            with contextlib.suppress(Exception):
-                Path(song["path"]).unlink(missing_ok=True)
+            # The attached file belongs to the message; only a generated track is
+            # ours to delete.
+            if not audio_path:
+                with contextlib.suppress(Exception):
+                    Path(str(song_path)).unlink(missing_ok=True)
 
         if mux is None or mux.returncode != 0 or not mixed.exists():
             detail = (mux.stderr or "").strip()[:300] if mux is not None else ""
@@ -4360,12 +4371,13 @@ class RedisRequestQueue:
 
         with contextlib.suppress(Exception):
             clip.unlink(missing_ok=True)
-        # The card goes back now, not on the next chat request: an unload is
-        # enough (measured 4 s, ~180 MB left), so no container restart is paid.
-        try:
-            rm.release_music_vram()
-        except Exception as exc:  # noqa: BLE001 - never fail an answered clip
-            self.logger.debug(f"Music release after mux failed: {exc}")
+        # The card goes back now, not on the next chat request. An attached file
+        # used no music VRAM in the first place.
+        if not audio_path:
+            try:
+                get_resource_manager().release_music_vram()
+            except Exception as exc:  # noqa: BLE001 - never fail an answered clip
+                self.logger.debug(f"Music release after mux failed: {exc}")
         return str(mixed), None
 
     def _process_video_gen_task_from_image(
@@ -6293,7 +6305,15 @@ class RedisRequestQueue:
                 query, session_id, user_id, lang, response_style, user_class=user_class, images=task_images
             )
         if action_type == "video":
-            return self._requeue_video_task(query, session_id, user_id, lang, response_style, user_class=user_class)
+            return self._requeue_video_task(
+                query,
+                session_id,
+                user_id,
+                lang,
+                response_style,
+                user_class=user_class,
+                soundtrack_path=(task or effective_task).get("data", {}).get("soundtrack_path"),
+            )
         if action_type == "camera":
             if stream:
                 return self._process_camera_task_stream(
@@ -7898,6 +7918,7 @@ class RedisRequestQueue:
                 user_id,
                 response_style,
                 user_class=task.get("user_class", 2),
+                soundtrack_path=task.get("data", {}).get("soundtrack_path"),
             )
 
         # Unknown request type
@@ -7949,6 +7970,7 @@ class RedisRequestQueue:
         user_id: str,
         response_style: str = "neutral",
         user_class: int = 2,
+        soundtrack_path: str | None = None,
     ) -> dict[str, Any]:
         """Handle image + text chat (user uploads one or several images and asks
         a question or requests an edit). The multimodal model decides: analysis
@@ -8023,6 +8045,7 @@ class RedisRequestQueue:
                                 file_type=file_type,
                                 file_name=file_name,
                                 user_class=user_class,
+                                soundtrack_path=soundtrack_path,
                             )
                         else:
                             bot_reply = "⚠️ " + self.app.modules["base"]._("Video request was empty", lang)
@@ -8236,6 +8259,7 @@ class RedisRequestQueue:
                             file_type=file_type,
                             file_name=file_name,
                             user_class=task.get("user_class", 2),
+                            soundtrack_path=task.get("data", {}).get("soundtrack_path"),
                         )
                     bot_reply = "⚠️ " + self.app.modules["base"]._("Video request was empty", lang)
                     process_time = round(time.time() - process_start, 1)

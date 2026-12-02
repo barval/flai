@@ -70,6 +70,18 @@ def build_video_command(
     return command
 
 
+def build_clip_music_command(clip: str | Path, audio: str | Path, out: str | Path, *, seconds: float) -> list[str]:
+    """A generated clip keeps its length; the soundtrack fills it (looped or cut)."""
+    return [
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-i", str(clip),
+        "-stream_loop", "-1", "-i", str(audio),
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-af", LOUDNORM,
+        "-t", f"{seconds:g}", str(out),
+    ]
+
+
 def probe_duration(path: str | Path) -> float:
     try:
         result = subprocess.run(

@@ -19,6 +19,23 @@ from app.utils import (
 bp = Blueprint("messages", __name__, url_prefix="/api")
 
 
+def _is_video_attachment(file_type: str, file_name: str, data: bytes) -> bool:
+    """Is this part a clip rather than an audio file?
+
+    A browser may label an `.mp4` as `audio/mp4`, and Whisper can read the sound
+    of any container, so the MIME type is not enough. The probe decides; when it
+    cannot (no ffprobe, unreadable file) the MIME type is the fallback.
+    """
+    from app.media_probe import has_video_stream, is_video_container
+
+    if not is_video_container(file_type, file_name):
+        return False
+    probed = has_video_stream(data, file_name)
+    if probed is None:
+        return file_type.startswith("video/")
+    return probed
+
+
 def _corpus_doc_ids(raw, user_id: str) -> list[str]:
     """The Documents-panel snapshot sent with a chat message.
 
@@ -168,6 +185,20 @@ def send_message():
                         error_text = _("max_images_reached").format(max=max_chat_images)
                     return jsonify({"error": error_text}), 400
                 extra_images.append({"data": part_data, "type": part_type, "name": part_name, "size": part_size})
+            elif _is_video_attachment(part_type, part_name, file_bytes):
+                # A clip is not an audio file, even though Whisper can read its
+                # sound and a browser may call an .mp4 `audio/mp4`. Measured
+                # 2026-12-02: a clip attached with a song was transcribed as
+                # audio, so the request became a generation instead of a mux.
+                limit_mb = current_app.config["MAX_DOCUMENT_SIZE_MB"]
+                if part_size > limit_mb * 1024 * 1024:
+                    return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
+                if video_part is not None:
+                    lang_hdr = session.get("language", "ru")
+                    with force_locale(lang_hdr):
+                        error_text = _("Multiple documents are not supported in one message")
+                    return jsonify({"error": error_text}), 400
+                video_part = {"data": part_data, "type": part_type, "name": part_name, "size": part_size}
             elif current_app.modules["audio"].is_audio_file(part_type, part_name):
                 # Per-part size check: an oversized audio file must not slip
                 # through because another attachment of the message is small.
@@ -183,8 +214,8 @@ def send_message():
                     file_type = part_type
                     file_name = part_name
             elif part_type.startswith("video/"):
-                # A video is an attachment for the voice action, never a
-                # document: nothing indexes it and doc_chat would refuse it.
+                # A video MIME the probe could not decide about: nothing indexes
+                # it, so it is kept as the message's clip, never as a document.
                 limit_mb = current_app.config["MAX_DOCUMENT_SIZE_MB"]
                 if part_size > limit_mb * 1024 * 1024:
                     return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
@@ -235,6 +266,23 @@ def send_message():
                 ):
                     voice_file_type = "audio/" + voice_file_type.split("/", 1)[1]
                 voice_file_name = vfile.filename
+
+        # A clip that comes alone is a recording: its sound is what the message
+        # asks about ("what does the person say?"). Only a clip that accompanies
+        # an audio file is the visual half of a mux, so a lone one keeps the
+        # historical transcription route.
+        lone_clip = video_part is not None and not audio_parts and not voice_file_data
+        if lone_clip and current_app.modules["audio"].is_audio_file(video_part["type"], video_part["name"]):
+            demoted = dict(video_part)
+            demoted["role"] = "file"
+            if str(demoted["type"]).startswith("video/"):
+                demoted["type"] = "audio/" + str(demoted["type"]).split("/", 1)[1]
+            audio_parts.append(demoted)
+            if file_data is None:
+                file_data = demoted["data"]
+                file_type = demoted["type"]
+                file_name = demoted["name"]
+            video_part = None
 
         # One voice message plus audio files, this many audio items in total:
         # beyond the cap the message is refused instead of silently dropping a
@@ -578,6 +626,9 @@ def send_message():
             "file_data": first_audio.get("data"),
             "file_type": first_audio.get("type"),
             "file_name": first_audio.get("name"),
+            # A clip attached next to the audio file is the visual half of a
+            # mux: the requeued text task takes it when the router names video.
+            "video_path": (video_part or {}).get("path"),
             "voice_record": voice_record,
             "preview": (message_text[:50] + "...") if message_text else (first_audio.get("name") or _("Voice request")),
             "response_style": response_style,

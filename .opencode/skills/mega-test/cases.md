@@ -165,7 +165,7 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F32 | `voice.m4a` | same |
 | F33 | `voice.aac` | same |
 | F34 | `voice.webm` | same |
-| F35 | `clip.mp4` | the audio track is transcribed, the file is not indexed as a document |
+| F35 | `clip.mp4` alone | the sound is transcribed (a lone clip is still a recording), the file is not indexed as a document |
 | F36 | voice + image in one message | the answer uses both |
 | F37 | voice + document in one message | the document is attached and the voice is transcribed |
 | F38 | `plan.png` + `tune.mp3`, no text | a still-image video of the audio's length; `ffprobe` shows h264 + aac |
@@ -177,7 +177,13 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F44 | `plan.png` + audio longer than `MEDIA_STILL_MAX_SECONDS` | cut to the limit with a localized notice |
 | F45 | `plan.png` + audio over `MAX_SOUNDTRACK_SIZE_MB` | refused at upload with the configured size |
 | F46 | four images + `tune.mp3`, no text | localized refusal (one picture per mux) |
-| F47 | any generated video/song/mux | the chat name and the download name are human-readable, not a UUID |
+| F47 | any generated video/song/mux | the chat name and the download name are human-readable, not a UUID; "Save link as…" offers the same name |
+| F48 | `clip.mp4` + `tune.mp3` + "Сделай видео со звуком" | the attached clip with that audio; **no** `🎤 Распознано` row, no LTX generation in the log, `clip-audio-<date>.mp4` as the name |
+| F49 | `clip.mp4` + `tune.mp3` + "Что на этом клипе?" | the audio file is transcribed and the clip is kept as the message's clip; no mux, no generation |
+| F50 | `tune.mp3` + "Сделай спокойную музыку на тему X" | one song; the file is not transcribed (no `🎤 Распознано` row for a music request) |
+| F51 | "Сделай видео с музыкой" (no attachment) | the clip arrives **with** a soundtrack; `Missing variable in template create_video_music.template` is absent from `docker logs flai-web` |
+| F52 | any muxed clip | the stored path is relative, the size is read from the absolute one, the name is `clip-audio-<date>.mp4` — never a UUID stem or `_music` suffix |
+| F53 | force an unexpected task failure (e.g. remove the soundtrack file between queueing and the mux) | the chat shows a localized `⚠️` sentence; no `[Errno …]`, no internal path, the traceback is in the log |
 
 ### F.4 Refusals
 

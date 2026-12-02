@@ -127,15 +127,23 @@ index reaches `indexed`, the answer quotes the synthetic fact, and the card show
 right badge. Include a scanned PDF (OCR), a legacy `.doc`, a password-protected file
 (refused) and an oversized file (refused before writing).
 
-**An attached audio file is not a voice note** (F38–F47). A microphone recording is
-always transcribed; a file is a soundtrack only in a video request. Judge the three
-mux routes on the artifact, not the sentence: `ffprobe` must show `h264` + `aac`, the
-length must follow the rule (still = audio capped by `MEDIA_STILL_MAX_SECONDS`, clip =
-the clip's own length, generated clip = the clip), and the chat name must be readable
-(`clip-audio-<date>.mp4`, `music-<date>.mp3`), never a UUID. A request with typed
-text that is not about video must answer the question and not build a clip. Check
-`docker logs flai-web` for `media_mux` on the fast lane — a mux that loaded a model or
-waited for `_gpu_lock` is a finding.
+**An attached audio file is not a voice note** (F38–F53). A microphone recording is
+always transcribed; a file is a soundtrack only when the text (or the attachments, when
+there is no text) asks for video or music. Judge three mux routes on the artifact, not
+the sentence: `ffprobe` must show `h264` + `aac`, the length must follow the rule (still =
+audio capped by `MEDIA_STILL_MAX_SECONDS`, clip = the clip's own length, generated clip =
+the clip), and the chat name must be readable (`clip-audio-<date>.mp4`, `music-<date>.mp3`),
+never a UUID — including in the browser's "Save link as…" dialog.
+
+What a part **is** comes from its streams, not its MIME type: a browser may send an
+`.mp4` as `audio/mp4`. A clip that comes alone is still a recording (F35), and a clip
+that arrives with an audio file is the visual half of a mux (F39, F48) — check that the
+song was not transcribed (`🎤 Распознано` absent) and that no LTX generation ran. A
+typed request that is not about video must answer the question, transcribe the file and
+build nothing (F41, F49). Check `docker logs flai-web` for `media_mux` on the fast
+lane — a mux that loaded a model or waited for `_gpu_lock` is a finding — and for
+`Missing variable in template create_video_music.template`, which silences the
+soundtrack of a generated clip (F51).
 
 ### 5. Tasks
 

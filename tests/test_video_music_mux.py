@@ -74,15 +74,11 @@ def test_the_decision_happens_while_the_model_is_loaded():
 
 
 def test_the_mux_command_keeps_the_video_and_levels_the_sound():
+    """The command itself lives in app/media_mux.py; the task must use it."""
     source = QUEUE.read_text(encoding="utf-8")
     body = source.split("def _add_music_to_clip(", 1)[1].split("\n    def ", 1)[0]
 
-    assert '"ffmpeg"' in body
-    assert '"-c:v", "copy"' in body
-    assert '"0:v:0"' in body
-    assert '"1:a:0"' in body
-    assert '"-shortest"' in body
-    assert "loudnorm=I=-16:TP=-1.5:LRA=11" in body
+    assert "build_clip_music_command(clip, song_path, mixed, seconds=clip_seconds)" in body
 
 
 def test_the_track_is_at_least_ten_seconds_and_covers_the_clip():
@@ -104,7 +100,24 @@ def test_a_failed_soundtrack_still_returns_the_clip():
 
 
 def test_the_release_after_the_mux_never_restarts_the_sidecar_unnecessarily():
+    """A mux that used no music model must not restart the sidecar."""
     source = QUEUE.read_text(encoding="utf-8")
     body = source.split("def _add_music_to_clip(", 1)[1].split("\n    def ", 1)[0]
 
-    assert "rm.release_music_vram()" in body
+    assert "release_music_vram()" in body
+    assert "_force_restart" not in body
+
+
+def test_the_music_template_survives_formatting():
+    """The JSON sample is escaped, or `format_prompt` sees `{"music"}` as a field.
+
+    Measured 2026-12-02: every video-music decision answered "no soundtrack"
+    because the template raised KeyError and the caller swallowed it.
+    """
+    for language in ("en", "ru"):
+        text = (PROMPTS / language / "create_video_music.template").read_text(encoding="utf-8")
+        rendered = text.format(video_query="a calm winter evening")
+
+        assert '"music": false' in rendered
+        assert '"music_prompt": ""' in rendered
+        assert "{video_query}" not in rendered

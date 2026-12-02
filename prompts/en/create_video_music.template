@@ -22,10 +22,10 @@ sings about the scene instead of scoring it.
 
 ## Output strictly in JSON format:
 
-{
+{{
   "music": false,
   "music_prompt": ""
-}
+}}
 
 # INPUT DATA
 Request: "{video_query}".

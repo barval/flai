@@ -95,6 +95,48 @@
   `--platform=`. A section in both READMEs documents the command and warns that
   `down -v` deletes the database and uploaded documents.
 
+### Fixed
+
+- **A clip and a song attached together are muxed, not transcribed and re-generated.**
+  A browser may label an `.mp4` as `audio/mp4`, and Whisper can read the sound of any
+  container, so the audio branch took every clip: `video_part` was never set, the music
+  was transcribed (Whisper invented "Субтитры подогнал «Симон»" over it) and the text
+  request became a fresh LTX generation that ignored both attachments. `ffprobe` now
+  decides at upload (`app/media_probe.py`): a container with a picture stream is the
+  clip, one without stays an audio file, and a video MIME the probe cannot read falls
+  back to the MIME type.
+
+- **The text decides the role of an audio file before Whisper touches it.** The design
+  said the router reads the text first; the transcription task still transcribed every
+  file and only then routed, so "make a video with sound" spent 3.5 s of ASR on a song
+  and showed its hallucination as the question. With typed text and no voice recording
+  the router is now asked first (under the GPU lock, because it loads the chat model); a
+  video or song intent skips the file transcription and the file travels as the
+  soundtrack. Any other intent transcribes as before.
+
+- **A request that carries a clip and asks for a video is muxed.** The router's video
+  intent always rendered a new clip, so a supplied clip was thrown away. When the message
+  carries both the clip and its audio, the answer is the ffmpeg mux of those two files.
+
+- **The video-music decision was never asked.** `create_video_music.template` carried a
+  raw JSON sample whose braces `format_prompt` read as fields, so every call raised
+  `KeyError: '\n  "music"'` and the caller fell back to "no soundtrack". The braces are
+  escaped in both languages; a video request that asks for music now gets one.
+
+- **A muxed clip answers the video task's own name and path.** `_add_music_to_clip`
+  returned a path relative to the upload root and the caller opened it directly:
+  `os.path.getsize` raised `FileNotFoundError`, the task died, and the chat received
+  `⚠️ Ошибка: [Errno 2] No such file or directory: '<session>/…_music.mp4'`. The helper
+  answers an absolute path, the task stores the relative one, sizes the absolute one and
+  shows `clip-audio-<date>.mp4` instead of the UUID stem.
+
+- **An unexpected task failure no longer prints the exception.** That `FileNotFoundError`
+  reached the chat as a raw `str(e)` with an internal path. The message is now a localized
+  sentence; the traceback stays in the log.
+
+- **Whisper's "Субтитры подогнал" credit line is filtered.** The verb was missing from the
+  Russian credit list, so a credit line over music became the transcript of the message.
+
 
 ## [v13.7] — 2026-11-30
 

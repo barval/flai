@@ -149,7 +149,20 @@ An attached audio file (mp3, wav, ...) depends on the message:
 | audio + "clean the voice" | `isolate_voice` |
 | audio + a clip, no text | the clip as is with that audio, cut to the clip's length |
 | audio + a still image, no text | a video of the image for the audio's length, capped by `MEDIA_STILL_MAX_SECONDS` |
-| audio + text or image asking for a video | the generated clip with that audio |
+| audio + a clip + text asking for a video | the attached clip with that audio — a supplied clip is never re-generated |
+| audio + text asking for a video (no clip) | the generated clip with that audio |
+
+Whether a part is a clip or an audio file is decided by its **streams**, not by its MIME
+type: a browser may label an `.mp4` as `audio/mp4`, and Whisper can read the sound of any
+container. `ffprobe` answers once at upload (`app/media_probe.py`); a container without a
+picture stream stays an audio file, and a video MIME the probe cannot read falls back to
+the MIME type. Measured 2026-12-02: a clip and a song were both treated as audio, so the
+clip was transcribed and the request became a fresh generation instead of a mux.
+
+When the message carries typed text, the router reads that text **before** Whisper reads
+the file: a request for a video or a song makes the file a soundtrack, and no transcript of
+it appears in the chat. Whisper is spent on the file only when the text was an ordinary
+question.
 
 The two mux routes are ffmpeg only: they run in the CPU lane with no model and no GPU
 lock, so a long picture does not wait behind a render. A short track is looped, a long

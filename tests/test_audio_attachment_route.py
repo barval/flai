@@ -102,3 +102,92 @@ def test_the_mux_resolves_uploads_to_absolute_paths():
     assert 'upload_root = Path(self.app.config["UPLOAD_FOLDER"])' in body
     assert "visual.is_absolute()" in body
     assert "audio.is_absolute()" in body
+
+
+def test_a_clip_is_classified_before_an_audio_file():
+    """An .mp4 is a clip even when the browser calls it audio/mp4.
+
+    Measured 2026-12-02: the audio branch ran first and `is_audio_file` accepts
+    every container Whisper can read, so `video_part` was never set and the mux
+    path could not be reached.
+    """
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
+
+    assert "def _is_video_attachment(" in source
+    assert source.index("_is_video_attachment(part_type, part_name, file_bytes)") < source.index(
+        'elif current_app.modules["audio"].is_audio_file(part_type, part_name):'
+    )
+
+
+def test_the_clip_path_travels_with_the_transcript():
+    """The requeued text task needs the clip to mux it."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    messages = (root / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
+    queue = (root / "app" / "queue.py").read_text(encoding="utf-8")
+
+    assert '"video_path": (video_part or {}).get("path"),' in messages
+    assert 'requeue_request_data["video_path"] = request_data["video_path"]' in queue
+
+
+def test_a_soundtrack_is_not_transcribed_when_the_text_asks_for_media():
+    """The router reads the text before Whisper reads the file (design 2026-12-02)."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    body = source.split("def _process_transcribe_task(", 1)[1].split("\n    def ", 1)[0]
+
+    decision = body.index("file_is_soundtrack = bool(")
+    loop = body.index("for audio in audios:")
+    assert decision < loop
+    assert "self._text_asks_for_media(" in body
+    # A skipped file must not raise "Failed to recognize speech".
+    assert "if not transcribed and not file_is_soundtrack:" in body
+
+
+def test_the_media_intent_is_video_or_a_song():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    body = source.split("def _text_asks_for_media(", 1)[1].split("\n    def ", 1)[0]
+
+    assert 'result.get("action") == "video"' in body
+    assert '"generate_music" in (result.get("tools") or [])' in body
+
+
+def test_a_clip_and_a_soundtrack_are_muxed_not_generated():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    body = source.split("def _route_text_action(", 1)[1]
+    body = body.split("\n    def ", 1)[0]
+
+    assert "if video_path and soundtrack_path:" in body
+    assert "_requeue_media_mux_task(" in body
+    assert body.index("_requeue_media_mux_task(") < body.index("_requeue_video_task(")
+
+
+def test_the_mux_requeue_carries_the_visual_and_the_score():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    body = source.split("def _requeue_media_mux_task(", 1)[1].split("\n    def ", 1)[0]
+
+    assert '"type": "media_mux"' in body
+    assert '"kind": "video"' in body
+    assert '"visual_path": visual_path' in body
+    assert '"soundtrack_path": soundtrack_path' in body
+
+
+def test_a_clip_alone_still_goes_to_transcription():
+    """A lone clip is a recording ("what does the person say?") — only a clip
+    that accompanies an audio file is the visual half of a mux."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
+
+    assert "lone_clip = video_part is not None and not audio_parts and not voice_file_data" in source
+    assert 'demoted["role"] = "file"' in source

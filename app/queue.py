@@ -1413,12 +1413,8 @@ class RedisRequestQueue:
                     self._publish_result_event(task, "completed", result_data)
         except Exception as e:
             self.app.logger.error(f"Error processing task {task_id}: {e}", exc_info=True)
-            is_api_transcribe = task.get("data", {}).get("type") == "api_transcribe"
-            if is_api_transcribe:
-                lang = task.get("lang", "ru")
-                error_text = "⚠️ " + self.app.modules["base"]._("Failed to recognize speech", lang=lang)
-            else:
-                error_text = str(e)
+            is_api_transcribe = (task.get("data") or {}).get("type") == "api_transcribe"
+            error_text = self._task_failure_text(task)
             self.redis.hset(
                 self.results_key,
                 task_id,
@@ -2841,6 +2837,53 @@ class RedisRequestQueue:
             "estimated_wait": position_info["estimated_seconds"],
         }
 
+    def _requeue_media_mux_task(
+        self,
+        visual_path: str,
+        soundtrack_path: str,
+        session_id: str,
+        user_id: str,
+        lang: str,
+        response_style: str = "neutral",
+        user_class: int = 2,
+    ) -> dict[str, Any]:
+        """Combine an attached clip with an attached audio file — no generation.
+
+        The router named video for a request that already carries its picture, so
+        rendering a new clip would throw both attachments away. ffmpeg only: the
+        task takes no GPU lock and touches no model.
+        """
+        request_data: dict[str, Any] = {
+            "type": "media_mux",
+            "kind": "video",
+            "visual_path": visual_path,
+            "soundtrack_path": soundtrack_path,
+            "text": "",
+            "preview": self.app.modules["base"]._("Video with the attached audio", lang=lang),
+            "response_style": response_style,
+            "stream": True,
+        }
+        account_id = current_usage_account_id()
+        usage = finish_usage_account()
+        if account_id:
+            request_data["request_id"] = account_id
+            request_data["submitted_at"] = (usage or {}).get("submitted_at") or time.time()
+            request_data["usage_accum"] = {
+                "prompt_tokens": (usage or {}).get("prompt_tokens", 0),
+                "completion_tokens": (usage or {}).get("completion_tokens", 0),
+            }
+        new_request_id, position_info = self.add_request(user_id, session_id, request_data, user_class, lang=lang)
+        self.app.logger.info(
+            f"Re-queued media mux task {new_request_id} for session {session_id} "
+            f"(position {position_info['position']})"
+        )
+        return {
+            "status": "queued",
+            "request_id": new_request_id,
+            "position": position_info["position"],
+            "estimated_wait": position_info["estimated_seconds"],
+        }
+
     def _requeue_image_task(
         self,
         query: str,
@@ -4210,8 +4253,14 @@ class RedisRequestQueue:
                     audio_path=attached_soundtrack,
                 )
                 if mixed_path:
-                    file_path = mixed_path
-                    file_name = os.path.basename(mixed_path)
+                    # `_add_music_to_clip` answers an absolute path; the row keeps
+                    # the relative one and a readable name (measured 2026-12-02:
+                    # a relative path reached os.path.getsize and the answer was a
+                    # raw FileNotFoundError).
+                    from datetime import datetime as _datetime
+
+                    file_path = os.path.relpath(mixed_path, self.app.config["UPLOAD_FOLDER"])
+                    file_name = f"clip-audio-{_datetime.now():%Y-%m-%d_%H-%M-%S}.mp4"
                     file_size = os.path.getsize(mixed_path)
                     gen_time = round(gen_time + (time.time() - music_start), 1)
                 elif music_error == "cancelled":
@@ -4264,7 +4313,7 @@ class RedisRequestQueue:
                 {"mm_time": mm_time, "gen_time": gen_time},
                 file_data=None,
                 file_type=video_result["file_type"],
-                file_name=video_result["file_name"],
+                file_name=file_name,
                 file_path=file_path,
                 extra={**extra, "model_type": "video"},
                 response_style=response_style,
@@ -4407,10 +4456,9 @@ class RedisRequestQueue:
                 get_resource_manager().release_music_vram()
             except Exception as exc:  # noqa: BLE001 - never fail an answered clip
                 self.logger.debug(f"Music release after mux failed: {exc}")
-        try:
-            return str(mixed.relative_to(upload_root)), None
-        except Exception:
-            return str(mixed), None
+        # Absolute: the caller opens the file to size it and stores the relative
+        # path itself. A relative return tripped os.path.getsize on 2026-12-02.
+        return str(mixed), None
 
     def _process_video_gen_task_from_image(
         self,
@@ -6337,6 +6385,21 @@ class RedisRequestQueue:
                 query, session_id, user_id, lang, response_style, user_class=user_class, images=task_images
             )
         if action_type == "video":
+            task_data = (task or effective_task).get("data", {})
+            video_path = str(task_data.get("video_path") or "")
+            soundtrack_path = str(task_data.get("soundtrack_path") or "")
+            if video_path and soundtrack_path:
+                # The message already carries the clip and its score: combine
+                # them instead of rendering a different clip.
+                return self._requeue_media_mux_task(
+                    video_path,
+                    soundtrack_path,
+                    session_id,
+                    user_id,
+                    lang,
+                    response_style=response_style,
+                    user_class=user_class,
+                )
             return self._requeue_video_task(
                 query,
                 session_id,
@@ -6344,7 +6407,7 @@ class RedisRequestQueue:
                 lang,
                 response_style,
                 user_class=user_class,
-                soundtrack_path=(task or effective_task).get("data", {}).get("soundtrack_path"),
+                soundtrack_path=soundtrack_path or None,
             )
         if action_type == "camera":
             if stream:
@@ -7794,6 +7857,19 @@ class RedisRequestQueue:
         return {"status": "completed", "text": text}
 
     # Modified: removed hardcoded is_image_edit block; all image+text now go through _process_image_chat_task
+    def _task_failure_text(self, task: dict[str, Any]) -> str:
+        """What the person sees when a task dies on an unexpected exception.
+
+        ``str(exc)`` used to be returned here and reached the chat as
+        "⚠️ Ошибка: [Errno 2] No such file or directory: '…'", naming an internal
+        path (measured 2026-12-02). The exception stays in the log; the person
+        gets a localized sentence.
+        """
+        lang = task.get("lang", "ru")
+        if (task.get("data") or {}).get("type") == "api_transcribe":
+            return "⚠️ " + self.app.modules["base"]._("Failed to recognize speech", lang=lang)
+        return "⚠️ " + self.app.modules["base"]._("Internal server error", lang=lang)
+
     def _process_request(self, task: dict[str, Any]) -> dict[str, Any]:
         """Main entry point — delegates to specialized task handlers."""
         self.app.logger.info(f"RedisRequestQueue._process_request: processing task {task['id']}")
@@ -8491,6 +8567,49 @@ class RedisRequestQueue:
                 "response_time": process_time,
             }
 
+    def _text_asks_for_media(
+        self,
+        text: str,
+        session_id: str,
+        user_id: str,
+        lang: str,
+        request_data: dict[str, Any],
+        task: dict[str, Any] | None,
+    ) -> bool:
+        """Does the typed text ask for a video or a song?
+
+        Used before transcribing an attached audio file: those two intents make
+        the file a soundtrack, not a question, so Whisper has nothing to do with
+        it. A router failure answers ``False`` — transcription is the safe side.
+        """
+        base = self.app.modules["base"]
+        try:
+            recent_context = base.build_router_context(
+                session_id,
+                user_id,
+                text,
+                lang,
+                exclude_message_id=(task or {}).get("data", {}).get("current_message_id"),
+                marker_hints=not base.KERNEL_ENABLED,
+            )
+            result = base.process_message(
+                text,
+                get_current_time_in_timezone(self.app),
+                lang=lang,
+                session_id=session_id,
+                response_style=request_data.get("response_style", "neutral"),
+                user_id=user_id,
+                recent_context=recent_context,
+            )
+        except Exception as exc:  # noqa: BLE001 - transcription is the safe fallback
+            self.logger.warning(f"Pre-transcription route failed: {exc}")
+            return False
+        if not isinstance(result, dict) or result.get("error"):
+            return False
+        if result.get("action") == "video":
+            return True
+        return "generate_music" in (result.get("tools") or [])
+
     def _process_transcribe_task(self, task: dict[str, Any]) -> dict[str, Any]:
         """Process audio transcription task asynchronously.
 
@@ -8556,10 +8675,31 @@ class RedisRequestQueue:
 
         from flask_babel import force_locale
 
+        # A soundtrack is not speech. With typed text and no voice recording the
+        # router decides the role of the file (design 2026-12-02): when the text
+        # asks for a video or a song, Whisper is not spent on the file and no
+        # transcript of it appears as the question. Measured 2026-12-02: a song
+        # attached to "сделай видео со звуком" was transcribed into a Whisper
+        # credit line while the clip was never muxed.
+        typed_text = str(request_data.get("text") or "").strip()
+        has_voice_item = any(str(item.get("role") or "") == "voice" for item in audios)
+        asks_for_media = False
+        if typed_text and not has_voice_item and request_data.get("soundtrack_path"):
+            # The router call loads the chat model, so it waits its turn like any
+            # other GPU task — a transcription task itself holds no lock.
+            self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
+            with self._gpu_lock:
+                asks_for_media = self._text_asks_for_media(
+                    typed_text, session_id, user_id, lang, request_data, task
+                )
+        file_is_soundtrack = bool(asks_for_media)
+
         transcribed: list[str] = []
         process_time = 0.0
         transcribed_message_id = None
         for audio in audios:
+            if file_is_soundtrack and str(audio.get("role") or "") != "voice":
+                continue
             started = time.time()
             text = audio_module.transcribe(audio.get("data"), audio.get("type"), audio.get("name"), lang=lang)
             process_time += time.time() - started
@@ -8581,7 +8721,7 @@ class RedisRequestQueue:
                 response_time=str(round(process_time, 1)),
             )
 
-        if not transcribed:
+        if not transcribed and not file_is_soundtrack:
             error_msg = self.app.modules["base"]._("Failed to recognize speech", lang)
             save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
             return {"error": error_msg, "session_id": session_id, "is_error": True}
@@ -8600,7 +8740,13 @@ class RedisRequestQueue:
         with force_locale(lang):
             transcript_label = self.app.modules["base"]._("Transcribed from the voice message", lang)
         labelled = f"{transcript_label}: {transcribed_text}"
-        answer_text = f"{typed}\n\n{labelled}" if typed else labelled
+        if not transcribed_text:
+            # The file is a soundtrack: the typed text is the whole request.
+            answer_text = typed
+        elif typed:
+            answer_text = f"{typed}\n\n{labelled}"
+        else:
+            answer_text = labelled
         # The chat model sees text only: without a name it reads the transcript
         # and answers that no recording is attached (observed live: an "isolate
         # the voice" request plus an mp3 came back as "the message carries no
@@ -8615,11 +8761,12 @@ class RedisRequestQueue:
             with force_locale(lang):
                 attached = self.app.modules["base"]._("The message carries an attached audio file", lang)
             audio_note = f"{attached}: {', '.join(names)}"
-        preview = (
-            (transcribed_text[:50] + "...")
-            if transcribed_text
-            else self.app.modules["base"]._("Voice request", lang=lang)
-        )
+        if transcribed_text:
+            preview = transcribed_text[:50] + "..."
+        elif typed:
+            preview = typed[:50] + "..."
+        else:
+            preview = self.app.modules["base"]._("Voice request", lang=lang)
         response_style = request_data.get("response_style", "neutral")
         images = [img for img in (request_data.get("images") or []) if img]
         image_data = request_data.get("image_data")
@@ -8680,6 +8827,10 @@ class RedisRequestQueue:
         # The video task reads the file when the router names a video intent.
         if request_data.get("soundtrack_path"):
             requeue_request_data["soundtrack_path"] = request_data["soundtrack_path"]
+        # A clip attached to the message is the visual half of a mux; the text
+        # task hands it to the router's video branch.
+        if request_data.get("video_path"):
+            requeue_request_data["video_path"] = request_data["video_path"]
         requeue_request_data.setdefault(
             "current_message_id", (task.get("data") or {}).get("current_message_id")
         )

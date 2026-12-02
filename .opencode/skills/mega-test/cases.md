@@ -184,6 +184,7 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F51 | "Сделай видео с музыкой" (no attachment) | the clip arrives **with** a soundtrack; `Missing variable in template create_video_music.template` is absent from `docker logs flai-web` |
 | F52 | any muxed clip | the stored path is relative, the size is read from the absolute one, the name is `clip-audio-<date>.mp4` — never a UUID stem or `_music` suffix |
 | F53 | force an unexpected task failure (e.g. remove the soundtrack file between queueing and the mux) | the chat shows a localized `⚠️` sentence; no `[Errno …]`, no internal path, the traceback is in the log |
+| F54 | any audio/transcription request | the stage leaves `waiting_for_gpu` within seconds and the session list loses its 🎤 "transcribing" mark; a stage that stays while the GPU is idle is a deadlock, not a slow model |
 
 ### F.4 Refusals
 

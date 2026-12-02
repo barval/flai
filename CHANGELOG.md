@@ -137,6 +137,15 @@
 - **Whisper's "Субтитры подогнал" credit line is filtered.** The verb was missing from the
   Russian credit list, so a credit line over music became the transcript of the message.
 
+- **A transcription no longer deadlocks the fast worker.** A transcription task carries
+  `file_type: audio/mpeg`, and `_get_model_for_task()` sent anything with an audio file
+  type to the multimodal model — so the fast worker took `_gpu_lock` before the task ran.
+  The pre-transcription router call then asked for the same non-reentrant lock and blocked
+  on itself: the request sat at "Ожидаю видеокарту…" for good, the session list kept its
+  🎤 "transcribing" mark, and every later fast-lane task queued behind it. Transcription
+  now resolves to `whisper`/`none` by its own request type, and the task takes the lock
+  only when the worker did not already take it for this task.
+
 
 ## [v13.7] — 2026-11-30
 

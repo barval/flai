@@ -92,6 +92,14 @@ _DOCUMENT_LEAKED_CALL_NOTICE = (
 _INSTRUCTION_SHINGLE = 8
 _INSTRUCTION_LEAK_MIN = 12
 
+# Models whose work must be serialized on the card. A task that needs one of
+# them runs inside the worker's `_gpu_lock`; a task that does not must take the
+# lock itself when it calls a model. Measured 2026-12-02: a transcription task
+# was classified as "multimodal" through its audio `file_type`, the worker took
+# the lock, and the pre-transcription router call took the same non-reentrant
+# lock inside the task — the request sat at "waiting for GPU" forever.
+_GPU_LOCK_MODELS = ("multimodal", "reasoning", "embedding")
+
 
 def _is_instructions_result(text: str) -> bool:
     """Did a tool result carry a skill body rather than work product?"""
@@ -1152,7 +1160,9 @@ class RedisRequestQueue:
             return "multimodal"
         if task_type == "media_mux" or req_type == "media_mux":
             return "none"
-        if task_type == "transcribe_audio":
+        # Transcription is Whisper, never the chat model: the audio `file_type`
+        # rule below must not claim it (that sent the task under the GPU lock).
+        if task_type == "transcribe_audio" or req_type == "transcribe_audio":
             return "whisper" if getattr(self.app, "config", {}).get("WHISPER_GPU") else "none"
         if req_type == "api_transcribe":
             return "whisper" if getattr(self.app, "config", {}).get("WHISPER_GPU") else "none"
@@ -1475,7 +1485,7 @@ class RedisRequestQueue:
 
                 # GPU tasks must serialize with slow worker
                 model = self._get_model_for_task(task)
-                if model in ("multimodal", "reasoning", "embedding"):
+                if model in _GPU_LOCK_MODELS:
                     # Announce the wait before taking the lock: the lock can be
                     # held for minutes by a video or image task, and without this
                     # event the chat shows nothing until the work actually starts
@@ -8686,12 +8696,18 @@ class RedisRequestQueue:
         asks_for_media = False
         if typed_text and not has_voice_item and request_data.get("soundtrack_path"):
             # The router call loads the chat model, so it waits its turn like any
-            # other GPU task — a transcription task itself holds no lock.
-            self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
-            with self._gpu_lock:
+            # other GPU task. A worker that already holds the lock for this task
+            # must not be asked for it again — `_gpu_lock` is not reentrant.
+            if self._get_model_for_task(task) in _GPU_LOCK_MODELS:
                 asks_for_media = self._text_asks_for_media(
                     typed_text, session_id, user_id, lang, request_data, task
                 )
+            else:
+                self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
+                with self._gpu_lock:
+                    asks_for_media = self._text_asks_for_media(
+                        typed_text, session_id, user_id, lang, request_data, task
+                    )
         file_is_soundtrack = bool(asks_for_media)
 
         transcribed: list[str] = []

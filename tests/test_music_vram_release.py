@@ -51,7 +51,7 @@ def test_the_vram_gate_reclaims_the_sidecar_on_a_full_unload():
 
     assert "def ensure_vram_for(" in source
     assert 'setting("MUSIC_URL", "")' in source
-    assert "self.restart_music_container()" in source
+    assert "def release_music_vram(" in source
 
 
 def test_the_preload_after_a_task_goes_through_the_gate():

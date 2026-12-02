@@ -170,6 +170,31 @@ class MusicModule:
             self._loaded = True
             return True
 
+    def vram_info(self) -> dict[str, Any] | None:
+        """What the sidecar holds, or ``None`` when it does not answer the contract."""
+        try:
+            resp = requests.get(f"{self.base_url}/v1/vram_info", timeout=3)
+        except Exception:
+            return None
+        if resp.status_code != 200:
+            return None
+        payload = (resp.json() or {}).get("data")
+        return payload if isinstance(payload, dict) else None
+
+    def unload(self) -> bool:
+        """Ask the sidecar to drop its weights; the process and its CUDA context stay.
+
+        Measured 2026-12-01: about 2.2 GB of context remains, which is why a 16 GB
+        card still needs a container restart before a 13.5 GB chat model loads. The
+        next ``generate()`` reloads through ``/v1/init`` because ``_loaded`` is reset.
+        """
+        try:
+            resp = requests.post(f"{self.base_url}/v1/unload", timeout=60)
+        except Exception as exc:
+            raise MusicError("unavailable", str(exc)) from exc
+        self._loaded = False
+        return resp.status_code == 200
+
     # ── generation ───────────────────────────────────────────────
 
     def generate(

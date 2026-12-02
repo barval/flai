@@ -50,13 +50,20 @@ reproduce on 2026-12-01 and is withdrawn: the container was up in 9.2 s, `/v1/in
 took 26 s with the card free and 18–19 s when warm, and a 30 s song took 12.2 s.
 
 The music module is a full GPU task: the queue unloads llama.cpp before it, and the
-sidecar has to be restarted afterwards because its CUDA context is not released by the
-model itself. The restart no longer blocks the answer: it runs in the background
-preload that follows every task (`ensure_vram_for` restarts the sidecar in its
-full-unload branch), so a finished song reaches the chat immediately and the card is
-reclaimed behind it. Measured: the restart costs 9.2 s and the sidecar's process keeps
-about 2.2 GB of CUDA context even after its weights are dropped, which is why a restart
-— not an unload — is what returns the card on a 16 GB installation.
+sidecar is restarted afterwards because only a new process can drop the CUDA context
+it accumulated. The restart no longer blocks the answer: it runs in the background
+preload that follows every task, so a finished song reaches the chat immediately and
+the card is reclaimed behind it.
+
+Since v13.8 the sidecar also answers a lifecycle contract — `GET /v1/vram_info` and
+`POST /v1/unload` (`services/music/flai_contract.py`, served on top of the upstream
+app, no upstream file patched). The resource manager asks what is held and unloads the
+weights first, then decides by fact whether a restart is still needed. Measured
+2026-12-01: the unload takes 4 s and leaves ~180 MB of process memory in a clean state
+(2.2 GB only after a failed init); the following `ensure_vram_for("multimodal")` found
+15 399 MB free against 14 178 MB needed and loaded the chat model **without restarting
+the sidecar**. A restart remains the fallback for a card where the remainder does not
+fit.
 
 Instrumental music is the same tool called with empty lyrics: the sidecar treats an
 empty lyric as an instrumental piece, and the default 30 s applies.

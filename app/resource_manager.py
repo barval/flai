@@ -42,6 +42,10 @@ BUSY_FLAG_MARGIN_S = 120.0
 # worker's ~0.5 GB) survive torch.cuda.empty_cache(); anything above this is a
 # live process that an unload still has to release, not an idle worker.
 IDLE_CUDA_RESERVED_MB = 512
+# A music sidecar that released its weights still reports what torch keeps in its
+# pool (measured 2026-12-01: ~180 MB after /v1/unload, 2.2 GB after a failed init).
+# Below this the process holds nothing worth a release call.
+MUSIC_IDLE_CUDA_MB = 512
 
 
 class HardwareInfo:
@@ -914,13 +918,13 @@ class ResourceManager:
                     self.unload_llamacpp_model(llamacpp_url, model_id=model_id)
             else:
                 logger.info(f"ensure_vram_for [{model_type}]: unloading all models, need {needed_mb}MB")
-                # The music sidecar has no unload endpoint and holds ~5.5 GB; a
-                # chat model needing 14.2 GB cannot fit beside it (measured).
-                # Only when music is configured: an installation without it must
-                # not pay a docker call inside the VRAM wait.
-                if setting("MUSIC_URL", ""):
-                    self.restart_music_container()
                 self.unload_llamacpp_model(llamacpp_url)
+                # The music sidecar holds ~5.5 GB. Since v13.8 it answers
+                # /v1/unload, so the weights go first and only the remainder of
+                # its CUDA context (~2.2 GB measured) may force a restart. The
+                # llama models are unloaded before this so the free-VRAM reading
+                # that decides "enough" is not distorted by a resident model.
+                self.release_music_vram(needed_mb)
 
             # 2. Unload video pipeline
             with contextlib.suppress(Exception):
@@ -1231,6 +1235,81 @@ class ResourceManager:
         """
         logger.warning("Force-restarting LTX-Video container to free CUDA context")
         self._restart_ltx_container()
+
+    def music_vram_info(self) -> dict[str, Any] | None:
+        """What the music sidecar holds, or ``None`` when it has no contract."""
+        url = str(setting("MUSIC_URL", "")).rstrip("/")
+        if not url:
+            return None
+        try:
+            resp = requests.get(f"{url}/v1/vram_info", timeout=3)
+            if resp.status_code != 200:
+                return None
+            payload = (resp.json() or {}).get("data")
+            return payload if isinstance(payload, dict) else None
+        except Exception:
+            return None
+
+    def unload_music_model(self) -> bool:
+        """Ask the sidecar to drop its weights; the process and context stay."""
+        url = str(setting("MUSIC_URL", "")).rstrip("/")
+        if not url:
+            return False
+        try:
+            resp = requests.post(f"{url}/v1/unload", timeout=120)
+            if resp.status_code == 200:
+                logger.info("flai-music: weights unloaded through /v1/unload")
+                return True
+            logger.warning(f"flai-music unload failed: HTTP {resp.status_code}")
+        except Exception as exc:  # noqa: BLE001 - an older image has no route
+            logger.debug(f"flai-music unload unavailable: {exc}")
+        return False
+
+    def release_music_vram(self, needed_mb: int = 0) -> None:
+        """Give the card back from the music sidecar, cheapest step first.
+
+        Measured 2026-12-01: the weights are ~4.7 GB, the process keeps ~2.2 GB of
+        CUDA context after an unload, and a container restart drops both but costs
+        9.2 s and forces the next song through a full cold start. So the unload is
+        tried first and the restart happens only when the remainder is too big for
+        the model that needs the card — the arithmetic that distinguishes a 16 GB
+        installation from a 24 GB one. An image without the route falls back to the
+        restart, which is what every earlier release did.
+        """
+        if not setting("MUSIC_URL", ""):
+            return
+
+        info = self.music_vram_info()
+        if (
+            info is not None
+            and not info.get("models_loaded")
+            and not info.get("lm_loaded")
+            and int(info.get("cuda_allocated_mb") or 0) < MUSIC_IDLE_CUDA_MB
+        ):
+            logger.debug("flai-music holds no model and no meaningful context — nothing to release")
+            return
+        if info is not None:
+            logger.info(
+                f"flai-music holds {info.get('cuda_allocated_mb')}MB "
+                f"(models_loaded={info.get('models_loaded')}) — releasing"
+            )
+
+        if self.unload_music_model():
+            deadline = time.time() + 10
+            while time.time() < deadline:
+                self._poll_vram()
+                if self.hardware.available_vram_mb >= needed_mb:
+                    logger.info(
+                        f"flai-music: unload freed enough for {needed_mb}MB "
+                        f"({self.hardware.available_vram_mb}MB available) — no restart"
+                    )
+                    return
+                time.sleep(0.5)
+            logger.info(
+                f"flai-music: unload left {self.hardware.available_vram_mb}MB available "
+                f"for {needed_mb}MB — restarting to drop the CUDA context"
+            )
+        self.restart_music_container()
 
     def restart_music_container(self) -> None:
         """Restart flai-music to release the CUDA context it holds.

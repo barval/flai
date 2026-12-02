@@ -3811,7 +3811,12 @@ class RedisRequestQueue:
         # therefore returns immediately and the card is reclaimed behind it.
 
         file_path = os.path.relpath(result["path"], self.app.config["UPLOAD_FOLDER"])
-        file_name = os.path.basename(result["path"])
+        # The row file keeps its UUID; the name in the chat and the download link
+        # must not show it (measured 2026-12-02: the player offered <uuid>.mp3).
+        from datetime import datetime as _datetime
+
+        extension = os.path.splitext(result["path"])[1].lstrip(".") or module.audio_format
+        file_name = f"music-{_datetime.now():%Y-%m-%d_%H-%M-%S}.{extension}"
         import mimetypes as _mimetypes
 
         music_type = _mimetypes.guess_type(file_name)[0] or "audio/wav"

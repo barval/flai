@@ -66,3 +66,12 @@ def test_the_preload_after_a_task_goes_through_the_gate():
     assert "def _cleanup_vram_after_task" in source
     assert "self._preload_chat_model_background()" in source
     assert "warm_up_chat_model(self.app" in source
+
+
+def test_the_song_has_a_human_display_name():
+    """The stored file is a UUID; the player and the download must not show it."""
+    source = QUEUE.read_text(encoding="utf-8")
+    body = source.split("def _process_music_gen_task(", 1)[1].split("\n    def ", 1)[0]
+
+    assert 'file_name = f"music-{_datetime.now():%Y-%m-%d_%H-%M-%S}.' in body
+    assert 'file_name = os.path.basename(result["path"])' not in body

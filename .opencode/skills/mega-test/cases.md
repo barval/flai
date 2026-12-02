@@ -168,6 +168,16 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F35 | `clip.mp4` | the audio track is transcribed, the file is not indexed as a document |
 | F36 | voice + image in one message | the answer uses both |
 | F37 | voice + document in one message | the document is attached and the voice is transcribed |
+| F38 | `plan.png` + `tune.mp3`, no text | a still-image video of the audio's length; `ffprobe` shows h264 + aac |
+| F39 | `clip.webm` + `tune.mp3`, no text | the same clip with the audio, length = clip; VP9 re-encoded to h264 |
+| F40 | "Сделай видео про море" + `tune.mp3` | a generated clip with that audio, no ACE-Step call in the log |
+| F41 | "Что на этой картинке?" + `plan.png` + `tune.mp3` | a text answer; no video is produced |
+| F42 | voice "сделай видео с музыкой" + `tune.mp3` | the voice is transcribed and the clip carries the attached file |
+| F43 | `tune.mp3` alone | transcription, not a video |
+| F44 | `plan.png` + audio longer than `MEDIA_STILL_MAX_SECONDS` | cut to the limit with a localized notice |
+| F45 | `plan.png` + audio over `MAX_SOUNDTRACK_SIZE_MB` | refused at upload with the configured size |
+| F46 | four images + `tune.mp3`, no text | localized refusal (one picture per mux) |
+| F47 | any generated video/song/mux | the chat name and the download name are human-readable, not a UUID |
 
 ### F.4 Refusals
 

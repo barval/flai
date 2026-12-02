@@ -720,6 +720,14 @@ release is a separate question, and no test answers it:
   `docker compose -f <file> ps --services` with the profiles that command names. A
   service missing from that list means `.env` advertises search, memory or voice that
   is not running — the install looks healthy while half of it is absent;
+- **`--down` stops the whole installation, not one compose project.** Measured
+  2026-12-01: `docker compose down` without `--profile` sees only the unprofiled
+  services and left eleven containers running, and it never touches the camera
+  sidecar (its own project under `services/room-snapshot-api`). Both scripts carry
+  `--down`; it passes `--profile "*" --remove-orphans`, stops the camera sidecar when
+  running, lists any `flai-*` container it did not start, never passes `-v` (it would
+  delete the database and uploads) and never rewrites `.env`.
+  `tests/test_deploy_down.py` pins all of it; the READMEs document the command.
 - **both operating modes must generate a valid llama-swap config.** The mode is a
   `model_configs` row (`module='universal'`): non-empty runs one model, empty runs the
   pair. `tests/test_llama_swap_config_mode.py` pins one entry against two, and
@@ -860,6 +868,10 @@ Check and record evidence:
 | Deploy scripts and compose entries | `docker compose -f … config`, key review | PASS / FAIL |
 | Baked-in services rebuilt and verified | `docker compose build <svc>`, then the change observed live | PASS / NOT VERIFIED |
 | Media task hands the card back | short video → an immediate chat question; no `TIMEOUT after 120s`, no `Force-restarting LTX-Video` | PASS / NOT VERIFIED |
+| Music sidecar answers its lifecycle contract | `docker exec flai-music curl -s localhost:8001/v1/vram_info` → `models_loaded`; `POST /v1/unload` then `nvidia-smi` shows the card returned | PASS / NOT VERIFIED |
+| The mux routes answer without a GPU | `tests/test_media_mux.py`, `tests/test_media_mux_video.py`, `tests/test_video_attached_audio.py`, `tests/test_audio_attachment_route.py` | PASS / NOT VERIFIED |
+| `--down` stops every profile and the camera | `tests/test_deploy_down.py`, plus one live run on the test host (it leaves `flai-*` outsiders named) | PASS / NOT VERIFIED |
+| Generated media and documents carry readable names | the chat name equals the download name and is not a UUID (video, song, mux, document) | PASS / NOT VERIFIED |
 | Demo pages current | `python -m demo.build --check`, `tests/test_demo_pages.py` | PASS / FAIL |
 | User-facing rendering seen in the running app | first paint vs reload, element type compared | PASS / NOT VERIFIED |
 | Roadmap reconciled | delivered items removed, next cycle listed | PASS / FAIL |

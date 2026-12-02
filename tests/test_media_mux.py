@@ -131,5 +131,5 @@ def test_the_display_name_is_human_readable():
     source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
     body = source.split("def _process_media_mux_task(", 1)[1].split("\n    def ", 1)[0]
 
-    assert 'display_name = f"video-with-audio-' in body
+    assert 'display_name = f"clip-audio-' in body
     assert 'file_name=display_name' in body

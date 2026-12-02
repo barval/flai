@@ -127,6 +127,16 @@ index reaches `indexed`, the answer quotes the synthetic fact, and the card show
 right badge. Include a scanned PDF (OCR), a legacy `.doc`, a password-protected file
 (refused) and an oversized file (refused before writing).
 
+**An attached audio file is not a voice note** (F38–F47). A microphone recording is
+always transcribed; a file is a soundtrack only in a video request. Judge the three
+mux routes on the artifact, not the sentence: `ffprobe` must show `h264` + `aac`, the
+length must follow the rule (still = audio capped by `MEDIA_STILL_MAX_SECONDS`, clip =
+the clip's own length, generated clip = the clip), and the chat name must be readable
+(`clip-audio-<date>.mp4`, `music-<date>.mp3`), never a UUID. A request with typed
+text that is not about video must answer the question and not build a clip. Check
+`docker logs flai-web` for `media_mux` on the fast lane — a mux that loaded a model or
+waited for `_gpu_lock` is a finding.
+
 ### 5. Tasks
 
 Block G. A task is judged on its plan too: the number of steps, the order (a document

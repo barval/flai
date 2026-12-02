@@ -3713,7 +3713,7 @@ class RedisRequestQueue:
         # keeps its UUID so two messages cannot collide.
         from datetime import datetime
 
-        display_name = f"video-with-audio-{datetime.now():%Y-%m-%d_%H-%M-%S}.mp4"
+        display_name = f"clip-audio-{datetime.now():%Y-%m-%d_%H-%M-%S}.mp4"
         return self._save_and_respond(
             session_id,
             message_text,

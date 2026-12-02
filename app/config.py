@@ -213,6 +213,11 @@ def load_config(app):
     app.config["MAX_DOCUMENT_SIZE_MB"] = int(os.getenv("MAX_DOCUMENT_SIZE_MB", 25))
     app.config["MAX_VOICE_SIZE_MB"] = int(os.getenv("MAX_VOICE_SIZE_MB", 5))
     app.config["MAX_AUDIO_SIZE_MB"] = int(os.getenv("MAX_AUDIO_SIZE_MB", 4))
+    # A soundtrack attached to a message is not a voice note: 300 s of mp3
+    # does not fit the 4 MB voice cap, and a still-image video is capped here.
+    app.config["MAX_SOUNDTRACK_SIZE_MB"] = int(os.getenv("MAX_SOUNDTRACK_SIZE_MB", 25))
+    app.config["MEDIA_STILL_MAX_SECONDS"] = int(os.getenv("MEDIA_STILL_MAX_SECONDS", 300))
+    app.config["MEDIA_MUX_TIMEOUT_S"] = int(os.getenv("MEDIA_MUX_TIMEOUT_S", 300))
 
     # Scanned-PDF OCR page budget (chat documents and Documents uploads share it):
     # after this many seconds the collected pages are indexed and the user is

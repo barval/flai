@@ -3709,6 +3709,11 @@ class RedisRequestQueue:
             ).format(seconds=int(setting("MEDIA_STILL_MAX_SECONDS", 300)))
         message_text = json.dumps({"prefix": prefix + " ", "text": ""}, ensure_ascii=False)
         file_path = os.path.relpath(str(out_path), self.app.config["UPLOAD_FOLDER"])
+        # The display name is what the person sees and downloads; the stored file
+        # keeps its UUID so two messages cannot collide.
+        from datetime import datetime
+
+        display_name = f"video-with-audio-{datetime.now():%Y-%m-%d_%H-%M-%S}.mp4"
         return self._save_and_respond(
             session_id,
             message_text,
@@ -3716,12 +3721,12 @@ class RedisRequestQueue:
             {"mm_time": 0, "gen_time": result.get("seconds", 0)},
             file_data=None,
             file_type="video/mp4",
-            file_name=os.path.basename(str(out_path)),
+            file_name=display_name,
             file_path=file_path,
             extra={
                 "model_type": "video",
                 "file_path": file_path,
-                "file_name": os.path.basename(str(out_path)),
+                "file_name": display_name,
                 "file_size": os.path.getsize(out_path),
                 "file_type": "video/mp4",
                 "metadata": {"kind": kind, "seconds": result.get("seconds"), "reencoded": result.get("reencoded")},

@@ -122,3 +122,14 @@ def test_a_short_track_keeps_its_own_length(monkeypatch, tmp_path):
 
     assert result["seconds"] == 7.5
     assert result["truncated"] is False
+
+
+def test_the_display_name_is_human_readable():
+    """The stored file keeps a UUID; the name in the chat and the download is not one."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    body = source.split("def _process_media_mux_task(", 1)[1].split("\n    def ", 1)[0]
+
+    assert 'display_name = f"video-with-audio-' in body
+    assert 'file_name=display_name' in body

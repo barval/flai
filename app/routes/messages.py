@@ -176,7 +176,7 @@ def send_message():
                     return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
                 if part_type.startswith("video/") and current_app.modules["audio"].is_audio_file(part_type, part_name):
                     part_type = "audio/" + part_type.split("/", 1)[1]
-                audio_parts.append({"data": part_data, "type": part_type, "name": part_name, "size": part_size})
+                audio_parts.append({"data": part_data, "type": part_type, "name": part_name, "size": part_size, "role": "file"})
                 # The first audio keeps the legacy single-slot semantics
                 if file_data is None:
                     file_data = part_data
@@ -281,7 +281,22 @@ def send_message():
     corpus_ids = _corpus_doc_ids(form_payload.get("doc_ids"), user_id)
 
     request_type = "text"
-    if audio_parts or voice_file_data:
+    # A microphone recording is always transcribed. An attached audio file is a
+    # soundtrack when the message is a video request (a clip or a still image with
+    # no text of its own); with typed text the router decides, so the file is
+    # transcribed and its path travels along for a video intent.
+    from app.media_route import choose_audio_route
+
+    audio_route = choose_audio_route(
+        has_voice=bool(voice_file_data),
+        audio_files=len(audio_parts),
+        has_image=bool(file_data and file_type and file_type.startswith("image/")),
+        has_video=video_part is not None,
+        text=message_text,
+    )
+    if audio_route == "media_mux":
+        request_type = "media_mux"
+    elif audio_parts or voice_file_data:
         # Audio first: every audio item is transcribed in order and the
         # transcripts become the question. A document or an image attached to
         # the same message is carried along and answered in the same chain.
@@ -493,8 +508,10 @@ def send_message():
         # fields carry the first item so an older payload shape keeps working.
         audios: list[dict[str, str]] = []
         if voice_file_data:
-            audios.append({"data": voice_file_data, "type": voice_file_type, "name": voice_file_name})
-        audios.extend({"data": p["data"], "type": p["type"], "name": p["name"]} for p in audio_parts)
+            audios.append({"data": voice_file_data, "type": voice_file_type, "name": voice_file_name, "role": "voice"})
+        audios.extend(
+            {"data": p["data"], "type": p["type"], "name": p["name"], "role": "file"} for p in audio_parts
+        )
         first_audio = audios[0] if audios else {}
 
         # An image attached to a spoken question is its visual context. The
@@ -517,6 +534,50 @@ def send_message():
             img_name = first_img["name"]
             extra_img_parts = extra_images[1:]
 
+        # An audio file that is a soundtrack, not speech: mux it under the clip
+        # (or under a still image) without touching the transcription lane.
+        media_request_data: dict | None = None
+        if request_type == "media_mux":
+            soundtrack_path = save_uploaded_file(
+                file_data=audio_parts[0]["data"],
+                filename=str(audio_parts[0]["name"] or "soundtrack.mp3"),
+                session_id=session_id,
+                upload_folder=current_app.config["UPLOAD_FOLDER"],
+                user_id=user_id,
+            )
+            if video_part is not None:
+                kind = "video"
+                visual_path = video_part["path"]
+            else:
+                kind = "still"
+                visual_path = save_uploaded_file(
+                    file_data=file_data,
+                    filename=str(file_name or "image.png"),
+                    session_id=session_id,
+                    upload_folder=current_app.config["UPLOAD_FOLDER"],
+                    user_id=user_id,
+                )
+            media_request_data = {
+                "type": "media_mux",
+                "kind": kind,
+                "visual_path": visual_path,
+                "soundtrack_path": soundtrack_path,
+                "text": "",
+                "preview": _("Video with the attached audio"),
+                "stream": True,
+            }
+
+        # An audio file next to typed text may still become a soundtrack: the
+        # video task reads this path when the router names a video intent.
+        soundtrack_path_for_text = None
+        if request_type != "media_mux" and audio_parts:
+            soundtrack_path_for_text = save_uploaded_file(
+                file_data=audio_parts[0]["data"],
+                filename=str(audio_parts[0]["name"] or "soundtrack.mp3"),
+                session_id=session_id,
+                upload_folder=current_app.config["UPLOAD_FOLDER"],
+                user_id=user_id,
+            )
         request_data = {
             "type": "transcribe_audio",
             # The chat task that answers the transcript must know which message
@@ -545,6 +606,10 @@ def send_message():
             all_images = [img_data] + [p["data"] for p in extra_img_parts]
             if len(all_images) > 1:
                 request_data["images"] = all_images
+        if media_request_data is not None:
+            request_data = media_request_data
+        elif soundtrack_path_for_text:
+            request_data["soundtrack_path"] = soundtrack_path_for_text
         request_id, position_info = current_app.request_queue.add_request(
             user_id, session_id, request_data, user_class, lang=session.get("language", "ru")
         )

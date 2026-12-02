@@ -8534,6 +8534,9 @@ class RedisRequestQueue:
             requeue_request_data["voice_context"] = answer_text
         if audio_note:
             requeue_request_data["audio_note"] = audio_note
+        # The video task reads the file when the router names a video intent.
+        if request_data.get("soundtrack_path"):
+            requeue_request_data["soundtrack_path"] = request_data["soundtrack_path"]
         requeue_request_data.setdefault(
             "current_message_id", (task.get("data") or {}).get("current_message_id")
         )

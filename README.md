@@ -433,6 +433,24 @@ cd flai
 No NVIDIA GPU? Add `--cpu`; `docker-compose.cpu.yml` is then selected automatically. Music on CPU is
 slow — 4–5 minutes per song and 15 GB of RAM; the script warns when the host is close to that limit. Switching between GPU and CPU needs no rebuild — the images are tagged per backend and coexist locally.
 
+### Stopping the stack
+
+`docker compose -f docker-compose.gpu.yml down` only stops its **own** compose project.
+Two things survive it: the camera sidecar (a separate project under
+`services/room-snapshot-api`) and any container started by hand. Use the script:
+
+```bash
+./deploy.sh --down
+```
+
+It stops the main project with `--remove-orphans`, stops the camera sidecar when it is
+running, and lists any `flai-*` container it did not start, with the `docker stop`
+command for it. `--cpu` and `--platform=` select the compose file the same way a
+deployment does; without them the platform comes from `.env`.
+
+Do not add `-v`: `down -v` deletes the volumes, which is the database and every uploaded
+document.
+
 ### Updating an installation
 
 Repeat the command you installed with — the same flags. `deploy.sh` keeps your `.env`,

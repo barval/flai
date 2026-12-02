@@ -45,6 +45,19 @@
   An upload has no version, so the tool header omits it. Editing an upload stays
   refused.
 
+### Added
+
+- **`./deploy.sh --down` stops the whole installation.** `docker compose down` without a
+  profile sees only the services without one — measured on the reference stack, it left
+  eleven `flai-*` containers running because they live in profiles, and it never touches
+  the camera sidecar, which is its own compose project. The script stops the main
+  project with `--profile "*" --remove-orphans`, stops the camera sidecar when it is
+  running, and lists any remaining `flai-*` container with the `docker stop` command for
+  it. The platform (and therefore the compose file) comes from `.env`, `--cpu` or
+  `--platform=`. A section in both READMEs documents the command and warns that
+  `down -v` deletes the database and uploaded documents.
+
+
 ## [v13.7] — 2026-11-30
 
 ### Added

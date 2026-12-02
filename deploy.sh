@@ -885,8 +885,58 @@ show_start_hints() {
     echo "  Useful commands:"
     echo "  Start:      docker compose -f $COMPOSE_FILE$PROFILES up -d"
     echo "  Logs:       docker compose -f $COMPOSE_FILE logs -f"
-    echo "  Stop:       docker compose -f $COMPOSE_FILE down --remove-orphans"
+    echo "  Stop:       ./deploy.sh --down   (the camera sidecar too)"
     echo "============================================"
+}
+
+# ── Stop the whole stack ──
+# `docker compose down` only covers one compose project, so the camera sidecar
+# (its own project under services/room-snapshot-api) and anything started by hand
+# survive it. This stops both and reports what is left.
+resolve_compose_file_for_down() {
+    local platform="${FLAI_PLATFORM:-}"
+    if [[ -z "$platform" ]]; then
+        platform=$(grep -E '^FLAI_PLATFORM=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"' ')
+    fi
+    if [[ -z "$platform" ]]; then
+        if command -v nvidia-smi &>/dev/null; then
+            platform="nvidia"
+        elif [[ -d /sys/module/amdgpu ]] || command -v rocm-smi &>/dev/null; then
+            platform="amd"
+        elif command -v vulkaninfo &>/dev/null; then
+            platform="intel"
+        else
+            platform="cpu"
+        fi
+    fi
+    case "$platform" in
+        cpu)   COMPOSE_FILE="docker-compose.cpu.yml" ;;
+        amd)   COMPOSE_FILE="docker-compose.gpu-amd.yml" ;;
+        intel) COMPOSE_FILE="docker-compose.gpu-intel.yml" ;;
+        *)     COMPOSE_FILE="docker-compose.gpu.yml" ;;
+    esac
+}
+
+stop_stack() {
+    info "Stopping FLAI stack ($COMPOSE_FILE)..."
+    docker compose -f "$COMPOSE_FILE" --profile "*" down --remove-orphans 2>/dev/null \
+        || warn "The main stack did not stop cleanly — check 'docker ps'."
+
+    local cam_file="services/room-snapshot-api/docker-compose-local.yml"
+    if [[ -f "$cam_file" ]] && [[ -n "$(docker compose -f "$cam_file" ps -q 2>/dev/null)" ]]; then
+        info "Stopping the camera sidecar (its own compose project)..."
+        docker compose -f "$cam_file" down --remove-orphans 2>/dev/null || true
+    fi
+
+    local left
+    left=$(docker ps -a --format '{{.Names}}' | grep -E '^flai-' || true)
+    if [[ -n "$left" ]]; then
+        warn "These flai-* containers belong to no compose project started here and were left alone:"
+        echo "$left" | sed 's/^/    /'
+        warn "Stop one with: docker stop <name>"
+    else
+        info "FLAI is stopped — no flai-* container remains."
+    fi
 }
 
 # ── Build & Launch ──
@@ -1026,6 +1076,8 @@ backend (flai-sd_cpp:cuda/cpu, flai-ltxvideo:cuda/cpu) and coexist locally.
 Simply re-run ./deploy.sh (GPU) or ./deploy.sh --cpu (CPU) to switch.
   --download-models   Download GGUF/safetensors models from HuggingFace
   --run-tests         Run unit tests after deployment
+  --down              Stop the stack and exit (the main compose project and the
+                      camera sidecar); reports any flai-* container it did not start
   --two-models        Keep the two-model stack (multimodal + reasoning) instead
                       of the single universal model, even where one would fit
   --strict-stack      On an existing .env, switch off the optional services this
@@ -1069,6 +1121,7 @@ WITH_CRAWLER=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
 RUN_TESTS=false
+DOWN=false
 TWO_MODELS=false
 STRICT_STACK=false
 ENV_EXISTED=false
@@ -1095,6 +1148,7 @@ for arg in "$@"; do
         --platform=*)                    FLAI_PLATFORM="${arg#*=}" ;;
         --download-models)               DOWNLOAD_MODELS=true ;;
         --run-tests)                     RUN_TESTS=true ;;
+        --down)                          DOWN=true ;;
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
         --help|-h)                       usage; exit 0 ;;
@@ -1126,6 +1180,13 @@ main() {
     echo ""
 
     check_prereqs
+
+    if [[ "$DOWN" == "true" ]]; then
+        resolve_compose_file_for_down
+        stop_stack
+        exit 0
+    fi
+
     setup_dirs
     setup_env
     validate_env
@@ -1175,7 +1236,7 @@ main() {
     echo "  Useful commands:"
     echo "  Start:    docker compose -f $COMPOSE_FILE$PROFILES up -d"
     echo "  Logs:     docker compose -f $COMPOSE_FILE logs -f"
-    echo "  Stop:     docker compose -f $COMPOSE_FILE down --remove-orphans"
+    echo "  Stop:     ./deploy.sh --down   (the camera sidecar too)"
     echo "============================================"
 }
 

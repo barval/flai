@@ -868,8 +868,58 @@ show_start_hints() {
     echo "  Полезные команды:"
     echo "  Запуск:     docker compose -f $COMPOSE_FILE$PROFILES up -d"
     echo "  Логи:       docker compose -f $COMPOSE_FILE logs -f"
-    echo "  Остановка:  docker compose -f $COMPOSE_FILE down --remove-orphans"
+    echo "  Остановка:  ./deploy-ru.sh --down   (и сайдкар камеры)"
     echo "============================================"
+}
+
+# ── Остановка всего стека ──
+# `docker compose down` покрывает только один compose-проект, поэтому сайдкар камеры
+# (свой проект в services/room-snapshot-api) и всё запущенное вручную переживают его.
+# Эта пара функций останавливает и то, и другое и сообщает, что осталось.
+resolve_compose_file_for_down() {
+    local platform="${FLAI_PLATFORM:-}"
+    if [[ -z "$platform" ]]; then
+        platform=$(grep -E '^FLAI_PLATFORM=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"' ')
+    fi
+    if [[ -z "$platform" ]]; then
+        if command -v nvidia-smi &>/dev/null; then
+            platform="nvidia"
+        elif [[ -d /sys/module/amdgpu ]] || command -v rocm-smi &>/dev/null; then
+            platform="amd"
+        elif command -v vulkaninfo &>/dev/null; then
+            platform="intel"
+        else
+            platform="cpu"
+        fi
+    fi
+    case "$platform" in
+        cpu)   COMPOSE_FILE="docker-compose.cpu.yml" ;;
+        amd)   COMPOSE_FILE="docker-compose.gpu-amd.yml" ;;
+        intel) COMPOSE_FILE="docker-compose.gpu-intel.yml" ;;
+        *)     COMPOSE_FILE="docker-compose.gpu.yml" ;;
+    esac
+}
+
+stop_stack() {
+    info "Остановка стека FLAI ($COMPOSE_FILE)..."
+    docker compose -f "$COMPOSE_FILE" --profile "*" down --remove-orphans 2>/dev/null \
+        || warn "Основной стек остановился не полностью — проверьте 'docker ps'."
+
+    local cam_file="services/room-snapshot-api/docker-compose-local.yml"
+    if [[ -f "$cam_file" ]] && [[ -n "$(docker compose -f "$cam_file" ps -q 2>/dev/null)" ]]; then
+        info "Остановка сайдкара камеры (это отдельный compose-проект)..."
+        docker compose -f "$cam_file" down --remove-orphans 2>/dev/null || true
+    fi
+
+    local left
+    left=$(docker ps -a --format '{{.Names}}' | grep -E '^flai-' || true)
+    if [[ -n "$left" ]]; then
+        warn "Эти контейнеры flai-* не принадлежат ни одному проекту, запущенному отсюда, и оставлены как есть:"
+        echo "$left" | sed 's/^/    /'
+        warn "Остановить один: docker stop <имя>"
+    else
+        info "FLAI остановлен — ни одного контейнера flai-* не осталось."
+    fi
 }
 
 # ── Сборка и запуск ──
@@ -1020,6 +1070,8 @@ FLAI v13.8 — Скрипт развёртывания
 ./deploy-ru.sh --cpu (CPU) для переключения.
   --download-models   Скачать GGUF/safetensors модели из HuggingFace
   --run-tests         Запустить тесты после развёртывания
+  --down              Остановить стек и выйти (основной compose-проект и сайдкар
+                      камеры); сообщает о контейнерах flai-*, запущенных не отсюда
   --two-models        Оставить две модели (мультимодальная + рассуждающая) вместо
                       одной универсальной, даже там, где одна помещается
   --strict-stack      При существующем .env выключить необязательные сервисы, которых
@@ -1058,6 +1110,7 @@ WITH_CRAWLER=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
 RUN_TESTS=false
+DOWN=false
 TWO_MODELS=false
 STRICT_STACK=false
 ENV_EXISTED=false
@@ -1084,6 +1137,7 @@ for arg in "$@"; do
         --platform=*)                    FLAI_PLATFORM="${arg#*=}" ;;
         --download-models)               DOWNLOAD_MODELS=true ;;
         --run-tests)                     RUN_TESTS=true ;;
+        --down)                          DOWN=true ;;
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
         --help|-h)                       usage; exit 0 ;;
@@ -1115,6 +1169,13 @@ main() {
     echo ""
 
     check_prereqs
+
+    if [[ "$DOWN" == "true" ]]; then
+        resolve_compose_file_for_down
+        stop_stack
+        exit 0
+    fi
+
     setup_dirs
     setup_env
     validate_env
@@ -1164,7 +1225,7 @@ main() {
     echo "  Полезные команды:"
     echo "  Запуск:     docker compose -f $COMPOSE_FILE$PROFILES up -d"
     echo "  Логи:       docker compose -f $COMPOSE_FILE logs -f"
-    echo "  Остановка:  docker compose -f $COMPOSE_FILE down --remove-orphans"
+    echo "  Остановка:  ./deploy-ru.sh --down   (и сайдкар камеры)"
     echo "============================================"
 }
 

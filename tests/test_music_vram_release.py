@@ -41,8 +41,9 @@ def test_the_task_still_frees_the_llama_models_before_music_runs():
     """The card has to be empty before the sidecar loads 4.7 GB."""
     body = _music_task_source()
 
-    assert "_unload_llamacpp_models()" in body
-    assert 'ensure_vram_for("music"' in body
+    # `_wait_for_vram` unloads the llama models itself and waits for an empty
+    # `/running`; the separate unload call was the window the preload used.
+    assert "self._wait_for_vram(" in body
 
 
 def test_the_vram_gate_reclaims_the_sidecar_on_a_full_unload():
@@ -75,3 +76,13 @@ def test_the_song_has_a_human_display_name():
 
     assert 'file_name = f"music-{_datetime.now():%Y-%m-%d_%H-%M-%S}.' in body
     assert 'file_name = os.path.basename(result["path"])' not in body
+
+
+def test_the_song_waits_for_an_empty_card_not_just_free_vram():
+    """Measured 2026-12-02: a background chat preload took the card between the
+    unload and /v1/init, init OOMed with 34 MiB free, and the answer was
+    "Music generation failed"."""
+    body = _music_task_source()
+
+    assert "self._wait_for_vram(" in body
+    assert 'ensure_vram_for("music"' not in body

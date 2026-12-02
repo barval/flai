@@ -3775,11 +3775,14 @@ class RedisRequestQueue:
         self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})
         from app.vram_estimate import music_vram_mb
 
-        self._unload_llamacpp_models()
-        from app.resource_manager import get_resource_manager
-
         needed = music_vram_mb(duration or module.default_duration_s)
-        if not get_resource_manager().ensure_vram_for("music", needed_mb=needed, timeout=180):
+        # Not `ensure_vram_for`: it returns as soon as the free-VRAM number looks
+        # big enough, and a background chat preload can take the card in that
+        # window. `_wait_for_vram` also waits for llama-swap `/running` to be
+        # empty, so /v1/init cannot race a returning 13 GB chat model.
+        # Measured 2026-12-02: init OOMed with 34 MiB free and the answer was
+        # "Music generation failed".
+        if not self._wait_for_vram(needed, timeout=180):
             return self._build_error_response(
                 session_id, base._("GPU memory unavailable. Try again in a moment.", lang=lang), 0, lang
             )

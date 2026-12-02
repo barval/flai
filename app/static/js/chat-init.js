@@ -715,7 +715,7 @@ async function sendMessage() {
                     } else {
                         // Audio file — no further processing, clear ⚡
                         const targetSessionId = data.session_id || currentSessionId;
-                        if (targetSessionId === currentSessionId) {
+                        if (targetSessionId === currentSessionId && data.transcribed_text) {
                             var transcribedContent = JSON.stringify({prefix: '🎤 ' + t('transcribed') + ': ', text: data.transcribed_text});
                             const assistantMsgId = originalDisplayMessage('assistant', transcribedContent, null, null, null, null,
                                 new Date().toISOString(), data.response_time, 'whisper');

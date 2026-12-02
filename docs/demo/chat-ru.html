@@ -12259,6 +12259,17 @@ function decodeHtmlEntities(text) {
     return textarea.value;
 }
 
+// Files are stored under a UUID while the chat shows a readable name. A plain
+// click on a link uses its `download` attribute, but the browser's "Save link
+// as..." takes the name the server sends in Content-Disposition — without this
+// it offered <uuid>.mp3 (measured 2026-12-02). Players and previews keep the
+// plain URL so the file still streams inline.
+function downloadFileUrl(filePath, fileName) {
+    const url = '/api/files/' + filePath;
+    if (!fileName) return url;
+    return url + '?download=' + encodeURIComponent(fileName);
+}
+
 // Build the token-counter header segment shown between the ⏱️ duration and
 // the 🚀 tps sections. Format: "🔢 (▲prompt ▼completion) tok" — ▲ first is
 // the user's OUTGOING request (everything sent to the model: text, images,
@@ -16225,7 +16236,7 @@ function appendFinalResults(div, m) {
                 capText.textContent = (i + 1) + '. ' + String(it.goal || it.file_name || '');
                 cap.appendChild(capText);
                 const dl = document.createElement('a');
-                dl.href = '/api/files/' + it.file_path;
+                dl.href = downloadFileUrl(it.file_path, it.file_name);
                 dl.download = it.file_name || 'file';
                 dl.className = 'download-link-inline';
                 dl.title = t('download_image');
@@ -16460,7 +16471,7 @@ function renderTaskMessage(m, task) {
 
     // Render media (images, video) with filename caption and download button.
     mediaList.forEach(function(media) {
-        const downloadUrl = media.file_path ? '/api/files/' + media.file_path : '';
+        const downloadUrl = media.file_path ? downloadFileUrl(media.file_path, media.file_name) : '';
         const fileName = media.file_name || 'file';
         const caption = document.createElement('div');
         caption.className = 'task-media-caption';
@@ -17582,7 +17593,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
 
         let downloadUrl = '';
         if (filePath) {
-            downloadUrl = '/api/files/' + filePath;
+            downloadUrl = downloadFileUrl(filePath, fileName);
         } else if (fileData) {
             downloadUrl = 'data:' + fileType + ';base64,' + fileData;
         }
@@ -17614,7 +17625,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
 
         let downloadUrl = '';
         if (filePath) {
-            downloadUrl = '/api/files/' + filePath;
+            downloadUrl = downloadFileUrl(filePath, fileName);
         } else if (fileData) {
             downloadUrl = 'data:' + fileType + ';base64,' + fileData;
         }
@@ -20674,8 +20685,12 @@ function handleCompletedResult(result, expectedSessionId) {
 function handleTranscriptionResult(result, resultSessionId, expectedSessionId) {
     if (resultSessionId === currentSessionId
         && !(typeof isTaskViewActive === 'function' && isTaskViewActive())) {
-        if (!result.transcribed_message_id || !displayedMessageIds.has(result.transcribed_message_id)) {
-            const transcribedText = result.transcribed_text || '(empty transcription)';
+        // A file kept as a soundtrack is never transcribed, so there is no row to
+        // show; the placeholder used to surface as a real "transcribed" answer
+        // (measured 2026-12-02: "🎤 Распознано: (empty transcription)").
+        if (result.transcribed_text
+            && (!result.transcribed_message_id || !displayedMessageIds.has(result.transcribed_message_id))) {
+            const transcribedText = result.transcribed_text;
             var transcribedContent = JSON.stringify({prefix: '🎤 ' + t('transcribed') + ': ', text: transcribedText});
             window.displayMessage('assistant', transcribedContent, null, null, null, null,
                 result.assistant_timestamp || new Date().toISOString(), result.response_time, 'whisper',
@@ -22034,7 +22049,7 @@ async function sendMessage() {
                     } else {
                         // Audio file — no further processing, clear ⚡
                         const targetSessionId = data.session_id || currentSessionId;
-                        if (targetSessionId === currentSessionId) {
+                        if (targetSessionId === currentSessionId && data.transcribed_text) {
                             var transcribedContent = JSON.stringify({prefix: '🎤 ' + t('transcribed') + ': ', text: data.transcribed_text});
                             const assistantMsgId = originalDisplayMessage('assistant', transcribedContent, null, null, null, null,
                                 new Date().toISOString(), data.response_time, 'whisper');

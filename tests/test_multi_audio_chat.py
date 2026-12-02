@@ -475,3 +475,20 @@ class TestTaskAudioCap:
         assert entries is None
         assert status == 400
         assert "4" in error, "the message must name the cap"
+
+
+class TestTranscriptionRow:
+    """A skipped transcription must not appear as an empty "recognized" row."""
+
+    def test_the_row_needs_actual_text(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        events = (root / "app" / "static" / "js" / "events.js").read_text(encoding="utf-8")
+        init = (root / "app" / "static" / "js" / "chat-init.js").read_text(encoding="utf-8")
+
+        # Measured 2026-12-02: the placeholder reached the chat as a real row
+        # "🎤 Распознано: (empty transcription)" when the file was a soundtrack.
+        assert "|| '(empty transcription)'" not in events
+        assert "if (result.transcribed_text" in events
+        assert "targetSessionId === currentSessionId && data.transcribed_text" in init

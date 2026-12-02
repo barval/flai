@@ -1369,8 +1369,12 @@ function handleCompletedResult(result, expectedSessionId) {
 function handleTranscriptionResult(result, resultSessionId, expectedSessionId) {
     if (resultSessionId === currentSessionId
         && !(typeof isTaskViewActive === 'function' && isTaskViewActive())) {
-        if (!result.transcribed_message_id || !displayedMessageIds.has(result.transcribed_message_id)) {
-            const transcribedText = result.transcribed_text || '(empty transcription)';
+        // A file kept as a soundtrack is never transcribed, so there is no row to
+        // show; the placeholder used to surface as a real "transcribed" answer
+        // (measured 2026-12-02: "🎤 Распознано: (empty transcription)").
+        if (result.transcribed_text
+            && (!result.transcribed_message_id || !displayedMessageIds.has(result.transcribed_message_id))) {
+            const transcribedText = result.transcribed_text;
             var transcribedContent = JSON.stringify({prefix: '🎤 ' + t('transcribed') + ': ', text: transcribedText});
             window.displayMessage('assistant', transcribedContent, null, null, null, null,
                 result.assistant_timestamp || new Date().toISOString(), result.response_time, 'whisper',

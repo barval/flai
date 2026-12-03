@@ -27,7 +27,7 @@ pytestmark = pytest.mark.unit
     ],
 )
 def test_an_announced_action_is_recognised(text):
-    """Measured 2026-12-03: the Russian "Теперь" was missing from the markers."""
+    """Measured 2026-12-03: the Russian word for "now" was missing from the markers."""
     assert _promises_action(text) is True
 
 

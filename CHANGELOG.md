@@ -58,6 +58,58 @@
 
 ### Added
 
+- **A scheduler firing can leave FLAI.** `SCHEDULER_WEBHOOK_URL` POSTs every
+  delivered reminder and action result as JSON (`event`, `kind`, `user`, `item_id`,
+  `title`, `text`, `message_id`, `fired_at`), signed with `X-FLAI-Signature:
+  sha256=<hex>` when `SCHEDULER_WEBHOOK_SECRET` is set. The call runs in a daemon
+  thread with a 5 s timeout and never blocks the tick; a receiver that is down is
+  logged, not retried. Measured 2026-12-04: no URL sends nothing, a failing
+  receiver returns False and never raises, and the HMAC matches an independent
+  computation.
+- **The tool catalogue is measured.** 26 definitions, 22 102 characters (~5 500
+  tokens); the kernel's narrowing sends 9-10 tools (~11 500 characters) when it
+  has an opinion, and the full set only when it returns none. Kernel baseline on
+  the 47-case seed set: intent 1.000, tools exact 1.000, skills 0.915.
+
+- **Document versions are visible, comparable and counted.** A generated document
+  keeps its last ten states; the card now carries a 🕘 button that lists them with
+  their size and shows a unified diff between two neighbours (`GET
+  /api/documents/<id>/versions`, `.../versions/<n>` and `.../versions/<from>/diff/<to>`,
+  owner-scoped, diff computed on the stored body in `app/documents_diff.py`). A
+  container version opens the list and reports that there is no text to compare.
+  The stored version bodies are now part of `get_user_storage_usage()`, so the quota
+  the admin sees matches the bytes the volume holds. Measured 2026-12-04: two 500-byte
+  bodies raise the reported usage by 1000 bytes; the diff names the changed line.
+
+- **Voice isolation has a daily allowance and states its place in the queue.**
+  The sidecar serves one request at a time and five minutes of audio costs
+  75-100 minutes on the CPU, so `VOICE_ISOLATION_DAILY_MINUTES` (panel, default
+  60, `0` disables) is charged in input seconds per account per day in Redis. A
+  recording that does not fit is refused before it is promised, with the limit in
+  the message; otherwise the answer names the requests ahead of it and adds their
+  estimated wait. Measured 2026-12-04: the allowance counts, refuses at the
+  ceiling, and `0` disables it.
+
+- **A song take is reproducible.** The sidecar already reported the seed it used
+  and the message already stored it; now that number can be passed back
+  (`generate_music` → `seed`), which turns `use_random_seed` off and renders the
+  same take. The message metadata keeps both `seed` (what the render used) and
+  `requested_seed` (what the caller asked for). Measured 2026-12-04: without a
+  seed the payload keeps `use_random_seed: true` and carries no seed.
+
+- **The voice isolator answers the media lifecycle contract.** `GET /v1/vram_info`
+  reports whether a child is running and what CUDA holds (nothing, between
+  requests), and `POST /v1/unload` ends the running child — the same action as
+  `/cancel`. `resource_manager` gained `voice_isolation_vram_info()`,
+  `unload_voice_isolation()` and `release_voice_isolation_vram()`, and the CUDA
+  isolation path asks them before `ensure_vram_for()`, so a previous isolation
+  can no longer hold the card while the gate decides it is free. Whisper is
+  documented as the single exception: its third-party image has no unload route,
+  so the branch now returns whether the container restart succeeded instead of
+  reporting an unload that never happened. Measured on the reference host: an
+  idle sidecar reports zero, and `/v1/unload` returns `cancelled: false` with no
+  child running.
+
 - **A message can carry an audio file as the soundtrack of a video.** A microphone
   recording is always transcribed and used as the text of the request; an attached audio
   file depends on the message. Audio alone is transcribed; audio with "clean the voice"

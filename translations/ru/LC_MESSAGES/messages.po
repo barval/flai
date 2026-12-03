@@ -6734,3 +6734,43 @@ msgstr "Многошаговый глубокий анализ по докуме
 
 msgid "Save text as a document of the user, or append a line to one this assistant wrote. Use append for a log that grows: sightings, measurements, a running list. The text is extra.content when you write it yourself, or the result of the step named in source_step — or of the step above, if you leave it out."
 msgstr "Сохранить текст как документ пользователя или дописать строку в документ, созданный ассистентом. Используй append для растущего журнала: наблюдения, измерения, текущий список. Текст берётся из extra.content, если ты пишешь его сам, или из результата шага, указанного в source_step, — либо шага выше, если поле не указано."
+
+#: app/tools.py
+msgid "The daily voice-isolation limit is used up ({minutes} minutes). Try again tomorrow."
+msgstr "Дневной лимит изоляции голоса исчерпан ({minutes} минут). Попробуйте завтра."
+
+#: app/tools.py
+msgid "There are {count} requests ahead of it in the queue."
+msgstr "Перед ним в очереди {count} запросов."
+
+#: app/tools.py
+msgid "Daily recording minutes one account may clean (0 disables the ceiling)"
+msgstr "Сколько минут записей в день может очистить один аккаунт (0 отключает лимит)"
+
+#: app/templates/chat.html
+msgid "Document versions"
+msgstr "Версии документа"
+
+#: app/templates/chat.html
+msgid "This document has no stored versions yet."
+msgstr "У этого документа пока нет сохранённых версий."
+
+#: app/templates/chat.html
+msgid "What changed"
+msgstr "Что изменилось"
+
+#: app/templates/chat.html
+msgid "There is no text to compare for this version."
+msgstr "Для этой версии нет текста для сравнения."
+
+#: app/routes/documents.py
+msgid "Version not found"
+msgstr "Version not found"
+
+#: app/settings_registry.py
+msgid "POST every delivered reminder and action result to this URL (empty disables)"
+msgstr "Отправлять каждое доставленное напоминание и результат действия на этот URL (пусто — выключено)"
+
+#: app/settings_registry.py
+msgid "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)"
+msgstr "Секрет для подписи тела webhook (X-FLAI-Signature, sha256=...)"

@@ -6678,3 +6678,43 @@ msgstr "Multi-step deep analysis over the documents attached to the task, its im
 
 msgid "Save text as a document of the user, or append a line to one this assistant wrote. Use append for a log that grows: sightings, measurements, a running list. The text is extra.content when you write it yourself, or the result of the step named in source_step — or of the step above, if you leave it out."
 msgstr "Save text as a document of the user, or append a line to one this assistant wrote. Use append for a log that grows: sightings, measurements, a running list. The text is extra.content when you write it yourself, or the result of the step named in source_step — or of the step above, if you leave it out."
+
+#: app/tools.py
+msgid "The daily voice-isolation limit is used up ({minutes} minutes). Try again tomorrow."
+msgstr "The daily voice-isolation limit is used up ({minutes} minutes). Try again tomorrow."
+
+#: app/tools.py
+msgid "There are {count} requests ahead of it in the queue."
+msgstr "There are {count} requests ahead of it in the queue."
+
+#: app/tools.py
+msgid "Daily recording minutes one account may clean (0 disables the ceiling)"
+msgstr "Daily recording minutes one account may clean (0 disables the ceiling)"
+
+#: app/templates/chat.html
+msgid "Document versions"
+msgstr "Document versions"
+
+#: app/templates/chat.html
+msgid "This document has no stored versions yet."
+msgstr "This document has no stored versions yet."
+
+#: app/templates/chat.html
+msgid "What changed"
+msgstr "What changed"
+
+#: app/templates/chat.html
+msgid "There is no text to compare for this version."
+msgstr "There is no text to compare for this version."
+
+#: app/routes/documents.py
+msgid "Version not found"
+msgstr "Version not found"
+
+#: app/settings_registry.py
+msgid "POST every delivered reminder and action result to this URL (empty disables)"
+msgstr "POST every delivered reminder and action result to this URL (empty disables)"
+
+#: app/settings_registry.py
+msgid "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)"
+msgstr "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)"

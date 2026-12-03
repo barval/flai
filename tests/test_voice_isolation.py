@@ -234,9 +234,25 @@ from app import tools as tools_module
 from app.queue import RedisRequestQueue
 
 
+class _FakeRedis:
+    def __init__(self):
+        self.store = {}
+
+    def get(self, key):
+        return self.store.get(key)
+
+    def incrby(self, key, amount):
+        self.store[key] = int(self.store.get(key, 0)) + int(amount)
+        return self.store[key]
+
+    def expire(self, key, ttl):
+        return True
+
+
 class _FakeRequestQueue:
     def __init__(self):
         self.calls = []
+        self.redis = _FakeRedis()
 
     def add_request(self, user_id, session_id, data, user_class, lang="ru", task_type=None):
         self.calls.append(

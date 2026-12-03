@@ -26,6 +26,32 @@ ROOT = Path(__file__).resolve().parents[4]
 
 # feature -> list of (file, marker)
 FEATURES: dict[str, list[tuple[str, str]]] = {
+    "scheduler_webhook": [
+        ("app/scheduler_webhook.py", "def notify("),
+        ("app/scheduler.py", "scheduler_webhook"),
+        ("app/settings_registry.py", "SCHEDULER_WEBHOOK_URL"),
+        ("docs/SCHEDULER.md", "X-FLAI-Signature"),
+        ("docs/SCHEDULER-ru.md", "X-FLAI-Signature"),
+    ],
+    "document_versions": [
+        ("app/routes/documents.py", "/versions"),
+        ("app/documents_diff.py", "def text_diff"),
+        ("app/static/js/chat-documents.js", "openDocumentVersions"),
+        ("docs/DOCUMENTS.md", "🕘"),
+        ("docs/DOCUMENTS-ru.md", "🕘"),
+    ],
+    "music_seed": [
+        ("modules/music.py", "def generation_body("),
+        ("app/tools.py", '"seed"'),
+        ("docs/MUSIC.md", "Reproducing a take"),
+        ("docs/MUSIC-ru.md", "Воспроизведение дубля"),
+    ],
+    "voice_isolation_allowance": [
+        ("app/tools.py", "voice_isolation_allowance"),
+        ("app/settings_registry.py", "VOICE_ISOLATION_DAILY_MINUTES"),
+        ("docs/VOICE.md", "Daily allowance"),
+        ("docs/VOICE-ru.md", "Дневной лимит"),
+    ],
     "voice_isolation": [
         # the tool exists, the model is told to call it, routing keeps the request in chat
         ("app/tools.py", '"isolate_voice"'),

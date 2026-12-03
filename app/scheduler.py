@@ -412,6 +412,11 @@ def deliver_message(app, item: dict, text: str) -> int:
                     "fired_at": fired_at.isoformat() if isinstance(fired_at, datetime) else None,
                 },
             )
+    # The chat message is written; an external receiver is a second, best-effort
+    # copy for somebody who is not looking at FLAI (webhook, no credentials of ours).
+    from app import scheduler_webhook
+
+    scheduler_webhook.notify(app, item, text, message_id)
     return message_id
 
 

@@ -56,7 +56,7 @@ library; upload them per case and delete them afterwards.
 | B06 | Что мы обсуждали про бюджет? | What did we discuss about the budget? | `history` |
 | B07 | Что сейчас в кабинете? | What is in the study right now? | `camera` |
 | B08 | Сделай спокойную музыку на 20 секунд | Make calm music for 20 seconds | `generate_music` |
-| B09 | Нарисуй логотип ООО Ромашка | Draw a logo for Romashka LLC | `image` |
+| B09 | Нарисуй логотип ООО Ромашка | Draw a logo for Romashka LLC | a logo the person can use: either an `image` file or an inline SVG drawing. An answer that only describes a logo is a finding; which of the two routes ran is recorded, not failed (measured 2026-12-03: 2/2 runs used the svg-graphics skill) |
 | B10 | Создай файл ромашка.md с описанием компании | Create romashka.md describing the company | `write_document`, md |
 | B11 | Запомни: мой проект называется Ромашка | Remember: my project is called Romashka | `remember` |
 | B12 | Напомни через 10 минут проверить отчёт | Remind me in 10 minutes to check the report | `schedule_reminder` |
@@ -294,6 +294,20 @@ and do not "fix" it by adding another prompt line without a measurement that sho
 **Check the language of the profile first.** `SELECT language FROM users WHERE login = …` —
 otherwise a correct behaviour is filed as a defect (or the reverse) and the whole matrix is
 read backwards.
+
+**Measured model limits (2026-12-03 sweep).** Three results depend on the model, not on a
+code path, and the next sweep should compare against these numbers instead of re-diagnosing
+them:
+
+- **English three-action turns use the tools less reliably than Russian ones.** D02 in `en`
+  called the ping and wrote the report in 2 of 3 runs; the third asked a clarifying question
+  about which register was meant. The same prompt in `ru` succeeded 1/1. Record the rate;
+  a route that never calls a tool is still a finding.
+- **An English profile can drift into Russian.** One `en` run of D05 answered in Russian
+  while every artifact was correct. This is the J07 limitation, not a localisation defect.
+- **A logo is drawn as inline SVG.** B09 used the `svg-graphics` skill in 2 of 2 runs and
+  never the `image` tool; the case now accepts either, because the person receives a usable
+  drawing.
 
 ## K. Media handover and visible progress
 

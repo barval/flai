@@ -4853,7 +4853,7 @@ def test_plan_phase_keeps_the_original_request(db_env, test_app, gate_open, monk
 
 def test_camera_subtask_asks_the_step_goal_not_the_whole_request(db_env, test_app, gate_open, monkeypatch):
     """2026-11-27: the camera step was handed the task title — the entire request,
-    including "save it to Гостиная.txt" — and the description came back with
+    including the file it was told to save — and the description came back with
     "I cannot create files" appended."""
     store = db_env
     goal = "Камера: сделай снимок гостиной и опиши всё, что видно в комнате"

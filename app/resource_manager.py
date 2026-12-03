@@ -46,6 +46,10 @@ IDLE_CUDA_RESERVED_MB = 512
 # pool (measured 2026-12-01: ~180 MB after /v1/unload, 2.2 GB after a failed init).
 # Below this the process holds nothing worth a release call.
 MUSIC_IDLE_CUDA_MB = 512
+# The isolator's model lives in a child process and exists only while that child
+# runs, so between requests it holds nothing on the card at all. Anything below
+# this is the sidecar's own runtime, not a render worth a release call.
+VOICE_ISOLATION_IDLE_CUDA_MB = 512
 
 
 class HardwareInfo:
@@ -1311,6 +1315,64 @@ class ResourceManager:
             )
         self.restart_music_container()
 
+    def voice_isolation_vram_info(self) -> dict[str, Any] | None:
+        """What the isolator holds, or ``None`` when it has no contract."""
+        if not setting("VOICE_ISOLATION_URL", ""):
+            return None
+        from modules import voice_isolation
+
+        return voice_isolation.vram_info()
+
+    def unload_voice_isolation(self) -> bool:
+        """End a running isolation, if one is running.
+
+        The sidecar runs its model in a child process, so an unload is the same
+        action as cancel: nothing stays resident afterwards.
+        """
+        if not setting("VOICE_ISOLATION_URL", ""):
+            return False
+        from modules import voice_isolation
+
+        if voice_isolation.unload():
+            logger.info("flai-voice-isolator: running child ended through /v1/unload")
+            return True
+        return False
+
+    def release_voice_isolation_vram(self, needed_mb: int = 0) -> None:
+        """Give the card back from the isolator, by fact rather than by container.
+
+        Unlike the music sidecar there is no restart step: the model is a child
+        process and its memory goes away with it. A sidecar without the contract
+        reports ``None`` and is left untouched — the caller's own VRAM wait then
+        behaves exactly as it did before the contract existed.
+        """
+        info = self.voice_isolation_vram_info()
+        if info is None:
+            return
+        if (
+            not info.get("models_loaded")
+            and not info.get("busy")
+            and int(info.get("cuda_allocated_mb") or 0) < VOICE_ISOLATION_IDLE_CUDA_MB
+        ):
+            logger.debug("flai-voice-isolator holds nothing — no release needed")
+            return
+        logger.info(
+            f"flai-voice-isolator holds {info.get('cuda_allocated_mb')}MB "
+            f"(busy={info.get('busy')}) — ending the running child"
+        )
+        if not self.unload_voice_isolation():
+            return
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            self._poll_vram()
+            if self.hardware.available_vram_mb >= needed_mb:
+                logger.info(
+                    f"flai-voice-isolator: unload freed enough for {needed_mb}MB "
+                    f"({self.hardware.available_vram_mb}MB available)"
+                )
+                return
+            time.sleep(0.5)
+
     def restart_music_container(self) -> None:
         """Restart flai-music to release the CUDA context it holds.
 
@@ -1343,8 +1405,13 @@ class ResourceManager:
         except Exception as exc:  # noqa: BLE001 - best effort, never break a task
             logger.warning(f"Music restart failed: {exc}")
 
-    def _restart_whisper_container(self) -> None:
-        """Restart flai-whisper to release the VRAM its CUDA context holds."""
+    def _restart_whisper_container(self) -> bool:
+        """Restart flai-whisper to release the VRAM its CUDA context holds.
+
+        The image is third-party and has no unload route, so a restart is the
+        only way to free the card. It is reported as a restart: an unload that
+        never happened made the caller believe the model had left VRAM in place.
+        """
         try:
             result = subprocess.run(
                 ["docker", "restart", "flai-whisper"],
@@ -1354,12 +1421,13 @@ class ResourceManager:
             )
             if result.returncode == 0:
                 logger.info("flai-whisper restarted to release GPU memory")
-            else:
-                logger.error(f"Whisper restart failed (rc={result.returncode}): {result.stderr}")
+                return True
+            logger.error(f"Whisper restart failed (rc={result.returncode}): {result.stderr}")
         except FileNotFoundError:
             logger.error("Docker CLI not found in container — cannot restart flai-whisper")
         except Exception as e:
             logger.error(f"Failed to restart flai-whisper: {e}")
+        return False
 
     def _restart_ltx_container(self) -> None:
         """Restart the flai-ltxvideo container via Docker socket."""
@@ -1646,10 +1714,14 @@ class ResourceManager:
         import os
 
         if model_id == "whisper":
-            # The ASR container has no unload endpoint: only a restart releases
-            # the CUDA context it holds while the model is resident.
-            self._restart_whisper_container()
-            return True
+            # The ASR image is third-party: no unload route exists, so only a
+            # container restart releases the CUDA context. This is the single
+            # documented exception to the sidecar lifecycle contract, and the
+            # return value says whether the restart happened rather than
+            # pretending the model left VRAM on its own.
+            restarted = self._restart_whisper_container()
+            logger.info("whisper: VRAM freed by restarting flai-whisper (the image has no unload route)")
+            return restarted
 
         backend_type = os.getenv("LLAMACP_BACKEND", "llamacpp")
 

@@ -21,6 +21,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import wave
@@ -78,21 +79,40 @@ def _run(args: list[str], timeout: int) -> subprocess.CompletedProcess:
     return subprocess.CompletedProcess(args, proc.returncode, out, err)
 
 
-@app.post("/cancel")
-def cancel():
-    """End the running child. Safe to call when nothing is running."""
+def _terminate_active() -> bool:
+    """End the running child and report whether there was one.
+
+    Shared by ``/cancel`` and the lifecycle ``/v1/unload``: both mean "stop what
+    is running", and a second implementation would drift (measured 2026-12-04:
+    the roadmap counts the cancel-by-killing-a-child path as the isolator's gap).
+    """
     _cancelled.set()
     with _proc_lock:
         proc = _active
     if proc is None or proc.poll() is not None:
-        return jsonify(ok=True, cancelled=False)
+        return False
     proc.terminate()
     try:
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.wait(timeout=5)
-    return jsonify(ok=True, cancelled=True)
+    return True
+
+
+@app.post("/cancel")
+def cancel():
+    """End the running child. Safe to call when nothing is running."""
+    return jsonify(ok=True, cancelled=_terminate_active())
+
+
+# The module sits beside this file and is loaded by path in the tests, so the
+# directory is put on the path explicitly: `from lifecycle import ...` alone
+# fails when app.py is imported through importlib rather than run as a script.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lifecycle import register_lifecycle  # noqa: E402
+
+register_lifecycle(app, is_busy=_lock.locked, cancel_active=_terminate_active)
 
 
 def _duration_s(path: str) -> float:

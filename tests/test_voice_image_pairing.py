@@ -157,11 +157,11 @@ class TestProcessTranscribeUnit:
 class TestDictationRoutingText:
     """The attachment note must not reach the router (regression 2026-11-27).
 
-    A dictated "Как дела на кухне?" arrived as "Transcribed from the voice
-    message: Как дела на кухне? + The message carries an attached audio file:
-    ….webm", the request kernel answered intent=none with confidence 0.95, and
-    the chat replied that it had no access to the audio instead of taking the
-    kitchen snapshot. The note belongs to the answering turn, not to routing.
+    A dictated question about the kitchen arrived with the attachment note
+    spliced into its text, the request kernel answered intent=none with
+    confidence 0.95, and the chat replied that it had no access to the audio
+    instead of taking the kitchen snapshot. The note belongs to the answering
+    turn, not to routing.
     """
 
     def test_dictation_requeue_routes_on_the_transcript_alone(self, monkeypatch):

@@ -142,6 +142,40 @@ together with the music. The streaming variant behaves the same way, so this is
 the model, not the pipeline; v1 is a denoiser, not a source separator. When the
 person says the result sounds incomplete, that is the reason.
 
+### Lifecycle contract
+
+The isolator answers the same two routes as the music sidecar, so the resource
+manager decides by what the service reports instead of by its container type:
+
+- `GET /v1/vram_info` returns `models_loaded`, `busy` and the CUDA numbers. Between
+  requests the model does not exist — it lives in the child process — so an idle
+  sidecar reports `models_loaded: false` and zero allocated memory, on CPU and on
+  a card alike.
+- `POST /v1/unload` ends the running child and reports `cancelled`. It is the same
+  action as `/cancel`: there is nothing else to release, and no restart step.
+
+Before an isolation takes the card, `release_voice_isolation_vram()` asks these
+routes and ends a still-running child; the container is never restarted for it.
+
+**Whisper is the one exception, and the code says so.** The ASR image is
+third-party and has no unload route, so its CUDA context is released by
+restarting `flai-whisper`. That is reported as a restart — the call returns
+whether the container came back, not "unloaded".
+
+### Daily allowance and the queue
+
+The sidecar serves one request at a time, so a second one waits. Two facts the
+answer now states instead of hiding: the queue position at enqueue time, and the
+daily ceiling.
+
+- `VOICE_ISOLATION_DAILY_MINUTES` (panel, default 60, `0` disables) is charged in
+  **input seconds per account per day**, in Redis with a two-day TTL. A recording
+  that does not fit the remaining allowance is refused before it is promised,
+  with the limit in the message. Five minutes of audio costs 75–100 minutes on the
+  CPU, which is why the ceiling exists at all.
+- The answer adds "there are N requests ahead of it" when the enqueue position is
+  above one, and the stated wait includes their estimated time.
+
 ## Piper TTS
 
 Uses ONNX Piper models for text-to-speech.

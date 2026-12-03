@@ -131,6 +131,14 @@ install ships the 2B pair for this reason.
 `wav` (lossless, ~11.5 MB per minute), `flac`, `opus` or `aac`. The message carries the matching MIME type, so the player and the download work
 for any of them.
 
+## Reproducing a take
+
+The sidecar reports the seed it used, and the message stores it. Passing that number
+back (`generate_music` → `seed`, or the same value in a direct call) renders the same
+take again instead of a new roll of the dice. The answer keeps both numbers in the
+message metadata: `seed` is what the render really used, `requested_seed` is what the
+caller asked for. A seed turns `use_random_seed` off; without one the take stays random.
+
 ## Quality is stochastic
 
 Two runs of the same configuration scored 0.04 and 0.50 recall on the long fixture. A

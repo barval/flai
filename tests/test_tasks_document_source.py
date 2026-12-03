@@ -1,7 +1,7 @@
 """A document step can save what an earlier step produced.
 
 Measured 2026-11-27: "look at the living room, describe it and save the
-description to Гостиная.txt" planned step 3 as `document` with
+description to a file" planned step 3 as `document` with
 `source_step: 2` and no content — the planner cannot paste text it has not
 produced yet — and the writer refused with "nothing to write", leaving the task
 with a failed third step.

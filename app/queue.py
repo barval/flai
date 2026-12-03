@@ -3850,12 +3850,21 @@ class RedisRequestQueue:
                 session_id, base._("GPU memory unavailable. Try again in a moment.", lang=lang), 0, lang
             )
 
+        seed: int | None = None
+        raw_seed = (task.get("data") or {}).get("seed") if task else None
+        if raw_seed is not None and str(raw_seed).strip() != "":
+            try:
+                seed = int(str(raw_seed))
+            except ValueError:
+                seed = None
+
         started = time.time()
         try:
             self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
             result = module.generate(
                 style or query,
                 lyrics,
+                seed=seed,
                 duration_s=duration or None,
                 language="en" if lang == "en" else "ru",
                 # Attachments live in <upload>/<session>/<file>: the /api/files
@@ -3912,6 +3921,7 @@ class RedisRequestQueue:
                 "file_type": music_type,
                 "gen_model": result.get("model"),
                 "seed": result.get("seed"),
+                "requested_seed": seed,
                 "model_type": "music",
             },
             response_style=response_style,
@@ -4018,6 +4028,10 @@ class RedisRequestQueue:
                     from app.resource_manager import get_resource_manager
 
                     needed = int(setting("VOICE_ISOLATION_VRAM_MB", 1800) or 1800)
+                    # A previous isolation may still hold the card; ask the
+                    # sidecar and end its child before the gate decides anything
+                    # (measured 2026-12-04: the child was invisible to the gate).
+                    get_resource_manager().release_voice_isolation_vram(needed)
                     if not get_resource_manager().ensure_vram_for(
                         "voice_isolation", needed_mb=needed, timeout=180
                     ):

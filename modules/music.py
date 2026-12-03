@@ -87,6 +87,42 @@ def fit_duration(lyrics: str, requested: int, default: int = 30, per_line: int =
     return max(int(requested or 0), needed)
 
 
+def generation_body(
+    prompt: str,
+    lyrics: str,
+    duration: int,
+    language: str,
+    model: str,
+    lm_model: str,
+    audio_format: str,
+    *,
+    seed: int | None = None,
+) -> dict[str, Any]:
+    """The sidecar's generation payload.
+
+    The sidecar picks a random seed unless one is sent, and it reports the seed it
+    used. Sending that number back reproduces the take, which is why a requested
+    seed turns the random one off instead of being ignored.
+    """
+    body: dict[str, Any] = {
+        "prompt": prompt or "russian pop ballad, warm female vocal",
+        "lyrics": lyrics,
+        "vocal_language": language,
+        "audio_duration": duration,
+        "audio_format": audio_format,
+        "thinking": True,
+        "batch_size": 1,
+        "inference_steps": 8,
+        "model": model,
+        "lm_model_path": lm_model,
+        "lm_backend": "pt",
+        "use_random_seed": seed is None,
+    }
+    if seed is not None:
+        body["seed"] = int(seed)
+    return body
+
+
 class MusicModule:
     """Thin HTTP client for the ACE-Step REST API."""
 
@@ -219,6 +255,7 @@ class MusicModule:
         duration_s: int | None = None,
         language: str = "ru",
         out_dir: Path | None = None,
+        seed: int | None = None,
     ) -> dict[str, Any]:
         """Render one song and download the audio file."""
         duration = int(duration_s or self.default_duration_s)
@@ -232,20 +269,16 @@ class MusicModule:
             raise MusicError("unavailable", self.base_url)
         self.ensure_loaded()
 
-        body = {
-            "prompt": prompt or "russian pop ballad, warm female vocal",
-            "lyrics": structured,
-            "vocal_language": language,
-            "audio_duration": duration,
-            "audio_format": self.audio_format,
-            "thinking": True,
-            "batch_size": 1,
-            "inference_steps": 8,
-            "model": self.model,
-            "lm_model_path": self.lm_model,
-            "lm_backend": "pt",
-            "use_random_seed": True,
-        }
+        body = generation_body(
+            prompt,
+            structured,
+            duration,
+            language,
+            self.model,
+            self.lm_model,
+            self.audio_format,
+            seed=seed,
+        )
 
         started = time.time()
         try:

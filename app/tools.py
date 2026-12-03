@@ -219,6 +219,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                         "type": "integer",
                         "description": "Song length in seconds, 10-600. Match it to the lyrics: about 6 s per line.",
                     },
+                    "seed": {
+                        "type": "integer",
+                        "description": "Reproduce a previous take: pass the seed number from its answer. Omit for a new random take.",
+                    },
                 },
                 "required": ["prompt"],
             },
@@ -1846,6 +1850,32 @@ def _message_audio_attachment(session_id: str, message_id: Any) -> dict[str, Any
     }
 
 
+def voice_isolation_allowance(
+    redis: Any, login: str, seconds: float, limit_minutes: int
+) -> tuple[bool, int | None]:
+    """May this user clean a recording of ``seconds`` today?
+
+    Measured 2026-12-04: five minutes of audio costs 75-100 minutes on the CPU and
+    the sidecar serves one request at a time, so a day needs a ceiling. The counter
+    is per login and per day in Redis (two-day TTL), charged in input seconds: the
+    real cost, not the file size. ``0`` disables the ceiling.
+
+    Returns ``(allowed, remaining_seconds)``; ``remaining`` is ``None`` when the
+    ceiling is off.
+    """
+    if limit_minutes <= 0:
+        return True, None
+    limit_seconds = int(limit_minutes) * 60
+    key = f"voice_iso:seconds:{login}"
+    used = int(redis.get(key) or 0)
+    remaining = max(0, limit_seconds - used)
+    if float(seconds) > remaining:
+        return False, remaining
+    redis.incrby(key, int(round(seconds)))
+    redis.expire(key, 2 * 24 * 3600)
+    return True, remaining - int(round(seconds))
+
+
 def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
     """Queue speech cleaning for the audio attached to this message."""
     language = str(ctx.get("lang") or "ru")
@@ -1902,12 +1932,24 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
                 )
             )
 
+    limit_minutes = int(setting("VOICE_ISOLATION_DAILY_MINUTES", 60) or 0)
+    allowed, _remaining = voice_isolation_allowance(
+        app.request_queue.redis, login, seconds or 0, limit_minutes
+    )
+    if not allowed:
+        with force_locale(language):
+            return _refusal(
+                str(_("The daily voice-isolation limit is used up ({minutes} minutes). Try again tomorrow.")).format(
+                    minutes=limit_minutes
+                )
+            )
+
     display = (
         str(ctx.get("display_text") or "").strip()
         or str(ctx.get("message_text") or "").strip()
         or str(attachment.get("file_name") or "")
     )
-    app.request_queue.add_request(
+    _task_id, queue_info = app.request_queue.add_request(
         login,
         session_id,
         {
@@ -1932,8 +1974,14 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
         wait_seconds = (
             int(round(seconds * 0.3 + 10)) if on_gpu else int(round(seconds * _CPU_COST_FACTOR))
         )
+    # The sidecar serves one request at a time; a position above one is the wait
+    # the person actually has, and it is known exactly at enqueue time.
+    position = int((queue_info or {}).get("position") or 0)
+    ahead = max(0, position - 1)
 
     with force_locale(language):
+        if ahead:
+            wait_seconds += int((queue_info or {}).get("estimated_seconds") or 0)
         if 0 < wait_seconds < 60:
             return str(
                 _(
@@ -1942,15 +1990,19 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
                 )
             ).format(seconds=max(5, wait_seconds))
         if wait_seconds:
-            return str(
+            answer = str(
                 _(
                     "The recording is being cleaned and will arrive as a separate message. "
                     "On this machine it takes about {minutes} minutes."
                 )
             ).format(minutes=max(1, round(wait_seconds / 60)))
-        return str(
-            _("The recording is being cleaned and will arrive as a separate message.")
-        )
+            if ahead:
+                answer += " " + str(_("There are {count} requests ahead of it in the queue.")).format(count=ahead)
+            return answer
+        answer = str(_("The recording is being cleaned and will arrive as a separate message."))
+        if ahead:
+            answer += " " + str(_("There are {count} requests ahead of it in the queue.")).format(count=ahead)
+        return answer
 
 
 def _exec_generate_music(ctx: dict[str, Any], **kw: Any) -> str:
@@ -1993,11 +2045,23 @@ def _exec_generate_music(ctx: dict[str, Any], **kw: Any) -> str:
 
     # The message must quote the person, not the English style prompt the model wrote.
     display = str(ctx.get("message_text") or "").strip() or prompt
+    seed: int | None = None
+    raw_seed = kw.get("seed")
+    if raw_seed is not None and str(raw_seed).strip() != "":
+        try:
+            seed = int(str(raw_seed))
+        except ValueError:
+            seed = None
+    payload: dict[str, Any] = {
+        "type": "music_gen", "text": display, "prompt": prompt, "lyrics": lyrics,
+        "duration": duration, "preview": (display[:50] + "...") if display else "Music",
+    }
+    if seed is not None:
+        payload["seed"] = seed
     app.request_queue.add_request(
         login,
         session_id,
-        {"type": "music_gen", "text": display, "prompt": prompt, "lyrics": lyrics,
-         "duration": duration, "preview": (display[:50] + "...") if display else "Music"},
+        payload,
         int(ctx.get("user_class") or 2),
         language,
         task_type="music_gen",

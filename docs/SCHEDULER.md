@@ -153,6 +153,21 @@ creation path and the panel stays a list.
 Deleting cancels whatever the item already started and silences its pending result: a
 message from a schedule the user removed is what they would report as a bug.
 
+## External delivery: webhook
+
+The two system chats are where FLAI shows a firing; they cannot reach somebody who
+has walked away from it. `SCHEDULER_WEBHOOK_URL` adds one external receiver and is
+off by default:
+
+- Every delivered reminder and every action result is POSTed as JSON: `event`,
+  `kind`, `user`, `item_id`, `title`, `text`, `message_id`, `fired_at`.
+- With `SCHEDULER_WEBHOOK_SECRET` set, the body is signed as `X-FLAI-Signature:
+  sha256=<hex>` over the exact bytes, so the receiver verifies it with the same
+  HMAC.
+- The delivery is best effort and never blocks the tick: it runs in a daemon
+  thread with a 5 s timeout, and a receiver that is down is logged, not retried —
+  the chat message is already written, so nothing is lost.
+
 ## Settings
 
 **Admin → Settings → Scheduler**:
@@ -171,6 +186,8 @@ message from a schedule the user removed is what they would report as a bug.
 | `SCHEDULER_RUN_TIMEOUT_S` | seconds one run may take; checked before each round | `180` |
 | `SCHEDULER_MAX_LATENESS_MIN` | minutes after its target a run that never started is cancelled | `60` |
 | `SCHEDULER_GRACE_MIN` | minutes late before a firing counts as missed | `2` |
+| `SCHEDULER_WEBHOOK_URL` | POST every delivery to this URL (empty disables) | `` |
+| `SCHEDULER_WEBHOOK_SECRET` | HMAC key for `X-FLAI-Signature` | `` |
 
 The two policies are enum-validated: a typo cannot silently become "no reminders at all".
 All of them are read on every tick, so a change applies without a restart.

@@ -2801,3 +2801,115 @@ body.service-chat .message-input {
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
 }
+
+/* ===== DOCUMENT VERSIONS DIALOG ===== */
+/* The history of a generated document: the last ten stored states and the diff
+   between two neighbours. Kept beside the preview styles because it is the same
+   main-window surface, only modal. */
+.doc-versions-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1200;
+}
+
+.doc-versions-panel {
+    /* The project themes with a body class and plain colours, not variables:
+       var(--bg-primary) does not exist (see chat-graph.css). */
+    background: #ffffff;
+    color: #1e1e1e;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    width: min(860px, 94vw);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.doc-versions-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid #ddd;
+    font-weight: 600;
+}
+
+.doc-versions-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    color: inherit;
+}
+
+.doc-versions-body {
+    padding: 0.6rem 0.8rem;
+    overflow: auto;
+}
+
+.doc-version-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px dashed #eee;
+    font-size: 0.9rem;
+}
+
+.doc-version-number {
+    font-weight: 600;
+    min-width: 2.2rem;
+}
+
+.doc-version-note {
+    flex: 1;
+    color: #666;
+}
+
+.doc-version-size {
+    color: #666;
+    font-variant-numeric: tabular-nums;
+}
+
+.doc-version-diff {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 0.1rem 0.5rem;
+    cursor: pointer;
+    color: inherit;
+}
+
+.doc-diff {
+    margin-top: 0.6rem;
+    max-height: 45vh;
+    overflow: auto;
+    font-family: monospace;
+    font-size: 0.82rem;
+    white-space: pre;
+}
+
+.doc-diff .add {
+    color: #137333;
+}
+
+.doc-diff .del {
+    color: #b3261e;
+}
+
+.dark-theme .doc-versions-panel {
+    background: #1e1e1e;
+    color: #e0e0e0;
+    border-color: #444;
+}
+
+.dark-theme .doc-versions-head,
+.dark-theme .doc-version-row,
+.dark-theme .doc-version-diff {
+    border-color: #444;
+}

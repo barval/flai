@@ -52,6 +52,7 @@ SECRET_KEYS = {
     "HUGGINGFACE_TOKEN",
     "CRAWL_API_TOKEN",
     "NETDIAG_API_TOKEN",
+    "SCHEDULER_WEBHOOK_SECRET",
 }
 
 # Group id → (label, keys). The order here is the order in the panel.
@@ -167,6 +168,8 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
             "SCHEDULER_RUN_ROUNDS",
             "SCHEDULER_RUN_TIMEOUT_S",
             "SCHEDULER_GRACE_MIN",
+            "SCHEDULER_WEBHOOK_URL",
+            "SCHEDULER_WEBHOOK_SECRET",
         ],
     ),
     "mcp": (
@@ -294,6 +297,7 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
             "VOICE_ISOLATION_HEALTH_TTL_S",
             "VOICE_ISOLATION_VRAM_MB",
             "VOICE_ISOLATION_FORMAT",
+            "VOICE_ISOLATION_DAILY_MINUTES",
         ],
     ),
     "memory": (
@@ -585,6 +589,7 @@ DESCRIPTIONS: dict[str, str] = {
     "VOICE_ISOLATION_HEALTH_TTL_S": "How long an availability answer is trusted (seconds)",
     "VOICE_ISOLATION_VRAM_MB": "VRAM the isolation call reserves on a card (MB)",
     "VOICE_ISOLATION_FORMAT": "Format of the cleaned file: mp3 or wav",
+    "VOICE_ISOLATION_DAILY_MINUTES": "Daily recording minutes one account may clean (0 disables the ceiling)",
     "TASKS_ENABLED": "Enable background tasks",
     "TASK_TOTAL_BUDGET_S": "Pure execution budget per task (seconds)",
     "TASK_MAX_STEPS": "Hard ceiling on the plan length",
@@ -735,6 +740,8 @@ DESCRIPTIONS: dict[str, str] = {
     "SCHEDULER_MAX_LATENESS_MIN": (
         "Minutes after its target a run that never started is cancelled with a short notice"
     ),
+    "SCHEDULER_WEBHOOK_URL": "POST every delivered reminder and action result to this URL (empty disables)",
+    "SCHEDULER_WEBHOOK_SECRET": "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)",
     "SCHEDULER_GRACE_MIN": "Minutes late before a firing counts as missed rather than on time",
     "SCHEDULER_RUN_ROUNDS": "How many model rounds one action may spend before it must answer",
     "SCHEDULER_RUN_TIMEOUT_S": "Seconds one action may run before it stops; checked before each round",

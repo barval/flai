@@ -173,6 +173,10 @@ def load_config(app):
     # with CUDA OOM, because the gate does not count the context.
     app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 2500))
     app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
+    # Five minutes of audio costs 75-100 minutes on the CPU and the sidecar serves
+    # one request at a time, so one account gets a daily ceiling in input seconds.
+    # 0 disables it.
+    app.config["VOICE_ISOLATION_DAILY_MINUTES"] = int(os.getenv("VOICE_ISOLATION_DAILY_MINUTES", 60))
     # mp3 keeps a delivered recording small; wav is lossless and larger.
     app.config["VOICE_ISOLATION_FORMAT"] = os.getenv("VOICE_ISOLATION_FORMAT", "mp3").strip().lower()
     app.config["WAN_VIDEO_CPU_TIME_BUDGET_S"] = int(os.getenv("WAN_VIDEO_CPU_TIME_BUDGET_S", "0"))
@@ -325,6 +329,8 @@ def load_config(app):
     app.config["SCHEDULER_MISSED_REMINDER"] = os.getenv("SCHEDULER_MISSED_REMINDER", "last")
     app.config["SCHEDULER_MISSED_ACTION"] = os.getenv("SCHEDULER_MISSED_ACTION", "last")
     app.config["SCHEDULER_CATCHUP_MAX"] = int(os.getenv("SCHEDULER_CATCHUP_MAX", "20"))
+    app.config["SCHEDULER_WEBHOOK_URL"] = os.getenv("SCHEDULER_WEBHOOK_URL", "").strip()
+    app.config["SCHEDULER_WEBHOOK_SECRET"] = os.getenv("SCHEDULER_WEBHOOK_SECRET", "").strip()
     app.config["SCHEDULER_GRACE_MIN"] = int(os.getenv("SCHEDULER_GRACE_MIN", "2"))
     # A run takes seconds, so one minute of lead is enough to have the answer ready on time.
     app.config["SCHEDULER_ACTION_LEAD_MIN"] = int(os.getenv("SCHEDULER_ACTION_LEAD_MIN", "1"))

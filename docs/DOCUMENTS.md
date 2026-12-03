@@ -145,8 +145,14 @@ The format is fixed by the existing document, so an edit cannot turn a `.md` int
 A container is re-rendered from the body it was drawn from, and that is also how a PDF comes
 back: a PDF is a drawing, not text, so it is never patched byte by byte. History is
 append-only — a restore writes a new version with the old body, so undoing a restore is
-another restore — and the last 10 states are kept. Versions are metadata and are not charged
-to the document quota.
+another restore — and the last 10 states are kept. A version's stored body **is** counted
+against the storage quota: the admin's number is what the volume holds, and ten bodies of a
+large document are real bytes.
+
+The card carries a 🕘 button that lists those states with their size and shows a unified
+diff between two neighbours, so "restore" is not a guess. The diff compares the stored body,
+which is what a container is re-rendered from; a container version still opens the list, and
+the diff says there is no text to compare instead of pretending.
 
 An edit marks an indexed document `stale`: search must not keep serving the old body until
 the person ticks the index switch again.

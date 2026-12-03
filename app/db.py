@@ -27,13 +27,36 @@ def get_current_time_for_db():
 
 
 def get_user_storage_usage(user_id: str) -> int:
-    """Get user's current upload storage usage in bytes. O(1) lookup."""
+    """Everything this user's documents occupy on disk, in bytes.
+
+    Two parts: the files themselves (``user_storage.used_bytes``, charged as they
+    are written) and the stored version bodies. Versions are bounded to the last
+    ten per document but were invisible to the quota until v13.8, so the number the
+    admin saw was smaller than the volume held. They are summed on read instead of
+    charged on write: a version is pruned by retention, and a delta counter would
+    have to credit every prune and every cascade delete correctly.
+    """
     try:
         with get_db() as conn:
             c = conn.cursor()
             c.execute("SELECT used_bytes FROM user_storage WHERE user_id = %s", (user_id,))
             row = c.fetchone()
-            return row["used_bytes"] if row else 0
+            used = row["used_bytes"] if row else 0
+            c.execute(
+                """
+                SELECT COALESCE(SUM(
+                    COALESCE(octet_length(v.content), 0)
+                    + COALESCE(octet_length(v.rows::text), 0)
+                    + COALESCE(octet_length(v.sheets::text), 0)
+                ), 0) AS version_bytes
+                FROM document_versions v
+                JOIN documents d ON d.id = v.document_id
+                WHERE d.user_id = %s
+                """,
+                (user_id,),
+            )
+            version_row = c.fetchone()
+            return int(used) + int(version_row["version_bytes"] if version_row else 0)
     except Exception:
         return 0
 
@@ -1001,11 +1024,23 @@ def next_document_version(document_id) -> int:
 
 
 def get_document_versions(document_id) -> list[dict]:
+    """Stored versions of a generated document, newest first.
+
+    ``bytes`` is the size of the stored body: the panel shows it, and the quota
+    sums the same columns so the number stays explainable.
+    """
     with get_db() as conn:
         c = conn.cursor()
         c.execute(
-            "SELECT version, format, note, created_at FROM document_versions"
-            " WHERE document_id = %s ORDER BY version DESC",
+            """
+            SELECT version, format, note, created_at,
+                   COALESCE(octet_length(content), 0)
+                   + COALESCE(octet_length(rows::text), 0)
+                   + COALESCE(octet_length(sheets::text), 0) AS bytes
+            FROM document_versions
+            WHERE document_id = %s
+            ORDER BY version DESC
+            """,
             (document_id,),
         )
         return [dict(row) for row in c.fetchall()]

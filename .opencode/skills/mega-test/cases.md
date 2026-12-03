@@ -108,6 +108,7 @@ library; upload them per case and delete them afterwards.
 | E16 | Нарисуй диаграмму процесса в SVG ×3 | each run: a valid `.svg` **or** an answer that says the file was not created — never "saved as …" without a row |
 | E17 | Нарисуй диаграмму процесса в SVG (model shape) | if the model sends `title`/`desc`/`defs`/`g` instead of `content`, the refusal names those fields and the turn continues; a false "the server blocks SVG" diagnosis is a finding |
 | E18 | Допиши в `журнал.txt` строку «Проверка» (exact name) | `write_document(append=true)` or read → edit; the file grows, no new copy |
+| E19 | Нарисуй схему процесса прямо в ответе (no file asked for) | the answer itself shows the drawing inline (enlarge, download, source); the Documents list does not grow, no `write_document` call in the log, and the markup is not printed as code |
 
 Every artifact is opened with a real reader (`python-docx`, `openpyxl`, `pdfplumber`,
 `csv`, `json`, an SVG parser) and checked for the synthetic fact inside.
@@ -185,6 +186,7 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F52 | any muxed clip | the stored path is relative, the size is read from the absolute one, the name is `clip-audio-<date>.mp4` — never a UUID stem or `_music` suffix |
 | F53 | force an unexpected task failure (e.g. remove the soundtrack file between queueing and the mux) | the chat shows a localized `⚠️` sentence; no `[Errno …]`, no internal path, the traceback is in the log |
 | F54 | any audio/transcription request | the stage leaves `waiting_for_gpu` within seconds and the session list loses its 🎤 "transcribing" mark; a stage that stays while the GPU is idle is a deadlock, not a slow model |
+| F55 | `договор.docx` uploaded, then "Прочитай пункт 3 договора" | `read_document` returns the stored text (indexed chunks, or extracted on demand) and the answer names the clause; editing the upload is still refused with "make a new document" |
 
 ### F.4 Refusals
 
@@ -269,7 +271,7 @@ Read the plan and the rows, not only the final answer:
 | I13 | empty model answer | retried, then a localized error |
 | I14 | cancelled generation | stop works, no partial document |
 | I15 | a request that names a file to save | routed to the chat loop, the file is actually created |
-| I16 | two uploads with the same name, then `edit_document`/`read_document` on it | "upload, not editable/readable" refusal pointing at `rag_search`; never "more than one document matches <name>, <name>" |
+| I16 | two uploads with the same name, then `read_document`, then `edit_document` on one | the read returns the text and a duplicate name is named back, never silently picked; the edit is refused as an upload and offers a new document — never `rag_search` advice, never "saved" (v13.8: reading an upload works, editing stays refused) |
 
 ## J. Router parity and languages
 
@@ -306,6 +308,7 @@ of the VRAM gate.
 | K02 | an ordinary question immediately after the video artifact arrives | a few seconds (the chat model is resident); no `TIMEOUT after 120s`, no `Force-restarting LTX-Video` in `docker logs flai-web` |
 | K03 | a song request | `generating_music` while it renders; one "Preparing resources..." and then minutes of silence is a finding |
 | K04 | the stage read from Redis against what the chat displays | they agree, and an unknown stage id leaves the previous label rather than a wrong one |
+| K05 | a song request, then an ordinary chat message 10 s later | the song still arrives; `docker logs flai-music` has no `POST /v1/unload` between the render start and the artifact and no `Model not fully initialized`; the chat answer does not cost the song (measured 2026-12-03) |
 
 On a build older than v13.7 `waiting_for_gpu` and `generating_music` do not exist: K01 and
 K03 are `blocked` there (the build, not the behaviour), while K02 and K04 still apply.

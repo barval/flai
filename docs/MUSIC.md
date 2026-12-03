@@ -65,6 +65,18 @@ weights first, then decides by fact whether a restart is still needed. Measured
 the sidecar**. A restart remains the fallback for a card where the remainder does not
 fit.
 
+Two rules keep a render from being evicted under itself. Measured 2026-12-03: a
+60-second song answered "Music generation failed", the sidecar log showed `POST
+/v1/unload` at the same second as the start and `llm_initialized=False`.
+
+- `MusicModule.ensure_loaded()` asks the sidecar (`GET /v1/vram_info`:
+  `models_loaded`/`lm_loaded`) instead of trusting its own `_loaded` flag, because
+  the card manager unloads over HTTP and never resets that flag. A build without the
+  contract answers nothing, and the local flag stays authoritative there.
+- The background chat preload holds `_gpu_lock` for the whole warm-up and skips when
+  the card is busy, so no task can start inside the window where it used to release
+  the music weights.
+
 Instrumental music is the same tool called with empty lyrics: the sidecar treats an
 empty lyric as an instrumental piece, and the default 30 s applies.
 

@@ -119,6 +119,11 @@ first, filter and cap), `read_document` must return the stored body before an ed
 short name ("the report") must resolve by the base of the file. Open each file with a real
 reader: a file nobody can open is a failed case even if the tool said "written".
 
+Two paths sit beside the writer. A drawing the model prints in the answer is rendered
+inline and must **not** create a library row (E19) — the library grows only from
+`write_document`. An **uploaded** file is readable: `read_document` returns its text
+(indexed chunks, or extracted on demand) while every write path still refuses it (F55).
+
 ### 4. File intake
 
 Block F. Upload one file of every accepted type (documents and images), ask a question
@@ -181,6 +186,11 @@ chat while it runs. Each media case gets three more verdicts, all from evidence:
 - **A song announces its render.** `generating_music` must appear; a single
   "Preparing resources..." followed by minutes of silence is the same defect in another
   task.
+- **The sidecar is not evicted under the render.** Read `docker logs flai-music` for the
+  window between the request and the artifact: a `POST /v1/unload` there, or a
+  `Model not fully initialized` answer, means the card manager and the background preload
+  fought over the sidecar (measured 2026-12-03, K05). A song that needs a second try
+  because the sidecar had been unloaded is a finding even when the artifact arrives.
 
 A media artifact that arrives is not a pass for the requests behind it.
 

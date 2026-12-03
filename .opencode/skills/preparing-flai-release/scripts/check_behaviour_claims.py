@@ -205,6 +205,22 @@ CLAIMS: tuple[Claim, ...] = (
         note="the block is rendered inline; the library gets a file only from write_document",
     ),
     Claim(
+        id="music-reloads-an-unloaded-sidecar",
+        doc="docs/MUSIC.md",
+        doc_pattern=r"asks the sidecar",
+        code="modules/music.py",
+        code_must=r"_weights_are_online",
+        note="the card manager unloads over HTTP and never resets the local flag (measured 2026-12-03)",
+    ),
+    Claim(
+        id="preload-cannot-evict-a-render",
+        doc="docs/MUSIC.md",
+        doc_pattern=r"holds `_gpu_lock` for the whole warm-up",
+        code="app/queue.py",
+        code_must=r"self\._gpu_lock\.acquire\(blocking=False\)",
+        note="an unguarded preload released the music weights mid-song (measured 2026-12-03)",
+    ),
+    Claim(
         id="read-document-reads-an-upload",
         doc="docs/DOCUMENTS.md",
         doc_pattern=r"of an upload from its indexed chunks",

@@ -99,6 +99,47 @@ FEATURES: dict[str, list[tuple[str, str]]] = {
         ("prompts/en/skills.txt", "compose music"),
         ("prompts/ru/skills.txt", "сочиняю музыку"),
     ],
+    "video_soundtrack": [
+        # the queue owns the mux route, and the request decides which one applies
+        ("app/queue.py", "def _process_media_mux_task"),
+        ("app/queue.py", "_requeue_media_mux_task"),
+        ("app/queue.py", "def _text_asks_for_media"),
+        ("app/media_probe.py", "def has_video_stream"),
+        # limits are settings, not constants
+        ("app/config.py", "MAX_SOUNDTRACK_SIZE_MB"),
+        ("app/config.py", "MEDIA_STILL_MAX_SECONDS"),
+        ("app/settings_registry.py", "MEDIA_MUX_TIMEOUT_S"),
+        (".env.example", "MAX_SOUNDTRACK_SIZE_MB"),
+        ("docs/CONFIGURATION.md", "MAX_SOUNDTRACK_SIZE_MB"),
+        ("docs/CONFIGURATION-ru.md", "MAX_SOUNDTRACK_SIZE_MB"),
+        # its own documentation, both languages
+        ("docs/VIDEO.md", "An attached audio file"),
+        ("docs/VIDEO-ru.md", "Приложенный аудио-файл"),
+    ],
+    "deploy_down": [
+        ("deploy.sh", "--remove-orphans"),
+        ("deploy-ru.sh", "--remove-orphans"),
+        ("tests/test_deploy_down.py", "def test_"),
+        (".opencode/skills/deploying-flai/SKILL.md", "--down"),
+        ("README.md", "./deploy.sh --down"),
+        ("README-ru.md", "./deploy-ru.sh --down"),
+    ],
+    "svg_answer_inline": [
+        ("app/queue.py", "SvgBlockFilter"),
+        ("app/static/js/chat-svg.js", "function svgDataUri"),
+        ("app/templates/chat.html", "chat-svg.js"),
+        ("docs/DOCUMENTS.md", "shows it as a picture"),
+        ("docs/DOCUMENTS-ru.md", "показывает его картинкой"),
+        ("docs/SKILLS.md", "svg-graphics"),
+    ],
+    "read_upload": [
+        ("app/documents_write.py", "def _uploaded_text"),
+        ("app/tools.py", "def _exec_read_document"),
+        ("docs/DOCUMENTS.md", "of an upload from its indexed chunks"),
+        ("docs/DOCUMENTS-ru.md", "у загрузки — из проиндексированных фрагментов"),
+        ("prompts/en/skills.txt", "read its text so only the requested part changes"),
+        ("prompts/ru/skills.txt", "читаю его текст, чтобы изменить только нужную часть"),
+    ],
 }
 
 

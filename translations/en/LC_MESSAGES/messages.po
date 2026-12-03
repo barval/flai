@@ -4061,6 +4061,18 @@ msgstr "Audio attachments per chat message"
 msgid "Largest audio upload (MB)"
 msgstr "Largest audio upload (MB)"
 
+#: app/templates/admin.html
+msgid "Largest audio file accepted as a video soundtrack (MB)"
+msgstr "Largest audio file accepted as a video soundtrack (MB)"
+
+#: app/templates/admin.html
+msgid "Longest video built from a still picture (seconds)"
+msgstr "Longest video built from a still picture (seconds)"
+
+#: app/templates/admin.html
+msgid "ffmpeg mux timeout for a clip and its soundtrack (seconds)"
+msgstr "ffmpeg mux timeout for a clip and its soundtrack (seconds)"
+
 #: app/templates/admin.html:875
 msgid "Largest voice message (MB)"
 msgstr "Largest voice message (MB)"

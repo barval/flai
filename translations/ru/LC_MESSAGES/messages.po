@@ -4106,6 +4106,18 @@ msgstr "Аудиовложений на одно сообщение"
 msgid "Largest audio upload (MB)"
 msgstr "Максимальный размер аудио (МБ)"
 
+#: app/templates/admin.html
+msgid "Largest audio file accepted as a video soundtrack (MB)"
+msgstr "Максимальный размер аудио для звуковой дорожки видео (МБ)"
+
+#: app/templates/admin.html
+msgid "Longest video built from a still picture (seconds)"
+msgstr "Максимальная длина видео из неподвижной картинки (секунды)"
+
+#: app/templates/admin.html
+msgid "ffmpeg mux timeout for a clip and its soundtrack (seconds)"
+msgstr "Таймаут склейки клипа со звуковой дорожкой через ffmpeg (секунды)"
+
 #: app/templates/admin.html:875
 msgid "Largest voice message (MB)"
 msgstr "Максимальный размер голосового сообщения (МБ)"

@@ -70,7 +70,7 @@ def test_a_printed_file_tool_call_is_recognised():
 
 
 def test_an_invented_file_claim_is_recognised():
-    """Measured 2026-11-29 (E07): «Я создал файл таблица (4).xlsx» with no row."""
+    """Measured 2026-11-29 (E07): an answer claimed a saved file that had no row."""
     from app.queue import _answer_claims_file
 
     assert _answer_claims_file("Я создал файл **таблица (4).xlsx** с двумя листами.")

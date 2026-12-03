@@ -29,7 +29,12 @@ def test_the_contract_adds_both_routes_to_the_upstream_app():
 
     assert '"/v1/unload"' in source
     assert '"/v1/vram_info"' in source
-    assert "from acestep.api_server import app" in source
+    # The upstream app object is imported, never rebuilt: import sorting may merge
+    # this line with `_wrap_response`, so the test reads the line, not its shape.
+    import_line = next(
+        line for line in source.splitlines() if line.startswith("from acestep.api_server import")
+    )
+    assert " app" in import_line or import_line.endswith("app")
     assert "Depends(verify_api_key)" in source
 
 

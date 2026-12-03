@@ -1,8 +1,8 @@
 """A narrowed catalogue leaves one tool; the model may still answer in prose.
 
 Measured 2026-12-02: the second consecutive "make calm music" request answered
-"Музыка создаётся… придёт отдельным сообщением" without calling generate_music, so
-no task was queued and no song arrived. The kernel had already narrowed the
+that the song was being created and would arrive in a separate message, without
+calling generate_music, so no task was queued and no song arrived. The kernel had already narrowed the
 catalogue to that one tool; the model simply ignored it.
 
 The loop retries once with a forced function call when a round came back without

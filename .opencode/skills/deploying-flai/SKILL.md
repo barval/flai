@@ -107,10 +107,13 @@ The sidecar is CPU-only and its action is capped at one minute; it is never part
 | `--run-tests` | run the test suite after deployment |
 | `--two-models` | keep the multimodal + reasoning pair instead of one universal model |
 | `--strict-stack` | switch off the services the flags do not name (without it an existing `.env` is additive) |
+| `--down` | stop the stack and exit: the main compose project (all profiles) and the camera sidecar, then list any `flai-*` container it did not start |
 | `--help` | the authoritative list, always read it first |
 
 `--with-video` and `--with-video-wan` are mutually exclusive; the voice backends
-are too.
+are too. `--down` never passes `-v`, so the database and the uploads survive it;
+`docker compose down -v` is the only command that deletes them, and it must never
+be run on a user's behalf without an explicit request.
 
 The script checks prerequisites, creates directories, writes `.env` from
 `.env.example` with a generated `SECRET_KEY`, resolves the compose file and

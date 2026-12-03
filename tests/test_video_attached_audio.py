@@ -49,7 +49,8 @@ def test_the_mux_answers_an_absolute_path():
     """The caller sizes the file and stores the relative path itself.
 
     Measured 2026-12-02: a relative return reached os.path.getsize() and the chat
-    showed "⚠️ Ошибка: [Errno 2] No such file or directory: '<session>/…_music.mp4'".
+    showed a raw "[Errno 2] No such file or directory" message naming an internal
+    path.
     """
     source = (ROOT / "app" / "queue.py").read_text(encoding="utf-8")
     body = source.split("def _add_music_to_clip(", 1)[1].split("\n    def ", 1)[0]

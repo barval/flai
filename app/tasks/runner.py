@@ -112,7 +112,7 @@ def _reasoning_chat(
     temperature: float | None = None,
     status_callback: Callable[[str], None] | None = None,
     tools: list[dict[str, Any]] | None = None,
-    tool_choice: str | None = None,
+    tool_choice: str | dict[str, Any] | None = None,
 ) -> Generator[str | dict[str, Any], None, None]:
     """Yield reasoning-model chunks via the same client the workers use.
 
@@ -148,7 +148,7 @@ def _call_reasoning(
     status_callback: Callable[[str], None] | None = None,
     tools: list[dict[str, Any]] | None = None,
     messages: list[dict[str, Any]] | None = None,
-    tool_choice: str | None = None,
+    tool_choice: str | dict[str, Any] | None = None,
 ) -> tuple[str, dict[str, int]]:
     """Stream one reasoning-model call for a step; abort mid-stream on cancel.
 

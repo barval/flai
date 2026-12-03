@@ -80,6 +80,39 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.8
 
+- **A video can carry the sound you attach.** Send a clip together with an audio file and the clip
+  becomes the video's soundtrack: `ffmpeg` muxes the two, so nothing is re-rendered and the file is
+  never transcribed. A short track is looped to the clip's length, a long one is cut to it, and an
+  audio file sent with a still picture becomes a video of that picture. The attachment is classified
+  by its streams, so a browser clip stored as `.mp4` is not mistaken for a recording. Attachment
+  processing is decided by what the message says: a microphone recording is always transcribed, an
+  audio file alone is transcribed, and "make a video with sound" is a mux rather than a generation.
+  → [VIDEO.md](docs/VIDEO.md)
+
+- **A generated clip can be scored.** Ask for "a clip with music" or "set it to a song" and the music
+  sidecar writes a track of the clip's length, muxed into a single mp4 with normalised loudness; a
+  plain clip request stays silent. The soundtrack is planned by its own model call, so it never
+  bleeds into the visual prompt, and a failed song still leaves the clip with a localized note.
+  → [VIDEO.md](docs/VIDEO.md)
+
+- **`./deploy.sh --down` stops the whole installation.** `docker compose down` without a profile sees
+  only the services that have none: on the reference stack it left eleven `flai-*` containers running
+  and never touched the camera sidecar, which is its own compose project. The script stops the main
+  project with all profiles, stops the sidecar, and lists any container it did not start. It never
+  passes `-v`, so the database and the uploads survive. → [Quick Start](#-quick-start)
+
+- **A drawing stays in the answer.** A fenced ```svg block is now rendered in the message as a
+  picture — enlarge, download, replay, source — instead of being saved to the library the moment it
+  appears, so a diagram made in passing no longer becomes a document. Animation plays inline; the
+  markup is sanitised and a drawing is never indexed. A file exists only when the assistant is asked
+  to save one. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+
+- **The assistant reads the files you uploaded.** `read_document` resolves an uploaded document from
+  its indexed chunks, or extracts it on demand when it was never indexed, so "read the contract and
+  fix clause 3" finishes both steps in one turn. Editing an upload is still refused — the answer is a
+  new document built from it, and a scanned PDF without a text layer is reported rather than OCRed
+  inside a tool call. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🖼 Demo

@@ -24,12 +24,10 @@ import gc
 import logging
 
 import torch
-from fastapi import Depends
-
 from acestep.api.http.auth import verify_api_key
-from acestep.api_server import _wrap_response
-from acestep.api_server import app
+from acestep.api_server import _wrap_response, app
 from acestep.training_v2.model_loader import unload_models
+from fastapi import Depends
 
 logger = logging.getLogger("flai.contract")
 

@@ -1,9 +1,8 @@
 """An unexpected failure must not show the exception to the person.
 
-Measured 2026-12-02: a task died on a FileNotFoundError and the chat received
-"⚠️ Ошибка: [Errno 2] No such file or directory: '<session>/…_music.mp4'" — a raw
-exception with an internal path. The person now gets a localized sentence and the
-trace stays in the log.
+Measured 2026-12-02: a task died on a FileNotFoundError and the chat received a
+raw "[Errno 2] No such file or directory" message naming an internal path. The
+person now gets a localized sentence and the trace stays in the log.
 """
 
 from __future__ import annotations

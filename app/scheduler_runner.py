@@ -35,7 +35,13 @@ def _is_cancelled(run_id: str) -> bool:
     return run is None or run.get("status") != scheduler_runs.STATUS_RUNNING
 
 
-def _ask_model(app, messages: list[dict], tools: list[dict], tool_choice: str | None, language: str):
+def _ask_model(
+    app,
+    messages: list[dict],
+    tools: list[dict],
+    tool_choice: str | dict[str, Any] | None,
+    language: str,
+):
     """One round through the multimodal role — the one whose tools these are."""
     from app.engine.loop import Turn
 
@@ -118,7 +124,7 @@ def run_service_action(app, run_id: str) -> dict:
     }
     deadline = time.monotonic() + timeout_s if timeout_s > 0 else 0.0
 
-    def generate(tool_choice: str | None):
+    def generate(tool_choice: str | dict[str, Any] | None):
         from app.engine.loop import Turn
 
         if deadline and time.monotonic() > deadline:
@@ -146,7 +152,7 @@ def run_service_action(app, run_id: str) -> dict:
     error = ""
     used_rounds = 0
 
-    def generate_counted(tool_choice: str | None):
+    def generate_counted(tool_choice: str | dict[str, Any] | None):
         nonlocal used_rounds
         used_rounds += 1
         return generate(tool_choice)

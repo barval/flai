@@ -6909,7 +6909,7 @@ class RedisRequestQueue:
                 return bool(_FORMAT_IN_STREAM.search(arguments or ""))
             return True
 
-        def generate(round_tool_choice: str | None) -> Turn:
+        def generate(round_tool_choice: str | dict[str, Any] | None) -> Turn:
             self._bound_tool_context(messages, lang)
             if not stream:
                 response = llamacpp.chat(
@@ -7874,15 +7874,15 @@ class RedisRequestQueue:
     def _task_failure_text(self, task: dict[str, Any]) -> str:
         """What the person sees when a task dies on an unexpected exception.
 
-        ``str(exc)`` used to be returned here and reached the chat as
-        "⚠️ Ошибка: [Errno 2] No such file or directory: '…'", naming an internal
-        path (measured 2026-12-02). The exception stays in the log; the person
-        gets a localized sentence.
+        ``str(exc)`` used to be returned here and reached the chat as a raw
+        "[Errno 2] No such file or directory" message naming an internal path
+        (measured 2026-12-02). The exception stays in the log; the person gets a
+        localized sentence.
         """
         lang = task.get("lang", "ru")
         if (task.get("data") or {}).get("type") == "api_transcribe":
-            return "⚠️ " + self.app.modules["base"]._("Failed to recognize speech", lang=lang)
-        return "⚠️ " + self.app.modules["base"]._("Internal server error", lang=lang)
+            return "⚠️ " + str(self.app.modules["base"]._("Failed to recognize speech", lang=lang))
+        return "⚠️ " + str(self.app.modules["base"]._("Internal server error", lang=lang))
 
     def _process_request(self, task: dict[str, Any]) -> dict[str, Any]:
         """Main entry point — delegates to specialized task handlers."""

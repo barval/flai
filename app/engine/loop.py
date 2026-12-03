@@ -56,7 +56,7 @@ class LoopResult:
 def run_tool_loop(
     *,
     max_iterations: int,
-    generate: Callable[[str | None], Turn],
+    generate: Callable[[str | dict[str, Any] | None], Turn],
     execute: Callable[[list[dict[str, Any]], str], str],
     is_cancelled: Callable[[], bool],
     on_final_round: Callable[[], None],
@@ -70,8 +70,9 @@ def run_tool_loop(
     must answer with what it already has. ``force_tool`` names a tool the caller
     narrowed the catalogue to; a first round that came back as prose without a
     call is retried once with that function forced (measured 2026-12-02: the
-    second "make calm music" answered "создаётся" and queued nothing). ``execute`` returns the last tool
-    result, which becomes the fallback answer if no round produces prose.
+    second "make calm music" answered that it was being created and queued
+    nothing). ``execute`` returns the last tool result, which becomes the
+    fallback answer if no round produces prose.
     """
     last_tool_result = ""
     text = ""
@@ -88,7 +89,11 @@ def run_tool_loop(
         round_tool_choice = tool_choice_for_iteration(iteration, max_iterations)
         turn = generate(round_tool_choice)
         if iteration == 0 and force_tool and not turn.tool_calls and not turn.error:
-            forced = generate({"type": "function", "function": {"name": force_tool}})
+            forced_choice: dict[str, Any] = {
+                "type": "function",
+                "function": {"name": force_tool},
+            }
+            forced = generate(forced_choice)
             if forced.tool_calls or forced.error:
                 turn = forced
         rounds = iteration + 1

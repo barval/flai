@@ -197,14 +197,20 @@ _FILE_CLAIM_RE = re.compile(
 
 # A promise of an action that has not happened: "Now I'll ping the first one".
 # Measured 2026-11-29 (D02): the loop accepted that sentence as the answer and
-# ended the turn after the search, with no ping and no report. The verb list is
+# ended the turn after the search, with no ping and no report. Measured again
+# 2026-12-03: "Теперь создам PDF-документ с штрафом:" — "Теперь" was missing from
+# the verb markers, so the corrective round never fired. The verb list is
 # deliberately small and paired with a first-person future marker, so an answer
 # that merely says "I'll explain" does not trigger a round.
 _PROMISE_ACTION_RE = re.compile(
     r"(?i)(?:\b(?:i'?ll|i will|let me|i'?m going to)\b.{0,80}?"
     r"\b(?:ping|search|find|check|save|create|write|read|run|look)\b|"
-    r"\b(?:сейчас|далее|затем|следом)\b.{0,80}?"
-    r"\b(?:провер|найд|сохран|созда|запиш|посмотр|запущ|выполн)\w*\b)"
+    r"\b(?:сейчас|теперь|далее|затем|следом)\b.{0,80}?"
+    r"\b(?:провер|найд|сохран|созда|запиш|посмотр|запущ|выполн)\w*\b|"
+    # A bare first-person future at the start of the answer: measured
+    # 2026-12-03, "Проверю план:" opened the reply and nothing was performed.
+    r"(?:^|[.!?]\s*)(?:проверю|найду|сохраню|создам|запишу|посмотрю|запущу|"
+    r"выполню|оформлю|сгенерирую|переведу|сделаю)\b)"
 )
 
 
@@ -5043,6 +5049,11 @@ class RedisRequestQueue:
                 self.app.modules["base"]._("No cameras are available", lang=lang),
                 camera_time,
                 lang,
+                # A user with no permitted room asked for a camera: that is a
+                # refusal, not a server failure (measured 2026-12-03: the English
+                # request answered 500 task_failed while the Russian one named
+                # the unknown room and answered 404).
+                http_status=403,
             )
 
         messages = [
@@ -5629,10 +5640,14 @@ class RedisRequestQueue:
         reasoning model — the user's original wording, so the amount survives.
         """
 
-        def _no_search(error: str, elapsed: float) -> dict[str, Any]:
+        def _no_search(error: str, elapsed: float, http_status: int = 503) -> dict[str, Any]:
             if graceful:
                 return {"status": "no_search"}
-            return self._build_error_response(session_id, error, elapsed, lang)
+            # The search provider is the failing component, not the request:
+            # 503 (with the localized "try again" text) is the honest status, and
+            # a retry of the same query usually succeeds (measured 2026-12-03:
+            # three searches answered 500 while the SearXNG engines timed out).
+            return self._build_error_response(session_id, error, elapsed, lang, http_status=http_status)
 
         self.app.logger.info(
             f"Process web search task: query='{query[:120]}' lang={lang} user={user_id} session={session_id}"
@@ -7069,7 +7084,10 @@ class RedisRequestQueue:
         # ``chat_query`` is what the person typed; ``data["text"]`` is empty for
         # a request whose text travelled in another field (measured: the camera
         # case never reached the corrective round because of it).
-        file_named = _file_asked(str(query or ""))
+        # The router's query is shortened ("IP addresses in register" lost "save a
+        # report"), so the check also reads the text the person typed.
+        request_text = str(query or "") or str((task.get("data") or {}).get("text") or "")
+        file_named = _file_asked(request_text)
         # A refused write is not a dead end: the turn gets ONE round to either fix
         # the call or say plainly that the file was not created. Measured
         # 2026-11-28: after a refusal the model answered "I will simplify the SVG…"
@@ -7129,7 +7147,14 @@ class RedisRequestQueue:
                     "Never claim a file exists in this turn."
                 )
             session.messages.append({"role": "system", "content": instruction})
-            correction = generate(None)
+            # A file was asked for and the turn ended without one: force the
+            # writer instead of hoping the model chooses it. Measured 2026-12-03:
+            # the corrective round ran three times for "оформи штраф.pdf" and
+            # only one of the three actually wrote the file.
+            force_file = file_named and not write_refused
+            correction = generate(
+                {"type": "function", "function": {"name": "write_document"}} if force_file else None
+            )
             if correction.tool_calls and not correction.error:
                 names = tuple(
                     str((call.get("function") or {}).get("name") or "")

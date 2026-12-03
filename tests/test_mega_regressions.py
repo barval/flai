@@ -1,0 +1,99 @@
+"""Regressions from the 2026-12-03 mega-test sweep.
+
+Each case names the measurement it pins:
+
+- an answer that announces an action instead of performing it (D02 English,
+  D05 Russian) is offered one corrective round;
+- a user with no permitted camera room gets a refusal status, not 500 (I04);
+- a transient search outage answers 503 (A06/B01/B02 that day);
+- a markdown table in a generated PDF is a table, not raw pipes (D05).
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.queue import _promises_action
+
+pytestmark = pytest.mark.unit
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I'll ping the first one (203.0.113.42) now.",
+        "Теперь создам PDF-документ с штрафом:",
+        "Сейчас сохраню отчёт в файл.",
+    ],
+)
+def test_an_announced_action_is_recognised(text):
+    """Measured 2026-12-03: the Russian "Теперь" was missing from the markers."""
+    assert _promises_action(text) is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Вот что сделано: файл сохранён.",
+        "Готово, отчёт в библиотеке документов.",
+        "The report is saved as report.md.",
+        "",
+    ],
+)
+def test_a_result_is_not_an_announcement(text):
+    assert _promises_action(text) is False
+
+
+def test_the_camera_refusal_names_a_status():
+    """Measured: an English request for an unknown room answered 500."""
+    from pathlib import Path
+
+    source = Path("app/queue.py").read_text(encoding="utf-8")
+    body = source.split("def _process_camera_all_rooms(", 1)[1].split("\n    def ", 1)[0]
+
+    assert '"No cameras are available"' in body
+    assert "http_status=403" in body
+
+
+def test_a_search_outage_answers_503():
+    from pathlib import Path
+
+    source = Path("app/queue.py").read_text(encoding="utf-8")
+    body = source.split("def _no_search(", 1)[1].split("\n        self.app.logger.info", 1)[0]
+
+    assert "http_status: int = 503" in body
+    assert "http_status=http_status" in body
+
+
+def test_a_markdown_table_in_a_pdf_is_a_table():
+    """Measured 2026-12-03: the pipes reached the reader as body text."""
+    import io
+
+    import pdfplumber
+
+    from app.documents_render import render_pdf
+
+    data = render_pdf(
+        "# Отчёт\n\n"
+        "| Параметр | Значение |\n"
+        "|---|---|\n"
+        "| Договор | 14-Р |\n"
+        "| Пеня | 12,5 % |\n"
+    )
+    with pdfplumber.open(io.BytesIO(data)) as pdf:
+        text = pdf.pages[0].extract_text()
+
+    assert "|" not in text
+    assert "14-Р" in text
+    assert "12,5 %" in text
+
+
+def test_the_chat_prompt_says_the_network_tools_run_here():
+    """Measured 2026-12-03: two of three English runs answered with a PowerShell
+    script instead of calling net_ping, believing the assistant was remote."""
+    from pathlib import Path
+
+    prompt = Path("prompts/en/chat.template").read_text(encoding="utf-8")
+
+    assert "run on the installation that hosts you" in prompt
+    assert "do not answer with commands to run locally" in prompt

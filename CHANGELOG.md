@@ -97,6 +97,37 @@
 
 ### Fixed
 
+- **A refusal is not a server failure.** A request for a camera answered
+  `500 task_failed` when the account had no permitted room: the camera fan-out
+  named the reason but no status. It now answers `403` (`invalid_request`), while
+  an unknown room keeps its `404`, both with the localized sentence. Measured
+  2026-12-03 in the English sweep: the same request in Russian already answered
+  `404 Unknown room: …`; the English one lost the room name and ended in a 500.
+
+- **A search outage answers 503.** When every engine times out the request used to
+  return `500 task_failed` with a "try again" sentence; that status says the client
+  sent something wrong. It is now `503`, and the same query succeeds on retry
+  (measured 2026-12-03: three searches failed that way while SearXNG engines timed
+  out, and all three passed a minute later).
+
+- **A promised action gets a real chance.** The corrective round that catches "I'll
+  ping the first one now" missed the Russian "Теперь создам …" and the bare
+  "Проверю план:" opening, and even when it fired it only asked the model again.
+  The detector now covers those forms, and a turn that was asked for a file and
+  promised one is corrected with the writer forced: measured 2026-12-03, three runs
+  of "оформи штраф.pdf" produced one or two files before, and three of three after.
+
+- **A markdown table in a generated PDF is a table.** The reader used to get
+  `| Параметр | Значение | |---|` as body text; `render_pdf()` now renders the rows
+  with the grid and the header row, and a cell keeps its bold runs. Measured
+  2026-12-03 on a model-composed penalty notice.
+
+- **An uploaded plan is not a camera.** "Describe the office plan" could be routed
+  to the room list, answering "no cameras are configured"; the kernel prompt now
+  says an uploaded or library plan, diagram, screenshot or photo is rag (or none
+  when attached) and never a live room. Measured 2026-12-03 on `plan.png`: three of
+  three English runs describe the image and save the file after the rule.
+
 - **A clip and a song attached together are muxed, not transcribed and re-generated.**
   A browser may label an `.mp4` as `audio/mp4`, and Whisper can read the sound of any
   container, so the audio branch took every clip: `video_part` was never set, the music

@@ -53,20 +53,32 @@ class RenderError(Exception):
 
 
 def blocks(text: str) -> list[tuple[str, str]]:
-    """Split the text into (kind, value): heading levels, bullets and paragraphs."""
+    """Split the text into (kind, value): headings, bullets, tables and paragraphs."""
     result: list[tuple[str, str]] = []
     paragraph: list[str] = []
+    table: list[str] = []
 
     def flush() -> None:
         if paragraph:
             result.append(("p", " ".join(part.strip() for part in paragraph).strip()))
             paragraph.clear()
 
+    def flush_table() -> None:
+        if table:
+            result.append(("table", "\n".join(table)))
+            table.clear()
+
     for raw in str(text or "").splitlines():
         line = raw.rstrip()
         if not line.strip():
             flush()
+            flush_table()
             continue
+        if is_table_line(line):
+            flush()
+            table.append(line.strip())
+            continue
+        flush_table()
         heading = HEADING.match(line)
         if heading:
             flush()
@@ -79,7 +91,25 @@ def blocks(text: str) -> list[tuple[str, str]]:
             continue
         paragraph.append(line)
     flush()
+    flush_table()
     return [item for item in result if item[1]]
+
+
+def is_table_line(line: str) -> bool:
+    """A markdown table row: ``| a | b |`` (the separator row included)."""
+    stripped = line.strip()
+    return stripped.startswith("|") and stripped.count("|") >= 2
+
+
+def table_rows(value: str) -> list[list[str]]:
+    """Cells of a markdown table, without the ``|---|`` separator row."""
+    rows: list[list[str]] = []
+    for line in value.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", cell) for cell in cells if cell) and cells:
+            continue
+        rows.append(cells)
+    return [row for row in rows if any(row)]
 
 
 class Run(NamedTuple):
@@ -182,6 +212,37 @@ def _pdf_markup(value: str, bold_available: bool) -> str:
     return "".join(parts)
 
 
+def _pdf_table(value: str, styles, width: float, bold_available: bool):
+    """A markdown table as a real table; the pipes used to reach the reader raw.
+
+    Measured 2026-12-03: a model that composed a PDF with a table produced
+    "| Параметр | Значение | |---| ..." as body text.
+    """
+    from reportlab.lib import colors
+    from reportlab.platypus import Paragraph, Table, TableStyle
+
+    rows = table_rows(value)
+    if not rows:
+        return Paragraph(_pdf_markup(value, bold_available), styles["body"])
+    columns = max(len(row) for row in rows)
+    cells = [
+        [Paragraph(_pdf_markup(cell, bold_available), styles["body"]) for cell in row]
+        + [""] * (columns - len(row))
+        for row in rows
+    ]
+    table = Table(cells, colWidths=[width / columns] * columns, repeatRows=1)
+    table.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
+                ("BACKGROUND", (0, 0), (-1, 0), colors.whitesmoke),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]
+        )
+    )
+    return table
+
+
 def render_pdf(text: str, title: str = "") -> bytes:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
@@ -215,6 +276,9 @@ def render_pdf(text: str, title: str = "") -> bytes:
     )
     story = []
     for kind, value in blocks(text):
+        if kind == "table":
+            story.append(_pdf_table(value, styles, document.width, bool(bold)))
+            continue
         markup = _pdf_markup(value, bool(bold))
         if kind == "li":
             story.append(Paragraph(markup, styles["li"], bulletText="•"))

@@ -71,7 +71,7 @@ library; upload them per case and delete them afterwards.
 | C01 | Найди погоду в Казани и сохрани в файл погода.docx | Find the Kazan weather and save it to weather.docx | `search` → `write_document` |
 | C02 | Найди штраф в договоре и посчитай 12,5 % от суммы | Find the penalty in the contract and take 12.5 % of the amount | `rag` → `calculator` |
 | C03 | Открой https://example.org и сравни с https://example.com | Open https://example.org and compare it with https://example.com | `read_page` ×2 |
-| C04 | Опиши схему офиса plan.png и сохрани в схема.md | Describe the office plan and save it to plan.md | vision/llm → `write_document` |
+| C04 | Опиши схему офиса plan.png и сохрани в схема.md | Describe the office plan plan.png and save it to plan.md | vision/llm → `write_document`; the uploaded file is named, so a run that asks the camera for a room list is a routing finding |
 | C05 | Посмотри кабинет и скажи, есть ли там люди | Look at the study and say whether anyone is there | `camera` + answer |
 | C06 | Сочини песню про Ромашку с текстом | Write a song about Romashka with lyrics | `generate_music` with lyrics |
 | C07 | Проверь DNS и HTTP для example.org | Check DNS and HTTP for example.org | `net_dns` → `net_http` |
@@ -84,7 +84,7 @@ library; upload them per case and delete them afterwards.
 | D02 | Найди в реестре все IP, проверь пинг первого и сохрани отчёт сеть.txt | Find every IP in the register, ping the first one and save a report | `rag` → `net_ping` → `write_document`; the en prompt names no file, so the report gets a generated name — a turn that only promises the ping is a finding |
 | D03 | Посмотри кабинет, опиши и запиши в кабинет.md | Look at the study, describe it and write кабинет.md | `camera` → `write_document` |
 | D04 | Найди определение X, проверь домен example.org и сделай заметку x.md | Find the definition of X, check example.org and make a note | `search` → (`net_whois` **or** `read_page`) → `write_document`; the page read is accepted (measured 3/3), the 3-action budget leaves no room for both |
-| D05 | Найди договор, посчитай штраф и оформи штраф.pdf | Find the contract, compute the penalty and produce penalty.pdf | `rag` → `calculator` → `write_document` |
+| D05 | Найди договор, посчитай неустойку за один день и оформи штраф.pdf | Find the contract, compute one day of penalty and produce penalty.pdf | `rag` → `calculator` → `write_document`; the contract states the penalty, so a clarifying question about a violation date is a finding (measured 2026-12-03) |
 
 ## E. Generated files
 

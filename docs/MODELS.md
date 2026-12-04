@@ -164,7 +164,7 @@ llama-server -m Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf \
 ```
 
 Measured on the RTX 5060 Ti 16 GB: **13 123 MB of VRAM** (the transformer) and the
-11.5 GB table in RAM, 2 013 t/s prompt and 81.8 t/s generation. Without the
+11.5 GB table in RAM, **1 935 t/s prompt and 122.0 t/s generation** — the last figure needs Qwen4's built-in MTP head, which llama.cpp enables with `--spec-type draft-mtp` and which costs no measurable VRAM. Without the
 override both files compete for the card and llama.cpp offloads transformer layers
 instead, which is the slower split.
 

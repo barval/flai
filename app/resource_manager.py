@@ -308,7 +308,7 @@ class ResourceManager:
             from app.model_config import get_model_config
             from app.utils import get_gguf_models_cached
 
-            if model_type not in ("multimodal", "reasoning", "embedding"):
+            if model_type not in ("multimodal", "reasoning", "embedding", "universal"):
                 return 0
             config = get_model_config(model_type) or {}
             model_name = str(config.get("model_name") or "").replace(".gguf", "")
@@ -316,10 +316,17 @@ class ResourceManager:
             file_mb = float(meta.get("file_size_mb") or 0)
             blocks = int(meta.get("block_count") or 0)
             ngl = self.compute_llamacpp_config(model_type).get("n_gpu_layers", -1)
+            from app.vram_estimate import is_qwen4_model, ple_table_mb
+
+            # Qwen4 with every layer on the GPU still needs its n-gram table in
+            # RAM; without this term the estimate answers 0 while 11.5 GB is
+            # actually resident, and the gate lets the host run out of memory.
+            table_mb = ple_table_mb(model_name) if is_qwen4_model(model_name) else 0
+
             if ngl == -1 or not file_mb or not blocks:
-                return 0
+                return table_mb
             ratio = min(1.0, max(0, int(ngl)) / blocks)
-            return int(file_mb * (1.0 - ratio)) + 400
+            return int(file_mb * (1.0 - ratio)) + 400 + table_mb
         except Exception as e:
             logger.debug(f"estimate_cpu_ram_mb[{model_type}]: {e}")
             return 0
@@ -573,7 +580,11 @@ class ResourceManager:
         # experts to the CPU, which cost half the throughput (51.8 t/s against
         # 105–119 with every layer on the card).
         moe_factor = 0.95 if expert_count > 0 else 1.0
-        mtp_factor = 1.15 if supports_mtp else 1.0
+        # Qwen4 keeps its MTP head in a separate file that ships only on request;
+        # charging 15% for a head that is not loaded pushed the fitter into
+        # offloading layers of a model that fits (measured 14 084 MB at 24 576).
+        is_qwen4 = str((model_info or {}).get("architecture") or "").lower() == "qwen4exp"
+        mtp_factor = 1.15 if supports_mtp and not is_qwen4 else 1.0
         weights_full_mb = float(file_size_mb or 0) * moe_factor * mtp_factor
         kv_per_token = self.kv_per_token_for(model_type) or KV_PER_TOKEN_MB.get(model_type, 0.12)
         kv_mb = ctx_size * kv_per_token
@@ -750,7 +761,8 @@ class ResourceManager:
             ngl = block_count or 1
 
         moe_factor = 0.95 if (expert_count or 0) > 0 else 1.0
-        mtp_factor = 1.15 if supports_mtp else 1.0
+        qwen4_arch = str(gguf_info.get("architecture") or "").lower() == "qwen4exp"
+        mtp_factor = 1.15 if supports_mtp and not qwen4_arch else 1.0
         ratio = min(1.0, ngl / block_count) if (block_count or 0) > 0 else 1.0
         weights_mb = (file_size_mb or 0) * ratio * moe_factor * mtp_factor
 

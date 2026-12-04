@@ -1094,7 +1094,7 @@ def rag_backfill_chunks(user):
     "--module",
     default="multimodal",
     show_default=True,
-    type=click.Choice(["multimodal", "reasoning", "embedding"]),
+    type=click.Choice(["universal", "multimodal", "reasoning", "embedding"]),
     help="Module whose model is measured",
 )
 @click.option("--peak", is_flag=True, help="Also send a long prompt and record the prefill peak")
@@ -1148,7 +1148,7 @@ def vram_probe(module, peak, peak_chars, store):
     "--module",
     default="reasoning",
     show_default=True,
-    type=click.Choice(["multimodal", "reasoning", "embedding"]),
+    type=click.Choice(["universal", "multimodal", "reasoning", "embedding"]),
     help="Module that is about to be loaded",
 )
 @with_appcontext

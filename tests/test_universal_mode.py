@@ -68,6 +68,21 @@ def test_available_models_lists_only_models_with_a_projector(tmp_path, monkeypat
     assert "bge-m3-Q8_0" not in names
 
 
+def test_available_models_offers_only_the_first_shard(tmp_path, monkeypatch):
+    """Qwen4's second shard is the n-gram table, not a model of its own."""
+    monkeypatch.setattr(universal_mode, "MODELS_DIR", str(tmp_path))
+    monkeypatch.setattr("app.utils.get_gguf_models_cached", lambda *a, **k: {})
+
+    (tmp_path / "qwen4").mkdir()
+    _touch(tmp_path / "qwen4" / "Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf")
+    _touch(tmp_path / "qwen4" / "Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf")
+    _touch(tmp_path / "qwen4" / "mmproj-Qwen4-35B-A3B-UD-IQ2_XS-F16.gguf")
+
+    names = [item["name"] for item in universal_mode.available_models()]
+
+    assert names == ["Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002"]
+
+
 def test_role_resolves_to_the_universal_row(monkeypatch):
     rows = {
         "universal": {"module": "universal", "model_name": "Qwen3.6-35B", "context_length": 24576},

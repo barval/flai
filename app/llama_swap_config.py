@@ -507,6 +507,24 @@ class LlamaSwapConfigGenerator:
             "0.0.0.0",
         ]
 
+        # Qwen4's second shard is the per-layer n-gram table, not weights: it
+        # belongs in RAM while the transformer stays on the card. Without this
+        # override llama.cpp offloads transformer layers instead, which measured
+        # 2026-12-05 both slower and pointless.
+        from app.vram_estimate import is_qwen4_model, ple_table_mb, split_siblings
+
+        is_qwen4 = is_qwen4_model(os.path.basename(model_path))
+        if is_qwen4:
+            siblings = split_siblings(model_path)
+            engram = next(
+                (f for f in os.listdir(os.path.dirname(model_path)) if f.lower().startswith("engram") and f.endswith(".gguf")),
+                None,
+            ) if os.path.isdir(os.path.dirname(model_path)) else None
+            if engram and len(siblings) < 2:
+                cmd_parts.extend(["--ple", os.path.join(os.path.dirname(model_path), engram)])
+            cmd_parts.extend(["-ot", "per_layer_token_embd=CPU"])
+            self.logger.info(f"Qwen4 model: n-gram table pinned to CPU ({ple_table_mb(os.path.basename(model_path))} MB)")
+
         # Add ctx-size only if valid (for non-embedding models)
         # Embedding models can work without ctx-size or with default
         if ctx_size and ctx_size > 0:
@@ -569,6 +587,9 @@ class LlamaSwapConfigGenerator:
 
             gguf_cache = get_gguf_models_cached("/models")
             model_key = os.path.basename(model_path).replace(".gguf", "") if model_path else ""
+            # Qwen4's MTP head is built into the main file (`nextn_predict_layers`),
+            # not a separate download: measured 2026-12-05, the draft context costs
+            # nothing in VRAM (13 521 MB) and lifts generation from 89.1 to 122.0 t/s.
             if gguf_cache.get(model_key, {}).get("supports_mtp") and not is_cpu:
                 cmd_parts.extend(["--spec-type", "draft-mtp"])
 

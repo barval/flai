@@ -119,7 +119,7 @@ services:
   # LLAMA-SWAP (Required - LLM Proxy, router mode)
   # ============================================================
   llama-swap:
-    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v273-cuda-b12407}
+    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973}
     container_name: flai-llamaswap
     volumes:
       - ./services/llamacpp/models:/models:ro

@@ -239,7 +239,8 @@ def _autofit_context(
         return candidates[0]
     file_mb = float(file_size_mb)
     moe_factor = 0.95 if meta.get("expert_count") else 1.0
-    mtp_factor = 1.15 if meta.get("supports_mtp") else 1.0
+    qwen4 = str(meta.get("architecture") or "").lower() == "qwen4exp"
+    mtp_factor = 1.15 if meta.get("supports_mtp") and not qwen4 else 1.0
     model_vram = file_mb * moe_factor * mtp_factor  # full GPU offload (ngl=all)
 
     mmproj_mb = 0

@@ -444,3 +444,30 @@ curl -s "http://localhost:5000/admin/api/model-estimate?model=Qwen3VL-8B-Instruc
 ## Configuration
 
 When adding or changing environment variables in `app/config.py`, both `.env` and `.env.example` MUST be updated. `.env` contains real values; `.env.example` has placeholders and comments. Section order must match.
+
+## Qwen4: the n-gram table belongs in RAM
+
+Qwen4-35B-A3B is the first model FLAI supports whose GGUF set is not a plain
+split: its **second shard is a 20.5-billion-value per-layer n-gram table**
+(`per_layer_token_embd`), 11.5 GB at IQ4_NL. llama.cpp reads it as an embedding
+lookup, so it can live in system memory while the transformer stays on the card:
+
+```
+-ngl 999 -ot per_layer_token_embd=CPU
+```
+
+Measured on the 16 GB reference card: the transformer takes **13 123 MB** and
+the table **11.5 GB of RAM**; the same model runs at 1 935 t/s prompt and 122.0 t/s
+generation with its built-in MTP head (`--spec-type draft-mtp`; without it 89.1 t/s). Two rules follow from that shape:
+
+- **The table is not weights.** Counting it in the VRAM estimate would make the
+  fitter offload transformer layers, which is measurably slower; counting it as
+  nothing hides 11.5 GB of RAM. `app/vram_estimate.py` tells them apart
+  (`is_qwen4_model`, `ple_table_mb`) and `estimate_cpu_ram_mb()` charges the
+  table even when every layer is on the GPU.
+- **The table must not be offered as a model.** `available_models()` lists only
+  the first shard of a multi-part set, and the Model Hub subtracts the table
+  from the VRAM figure it classifies.
+
+Hosts with 16 GB of RAM should either use a smaller table (`--ple` with IQ4_NL,
+Q5_1, Q8_0 or BF16) or read it on demand with `--lazy-mode`.

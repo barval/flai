@@ -2,6 +2,23 @@
 
 ### Changed
 
+- **Qwen4 is a supported model, not just a measured one.** Five parts:
+  llama-swap moved to `v279-cuda13-b12973` (b12407 knows `qwen4exp` but not the
+  `qwen4` tokenizer, so it rejected the file outright); the generated command
+  carries `-ot per_layer_token_embd=CPU`, keeping the 11.5 GB n-gram table in RAM
+  and the 12.95 GiB transformer on the card; `estimate_cpu_ram_mb()` charges that
+  table even when every layer is on the GPU (it used to answer 0 while 11.5 GB was
+  resident); the Hub classifies Qwen4 by its transformer, not by the table; and
+  `available_models()` no longer offers the table shard as a model of its own.
+- **The built-in MTP head is worth 37 %.** Qwen4's draft head lives in the main
+  file, so `--spec-type draft-mtp` needs no extra download. Measured with the same
+  image and flags: generation 89.1 → **122.0 t/s** on `IQ2_XS` (prefill 1 990 →
+  1 935), 41.7 → 46.8 on `IQ3_XXS`; through the app's llama-swap path 1 892 / 120.2
+  with the projector loaded at 14 889 MB VRAM. On CPU (12 threads, 8 192 ctx) the
+  same head takes 2.3 → 2.8 t/s for −11 % prefill, and `Qwen3.6-35B-A3B Q2_K_XL`
+  measures 2.6 t/s there. With MTP, Qwen4 `IQ2_XS` is the fastest generation
+  measured on this card, and `flask kernel-eval` scores 0.949/0.943 intent.
+
 - **Correction: Qwen4 does fit a 16 GB card — the n-gram table goes to RAM.**
   The first measurement treated both GGUF files as transformer weights. The
   second is the per-layer n-gram table (Engram, 11.5 GB at IQ4_NL), an embedding

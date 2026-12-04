@@ -148,6 +148,32 @@ installation keeps whatever mode it already had; the universal row is created em
 | **bge-reranker-v2-m3-Q4_K_M.gguf** | Reranker (optional, CPU) | [MIT License](https://huggingface.co/BAAI/bge-reranker-v2-m3) | ~0.42 GB |
 | **bge-m3-Q8_0** | Embedding (RAG) | [MIT License](https://huggingface.co/gpustack/bge-m3-GGUF) | ~0.6 GB |
 
+
+### Qwen4 and its Engram table
+
+Qwen4-35B-A3B carries a **per-layer n-gram table** (`per_layer_token_embd.weight`,
+128 × 160,003,584 values) that is the model's second GGUF file — 11.5 GB at IQ4_NL,
+i.e. almost as large as the transformer weights themselves. It is an embedding
+lookup, not more layers, and it belongs in RAM: keep the main file on the card and
+move only the table to the CPU.
+
+```bash
+llama-server -m Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf \
+    -ngl 999 -fa on --jinja -c 24576 -ctk q4_0 -ctv q4_0 \
+    -ot per_layer_token_embd=CPU
+```
+
+Measured on the RTX 5060 Ti 16 GB: **13 123 MB of VRAM** (the transformer) and the
+11.5 GB table in RAM, 2 013 t/s prompt and 81.8 t/s generation. Without the
+override both files compete for the card and llama.cpp offloads transformer layers
+instead, which is the slower split.
+
+`--ple <table.gguf>` loads a table from any path and lets the precision be swapped
+independently of the quant (BF16 for lossless, Q8_0, Q5_1, IQ4_NL); the quant's own
+second file may then be absent. It needs a llama.cpp build with Qwen4 support —
+`qwen4exp` exists in b12407 but its tokenizer does not, so b12977 or newer is
+required. `--lazy-mode` reads a table on demand for SSD offload.
+
 The reranker is optional: ~0.42 GB on disk, and a resident CPU llama-server holds about **0.9 GB of RAM**
 (measured RSS). It is never offloaded to GPU memory and does not reserve a GPU queue slot.
 

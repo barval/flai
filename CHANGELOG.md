@@ -2,6 +2,18 @@
 
 ### Changed
 
+- **Correction: Qwen4 does fit a 16 GB card — the n-gram table goes to RAM.**
+  The first measurement treated both GGUF files as transformer weights. The
+  second is the per-layer n-gram table (Engram, 11.5 GB at IQ4_NL), an embedding
+  lookup that the model was designed to keep in system memory. With
+  `-ngl 999 -ot per_layer_token_embd=CPU` the 12.95 GiB transformer sits on the
+  card (13 123 MB) and the table in RAM; `--ple <table>` was verified live on
+  b12977 with the same result (1 996 t/s prompt / 80.9 t/s generation). So the
+  earlier "no Qwen4 file fits" verdict was wrong: it runs at 94 % of the
+  incumbent's prefill and 70 % of its generation on this card. `BENCHMARKS.md`
+  carries the corrected verdict, `MODELS.md` the launch recipe and the table's
+  role, and `--lazy-mode` is the SSD path.
+
 - **Qwen4-35B-A3B measured in both requested quants, and the verdict is
   "not on this card".** `UD-IQ2_XS` (24.08 GiB) gives **2 013 t/s prompt /
   81.8 t/s generation** at 13 023 MB VRAM plus 9 GB in RAM; `UD-IQ3_XXS`

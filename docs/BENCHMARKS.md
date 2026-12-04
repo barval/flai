@@ -7,7 +7,7 @@ All numbers are **synthetic measurements** on an RTX 5060 Ti 16 GB (Blackwell, 4
 | Model | Type | Quant | File | Prompt (pp512) | Generation (tg128) | Notes |
 |-------|------|-------|------|----------------|--------------------|-------|
 | **Qwen3.6-35B-A3B** | Reasoning | UD Q2_K_XL (MoE) | 11.44 GiB | 1594 t/s | **107.5 t/s** | **Current reasoning model** — MoE 35B (3B active) |
-| **Qwen4-35B-A3B** | Reasoning | UD IQ2_XS (MoE) | 24.08 GiB | 2 013 t/s* | **81.8 t/s*** | 13 023 MB VRAM + 9 GB in RAM — no Qwen4 quant fits 16 GB |
+| **Qwen4-35B-A3B** | Reasoning | UD IQ2_XS (MoE) | 24.08 GiB | 2 013 t/s* | **81.8 t/s*** | 12.95 GiB transformer on the card (13 123 MB) + 11.5 GB n-gram table in RAM |
 | Qwen4-35B-A3B | Reasoning | UD IQ3_XXS (MoE) | 28.70 GiB | 1 184 t/s* | 62.3 t/s* | 14 882 MB VRAM + ~14 GB in RAM |
 | gpt-oss-20b | Reasoning | MXFP4 (MoE) | 11.27 GiB | 2052 t/s | 120.1 t/s | Fast but outdated — MoE 3B active |
 | gemma-4-26B-A4B-it | Reasoning | UD Q2_K_XL (MoE) | 9.81 GiB | 2749 t/s | 104.5 t/s | MoE 26B (4B active) |
@@ -28,7 +28,7 @@ All numbers are **synthetic measurements** on an RTX 5060 Ti 16 GB (Blackwell, 4
 
 > **\* Qwen4 rows — server timings on build b12977.** The pinned b12407 (llama-swap v273) refuses the file with `unknown pre-tokenizer type: 'qwen4'`; the architecture `qwen4exp` is present there, the tokenizer is not, so **a llama.cpp upgrade is a prerequisite** for any Qwen4 support. Same protocol as the Bonsai rows: 777-token prompt, 128 generated, prompt cache off, three runs (`--fit on`, `q4_0` KV, Flash Attention).
 
-> **Qwen4 verdict (2026-12-05).** The smallest published quant is 21.3 GiB (`UD-IQ1_S`), so **no Qwen4 file fits a 16 GB card** and every variant keeps part of its weights in RAM — which is why both rows lose speed. Against the incumbent measured the same way (2 145 t/s prompt / 117.4 t/s generation), `IQ2_XS` keeps 94 % of prefill and 70 % of generation, `IQ3_XXS` 55 % and 53 %. On 8–12 GB neither is usable: the weights alone exceed the card by two to three times. Quality on the spot checks was correct (`17*23` → 391, a fact question answered "Four."), vision works through `mmproj` (14 084 MB with the projector), and the model thinks by default — `enable_thinking: false` answers in 3 tokens at 72.5 t/s.
+> **Qwen4 verdict (2026-12-05).** The second GGUF file is the **per-layer n-gram table (Engram)**, not more transformer layers, so the model runs on a 16 GB card in the layout it was built for: the 12.95 GiB transformer on the GPU and the 11.5 GB table in RAM, `-ngl 999 -ot per_layer_token_embd=CPU` (or `--ple <table>` when the table comes from a separate file). Measured that way: **13 123 MB VRAM**, 2 013 t/s prompt, 81.8 t/s generation — 94 % of the incumbent's prefill and 70 % of its generation at the same method. Without the override llama.cpp offloads transformer layers instead of the table, which is the slower split. On 8–12 GB the 12.95 GiB main file alone exceeds the card, so layers offload as well. Quality spot checks passed (`17*23` → 391, "Four." from a fact question), vision works through `mmproj` (14 084 MB with the projector), the model thinks by default (`enable_thinking: false` answers in 3 tokens at 72.5 t/s), and `--lazy-mode` reads the table on demand for SSD offload.
 
 > **Current stack: CPU vs GPU (the three models FLAI uses by default).**
 

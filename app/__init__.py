@@ -17,7 +17,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFProtect
 
-from .app_types import FlaiApp
+from .app_types import FlaiApp, ModuleMap
 from .config import load_config
 from .database import init_db
 from .events import init_events_publisher
@@ -370,7 +370,10 @@ def create_app() -> FlaiApp:
     else:
         app.logger.info("Web search module disabled (SEARXNG_URL not set)")
 
-    app.modules = modules
+    # The dict is built incrementally with exact keys; the cast is the one seam
+    # between that dynamic construction and the TypedDict, and
+    # tests/test_module_map.py keeps the two lists equal.
+    app.modules = cast(ModuleMap, modules)
 
     # Background SLM import: process unimported messages without blocking startup
     if modules.get("slm") and modules["slm"].available:

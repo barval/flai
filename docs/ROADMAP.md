@@ -10,10 +10,6 @@ Nothing is in progress: v13.8 is open, and the candidates recorded from its revi
 
 ## 📅 Planned
 
-- **Type the module registry as `dict[str, BaseModule]`** — `app/app_types.py` declares
-  `FlaiApp.modules` as `dict[str, Any]` deliberately: a stricter type opens findings in files
-  that are clean today, so the change needs those call sites typed in the same pass.
-
 - **Targeted edits inside a document** — replacing a whole document shipped in v13.6
   (`edit_document`, `restore_document_version`, versions and rollback). Changing **one
   paragraph or one cell** is the remaining step, and it waits for a real need: the whole-body
@@ -87,8 +83,6 @@ Recorded from the backlog review that opened v13.8. Each entry is a candidate, n
 - **Scheduler: an e-mail or bot channel, when there is somewhere to test it** — decided 2026-12-04: the signed webhook is the only external channel in v13.8 and the other two are not half-built. Both need what this machine cannot supply — an SMTP account with a mailbox, or a bot token with a chat — and an untested channel fails silently the first time somebody relies on it. The seam is `app/scheduler_webhook.py:notify()`; picking the work up needs that destination, not just a decision.
 - **A kernel evaluation set grown from traffic** — v13.8 replaced the 47-case seed with 276 cases (≥10 per intent in both languages, confusion matrix via `--matrix`, misses via `--misses`; measured intent 0.953, 0 false tools). What is missing is provenance: every case is authored, and one captured conversation is worth ten invented ones. Next: label a week of real requests, especially the boundary between an analysis and a search, and between a drawing that is a document and one that is a picture.
 - **One measurement on an 8–12 GB card** — the rule and the Bonsai 2.5 verdict are now written in `BENCHMARKS.md` and the candidate stays unadopted: 44.6 t/s (`Q2_0`) and 89.8 t/s (MTP) were measured on a 16 GB card against 117.4 t/s for Qwen3.6-35B-A3B, while the only tier where the default does not fit is 8–12 GB and no card of that class exists here. What would settle it is the same file with vision, at the tier window, on such a card.
-
-- **GPU budget: name the share in the UI** — the ceiling and the refusal ship in v13.8 (`GPU_BUDGET_MINUTES_PER_DAY`, charged in measured GPU seconds). What is missing is a visible number before the refusal: the profile popup could show what is left today, which today is only discoverable by being refused.
 
 ## Documented behaviour worth knowing
 

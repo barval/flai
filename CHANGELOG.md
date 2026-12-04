@@ -2,6 +2,20 @@
 
 ### Changed
 
+- **`app.modules` is typed per key, not as `dict[str, BaseModule]`.** The roadmap
+  entry assumed a common base class; there is none — `SlmModule`, `SearchModule`,
+  `CamModule`, `AudioModule`, `MultimodalModule`, `SdCppModule`, `TTSModule` and
+  `VideoModule` derive from `TranslationMixin`, while `RagModule`, `RlmModule`,
+  `CrawlerModule` and `MusicModule` derive from nothing, so a single value type
+  would have been wrong for every key but `base`. `app/app_types.py:ModuleMap` is
+  a `TypedDict` with one row per key instead: all 174 lookups are now precise,
+  `.get("slm")` returns `SlmModule | None` without a cast, and `mypy` accepted the
+  whole code base with a single cast at the builder seam (measured: the
+  `dict[str, BaseModule]` variant raised six attribute errors in five files before
+  this was clear). `tests/test_module_map.py` reads `create_app`'s source and fails
+  if the builder writes a key the map does not declare, or the map declares a key
+  the builder never writes.
+
 - **The tool catalogue is 10 % smaller with the same routing.** The four largest
   definitions were rewritten on 2026-12-04 — `time_calc` 3 463 → 2 213 characters,
   `write_document` 2 511 → 2 195, `schedule_action` 2 074 → 1 779,

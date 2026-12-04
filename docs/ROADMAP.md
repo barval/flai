@@ -50,11 +50,6 @@ Nothing is in progress: v13.8 is open, and the candidates recorded from its revi
   - **GPU video and speech recognition on AMD/Intel** — LTX-Video needs a ROCm/SYCL PyTorch base and the
     Whisper `-gpu` image is CUDA-only.
   - **Real-hardware verification** of the AMD and Intel files; this project has NVIDIA and CPU only.
-- **Redis line jump (8.8 / 8.10 / 8.12)** — the 8.4 patch line is current (8.4.8) and `-alpine` images
-  now exist for every newer line. Moving means a queue test, not a tag edit: the queue is built on
-  sorted sets, processing hashes and leases (the scheduler tick, worker liveness, task cancellation),
-  so a line jump must be validated live with an enqueue/dequeue, a chat preemption, a cancel and one
-  scheduler firing before it ships.
 - **LTX-Video on a stable PyTorch** — the container force-installs a nightly (`2.12.0.dev+cu128`) for
   sm_120 support. Stable `cu128` wheels reach 2.11.0, so moving means a downgrade in exchange for
   reproducible builds; needs a rebuild and one measured clip on the reference card. **The CUDA floor does

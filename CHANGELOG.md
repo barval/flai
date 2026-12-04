@@ -2,6 +2,16 @@
 
 ### Changed
 
+- **Redis moved from 8.4.8 to 8.10.3, and the queue was tested on it, not
+  re-tagged.** The jump was validated live on 2026-12-04 rather than by editing a
+  tag: the AOF loaded all 51 keys, then the primitives the queue is built on
+  answered as on 8.4 — sorted-set class ordering, `BZPOPMIN` on an idle lane, the
+  `SET NX EX` scheduler lease, the result pipeline with its TTL, a request on a
+  deleted session reading back as cancelled, the chat-activity step flag, one
+  real embedding task through the worker (1 vector, 1024 dimensions) and one
+  reminder delivered by the live scheduler tick 63 s after it was created. 8.10
+  was chosen over 8.12.0 because it has three patch releases behind it.
+
 - **`app.modules` is typed per key, not as `dict[str, BaseModule]`.** The roadmap
   entry assumed a common base class; there is none — `SlmModule`, `SearchModule`,
   `CamModule`, `AudioModule`, `MultimodalModule`, `SdCppModule`, `TTSModule` and

@@ -35,7 +35,7 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 | Python in the image | 3.11.16 (`python:3.11-slim`, digest-pinned) | 3.11.18 | The published image still ships 3.11.16, so there is nothing to pull; 3.11 is in security-only support until 2027-10-31 |
 | Python in the dev virtualenv | 3.13.5 | 3.13.18 | 3.14.10 and 3.15.2 are also released |
 | PostgreSQL | 18.6 | 18.6 | Up to date |
-| Redis | 8.4.8 | 8.4.8 | Up to date in the 8.4 line. The patch fixes the 4 GB `PUBLISH`/`SPUBLISH` cluster-bus overflow, unreachable for a standalone instance. `-alpine` images now exist for every line (8.6.8, 8.8.4, 8.10.3, 8.12.0); a line jump needs a queue test |
+| Redis | 8.10.3 | 8.12.0 | Moved from 8.4.8 on 2026-12-04: 8.10 was chosen over 8.12.0 because it has three patch releases behind it, and over 8.8.4 because it is newer. The jump was validated live, not by a tag edit — the AOF loaded all 51 keys, sorted-set ordering, `BZPOPMIN`, the `SET NX EX` lease, the result pipeline, a cancelled task, the chat-activity step flag, one real task through the worker and one reminder firing through the scheduler tick all answered as on 8.4 |
 | Qdrant | 1.20.0 | 1.20.0 | Up to date, client included |
 | llama-swap | v273 | v273 | Up to date. v268–v272 did publish per-backend images (`v270-cuda13-b12124`, `v272-cuda13-b12375`, …); the note this table carried before read `v270-cuda`, a tag that never exists without a build suffix. v273 is the first release audited since v267 |
 | llama.cpp | b12407 | v1.0.0 (2026-11-13) | The v1.0.0 tag itself is b12359 and no llama-swap image carries it; b12407 is the build the v273 image bundles, the closest published one. Moves only with that image |

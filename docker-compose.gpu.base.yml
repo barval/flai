@@ -87,7 +87,7 @@ services:
   # REDIS (Required - Request Queue)
   # ============================================================
   redis:
-    image: redis:8.4.8-alpine
+    image: redis:8.10.3-alpine
     container_name: flai-redis
     volumes:
       - redis_data:/data

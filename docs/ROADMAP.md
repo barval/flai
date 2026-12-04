@@ -10,18 +10,23 @@ Nothing is in progress: v13.8 is open, and the candidates recorded from its revi
 
 ## 📅 Planned
 
-- **BigMoeOnEdge as a primary or fallback serving engine (research)** — Apache-2.0,
-  built on llama.cpp's public API, it keeps the weights every token reads and the
-  hottest experts in VRAM/RAM and streams the rest from flash, so a MoE model larger
-  than the machine still runs; it ships `bmoe-server`, an OpenAI-compatible endpoint
-  with tool calls, reasoning and `mmproj` vision. On the project's own model it is the
-  one candidate measured ahead (Qwen3.6-35B-A3B: 55 t/s on a 12 GB card against
-  Strata's 41). What FLAI needs before adopting it, as the main backend or as a
-  fallback for cards where the model does not fit: the same server contract llama-swap
-  answers today, the VRAM gate and eviction on a 16 GB card, reasoning and thinking
-  control, and one measured comparison on the reference hardware (decode and prefill
-  t/s, VRAM, answer quality on the kernel set). Deliverable: a short report and a
-  go/no-go for `LLAMACP_BACKEND`.
+- **A second serving engine: BigMoeOnEdge and the alternatives (research)** — one
+  item for every engine that could serve FLAI beside llama.cpp + llama-swap, with
+  BigMoeOnEdge as the concrete candidate. It is Apache-2.0, built on llama.cpp's
+  public API, keeps the weights every token reads and the hottest experts in
+  VRAM/RAM and streams the rest from flash, so a MoE model larger than the machine
+  still runs; it ships `bmoe-server`, an OpenAI-compatible endpoint with tool calls,
+  reasoning and `mmproj` vision. On the project's own model it is the one candidate
+  measured ahead (Qwen3.6-35B-A3B: 55 t/s on a 12 GB card against Strata's 41); the
+  same review covers Strata, PolyStrata and the rest (OpenAI-compatible serving in
+  containers, the low-VRAM throughput they claim on 8 GB cards, multimodal and
+  embedding support, model formats, MIT licensing and maintenance risk). What FLAI
+  needs before adopting any of them, as the main backend or as a fallback for cards
+  where the model does not fit: the server contract llama-swap answers today, the
+  VRAM gate and eviction on a 16 GB card, reasoning and thinking control, and one
+  measured comparison on the reference hardware (decode and prefill t/s, VRAM,
+  answer quality on the kernel set). Deliverable: a short report and a go/no-go for
+  `LLAMACP_BACKEND`.
 
 - **Universal model: measure the two smaller Unsloth quants** — `Qwen4-35B-A3B-UD-IQ2_XS`
   and `Qwen4-35B-A3B-UD-IQ3_XXS` have no row in `BENCHMARKS.md`. Measure both on the
@@ -37,12 +42,6 @@ Nothing is in progress: v13.8 is open, and the candidates recorded from its revi
   replacement already answers "rewrite the summary", while a targeted edit needs a locator the
   model can trust (a heading, a row number) and a way to show what changed. An upload stays out
   of scope by the same rule: never edit in place, build a new document from it.
-
-- **Alternative LLM inference engines (research)** — evaluate Strata, PolyStrata and other local
-  engines as a possible complement to llama.cpp + llama-swap: OpenAI-compatible serving on Linux and
-  in containers, the low-VRAM throughput they claim (8 GB cards), multimodal and embedding support,
-  model formats, MIT licensing and maintenance risk. Deliverable: a short report with measurements
-  on the reference hardware and a go/no-go for the serving layer.
 
 - **Long-term memory with facts in it** — v13.4 found and fixed the reason typed facts never
   appeared: the parser required a `confidence` field the rules never asked for, so a correct fact

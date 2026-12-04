@@ -28,14 +28,6 @@ Nothing is in progress: v13.8 is open, and the candidates recorded from its revi
   answer quality on the kernel set). Deliverable: a short report and a go/no-go for
   `LLAMACP_BACKEND`.
 
-- **Universal model: measure the two smaller Unsloth quants** — `Qwen4-35B-A3B-UD-IQ2_XS`
-  and `Qwen4-35B-A3B-UD-IQ3_XXS` have no row in `BENCHMARKS.md`. Measure both on the
-  reference card: decode and prefill t/s, VRAM at the tier context window, whether the
-  vision projector loads and answers a picture, and a quality gate (the kernel
-  evaluation set plus a fixed answer set) against the current universal quant. The
-  result decides whether a smaller file becomes the 16 GB seed or the 8–12 GB one.
-
-
 - **Targeted edits inside a document** — replacing a whole document shipped in v13.6
   (`edit_document`, `restore_document_version`, versions and rollback). Changing **one
   paragraph or one cell** is the remaining step, and it waits for a real need: the whole-body

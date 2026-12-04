@@ -7,6 +7,8 @@ All numbers are **synthetic measurements** on an RTX 5060 Ti 16 GB (Blackwell, 4
 | Model | Type | Quant | File | Prompt (pp512) | Generation (tg128) | Notes |
 |-------|------|-------|------|----------------|--------------------|-------|
 | **Qwen3.6-35B-A3B** | Reasoning | UD Q2_K_XL (MoE) | 11.44 GiB | 1594 t/s | **107.5 t/s** | **Current reasoning model** — MoE 35B (3B active) |
+| **Qwen4-35B-A3B** | Reasoning | UD IQ2_XS (MoE) | 24.08 GiB | 2 013 t/s* | **81.8 t/s*** | 13 023 MB VRAM + 9 GB in RAM — no Qwen4 quant fits 16 GB |
+| Qwen4-35B-A3B | Reasoning | UD IQ3_XXS (MoE) | 28.70 GiB | 1 184 t/s* | 62.3 t/s* | 14 882 MB VRAM + ~14 GB in RAM |
 | gpt-oss-20b | Reasoning | MXFP4 (MoE) | 11.27 GiB | 2052 t/s | 120.1 t/s | Fast but outdated — MoE 3B active |
 | gemma-4-26B-A4B-it | Reasoning | UD Q2_K_XL (MoE) | 9.81 GiB | 2749 t/s | 104.5 t/s | MoE 26B (4B active) |
 | Qwen3-4B-Instruct-2507 | Reasoning | Q4_K_M | 2.32 GiB | 5520 t/s | 119.0 t/s | Dense 4B — SD text encoder |
@@ -23,6 +25,10 @@ All numbers are **synthetic measurements** on an RTX 5060 Ti 16 GB (Blackwell, 4
 | bge-m3-Q8_0 | Embedding | Q8_0 | 0.60 GiB | 31500 t/s | 550 t/s | Embedding (RAG) only |
 
 > **\* Bonsai rows — server timings, not `llama-bench`.** Measured on the same RTX 5060 Ti 16 GB through `llama-server` chat completions (≈573-token prompt, 128 generated tokens), `q4_0` KV, Flash Attention on, all layers on GPU. `Q2_0` ran on upstream b12407; `PTQ1_0` and the MTP head on the PrismML fork b12220. The same method on the current Qwen3.6-35B-A3B gives **2 145 t/s prompt / 117.4 t/s generation**. The MTP row uses the built-in draft head (`--spec-type draft-mtp`, n-max 3, p-min 0.1); the prefill drop is its documented cost.
+
+> **\* Qwen4 rows — server timings on build b12977.** The pinned b12407 (llama-swap v273) refuses the file with `unknown pre-tokenizer type: 'qwen4'`; the architecture `qwen4exp` is present there, the tokenizer is not, so **a llama.cpp upgrade is a prerequisite** for any Qwen4 support. Same protocol as the Bonsai rows: 777-token prompt, 128 generated, prompt cache off, three runs (`--fit on`, `q4_0` KV, Flash Attention).
+
+> **Qwen4 verdict (2026-12-05).** The smallest published quant is 21.3 GiB (`UD-IQ1_S`), so **no Qwen4 file fits a 16 GB card** and every variant keeps part of its weights in RAM — which is why both rows lose speed. Against the incumbent measured the same way (2 145 t/s prompt / 117.4 t/s generation), `IQ2_XS` keeps 94 % of prefill and 70 % of generation, `IQ3_XXS` 55 % and 53 %. On 8–12 GB neither is usable: the weights alone exceed the card by two to three times. Quality on the spot checks was correct (`17*23` → 391, a fact question answered "Four."), vision works through `mmproj` (14 084 MB with the projector), and the model thinks by default — `enable_thinking: false` answers in 3 tokens at 72.5 t/s.
 
 > **Current stack: CPU vs GPU (the three models FLAI uses by default).**
 

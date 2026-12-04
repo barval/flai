@@ -2,6 +2,23 @@
 
 ### Changed
 
+- **Qwen4-35B-A3B measured in both requested quants, and the verdict is
+  "not on this card".** `UD-IQ2_XS` (24.08 GiB) gives **2 013 t/s prompt /
+  81.8 t/s generation** at 13 023 MB VRAM plus 9 GB in RAM; `UD-IQ3_XXS`
+  (28.70 GiB) gives 1 184 / 62.3 at 14 882 MB plus ~14 GB. Against the incumbent
+  measured the same way (2 145 / 117.4) that is 70 % and 53 % of generation. The
+  reason is structural: the smallest published Qwen4 quant is 21.3 GiB
+  (`UD-IQ1_S`), so **no Qwen4 file fits a 16 GB card**, and 8–12 GB is two to
+  three times too small. Quality spot checks passed (`17*23` → 391, "Four." from
+  a fact question), `mmproj` vision works (14 084 MB with the projector), and the
+  model thinks by default — `enable_thinking: false` answers in 3 tokens.
+- **A second prerequisite surfaced before the benchmark could run: the pinned
+  llama.cpp cannot load Qwen4 at all.** b12407 knows the `qwen4exp` architecture
+  but rejects the file with `unknown pre-tokenizer type: 'qwen4'`; the tokenizer
+  exists only in newer upstream (build b12977 loads it). Any Qwen4 adoption
+  therefore starts with moving the llama.cpp pin, which is now recorded in
+  `UPGRADES.md`.
+
 - **LTX-Video's PyTorch is pinned, and stable was measured before it was
   rejected.** The image used to install `--pre torch` from the nightly index, so
   every rebuild produced a different stack. Both options were measured on

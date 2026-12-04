@@ -345,17 +345,16 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "function": {
             "name": "time_calc",
             "description": (
-                "Date and time calculations. Use for ANY question about dates, days, weekdays.\n"
-                "OPERATIONS:\n"
-                "- days_until_weekday: days until next weekday. Examples: 'сколько дней до понедельника' → days_until_weekday(weekday='понедельник'). 'сколько дней до ближайшей пятницы' → days_until_weekday(weekday='пятница'). 'когда следующая среда' → days_until_weekday(weekday='среда')\n"
-                "- days_until_date: days from today until a specific date. Example: 'сколько дней до 30 июня' → days_until_date(date='2026-06-30')\n"
-                "- days_until_end_of: days from today until the end of a named period. Examples: 'сколько дней до конца года' → days_until_end_of(period='year'). 'сколько дней до конца квартала' → days_until_end_of(period='quarter'). 'сколько дней до конца лета' → days_until_end_of(period='summer'). 'сколько дней до конца зимы' → days_until_end_of(period='winter')\n"
-                "- days_since_end_of: days since the end of a named period (past direction). Examples: 'сколько дней назад закончилась весна' → days_since_end_of(period='spring'). 'сколько дней назад закончилось лето' → days_since_end_of(period='summer')\n"
-                "- find_next_weekday_on_day: find the next date that is both a specific weekday AND a specific day of month. Example: 'какой ближайший четверг на 30 число' → find_next_weekday_on_day(weekday='четверг', day=30)\n"
-                "- day_of_week: what day of week is a date. Example: 'какой день недели 12 июня' → day_of_week(date='2026-06-12')\n"
-                "- days_between: days between two dates. Example: 'сколько дней между 11 и 15 июня' → days_between(from_date='2026-06-11', to_date='2026-06-15')\n"
-                "- add_days: add days to date. Example: 'какая дата через 5 дней' → add_days(date='today', days=5)\n"
-                "- format_date: format a date. Example: 'какое сегодня число' → format_date(date='today')"
+                "Date and time calculations; use it for ANY question about dates, weekdays or periods.\n"
+                "days_until_weekday(weekday) — days to the next such weekday: 'сколько дней до понедельника'\n"
+                "days_until_date(date) — days until a date: 'сколько дней до 30 июня' → date='2026-06-30'\n"
+                "days_until_end_of(period) — days until a period ends: 'до конца года', 'до конца лета'\n"
+                "days_since_end_of(period) — days since it ended: 'сколько дней назад закончилась весна'\n"
+                "find_next_weekday_on_day(weekday, day) — 'ближайший четверг на 30 число'\n"
+                "day_of_week(date) — 'какой день недели 12 июня'\n"
+                "days_between(from_date, to_date) — 'сколько дней между 11 и 15 июня'\n"
+                "add_days(date, days) — 'какая дата через 5 дней'\n"
+                "format_date(date) — 'какое сегодня число'"
             ),
             "parameters": {
                 "type": "object",
@@ -402,13 +401,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "period": {
                         "type": "string",
                         "description": (
-                            "Named period: 'year'/'год', 'half'/'полугодие', 'quarter'/'квартал', "
-                            "'month'/'месяц', 'spring'/'весна', 'summer'/'лето', 'autumn'/'осень', 'winter'/'зима'. "
-                            "Seasons use meteorological dates: spring ends May 31, summer ends Aug 31, "
-                            "autumn ends Nov 30, winter ends Feb 28/29. "
-                            "Quarters: Q1 (Jan-Mar), Q2 (Apr-Jun), Q3 (Jul-Sep), Q4 (Oct-Dec). "
-                            "Half-years: H1/H1 (Jan-Jun), H2/2H (Jul-Dec). "
-                            "Weeks: W1-W52 (week of year)"
+                            "year/год, half/полугодие, quarter/квартал, month/месяц, "
+                            "spring/весна, summer/лето, autumn/осень, winter/зима, "
+                            "Q1-Q4, H1/H2, W1-W52 (week of year). Seasons are meteorological."
                         ),
                     },
                     "format": {
@@ -431,19 +426,17 @@ SCHEDULER_TOOLS = ("schedule_reminder", "schedule_action")
 _WHEN_SCHEMA = {
     "type": "string",
     "description": (
-        "The moment as the user's local wall clock. A full moment 'YYYY-MM-DD HH:MM' when "
-        "the user named a date; just 'HH:MM' when only a time was named, which is the usual "
-        "case — the server fills the date and cannot get it wrong. Never invent a date: a "
-        "guessed one lands in the past or in the wrong month."
+        "The moment as the user's local wall clock: 'YYYY-MM-DD HH:MM' when a date was named, "
+        "just 'HH:MM' when only a time was — the server fills the date. Never invent a date: a "
+        "guessed one lands in the past or the wrong month."
     ),
 }
 
 _IN_MINUTES_SCHEMA = {
     "type": "integer",
     "description": (
-        "For a relative request ('in two minutes', 'in half an hour'): how many minutes "
-        "from now. Use this INSTEAD of when — it needs no date arithmetic, and a date you "
-        "calculate yourself is the mistake this field exists to prevent."
+        "For a relative request ('in two minutes'): minutes from now. Use it instead of `when` — "
+        "a date you compute yourself is the mistake this field prevents."
     ),
 }
 
@@ -451,8 +444,8 @@ _REPEAT_SCHEMA = {
     "type": "string",
     "enum": ["once", "minutes", "daily", "weekly", "monthly"],
     "description": (
-        "Default once. daily/weekly/monthly repeat at the same local time; weekly repeats "
-        "on the weekdays named in `weekdays`, or on the day of `when` when none are given."
+        "Once by default. daily/weekly/monthly repeat at the same local time; weekly repeats on "
+        "`weekdays`, or on the day of `when` when none are given."
     ),
 }
 
@@ -460,10 +453,9 @@ _WEEKDAYS_SCHEMA = {
     "type": "array",
     "items": {"type": "integer", "minimum": 1, "maximum": 7},
     "description": (
-        "For repeat=weekly when several days were named: the days as ISO numbers, "
-        "1 = Monday … 7 = Sunday. One item covers the whole set — 'every Tuesday and "
-        "Thursday at 19:45' is weekdays [2, 4], not two reminders. Omit it when the "
-        "request names a single day: the day of `when` is used."
+        "For repeat=weekly with several days: ISO numbers, 1 = Monday … 7 = Sunday. One item "
+        "covers the set — 'every Tuesday and Thursday at 19:45' is [2, 4], not two reminders. "
+        "Omit it for a single day: the day of `when` is used."
     ),
 }
 
@@ -473,9 +465,9 @@ _SCHEDULER_DEFINITIONS: list[dict[str, Any]] = [
         "function": {
             "name": "schedule_reminder",
             "description": (
-                "Schedule a reminder: a sentence the assistant sends at that moment without "
-                "thinking about it. Use it when the user asks to be reminded of something. "
-                "The text is written now, so it may contain {when} for the time it fires."
+                "Schedule a reminder: a sentence sent at that moment, without thinking. Use it "
+                "when the user asks to be reminded of something. The text is written now and may "
+                "contain {when} for the time it fires."
             ),
             "parameters": {
                 "type": "object",
@@ -500,12 +492,11 @@ _SCHEDULER_DEFINITIONS: list[dict[str, Any]] = [
         "function": {
             "name": "schedule_action",
             "description": (
-                "Schedule real work at a moment: the task plans and runs by itself, with the "
-                "user's tools and skills, and its result arrives in the actions chat. Use it "
-                "when the user asks to have something DONE later ('every morning at eight send "
-                "me the news'), not just to be reminded of it. The goal is the user's request "
-                "and nothing else: do not add steps they did not ask for (a file, a copy, an "
-                "extra check)."
+                "Schedule real work at a moment: it plans and runs by itself, with the user's "
+                "tools and skills, and its result arrives in the actions chat. Use it when "
+                "something must be DONE later ('every morning at eight send me the news'), not "
+                "just remembered. The goal is the user's request and nothing else — no steps "
+                "they did not ask for."
             ),
             "parameters": {
                 "type": "object",
@@ -560,6 +551,23 @@ def scheduler_run_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
     return definitions + [dict(_START_TASK_DEFINITION)]
 
 
+SEPARATE_STEMS_TOOL = "separate_stems"
+
+_SEPARATE_STEMS_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": SEPARATE_STEMS_TOOL,
+        "description": (
+            "Split an attached recording into the voice and everything else: two files, vocals "
+            "and accompaniment, delivered as one zip. Use it when the person asks to separate "
+            "the vocals from the music, to remove the voice for karaoke, or to get the "
+            "instrumental. This is not cleaning: for noise, traffic or other voices around a "
+            "speaker, use isolate_voice instead."
+        ),
+        "parameters": {"type": "object", "properties": {}, "required": []},
+    },
+}
+
 WRITE_DOCUMENT_TOOL = "write_document"
 
 _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
@@ -567,22 +575,17 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
     "function": {
         "name": WRITE_DOCUMENT_TOOL,
         "description": (
-            "Save a document for the user: a report, a summary, a letter, a table. The file "
-            "appears in the user's own document library and is not searched until the user ticks "
-            "its index switch. "
-            "Use it whenever the answer is meant to be a FILE the user keeps. Give a display "
-            "name without a path; the extension follows the format. For a table use format csv "
-            "or xlsx with rows (a list of rows, each a list of cells), never a hand-built string. "
-            "Use docx for a document someone will edit in Word, pdf for one that must look the "
-            "same everywhere; headings are written as '# ', '## ', '### ' and bullets as '- ', "
-            "and **bold** or *italic* inside a line is kept. A legacy '.doc' request is saved "
-            "as .docx, the Word format that opens everywhere. "
-            "Use svg for vector graphics — diagrams, charts, icons — with the SVG markup as content. "
-            "The whole document is ONE content string: for an SVG the markup is that string, never "
-            "separate title, desc, defs or g fields. "
-            "An HTML page is not a document: answer it as a ```html block in the chat, never as a file. "
-            "When the user says 'допиши/append to X', pass append=true with only the new line — "
-            "writing the whole text under the same name makes a second file."
+            "Save a document the user keeps: a report, a summary, a letter, a table. It joins the "
+            "user's library and is not searched until its index switch is ticked. Use it whenever "
+            "the answer is meant to be a file. The name is a display name without a path; the "
+            "extension follows the format.\n"
+            "csv/xlsx take rows (a list of rows, each a list of cells), never a hand-built string. "
+            "docx is for a document edited in Word, pdf for one that must look the same everywhere; "
+            "'# ' headings, '- ' bullets and **bold**/*italic* are kept. A '.doc' request is saved "
+            "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
+            "never separate title/desc/defs fields. An HTML page is not a document — answer it as "
+            "a ```html block in the chat. 'допиши/append to X' means append=true with only the new "
+            "line; the whole text under the same name makes a second file."
         ),
         "parameters": {
             "type": "object",
@@ -904,15 +907,22 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
         # A tool that can only answer "the service is unavailable" is noise in
         # the catalogue; the camera module is optional.
         definitions = [d for d in definitions if d["function"]["name"] != "list_rooms"]
+    from modules import stems as _stems
+
+    extras = [
+        _WRITE_DOCUMENT_DEFINITION,
+        _EDIT_DOCUMENT_DEFINITION,
+        _RESTORE_DOCUMENT_VERSION_DEFINITION,
+        _LIST_DOCUMENTS_DEFINITION,
+        _READ_DOCUMENT_DEFINITION,
+    ]
+    if _stems.available():
+        # Without the sidecar the tool can do nothing but apologise, so it is
+        # not offered at all — the same rule the camera follows.
+        extras.insert(1, _SEPARATE_STEMS_DEFINITION)
     return (
         list(definitions)
-        + [
-            _WRITE_DOCUMENT_DEFINITION,
-            _EDIT_DOCUMENT_DEFINITION,
-            _RESTORE_DOCUMENT_VERSION_DEFINITION,
-            _LIST_DOCUMENTS_DEFINITION,
-            _READ_DOCUMENT_DEFINITION,
-        ]
+        + extras
         + _scheduler_definitions()
         + skill_tool_definitions()
         + mcp_tool_definitions()
@@ -2070,11 +2080,90 @@ def _exec_generate_music(ctx: dict[str, Any], **kw: Any) -> str:
         return str(_("The song is still being created and will arrive as a separate message. Do not say it is ready."))
 
 
+def _exec_separate_stems(ctx: dict[str, Any]) -> str:
+    """Queue Demucs separation for the audio attached to this message."""
+    from flask_babel import force_locale
+
+    from app.config import setting
+    from modules import stems
+
+    language = str(ctx.get("lang") or "ru")
+    app = ctx.get("app") or current_flai_app()
+    login = str(ctx.get("user_id") or "")
+    session_id = str(ctx.get("current_session_id") or "")
+
+    if not stems.available():
+        with force_locale(language):
+            return "⚠️ " + str(_("Stem separation is not available right now."))
+
+    attachment = _message_audio_attachment(session_id, ctx.get("current_message_id"))
+    if not attachment:
+        with force_locale(language):
+            return "⚠️ " + str(_("There is no audio attached to this message. Attach the recording and ask again."))
+
+    audio_bytes = _attachment_bytes(app, attachment)
+    if not audio_bytes:
+        with force_locale(language):
+            return "⚠️ " + str(_("The attached recording could not be read."))
+
+    cap_seconds = int(setting("STEM_MAX_MINUTES", 15) or 15) * 60
+    seconds = 0.0
+    try:
+        seconds = stems.duration(
+            audio_bytes,
+            str(attachment.get("file_type") or "application/octet-stream"),
+            str(attachment.get("file_name") or "audio"),
+        )
+    except stems.StemError as exc:
+        logger.info("Stem separation duration unknown: %s", exc)
+    if seconds > cap_seconds:
+        with force_locale(language):
+            return "⚠️ " + str(
+                _("The recording is {seconds} seconds long; the limit is {limit} seconds.")
+            ).format(seconds=round(seconds), limit=cap_seconds)
+
+    display = (
+        str(ctx.get("display_text") or "").strip()
+        or str(ctx.get("message_text") or "").strip()
+        or str(attachment.get("file_name") or "")
+    )
+    app.request_queue.add_request(
+        login,
+        session_id,
+        {
+            "type": "stem_separate",
+            "text": display,
+            "display_text": display,
+            "file_path": attachment.get("file_path"),
+            "file_data": attachment.get("file_data"),
+            "file_name": attachment.get("file_name"),
+            "file_type": attachment.get("file_type"),
+            "preview": (display[:50] + "...") if display else "Stems",
+        },
+        int(ctx.get("user_class") or 2),
+        language,
+        task_type="stem_separate",
+    )
+    # Measured 2026-12-04 on the reference CPU host: a 6.2 s song took 6.2 s warm
+    # (1.0x) and 14.7 s on the first run, which also downloads the checkpoints.
+    # The announced estimate adds ten seconds for the process and the archive.
+    estimate = int(round((seconds * 1.0 if stems.device() != "cuda" else seconds * 0.15) + 10))
+    with force_locale(language):
+        if 0 < estimate < 60:
+            return str(
+                _("The recording is being separated and will arrive as a separate message. On this machine it takes about {seconds} seconds.")
+            ).format(seconds=max(5, estimate))
+        return str(
+            _("The recording is being separated and will arrive as a separate message. On this machine it takes about {minutes} minutes.")
+        ).format(minutes=max(1, round(estimate / 60)))
+
+
 _EXECUTOR_MAP: dict[str, Any] = {
     "get_current_time": lambda ctx, **kw: _exec_get_current_time(ctx),
     "calculator": lambda ctx, **kw: _exec_calculator(ctx, kw.get("expression", "")),
     "generate_music": lambda ctx, **kw: _exec_generate_music(ctx, **kw),
     "isolate_voice": lambda ctx, **kw: _exec_isolate_voice(ctx),
+    "separate_stems": lambda ctx, **kw: _exec_separate_stems(ctx),
     "web_search": lambda ctx, **kw: _exec_web_search(ctx, kw.get("query", ""), kw.get("lang", "ru")),
     "read_page": lambda ctx, **kw: _exec_read_page(ctx, kw.get("url", "")),
     "rag_search": lambda ctx, **kw: _exec_rag_search(ctx, kw.get("query", ""), kw.get("top_k", 5)),

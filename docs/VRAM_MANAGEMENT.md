@@ -412,6 +412,26 @@ In CPU-only mode (`docker-compose.cpu.yml`, no GPU) the video container (`ltxvid
 - Text-to-video and image-to-video paths share the same planner; image sources are pre-resized to ≤768 px before planning (`resize_video_source_image()`), so the resize notice is emitted before the degradation notice.
 - `LTX_VIDEO_CPU_TIME_BUDGET_S` optionally limits planner wall-clock estimates as well as RAM: `0` (default) derives the budget as 85% of `LTX_VIDEO_TIMEOUT`; the planner selects the largest format satisfying both constraints.
 
+## A Daily GPU Budget Per Account (v13.8)
+
+One card serves three media subsystems and the voice isolator, and the queue is
+strictly sequential: without a ceiling one active person occupies the card while
+everybody else waits, and the queue cannot say why. `GPU_BUDGET_MINUTES_PER_DAY`
+is that ceiling, per login and per day, `0` (the default) disables it.
+
+- It counts **GPU seconds actually spent**, measured around the task in
+  `_process_single_task`, not the file size and not the wait in the queue.
+- It is checked **before** the task starts (`app/gpu_budget.py:check`), with a
+  per-type reserve so a ten-minute video is refused on the last ten seconds
+  rather than after it has already run.
+- Types in the budget: image generation and editing, video, music, deep analysis,
+  media muxing and voice isolation. Chat and reasoning are deliberately outside
+  it — a budget that can block a question would make the installation unusable
+  instead of fair.
+- The counter lives in Redis for two days (`gpu_budget:seconds:<login>:<day>`),
+  so yesterday's number cannot reappear. A refusal names the used and limit
+  minutes and says that it resets tomorrow.
+
 ## Monitoring Commands
 ```bash
 watch -n 1 nvidia-smi          # Real-time VRAM tracking

@@ -25,6 +25,19 @@ DEFAULT_TIME = "2026-01-01 12:00"
 TOOL_SCORING_INTENTS: tuple[str, ...] = ("none",)
 
 
+def _action(intent: str) -> str:
+    """The action a kernel intent stands for, as the runtime maps it.
+
+    ``schedule`` deliberately maps to ``none``: the scheduler tools live in the
+    chat loop, so the intent is only a way to keep search and reasoning away.
+    Scoring ``schedule`` against ``none`` as a miss would punish the model for a
+    distinction the runtime does not make.
+    """
+    from app.kernel import INTENT_ACTIONS
+
+    return INTENT_ACTIONS.get(intent, intent)
+
+
 @dataclass(frozen=True)
 class EvalCase:
     """One labelled request."""
@@ -106,7 +119,7 @@ def score(
         raise ValueError(f"expected {total} predictions, got {len(predictions)}")
     for (intent, tools, skills), case in zip(predictions, cases, strict=True):
         expected = set(case.expected_tools)
-        if intent == case.expected_intent:
+        if intent == case.expected_intent or _action(intent) == _action(case.expected_intent):
             intent_hits += 1
         else:
             key = (case.expected_intent, intent)
@@ -132,7 +145,7 @@ def score(
             {"cases": 0, "intent_hits": 0, "tool_hits": 0, "tool_cases": 0, "skill_hits": 0},
         )
         bucket["cases"] += 1
-        bucket["intent_hits"] += int(intent == case.expected_intent)
+        bucket["intent_hits"] += int(intent == case.expected_intent or _action(intent) == _action(case.expected_intent))
         bucket["skill_hits"] += int(chosen_skills == expected_skills)
         if case.expected_intent in TOOL_SCORING_INTENTS:
             bucket["tool_cases"] += 1

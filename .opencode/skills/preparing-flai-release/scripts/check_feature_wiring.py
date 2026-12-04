@@ -26,6 +26,44 @@ ROOT = Path(__file__).resolve().parents[4]
 
 # feature -> list of (file, marker)
 FEATURES: dict[str, list[tuple[str, str]]] = {
+    "kernel_eval_set": [
+        ("tests/data/kernel_eval.jsonl", '"expected_intent"'),
+        ("app/kernel_eval.py", "def _action("),
+        ("app/cli.py", "--matrix"),
+        ("docs/DEVELOPMENT.md", "kernel-eval --dataset"),
+        ("docs/DEVELOPMENT-ru.md", "kernel-eval --dataset"),
+    ],
+    "stem_separation": [
+        ("services/stem-separator/app.py", "def separate("),
+        ("modules/stems.py", "def separate("),
+        ("app/tools.py", "separate_stems"),
+        ("app/queue.py", "stem_separate"),
+        ("app/config.py", "STEM_SEPARATION_URL"),
+        ("docker-compose.gpu.base.yml", "stem-separator"),
+        ("deploy.sh", "with-stems"),
+        ("docs/VOICE.md", "STEM_SEPARATION_URL"),
+        ("docs/VOICE-ru.md", "STEM_SEPARATION_URL"),
+    ],
+    "svg_allowlist": [
+        ("app/svg_safety.py", "ALLOWED_ELEMENTS"),
+        ("app/svg_safety.py", "ALLOWED_CSS_PROPERTIES"),
+        ("docs/DOCUMENTS.md", "allowlist"),
+        ("docs/DOCUMENTS-ru.md", "allowlist"),
+    ],
+    "music_takes": [
+        ("app/music_takes.py", "def lyric_recall("),
+        ("app/queue.py", "_music_take_recall"),
+        ("app/settings_registry.py", "MUSIC_TAKES"),
+        ("docs/MUSIC.md", "MUSIC_TAKES=2"),
+        ("docs/MUSIC-ru.md", "MUSIC_TAKES=2"),
+    ],
+    "gpu_budget": [
+        ("app/gpu_budget.py", "def check("),
+        ("app/queue.py", "_gpu_budget_refusal"),
+        ("app/settings_registry.py", "GPU_BUDGET_MINUTES_PER_DAY"),
+        ("docs/VRAM_MANAGEMENT.md", "GPU_BUDGET_MINUTES_PER_DAY"),
+        ("docs/VRAM_MANAGEMENT-ru.md", "GPU_BUDGET_MINUTES_PER_DAY"),
+    ],
     "scheduler_webhook": [
         ("app/scheduler_webhook.py", "def notify("),
         ("app/scheduler.py", "scheduler_webhook"),

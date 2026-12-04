@@ -2,6 +2,39 @@
 
 ### Changed
 
+- **The tool catalogue is 10 % smaller with the same routing.** The four largest
+  definitions were rewritten on 2026-12-04 — `time_calc` 3 463 → 2 213 characters,
+  `write_document` 2 511 → 2 195, `schedule_action` 2 074 → 1 779,
+  `schedule_reminder` 1 900 → 1 649 — so the whole catalogue is 19 990 instead of
+  22 102 (~5 000 tokens). No rule was dropped: the examples were reduced to one
+  per operation, the accepted period values kept their list. `flask kernel-eval`
+  still reports intent 1.000 and tool exact 1.000 on 47 cases, and eight live
+  questions (five date, one document, two scheduler) produced the same calls as
+  before. `tests/test_tools.py::TestCatalogueBudget` is the ratchet.
+- **A small-card candidate now has a rule and a verdict.** `BENCHMARKS.md` states
+  the four conditions a model must meet to enter a tier's seed list and records
+  the Bonsai 2.5 decision: no-go on 16 GB (44.6 t/s plain, 89.8 with the MTP head,
+  against 117.4 for Qwen3.6-35B-A3B, and the head needs a fork), unresolved on
+  8–12 GB because no card of that class exists here and 44.6 t/s was measured on
+  16 GB.
+- **Batch audio was already delivered and is now recorded as such.** A chat
+  message carries up to `MAX_CHAT_AUDIO` (4) audio items, the browser caps them
+  (`chat-init.js`), the route saves every part to disk and the worker transcribes
+  each in order, saving one labelled message per file and joining the transcripts
+  into the question. The archive-document alternative was not built: separate
+  messages already give every file its own result.
+
+- **The voice isolator's VRAM reservation comes from a measurement, and it is
+  8 500 MB, not 2 500.** Measured 2026-12-04 on a 16 GB card with the chat model
+  unloaded: the call holds 8 110–8 137 MB of device memory, and the number is the
+  same for an 8 s and a 20 s clip, so it is a fixed working buffer rather than a
+  cost that follows the recording. The old 2 500 MB was the allocation named in a
+  CUDA OOM message (1.76 GB) and was three times short of the peak, which let the
+  gate report a fit that the call then lost. Eviction of the chat model is
+  therefore correct on a 16 GB card (13 254 + 8 137 + 1 200 against 16 311 MB),
+  not a defect to remove; the remaining question — a smaller buffer — is recorded
+  in the roadmap.
+
 - **A download link names its file even when the browser is asked to save the link.**
   Generated media is stored as `session/<uuid>.mp3` while the chat shows
   `music-2026-12-02_12-23-41.mp3`. A plain click saved the readable name (the
@@ -57,6 +90,66 @@
   refused.
 
 ### Added
+
+- **SenseNova Loop 9B was measured and parked.** The published GGUF declares
+  `general.architecture = sensenova_loop` (read from the file header), and the
+  llama.cpp build this project pins (b12407, commit `e574a17b0`) contains no such
+  architecture, so the loader refuses it; upstream support is an unmerged pull
+  request, and the best published fork number is 18.1-21.0 t/s on an 8 GB card
+  against 72.6 t/s for the incumbent there. The decision and the rule it fails are
+  recorded in `BENCHMARKS.md`; the model is parked until the architecture is
+  merged with a CUDA path.
+
+- **The kernel evaluation set is worth its name.** `tests/data/kernel_eval.jsonl`
+  grew from 47 to **276 cases**, at least ten per intent in both languages over the
+  twelve intents, and `flask kernel-eval` gained `--matrix` (the full
+  expected-by-predicted grid, which also shows a category that never fires) and
+  `--misses` (each wrong decision with its message). Scoring treats `schedule` as
+  satisfied by `none`, because the runtime maps both to the same action.
+  Measured 2026-12-04: intent 0.953, tool exact 1.000, 0 false tools, skills 0.975;
+  the wider set immediately caught three real prompt gaps (a skill overriding the
+  image intent, an analysis falling to search, scheduling never labelled) and the
+  prompt now states the first two.
+
+- **Stem separation is a second audio sidecar, not a stronger denoiser.** Measured
+  on a song, `isolate_voice` kept 11-19 % of the level and removed the voice too,
+  so "separate the vocals from the music" needed a different model: the optional
+  `services/stem-separator` runs Demucs v4 `htdemucs` (MIT, ~80 MB of checkpoints)
+  and answers with one zip of `vocals.mp3` and `accompaniment.mp3`. The tool
+  `separate_stems` is offered only while the sidecar answers `/health`, refuses a
+  recording over `STEM_MAX_MINUTES` before promising work, and runs on the
+  crawler's CPU lane without a GPU lock. CPU-only in this image on purpose: the
+  CUDA build needs ~7 GB of a 16 GB card, which the chat model cannot spare, and
+  the task takes no gate. Measured 2026-12-04: a 6.2 s song takes 6.2 s warm
+  (14.7 s on the first run, which downloads the checkpoints), peak RSS 951 MB, and
+  the card does not move. `deploy.sh --with-stems` starts the profile.
+
+- **SVG validation is an allowlist.** `app/svg_safety.py` now accepts only the 40
+  element names, 95 attribute names and 53 CSS properties a drawing may contain,
+  with distinct codes for each (`svg_element`, `svg_attribute`, `svg_css`) so the
+  model can correct the drawing instead of reading "unsafe". The list was built
+  from the 53 SVG documents the installation had produced by 2026-12-04, and all
+  53 still validate — measured, not assumed. `<image>` joined the forbidden set:
+  a raster is either a remote fetch or a `data:` URI nothing here inspects.
+
+- **Two takes of a song, chosen by what Whisper hears.** `MUSIC_TAKES=2` renders
+  the song twice and keeps the take whose transcript contains more of the
+  requested lyric (`app/music_takes.py`: the share of distinct lyric words, so
+  punctuation, case and order do not matter; the winning `recall` is stored in the
+  message and the losing file is deleted). It was measured that two runs of one
+  configuration scored 0.04 and 0.50 recall, so a single take is a lottery. Two
+  limits are deliberate: an instrumental has nothing to score, and a GPU Whisper
+  is skipped because the render already holds the card. One by default.
+
+- **A daily GPU budget per account.** `GPU_BUDGET_MINUTES_PER_DAY` (0 = off,
+  the default) caps GPU time across image generation and editing, video, music,
+  deep analysis, media muxing and voice isolation, per login and per day in Redis
+  (`app/gpu_budget.py`). The check runs before the task starts, with a per-type
+  reserve, so a ten-minute video is refused on the last ten seconds instead of
+  after it ran; the charge afterwards is the measured wall time around the task,
+  not the queue wait. Chat and reasoning are deliberately outside it. The refusal
+  names the used and limit minutes. Seven unit tests, including a wiring guard
+  that the queue checks before dispatch and charges after.
 
 - **A scheduler firing can leave FLAI.** `SCHEDULER_WEBHOOK_URL` POSTs every
   delivered reminder and action result as JSON (`event`, `kind`, `user`, `item_id`,

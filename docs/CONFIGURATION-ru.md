@@ -87,9 +87,13 @@ VOICE_ISOLATION_TIMEOUT_S=7200    # один файл на стороне сай
 VOICE_ISOLATION_MAX_MB=100        # наибольший загружаемый файл
 VOICE_ISOLATION_MAX_MINUTES=30    # жёсткий потолок сайдкара
 VOICE_ISOLATION_ACTION_MAX_SECONDS=300  # наибольшая длительность для действия
-VOICE_ISOLATION_VRAM_MB=2500      # резервируется на карте перед вызовом
+VOICE_ISOLATION_VRAM_MB=8500      # резервируется на карте перед вызовом (измеренный пик ~8 100)
 VOICE_ISOLATION_FORMAT=mp3        # готовый файл: mp3 или wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # сколько доверять ответу о доступности
+STEM_SEPARATION_URL=              # сайдкар Demucs; пусто — separate_stems выключен (--with-stems поднимает его)
+STEM_SEPARATION_ENABLED=1         # главный переключатель
+STEM_MAX_MINUTES=15               # самая длинная запись, которую принимает разделитель
+STEM_SEPARATION_TIMEOUT_S=3600    # одно разделение на стороне сайдкара; на CPU ~1,5x длительности
 ```
 Контейнер занимает около 7 ГБ RSS в пике (один восьмисекундный блок рендера), в compose ограничен
 2 ядрами и 8 ГБ. В NVIDIA-стеке он собирается с CUDA, и задача выгружает модель чата перед
@@ -231,6 +235,7 @@ ROUTER_SLM_FACTS=2           # Long-term-memory facts added to the router contex
 ```bash
 REDIS_RESULT_TTL=3600
 QUEUE_MAX_WAIT_TIME=300
+GPU_BUDGET_MINUTES_PER_DAY=0    # daily GPU minutes per account, media and isolation (0 disables)
 ```
 
 **Отладка:**

@@ -213,6 +213,12 @@ enable_env_features() {
     # can also clean. An empty value is the fallback for a stack without it.
     set_env_key_value VOICE_ISOLATION_URL http://flai-voice-isolator:8002
     info "Voice isolation enabled (Inworld Voice Isolator, flai-voice-isolator)"
+    if [[ "$WITH_STEMS" == "true" ]]; then
+        set_env_key_value STEM_SEPARATION_URL http://flai-stem-separator:8003
+        info "Stem separation enabled (Demucs htdemucs, flai-stem-separator)"
+    else
+        set_env_key_value STEM_SEPARATION_URL ""
+    fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan
@@ -794,6 +800,7 @@ resolve_stack() {
     [[ "$WITH_CRAWLER" == "true" ]] && PROFILES="$PROFILES --profile with-crawler"
     [[ "$WITH_NET_TOOLS" == "true" ]] && PROFILES="$PROFILES --profile with-net-tools"
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
+    [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
 
     # Platform: --platform/--gpu-*, else FLAI_PLATFORM from the environment, else
     # what the host reports.
@@ -1049,6 +1056,7 @@ Usage: ./deploy.sh [OPTIONS]
 Options:
   --with-voice        Deploy Whisper ASR + TTS (Piper backend, default TTS choice)
   --with-voice-piper  Deploy Whisper ASR + Piper TTS (same as --with-voice)
+  --with-stems        Deploy Demucs stem separation (vocals / accompaniment)
   --with-voice-kokoro Deploy Whisper ASR + Kokoro TTS (higher quality, ~6 GB RAM)
                       (mutually exclusive with --with-voice-piper)
   --with-rag          Deploy Qdrant for RAG (document search)
@@ -1118,6 +1126,7 @@ WITH_MUSIC=false
 WITH_SLM=false
 WITH_SEARCH=false
 WITH_CRAWLER=false
+WITH_STEMS=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
 RUN_TESTS=false
@@ -1140,6 +1149,7 @@ for arg in "$@"; do
         --with-slm)                      WITH_SLM=true ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;
+        --with-stems)                    WITH_STEMS=true ;;
         --with-net-tools)                 WITH_NET_TOOLS=true ;;
         --cpu)                           FLAI_PLATFORM=cpu ;;
         --gpu-nvidia)                    FLAI_PLATFORM=nvidia ;;

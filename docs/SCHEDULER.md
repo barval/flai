@@ -168,6 +168,16 @@ off by default:
   thread with a 5 s timeout, and a receiver that is down is logged, not retried —
   the chat message is already written, so nothing is lost.
 
+### Why there is no e-mail or bot channel yet
+
+Decided 2026-12-04: the webhook is the only external channel in v13.8, and the
+other two are recorded rather than half-built. Both need something this project
+cannot verify on its own machine — an SMTP account and a mailbox to receive in,
+or a bot token and a chat to write to — and a channel that ships untested is one
+that fails silently the first time somebody relies on it. The seam is
+`app/scheduler_webhook.py:notify()`: a second channel is a sibling of that call,
+not a change to the tick, the queue or the delivery path.
+
 ## Settings
 
 **Admin → Settings → Scheduler**:

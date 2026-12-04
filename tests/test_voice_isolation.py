@@ -222,7 +222,7 @@ def test_voice_settings_group(app):
         assert setting("VOICE_ISOLATION_ACTION_MAX_SECONDS") == 300
         assert setting("VOICE_ISOLATION_MAX_MINUTES") == 30
         assert setting("VOICE_ISOLATION_TIMEOUT_S") == 7200
-        assert setting("VOICE_ISOLATION_VRAM_MB") == 2500
+        assert setting("VOICE_ISOLATION_VRAM_MB") == 8500
 
 
 # --- Task 7: the tool, the lane and the task ---------------------------------

@@ -142,9 +142,16 @@ caller asked for. A seed turns `use_random_seed` off; without one the take stays
 ## Quality is stochastic
 
 Two runs of the same configuration scored 0.04 and 0.50 recall on the long fixture. A
-single take proves nothing: a request that needs a reliable result should generate two
-candidates and keep the better one. This is recorded in the local design notes; the
-chat path does not do it yet.
+single take proves nothing, which is what `MUSIC_TAKES=2` answers: the task renders two
+takes, transcribes each with the CPU Whisper and keeps the one whose transcript contains
+more of the requested lyric (`app/music_takes.py`; the share of distinct lyric words
+heard, so punctuation, case and order do not matter). The message records `takes` and
+the winning `recall`; the losing file is deleted.
+
+Two limits are deliberate. Without lyrics there is nothing to score, so a second take is
+not rendered — an instrumental would be a coin flip dressed as a choice. And with
+`WHISPER_GPU` on, scoring is skipped too: the render already holds the card, and moving
+Whisper onto it mid-song is the OOM this project has spent releases avoiding.
 
 ## Verification
 

@@ -110,8 +110,13 @@ the column read `upload`; nothing can tell them apart retroactively.
 An SVG is stored as text but behaves as a picture: the panel previews it as an image and
 CSS animation inside it plays. It is **never indexed** — a drawing's markup is not a text
 corpus, and the index switch is absent from its card. The writer validates the SVG before
-storing it: scripts, event handlers, external references, `foreignObject`, a doctype and
-SMIL animation are refused, and `url(...)` may only point at a local `#id`. The preview is
+storing it, and the check is an **allowlist**: only the 40 element names, 95 attribute
+names and 53 CSS properties a drawing may contain are accepted, with a separate sentence
+for a forbidden construct (`svg_element`, `svg_attribute`, `svg_css`) so the model can
+correct it. Scripts, event handlers, external references, `foreignObject`, a doctype and
+SMIL animation are refused explicitly, and `url(...)` may only point at a local `#id`.
+The list was built from the 53 SVG documents this installation had produced by
+2026-12-04, so a construct nobody has thought of is refused rather than trusted. The preview is
 served with a sandbox CSP, so a stored drawing is safe both in the panel and when opened
 on its own.
 

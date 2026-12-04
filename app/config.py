@@ -151,6 +151,11 @@ def load_config(app):
     # ACE-Step writes wav, mp3, flac, opus or aac. mp3 is the default (~1.4 MB
     # per minute); wav is lossless and larger (~11.5 MB per minute).
     app.config["MUSIC_FORMAT"] = os.getenv("MUSIC_FORMAT", "mp3").strip().lower()
+    # 2 renders two takes and keeps the one Whisper recalls better. Only a song
+    # with lyrics can be scored, and scoring needs the CPU Whisper: on a GPU
+    # Whisper the card is already held by the render, so the second take is not
+    # attempted. 1 (the default) keeps one render.
+    app.config["MUSIC_TAKES"] = int(os.getenv("MUSIC_TAKES", 1))
 
     # Voice isolation (Inworld Voice Isolator v1, Apache-2.0). A CPU-only sidecar
     # that starts with the voice profiles; an empty URL disables the client and every
@@ -168,11 +173,24 @@ def load_config(app):
     app.config["VOICE_ISOLATION_ACTION_MAX_SECONDS"] = int(
         os.getenv("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300)
     )
-    # Measured: the CLI peaks at ~1.7 GB of PyTorch allocations and needs the
-    # CUDA context on top. 1800 MB was satisfied by 1984 MB free and then died
-    # with CUDA OOM, because the gate does not count the context.
-    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 2500))
+    # Measured 2026-12-04 on a 16 GB card: the call holds 8 110-8 137 MB of device
+    # memory, flat across an 8 s and a 20 s clip, so it is a fixed working buffer
+    # rather than a cost that follows the recording. The old 2500 MB came from the
+    # allocation named in a CUDA OOM (1.76 GB) and was three times short of the
+    # peak, so the gate could report a fit and the call then lost the card.
+    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 8500))
     app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
+    # Demucs sidecar: splits a recording into vocals and accompaniment. CPU-only
+    # in the first iteration — the CUDA build needs ~7 GB of a 16 GB card and a
+    # GPU gate this task does not take, so it would collide with the chat model.
+    app.config["STEM_SEPARATION_URL"] = os.getenv("STEM_SEPARATION_URL", "").strip()
+    app.config["STEM_SEPARATION_ENABLED"] = os.getenv("STEM_SEPARATION_ENABLED", "1").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    app.config["STEM_MAX_MINUTES"] = int(os.getenv("STEM_MAX_MINUTES", 15))
+    app.config["STEM_SEPARATION_TIMEOUT_S"] = int(os.getenv("STEM_SEPARATION_TIMEOUT_S", 3600))
     # Five minutes of audio costs 75-100 minutes on the CPU and the sidecar serves
     # one request at a time, so one account gets a daily ceiling in input seconds.
     # 0 disables it.
@@ -553,6 +571,10 @@ def load_config(app):
     # Redis queue settings
     app.config["REDIS_RESULT_TTL"] = int(os.getenv("REDIS_RESULT_TTL", 3600))
     app.config["QUEUE_MAX_WAIT_TIME"] = int(os.getenv("QUEUE_MAX_WAIT_TIME", 300))
+    # A daily ceiling in GPU minutes per account, across every media task and the
+    # voice isolator. 0 is off: on a single-user installation there is nobody to
+    # share the card with.
+    app.config["GPU_BUDGET_MINUTES_PER_DAY"] = int(os.getenv("GPU_BUDGET_MINUTES_PER_DAY", 0))
 
     # RLM (deep analysis)
     app.config["RLM_ENABLED"] = os.getenv("RLM_ENABLED", "true").lower() in ("true", "1", "yes")

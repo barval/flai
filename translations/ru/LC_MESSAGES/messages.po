@@ -6774,3 +6774,43 @@ msgstr "Отправлять каждое доставленное напоми�
 #: app/settings_registry.py
 msgid "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)"
 msgstr "Секрет для подписи тела webhook (X-FLAI-Signature, sha256=...)"
+
+#: app/queue.py
+msgid "Daily GPU minutes per account across media and isolation (0 disables)"
+msgstr "Дневные GPU-минуты на аккаунт по всем медиа и изоляции (0 отключает)"
+
+#: app/queue.py
+msgid "Daily GPU budget is used up: {used} of {limit} minutes today. It resets tomorrow."
+msgstr "Дневной лимит GPU израсходован: {used} из {limit} минут сегодня. Завтра он обнулится."
+
+#: app/settings_registry.py
+msgid "Render two takes and keep the one with the better lyric recall (2 = on)"
+msgstr "Рендерить два дубля и оставлять тот, где лучше слышна лирика (2 = включено)"
+
+#: app/templates/chat.html
+msgid "🎚️ Separating the stems..."
+msgstr "🎚️ Разделяю на дорожки..."
+
+#: app/tools.py
+msgid "Stem separation failed"
+msgstr "Не удалось разделить запись на дорожки"
+
+#: app/tools.py
+msgid "Stem separation is not available right now."
+msgstr "Разделение на дорожки сейчас недоступно."
+
+#: app/tools.py
+msgid "Stems separated on request (vocals and accompaniment)"
+msgstr "Дорожки разделены по запросу (вокал и аккомпанемент)"
+
+#: app/tools.py
+msgid "The attached recording could not be read."
+msgstr "Приложенную запись не удалось прочитать."
+
+#: app/tools.py
+msgid "The recording is being separated and will arrive as a separate message. On this machine it takes about {minutes} minutes."
+msgstr "Запись разделяется на дорожки и придёт отдельным сообщением. На этой машине это занимает около {minutes} мин."
+
+#: app/tools.py
+msgid "The recording is being separated and will arrive as a separate message. On this machine it takes about {seconds} seconds."
+msgstr "Запись разделяется на дорожки и придёт отдельным сообщением. На этой машине это занимает около {seconds} секунд."

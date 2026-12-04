@@ -377,6 +377,7 @@ TOOL_STAGES: dict[str, str] = {
     "write_document": "writing_document",
     "edit_document": "editing_document",
     "restore_document_version": "restoring_document",
+    "separate_stems": "separating_stems",
 }
 
 
@@ -940,6 +941,8 @@ class RedisRequestQueue:
             return "crawl"  # Dedicated crawl executor — CPU-only, no GPU lock
         if req_type == "voice_isolate":
             return "crawl"  # CPU sidecar, no GPU lock — same lane as the crawler
+        if req_type == "stem_separate":
+            return "crawl"  # Demucs sidecar on the CPU lane, no GPU lock
         if req_type in ("index_document", "reindex_all_embeddings", "describe_document_image", "describe_document_pdf"):
             return "slow"  # Indexing can be slow
         if req_type == "doc_chat":
@@ -1416,8 +1419,10 @@ class RedisRequestQueue:
             return
 
         final_result = None
+        started_at: float | None = None
         try:
             with self.app.app_context():
+                started_at = time.time()
                 result_data = self._process_request(task)
                 final_result = result_data
                 if "session_id" not in result_data and task.get("session_id"):
@@ -1464,6 +1469,8 @@ class RedisRequestQueue:
                     pipe.hincrby(f"{self.queue_key}:user_counts", user_id, -1)
                     pipe.hincrby(f"{self.queue_key}:user_counts", "__total__", -1)
             pipe.execute()
+            if started_at is not None:
+                self._charge_gpu_budget(task, time.time() - started_at)
 
         # Skip VRAM cleanup if task was requeued — next worker needs current GPU state.
         # E.g.: image_chat → [-VIDEO-] → requeue → slow worker uses same multimodal model.
@@ -1658,6 +1665,44 @@ class RedisRequestQueue:
             return None
         too_long = str(base._("Request too long, please simplify your request", lang))
         return 400 if too_long and too_long in str(error or "") else None
+
+    def _charge_gpu_budget(self, task: dict[str, Any], seconds: float) -> None:
+        """Add the time a task really held the card to the account's daily total."""
+        from app.config import setting
+        from app.gpu_budget import BUDGETED_TYPES, budget_type, charge
+
+        task_type = budget_type(task)
+        if task_type not in BUDGETED_TYPES:
+            return
+        if int(setting("GPU_BUDGET_MINUTES_PER_DAY", 0) or 0) <= 0:
+            return
+        day = str(get_current_time_in_timezone_for_db(self.app) or "")[:10]
+        charge(self.redis, str(task.get("user_id") or ""), task_type, seconds, day)
+
+    def _gpu_budget_refusal(self, task: dict[str, Any], task_type: str) -> dict[str, Any] | None:
+        """Refuse a media task when the account's daily GPU allowance cannot pay for it.
+
+        The check runs before any work: a task that would only be billed after it
+        finished is not a budget, it is a report. ``0`` minutes disables it.
+        """
+        from app.config import setting
+        from app.gpu_budget import check
+
+        limit = int(setting("GPU_BUDGET_MINUTES_PER_DAY", 0) or 0)
+        if limit <= 0:
+            return None
+        login = str(task.get("user_id") or "")
+        day = str(get_current_time_in_timezone_for_db(self.app) or "")[:10]
+        allowed, used = check(self.redis, login, task_type, limit, day)
+        if allowed:
+            return None
+        lang = str(task.get("lang") or "ru")
+        template = self.app.modules["base"]._(
+            "Daily GPU budget is used up: {used} of {limit} minutes today. It resets tomorrow.", lang=lang
+        )
+        text = template.format(used=used // 60, limit=limit)
+        self.app.logger.info(f"GPU budget refused task {task.get('id')} ({task_type}) for {login}: {used}s of {limit}m")
+        return self._build_error_response(str(task.get("session_id") or ""), text, 0, lang)
 
     def _build_error_response(
         self,
@@ -3811,6 +3856,35 @@ class RedisRequestQueue:
             style=data.get("prompt") or "",
         )
 
+    def _music_take_recall(self, take: dict[str, Any], lyrics: str, lang: str) -> float:
+        """How much of the requested lyric Whisper hears in one rendered take.
+
+        The absolute number is low even for a good take — transcription of singing
+        is weak — but two takes are scored the same way, so the comparison holds.
+        Any failure scores zero instead of dropping the take.
+        """
+        import base64
+        import mimetypes
+        from pathlib import Path
+
+        from app.music_takes import lyric_recall
+
+        audio = self.app.modules.get("audio")
+        if audio is None:
+            return 0.0
+        path = str(take.get("path") or "")
+        try:
+            raw = Path(path).read_bytes()
+        except OSError:
+            return 0.0
+        mime = mimetypes.guess_type(path)[0] or "audio/wav"
+        try:
+            text = audio.transcribe(base64.b64encode(raw).decode("ascii"), mime, Path(path).name, lang=lang)
+        except Exception as exc:  # noqa: BLE001 - a scoring failure must not lose the song
+            self.app.logger.warning(f"music: cannot score a take: {exc}")
+            return 0.0
+        return lyric_recall(lyrics, str(text or ""))
+
     def _process_music_gen_task(
         self,
         query: str,
@@ -3858,20 +3932,55 @@ class RedisRequestQueue:
             except ValueError:
                 seed = None
 
+        from app.config import setting
+        from app.music_takes import pick_better
+
         started = time.time()
-        try:
-            self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
-            result = module.generate(
+
+        def _render(take_seed: int | None) -> dict[str, Any]:
+            # Attachments live in <upload>/<session>/<file>: the /api/files
+            # route resolves ownership from exactly two path parts. A
+            # music/<user>/<file> path made the player and the download fail.
+            rendered: dict[str, Any] = module.generate(
                 style or query,
                 lyrics,
-                seed=seed,
+                seed=take_seed,
                 duration_s=duration or None,
                 language="en" if lang == "en" else "ru",
-                # Attachments live in <upload>/<session>/<file>: the /api/files
-                # route resolves ownership from exactly two path parts. A
-                # music/<user>/<file> path made the player and the download fail.
                 out_dir=Path(self.app.config["UPLOAD_FOLDER"]) / session_id,
             )
+            return rendered
+
+        take_extra: dict[str, Any] = {}
+        # Two takes and a choice need something to choose by: lyrics to score and
+        # a CPU Whisper to score them with. Without either, one take is rendered.
+        takes = int(setting("MUSIC_TAKES", 1) or 1)
+        choose = takes >= 2 and bool(lyrics.strip()) and not self.app.config.get("WHISPER_GPU")
+        try:
+            self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
+            result = _render(seed)
+            if choose:
+                second = None
+                try:
+                    second_seed = seed if seed is not None else result.get("seed")
+                    second_seed = int(second_seed) + 1 if second_seed is not None else None
+                    second = _render(second_seed)
+                except (MusicError, TypeError, ValueError):
+                    second = None
+                if second is not None:
+                    self._publish_stream_event(task, "task_progress", {"stage": "checking_takes"})
+                    first_recall = self._music_take_recall(result, lyrics, lang)
+                    second_recall = self._music_take_recall(second, lyrics, lang)
+                    keep_second = pick_better(first_recall, second_recall) == 1
+                    if keep_second:
+                        result = second
+                    with contextlib.suppress(OSError):
+                        os.remove((result if keep_second else second)["path"])
+                    take_extra = {"takes": 2, "recall": max(first_recall, second_recall)}
+                    self.app.logger.info(
+                        f"music: two takes scored {first_recall} and {second_recall}, kept "
+                        f"{'second' if keep_second else 'first'}"
+                    )
         except MusicError:
             return self._build_error_response(
                 session_id, base._("Music generation failed", lang=lang), time.time() - started, lang
@@ -3923,6 +4032,7 @@ class RedisRequestQueue:
                 "seed": result.get("seed"),
                 "requested_seed": seed,
                 "model_type": "music",
+                **take_extra,
             },
             response_style=response_style,
         )
@@ -4027,7 +4137,7 @@ class RedisRequestQueue:
                 with self._gpu_lock:
                     from app.resource_manager import get_resource_manager
 
-                    needed = int(setting("VOICE_ISOLATION_VRAM_MB", 1800) or 1800)
+                    needed = int(setting("VOICE_ISOLATION_VRAM_MB", 8500) or 8500)
                     # A previous isolation may still hold the card; ask the
                     # sidecar and end its child before the gate decides anything
                     # (measured 2026-12-04: the child was invisible to the gate).
@@ -4107,6 +4217,97 @@ class RedisRequestQueue:
                 "file_size": len(cleaned),
                 "file_type": mime_out,
                 "model_type": "whisper",
+            },
+        )
+
+    def _process_stem_separate_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Split an attached recording into vocals and accompaniment with Demucs.
+
+        The sidecar runs on the crawler's lane: CPU separation takes about 1.5x the
+        recording, and a GPU build is a property of the sidecar rather than of this
+        queue, so no GPU lock is taken here.
+        """
+        import base64
+        from pathlib import Path
+
+        from app.config import setting
+        from modules import stems
+
+        data = task.get("data", {})
+        session_id = task["session_id"]
+        lang = task.get("lang", "ru")
+        base = self.app.modules["base"]
+        started = time.time()
+
+        self._publish_stream_event(task, "task_progress", {"stage": "separating_stems"})
+        if self._is_task_cancelled(str(task.get("id"))):
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+
+        raw: bytes | None = None
+        relative = str(data.get("file_path") or "")
+        if relative:
+            try:
+                raw = (Path(self.app.config["UPLOAD_FOLDER"]) / relative).read_bytes()
+            except OSError as exc:
+                self.logger.warning(f"stem_separate: cannot read the attachment: {exc}")
+        if not raw and data.get("file_data"):
+            try:
+                raw = base64.b64decode(data["file_data"])
+            except (TypeError, ValueError):
+                raw = None
+        if not raw:
+            return self._build_error_response(
+                session_id, base._("The attached recording could not be read.", lang=lang), 0, lang
+            )
+
+        try:
+            bundle = stems.separate(
+                raw,
+                str(data.get("file_type") or "application/octet-stream"),
+                str(data.get("file_name") or "audio"),
+                max_minutes=int(setting("STEM_MAX_MINUTES", 15) or 15),
+            )
+        except stems.StemError as exc:
+            self.logger.warning(f"stem_separate: {exc}")
+            return self._build_error_response(
+                session_id, base._("Stem separation failed", lang=lang), time.time() - started, lang
+            )
+
+        from datetime import datetime as _datetime
+
+        file_name = f"stems-{_datetime.now():%Y-%m-%d_%H-%M-%S}.zip"
+        relative_out = os.path.join(session_id, file_name)
+        try:
+            (Path(self.app.config["UPLOAD_FOLDER"]) / relative_out).write_bytes(bundle)
+        except OSError as exc:
+            self.logger.error(f"stem_separate: cannot write the archive: {exc}")
+            return self._build_error_response(
+                session_id, base._("Stem separation failed", lang=lang), time.time() - started, lang
+            )
+
+        message_text = json.dumps(
+            {
+                "prefix": "🎚️ " + base._("Stems separated on request (vocals and accompaniment)", lang=lang) + ": ",
+                "text": str(data.get("display_text") or data.get("text") or ""),
+            },
+            ensure_ascii=False,
+        )
+        return self._save_and_respond(
+            session_id,
+            message_text,
+            "stem-separator",
+            {"gen_time": round(time.time() - started, 1)},
+            file_type="application/zip",
+            file_name=file_name,
+            file_path=relative_out,
+            response_style="",
+            extra={
+                "task_id": task.get("id"),
+                "file_path": relative_out,
+                "file_name": file_name,
+                "file_size": len(bundle),
+                "file_type": "application/zip",
+                "model_type": "stem-separator",
             },
         )
 
@@ -7931,6 +8132,15 @@ class RedisRequestQueue:
         task_type = task.get("type") or task.get("data", {}).get("type")
         self.app.logger.info(f"_process_request: task_type={task_type}, task_id={task.get('id')}")
 
+        # A media task that the account's daily allowance cannot pay for is
+        # refused before it takes the card, not billed after it finished.
+        from app.gpu_budget import BUDGETED_TYPES
+
+        if task_type in BUDGETED_TYPES:
+            refusal = self._gpu_budget_refusal(task, str(task_type))
+            if refusal is not None:
+                return refusal
+
         # One per-request usage account for EVERY task type: the router call,
         # RAG, generation and any re-queued continuation all accumulate against
         # it, and _save_and_respond consumes the totals. Re-queued tasks carry
@@ -7982,6 +8192,8 @@ class RedisRequestQueue:
             return self._process_media_mux_task(task)
         if task_type == "voice_isolate":
             return self._process_voice_isolate_task(task)
+        if task_type == "stem_separate":
+            return self._process_stem_separate_task(task)
         if task_type == "reasoning_task":
             return self._process_reasoning_request(task)
         if task_type == "rlm_analysis":

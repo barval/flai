@@ -306,6 +306,7 @@ const STAGE_LABEL_KEYS = {
     calculating_date: 'stage_calculating_date',
     writing_document: 'stage_writing_document',
     voice_isolating: 'stage_voice_isolating',
+    separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
     editing_document: 'stage_editing_document',
     restoring_document: 'stage_restoring_document',

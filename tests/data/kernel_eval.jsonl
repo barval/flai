@@ -45,3 +45,232 @@
 {"message": "найди в договоре пункт про неустойку", "lang": "ru", "expected_intent": "rag", "expected_tools": [], "expected_skills": [], "note": "trap: the documents skill is about writing files, not about reading the library"}
 {"message": "напиши функцию на Python, которая переворачивает список", "lang": "ru", "expected_intent": "reasoning", "expected_tools": [], "expected_skills": [], "note": "trap: the word write does not mean a document"}
 {"message": "покажи, что сейчас в офисе", "lang": "ru", "expected_intent": "camera", "expected_tools": [], "expected_skills": [], "note": "trap: the camera pipeline runs no chat loop"}
+{"message": "draw an orange cat sleeping on a windowsill", "lang": "en", "expected_intent": "image"}
+{"message": "make me a poster for a jazz night, dark blue and gold", "lang": "en", "expected_intent": "image"}
+{"message": "add a red hat to this picture", "lang": "en", "expected_intent": "image"}
+{"message": "remove the people from the photo I just sent", "lang": "en", "expected_intent": "image"}
+{"message": "generate a photo of a bakery counter at dawn", "lang": "en", "expected_intent": "image"}
+{"message": "paint a watercolour of the harbour at dawn", "lang": "en", "expected_intent": "image"}
+{"message": "turn my sketch into a colour illustration", "lang": "en", "expected_intent": "image"}
+{"message": "generate a realistic photo of a coffee cup on a table", "lang": "en", "expected_intent": "image"}
+{"message": "make the sky in this image look stormy", "lang": "en", "expected_intent": "image"}
+{"message": "generate a picture of a house from the street", "lang": "en", "expected_intent": "image"}
+{"message": "нарисуй рыжего кота, спящего на подоконнике", "lang": "ru", "expected_intent": "image"}
+{"message": "сделай афишу джазового вечера в тёмно-синем с золотом", "lang": "ru", "expected_intent": "image"}
+{"message": "надень красную шляпу на человека с фотографии", "lang": "ru", "expected_intent": "image"}
+{"message": "убери людей с картинки, которую я прислал", "lang": "ru", "expected_intent": "image"}
+{"message": "сгенерируй фото прилавка пекарни на рассвете", "lang": "ru", "expected_intent": "image"}
+{"message": "нарисуй акварелью гавань на рассвете", "lang": "ru", "expected_intent": "image"}
+{"message": "преврати мой набросок в цветную иллюстрацию", "lang": "ru", "expected_intent": "image"}
+{"message": "сгенерируй реалистичное фото кофейной чашки на столе", "lang": "ru", "expected_intent": "image"}
+{"message": "сделай небо на этом изображении грозовым", "lang": "ru", "expected_intent": "image"}
+{"message": "сгенерируй картинку дома с улицы", "lang": "ru", "expected_intent": "image"}
+{"message": "make a five second video of waves on a beach", "lang": "en", "expected_intent": "video"}
+{"message": "animate this photo so the clouds move", "lang": "en", "expected_intent": "video"}
+{"message": "generate a short clip of a train leaving a station", "lang": "en", "expected_intent": "video"}
+{"message": "create a video of a candle flickering in the dark", "lang": "en", "expected_intent": "video"}
+{"message": "turn this picture into a slow zoom video", "lang": "en", "expected_intent": "video"}
+{"message": "make a ten second clip of snow falling in a forest", "lang": "en", "expected_intent": "video"}
+{"message": "animate the logo so it rotates once", "lang": "en", "expected_intent": "video"}
+{"message": "generate a clip of a cat walking across a kitchen floor", "lang": "en", "expected_intent": "video"}
+{"message": "make a video from this image with drifting fog", "lang": "en", "expected_intent": "video"}
+{"message": "create a short video of city traffic at night", "lang": "en", "expected_intent": "video"}
+{"message": "сделай пятисекундное видео с волнами на пляже", "lang": "ru", "expected_intent": "video"}
+{"message": "оживи это фото, чтобы плыли облака", "lang": "ru", "expected_intent": "video"}
+{"message": "сгенерируй короткий ролик, как поезд уходит со станции", "lang": "ru", "expected_intent": "video"}
+{"message": "создай видео с мерцающей в темноте свечой", "lang": "ru", "expected_intent": "video"}
+{"message": "сделай из этой картинки видео с медленным наездом", "lang": "ru", "expected_intent": "video"}
+{"message": "сделай десятисекундный ролик со снегом в лесу", "lang": "ru", "expected_intent": "video"}
+{"message": "анимируй логотип, чтобы он повернулся один раз", "lang": "ru", "expected_intent": "video"}
+{"message": "сгенерируй ролик, как кот идёт по кухне", "lang": "ru", "expected_intent": "video"}
+{"message": "сделай видео из этого изображения с наползающим туманом", "lang": "ru", "expected_intent": "video"}
+{"message": "создай короткое видео ночного городского трафика", "lang": "ru", "expected_intent": "video"}
+{"message": "what is happening in the kitchen right now", "lang": "en", "expected_intent": "camera"}
+{"message": "is the cat in the hallway at the moment", "lang": "en", "expected_intent": "camera"}
+{"message": "check every room for an open window", "lang": "en", "expected_intent": "camera"}
+{"message": "show me the living room as it is now", "lang": "en", "expected_intent": "camera"}
+{"message": "is anyone in the office right now", "lang": "en", "expected_intent": "camera"}
+{"message": "take a look at the garage and tell me if the door is closed", "lang": "en", "expected_intent": "camera"}
+{"message": "are the lights on in the bedroom at the moment", "lang": "en", "expected_intent": "camera"}
+{"message": "check all rooms and tell me where people are", "lang": "en", "expected_intent": "camera"}
+{"message": "look at the corridor now", "lang": "en", "expected_intent": "camera"}
+{"message": "is the front door open right now", "lang": "en", "expected_intent": "camera"}
+{"message": "что сейчас происходит на кухне", "lang": "ru", "expected_intent": "camera"}
+{"message": "кот сейчас в коридоре", "lang": "ru", "expected_intent": "camera"}
+{"message": "проверь все комнаты на открытые окна", "lang": "ru", "expected_intent": "camera"}
+{"message": "покажи гостиную, как она выглядит сейчас", "lang": "ru", "expected_intent": "camera"}
+{"message": "есть кто-нибудь в кабинете прямо сейчас", "lang": "ru", "expected_intent": "camera"}
+{"message": "посмотри в гараже, закрыта ли дверь", "lang": "ru", "expected_intent": "camera"}
+{"message": "в спальне сейчас горит свет", "lang": "ru", "expected_intent": "camera"}
+{"message": "проверь все комнаты и скажи, где люди", "lang": "ru", "expected_intent": "camera"}
+{"message": "посмотри, что в коридоре сейчас", "lang": "ru", "expected_intent": "camera"}
+{"message": "входная дверь сейчас открыта", "lang": "ru", "expected_intent": "camera"}
+{"message": "what does my rental agreement say about the deposit", "lang": "en", "expected_intent": "rag"}
+{"message": "find the clause about penalties in the contract", "lang": "en", "expected_intent": "rag"}
+{"message": "summarise my notes from the March meeting", "lang": "en", "expected_intent": "rag"}
+{"message": "which document mentions the backup schedule", "lang": "en", "expected_intent": "rag"}
+{"message": "what did I write about the wifi password", "lang": "en", "expected_intent": "rag"}
+{"message": "list everything in my files about the office move", "lang": "en", "expected_intent": "rag"}
+{"message": "who is named as the contact in the insurance policy", "lang": "en", "expected_intent": "rag"}
+{"message": "what is the notice period in my employment contract", "lang": "en", "expected_intent": "rag"}
+{"message": "find the invoice for the server in my documents", "lang": "en", "expected_intent": "rag"}
+{"message": "what does the manual say about replacing the filter", "lang": "en", "expected_intent": "rag"}
+{"message": "что сказано в моём договоре аренды про залог", "lang": "ru", "expected_intent": "rag"}
+{"message": "найди в договоре пункт про штрафы", "lang": "ru", "expected_intent": "rag"}
+{"message": "перескажи мои заметки со встречи в марте", "lang": "ru", "expected_intent": "rag"}
+{"message": "в каком документе упоминается расписание бэкапов", "lang": "ru", "expected_intent": "rag"}
+{"message": "что я писал про пароль от вайфая", "lang": "ru", "expected_intent": "rag"}
+{"message": "перечисли всё в моих файлах про переезд офиса", "lang": "ru", "expected_intent": "rag"}
+{"message": "кто указан контактом в страховом полисе", "lang": "ru", "expected_intent": "rag"}
+{"message": "какой срок уведомления в моём трудовом договоре", "lang": "ru", "expected_intent": "rag"}
+{"message": "найди в документах счёт за сервер", "lang": "ru", "expected_intent": "rag"}
+{"message": "что написано в инструкции про замену фильтра", "lang": "ru", "expected_intent": "rag"}
+{"message": "what is the current price of bitcoin", "lang": "en", "expected_intent": "search"}
+{"message": "who won the match yesterday", "lang": "en", "expected_intent": "search"}
+{"message": "what is the weather in Berlin tomorrow", "lang": "en", "expected_intent": "search"}
+{"message": "what is the latest stable version of PostgreSQL", "lang": "en", "expected_intent": "search"}
+{"message": "how much does a train ticket to Paris cost today", "lang": "en", "expected_intent": "search"}
+{"message": "what happened in the news this morning", "lang": "en", "expected_intent": "search"}
+{"message": "when is the next public holiday in Germany", "lang": "en", "expected_intent": "search"}
+{"message": "what is the exchange rate of the euro to the yen", "lang": "en", "expected_intent": "search"}
+{"message": "which team is leading the league right now", "lang": "en", "expected_intent": "search"}
+{"message": "what time does the museum close today", "lang": "en", "expected_intent": "search"}
+{"message": "какой сейчас курс биткоина", "lang": "ru", "expected_intent": "search"}
+{"message": "кто вчера выиграл матч", "lang": "ru", "expected_intent": "search"}
+{"message": "какая погода в Берлине завтра", "lang": "ru", "expected_intent": "search"}
+{"message": "какая последняя стабильная версия PostgreSQL", "lang": "ru", "expected_intent": "search"}
+{"message": "сколько сегодня стоит билет на поезд до Парижа", "lang": "ru", "expected_intent": "search"}
+{"message": "что произошло в новостях сегодня утром", "lang": "ru", "expected_intent": "search"}
+{"message": "когда следующий праздничный день в Германии", "lang": "ru", "expected_intent": "search"}
+{"message": "какой сейчас курс евро к иене", "lang": "ru", "expected_intent": "search"}
+{"message": "кто сейчас лидирует в чемпионате", "lang": "ru", "expected_intent": "search"}
+{"message": "до скольких сегодня работает музей", "lang": "ru", "expected_intent": "search"}
+{"message": "what did we talk about last week", "lang": "en", "expected_intent": "history"}
+{"message": "remind me what you answered about the invoice", "lang": "en", "expected_intent": "history"}
+{"message": "what was in my previous session", "lang": "en", "expected_intent": "history"}
+{"message": "show me what I asked you yesterday", "lang": "en", "expected_intent": "history"}
+{"message": "what did I say about the deadline earlier", "lang": "en", "expected_intent": "history"}
+{"message": "find the message where I gave you the server address", "lang": "en", "expected_intent": "history"}
+{"message": "what did we decide in our last conversation", "lang": "en", "expected_intent": "history"}
+{"message": "repeat the answer you gave me the day before yesterday", "lang": "en", "expected_intent": "history"}
+{"message": "which questions did I ask in this chat last month", "lang": "en", "expected_intent": "history"}
+{"message": "what was the last thing we discussed before today", "lang": "en", "expected_intent": "history"}
+{"message": "о чём мы говорили на прошлой неделе", "lang": "ru", "expected_intent": "history"}
+{"message": "напомни, что ты отвечал про счёт", "lang": "ru", "expected_intent": "history"}
+{"message": "что было в моей предыдущей сессии", "lang": "ru", "expected_intent": "history"}
+{"message": "покажи, что я спрашивал у тебя вчера", "lang": "ru", "expected_intent": "history"}
+{"message": "что я говорил про сроки раньше", "lang": "ru", "expected_intent": "history"}
+{"message": "найди сообщение, где я давал тебе адрес сервера", "lang": "ru", "expected_intent": "history"}
+{"message": "что мы решили в прошлом разговоре", "lang": "ru", "expected_intent": "history"}
+{"message": "повтори ответ, который ты дал позавчера", "lang": "ru", "expected_intent": "history"}
+{"message": "какие вопросы я задавал в этом чате в прошлом месяце", "lang": "ru", "expected_intent": "history"}
+{"message": "что мы обсуждали в прошлый раз перед сегодняшним", "lang": "ru", "expected_intent": "history"}
+{"message": "explain why a hash table lookup is constant time on average", "lang": "en", "expected_intent": "reasoning"}
+{"message": "prove that the sum of the first n odd numbers is n squared", "lang": "en", "expected_intent": "reasoning"}
+{"message": "write a Python function that merges two sorted lists", "lang": "en", "expected_intent": "reasoning"}
+{"message": "what is wrong with this argument about inflation", "lang": "en", "expected_intent": "reasoning"}
+{"message": "design a database schema for a small library", "lang": "en", "expected_intent": "reasoning"}
+{"message": "derive the formula for the area of a circle from its circumference", "lang": "en", "expected_intent": "reasoning"}
+{"message": "refactor this function so it is easier to test", "lang": "en", "expected_intent": "reasoning"}
+{"message": "explain the difference between a process and a thread", "lang": "en", "expected_intent": "reasoning"}
+{"message": "draft a polite email declining the meeting", "lang": "en", "expected_intent": "reasoning"}
+{"message": "outline the steps to migrate a monolith to services", "lang": "en", "expected_intent": "reasoning"}
+{"message": "объясни, почему поиск в хеш-таблице в среднем константный", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "докажи, что сумма первых n нечётных чисел равна n в квадрате", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "напиши на Python функцию, которая сливает два отсортированных списка", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "что не так с этим рассуждением про инфляцию", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "спроектируй схему базы для небольшой библиотеки", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "выведи формулу площади круга из длины окружности", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "отрефактори эту функцию, чтобы её было проще тестировать", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "объясни разницу между процессом и потоком", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "составь вежливое письмо с отказом от встречи", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "опиши шаги перехода от монолита к сервисам", "lang": "ru", "expected_intent": "reasoning"}
+{"message": "compare the current battery life of the three cheapest electric cars", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "analyse which of the latest phones has the best camera and why, using current reviews", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "analyse how the new interest rate decision affects mortgage rates", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "summarise the current state of the war and what changed this month", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "assess the trade-offs between the two current leading tools for our team", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "what are the current pros and cons of the two biggest cloud providers", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "review the latest model releases and tell me which is worth buying", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "explain the trend in housing prices this year with current figures", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "assess the risks in the news about the chip export rules", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "compare the current offers of the three largest hosting providers", "lang": "en", "expected_intent": "reasoning_web"}
+{"message": "сравни нынешнюю дальность хода трёх самых дешёвых электромобилей", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "проанализируй, у какого из свежих телефонов лучшая камера и почему, по текущим обзорам", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "проанализируй, как новое решение по ставке повлияет на ипотеку", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "сделай обзор текущей ситуации с войной и что изменилось за месяц", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "оцени компромиссы между двумя нынешними лидирующими инструментами для нашей команды", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "какие сейчас плюсы и минусы у двух крупнейших облачных провайдеров", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "посмотри свежие релизы моделей и скажи, что стоит брать", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "объясни тенденцию цен на жильё в этом году по текущим цифрам", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "оцени риски из новостей про правила экспорта чипов", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "сравни текущие предложения трёх крупнейших хостингов", "lang": "ru", "expected_intent": "reasoning_web"}
+{"message": "remember that I prefer green tea", "lang": "en", "expected_intent": "remember"}
+{"message": "note that my office is on the third floor", "lang": "en", "expected_intent": "remember"}
+{"message": "keep in mind that my daughter is called Anna", "lang": "en", "expected_intent": "remember"}
+{"message": "remember I do not eat mushrooms", "lang": "en", "expected_intent": "remember"}
+{"message": "save this: my bike lock code is 4412", "lang": "en", "expected_intent": "remember"}
+{"message": "remember that I work from home on Fridays", "lang": "en", "expected_intent": "remember"}
+{"message": "note that the landlord is Mr Weber", "lang": "en", "expected_intent": "remember"}
+{"message": "keep in mind that I am allergic to penicillin", "lang": "en", "expected_intent": "remember"}
+{"message": "remember my new phone number is the one I just sent", "lang": "en", "expected_intent": "remember"}
+{"message": "note that I start work at eight", "lang": "en", "expected_intent": "remember"}
+{"message": "запомни, что я предпочитаю зелёный чай", "lang": "ru", "expected_intent": "remember"}
+{"message": "учти, что мой кабинет на третьем этаже", "lang": "ru", "expected_intent": "remember"}
+{"message": "запомни, что мою дочь зовут Анна", "lang": "ru", "expected_intent": "remember"}
+{"message": "сохрани: код от велосипедного замка 4412", "lang": "ru", "expected_intent": "remember"}
+{"message": "запомни, что по пятницам я работаю из дома", "lang": "ru", "expected_intent": "remember"}
+{"message": "учти, что арендодателя зовут господин Вебер", "lang": "ru", "expected_intent": "remember"}
+{"message": "запомни, что у меня аллергия на пенициллин", "lang": "ru", "expected_intent": "remember"}
+{"message": "запомни мой новый номер телефона — тот, что я только что прислал", "lang": "ru", "expected_intent": "remember"}
+{"message": "учти, что я начинаю работу в восемь", "lang": "ru", "expected_intent": "remember"}
+{"message": "study the documentation site of this library and summarise it", "lang": "en", "expected_intent": "crawl"}
+{"message": "go through the whole blog of example.com and tell me what it covers", "lang": "en", "expected_intent": "crawl"}
+{"message": "read every page of this project site and list the features", "lang": "en", "expected_intent": "crawl"}
+{"message": "explore the wiki at example.org and build an overview", "lang": "en", "expected_intent": "crawl"}
+{"message": "crawl the product documentation and compare the plans", "lang": "en", "expected_intent": "crawl"}
+{"message": "read through the whole docs site at example.org/kb and find the setup steps", "lang": "en", "expected_intent": "crawl"}
+{"message": "study this site in depth and describe the architecture", "lang": "en", "expected_intent": "crawl"}
+{"message": "walk the documentation at example.net and collect the limits", "lang": "en", "expected_intent": "crawl"}
+{"message": "read the entire guide site and answer what is missing", "lang": "en", "expected_intent": "crawl"}
+{"message": "go through the whole handbook site at example.io and summarise each chapter", "lang": "en", "expected_intent": "crawl"}
+{"message": "изучи сайт документации библиотеки на example.dev и перескажи", "lang": "ru", "expected_intent": "crawl"}
+{"message": "пройди весь блог example.com и скажи, о чём он", "lang": "ru", "expected_intent": "crawl"}
+{"message": "прочитай все страницы сайта проекта и перечисли возможности", "lang": "ru", "expected_intent": "crawl"}
+{"message": "исследуй вики на example.org и сделай обзор", "lang": "ru", "expected_intent": "crawl"}
+{"message": "обойди сайт документации example.app и сравни тарифы", "lang": "ru", "expected_intent": "crawl"}
+{"message": "прочитай всю базу знаний на example.org/kb и найди шаги установки", "lang": "ru", "expected_intent": "crawl"}
+{"message": "изучи этот сайт глубоко и опиши архитектуру", "lang": "ru", "expected_intent": "crawl"}
+{"message": "пройди документацию на example.net и собери ограничения", "lang": "ru", "expected_intent": "crawl"}
+{"message": "прочитай весь сайт руководства и ответь, чего не хватает", "lang": "ru", "expected_intent": "crawl"}
+{"message": "пройди весь справочник на example.io и перескажи каждую главу", "lang": "ru", "expected_intent": "crawl"}
+{"message": "remind me tomorrow at nine to call the bank", "lang": "en", "expected_intent": "schedule"}
+{"message": "set a reminder for Friday at six in the evening", "lang": "en", "expected_intent": "schedule"}
+{"message": "every Monday at eight, remind me to send the report", "lang": "en", "expected_intent": "schedule"}
+{"message": "in thirty minutes remind me to take the kettle off", "lang": "en", "expected_intent": "schedule"}
+{"message": "remind me on the fifth of December about the dentist", "lang": "en", "expected_intent": "schedule"}
+{"message": "schedule a check of the backups every day at four", "lang": "en", "expected_intent": "schedule"}
+{"message": "remind me in two hours to water the plants", "lang": "en", "expected_intent": "schedule"}
+{"message": "every Tuesday and Thursday at seven, remind me about the gym", "lang": "en", "expected_intent": "schedule"}
+{"message": "set a reminder for the first of next month to pay rent", "lang": "en", "expected_intent": "schedule"}
+{"message": "at nine tonight remind me to close the windows", "lang": "en", "expected_intent": "schedule"}
+{"message": "напомни завтра в девять позвонить в банк", "lang": "ru", "expected_intent": "schedule"}
+{"message": "поставь напоминание на пятницу на шесть вечера", "lang": "ru", "expected_intent": "schedule"}
+{"message": "каждый понедельник в восемь напоминай отправить отчёт", "lang": "ru", "expected_intent": "schedule"}
+{"message": "через тридцать минут напомни снять чайник", "lang": "ru", "expected_intent": "schedule"}
+{"message": "напомни пятого декабря про стоматолога", "lang": "ru", "expected_intent": "schedule"}
+{"message": "поставь проверку бэкапов каждый день в четыре", "lang": "ru", "expected_intent": "schedule"}
+{"message": "напомни через два часа полить цветы", "lang": "ru", "expected_intent": "schedule"}
+{"message": "каждый вторник и четверг в семь напоминай про спортзал", "lang": "ru", "expected_intent": "schedule"}
+{"message": "поставь напоминание на первое число следующего месяца оплатить аренду", "lang": "ru", "expected_intent": "schedule"}
+{"message": "сегодня в девять вечера напомни закрыть окна", "lang": "ru", "expected_intent": "schedule"}
+{"message": "thanks, that helped", "lang": "en", "expected_intent": "none"}
+{"message": "hello, how are you", "lang": "en", "expected_intent": "none"}
+{"message": "never mind, forget it", "lang": "en", "expected_intent": "none"}
+{"message": "you can phrase that shorter next time", "lang": "en", "expected_intent": "none"}
+{"message": "что ты умеешь", "lang": "en", "expected_intent": "none"}
+{"message": "what can you do", "lang": "en", "expected_intent": "none"}
+{"message": "спасибо, помогло", "lang": "ru", "expected_intent": "none"}
+{"message": "привет, как дела", "lang": "ru", "expected_intent": "none"}
+{"message": "ладно, забудь", "lang": "ru", "expected_intent": "none"}
+{"message": "в следующий раз формулируй короче", "lang": "ru", "expected_intent": "none"}

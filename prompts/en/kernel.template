@@ -45,10 +45,17 @@ Choose exactly one:
   A web search would answer from strangers' pages instead of the one the user gave.
 {network_rule}
 - A request to write code that draws or animates something is reasoning, not image or video.
+- A skill never decides the intent. A request for a picture, photo, poster or illustration
+  AS A PICTURE is image, even when the svg-graphics skill is in the catalogue; that skill is
+  for a drawing written as code and saved as a file, not for a raster picture.
+- A request that asks for a COMPARISON, VERDICT, RISK ASSESSMENT or a TREND over current
+  facts is reasoning_web, not search: search only returns what the pages say, and the
+  analysis has to happen after the lookup. Measured on the 62-case slice: naming a skill or
+  the obvious page made 17 of 20 such requests fall to search.
 - A request to see a room NOW is camera; "what did we see earlier" is history.
 - A request that names a time AND asks for a reminder or for something to be DONE then is
-  schedule: never none, and never search — a search engine cannot schedule anything. Put
-  the whole request in "query".
+  schedule: never none — the scheduler tools live in the chat loop, but the intent is what
+  keeps search and reasoning away from it — and never search. Put the whole request in "query".
 - A request to CREATE, SAVE or WRITE a file or document ("create тест.txt with the date",
   "save this to a file", "make a report file") is none — never reasoning, and never search,
   even when the content must be found first ("find the weather and save it to a file"): the

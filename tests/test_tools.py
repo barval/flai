@@ -565,3 +565,38 @@ class TestExecuteTool:
         # Pass invalid argument type to calculator
         result = execute_tool("calculator", {"expression": None}, {"lang": "ru"})
         assert isinstance(result, str)
+
+
+class TestCatalogueBudget:
+    """The four largest definitions were trimmed on a measurement, not on taste.
+
+    Measured 2026-12-04: 22 102 characters before, 19 990 after, with the same
+    routing (``flask kernel-eval``: intent 1.000, tool exact 1.000 on 47 cases)
+    and five live date questions plus three document and scheduler questions that
+    still produced the right call. These ceilings are a ratchet: prose grows back
+    one sentence at a time, and each of these four was read once already.
+    """
+
+    # Characters of the JSON form of one definition, ceiling with a small slack.
+    CEILINGS = {
+        "time_calc": 2_300,
+        "write_document": 2_300,
+        "schedule_action": 1_850,
+        "schedule_reminder": 1_750,
+    }
+
+    def test_the_largest_definitions_keep_their_budget(self):
+        import json
+
+        definitions = {
+            item["function"]["name"]: len(json.dumps(item, ensure_ascii=False))
+            for item in get_tool_definitions("ru")
+        }
+        for name, ceiling in self.CEILINGS.items():
+            assert definitions[name] <= ceiling, f"{name} grew to {definitions[name]} characters"
+
+    def test_the_whole_catalogue_stays_under_six_thousand_tokens(self):
+        import json
+
+        total = len(json.dumps(get_tool_definitions("ru"), ensure_ascii=False))
+        assert total <= 21_000, f"the catalogue grew to {total} characters"

@@ -52,6 +52,62 @@ The CPU column in the table below was measured **live on the previous 12-core CP
 
 > **Bonsai 2 / 2.5 in FLAI.** Only `Q2_0` runs on upstream llama.cpp (b11556 or newer); `PTQ1_0`/`PQ2_0` and the built-in MTP head need the PrismML fork. The vision projector ships as `...-mmproj-Q8_0.gguf` and must be **renamed to start with `mmproj`** (FLAI accepts `mmproj*<model>*` or a lone `mmproj*.gguf` in the model's own directory; the shipped name matches neither). With that, both `Q2_0` (upstream) and `PTQ1_0` + MTP (fork) load as universal models with vision; the MTP+fork path crashed once mid-sweep and should be watched before it is offered by default.
 
+## Choosing a model for a small card
+
+A throughput table is a record; a decision needs a rule. A candidate enters the
+seed list of a tier only when all four hold:
+
+1. It fits that tier's card together with the KV cache at that tier's window and
+   the `VRAM_HEADROOM_MB` margin — a fit at a smaller window is not a fit.
+2. It reaches the incumbent's measured generation rate on the same hardware;
+   prefill may be slower (the MTP head costs ~17 % and still wins).
+3. It runs on an upstream llama.cpp build, or the fork it needs is maintained
+   and its failure mode is understood.
+4. It has what its role needs — a vision projector for `universal`, an embedding
+   head for `embedding`.
+
+Failing one rule is a no-go for that tier, not for the model: the same
+checkpoint may be the right answer where the default does not fit at all.
+
+### Bonsai 2.5 — no-go on 16 GB today, unresolved on 8–12 GB
+
+Measured on the RTX 5060 Ti 16 GB: `Q2_0` decodes 44.6 t/s and `PTQ1_0` with the
+built-in MTP head 89.8 t/s, against 117.4 t/s for the current
+Qwen3.6-35B-A3B measured the same way. Rule 2 fails on this tier, and the MTP
+path needs the PrismML fork, which crashed once mid-sweep (rule 3). The tier that
+matters is 8 GB, where the universal Qwen does not fit: `Q2_0` at 7.15 GiB with
+the renamed projector is a plausible candidate there, but 44.6 t/s comes from a
+16 GB card and the deciding measurement — the same file on an 8–12 GB card with
+vision — has not been made. Verdict: not adopted; adoptable after that one
+measurement, and only if it beats the pair on that tier.
+
+### SenseNova Loop 9B — no-go until llama.cpp merges the architecture
+
+The checkpoint is attractive on paper: 9B parameters, a middle block executed
+twice (32 physical layers, 56 executions), text and images, 512K context, Apache
+2.0, and a 5.8 GB `Q4_K_M` file that fits an 8 GB card. It fails rule 3 today and
+would fail rule 2 even if it passed.
+
+Measured 2026-12-04 on this installation:
+
+- The published GGUF declares `general.architecture = sensenova_loop` (read
+  directly from the file header).
+- The llama.cpp build FLAI pins — **b12407, commit `e574a17b0`, 2026-11-15** — has
+  no `sensenova` string in its binary at all, so it cannot dispatch the
+  architecture. `llama-server` on the file stops in the loader.
+- Upstream support is an **unmerged** pull request (ggml-org/llama.cpp #32588,
+  open on 2026-12-03); the model card itself says a fork build is required. The PR
+  adds no backend-specific kernels, and the maintainers split it up for review.
+- The best published number from a fork build is 18.1 t/s without the MTP head and
+  21.0 t/s with it on an **RTX 4060 8 GB** (`Q4_K_M`, c=8192, 400 tokens). The
+  incumbent on that tier, Qwen3VL-8B, was measured at 72.6 t/s here.
+
+Verdict: **not adopted**. Rule 3 (upstream or an understood, maintained fork) and
+rule 2 (reaches the incumbent) both fail. On a 16 GB card it is irrelevant anyway —
+the universal Qwen3.6-35B-A3B decodes at 105–119 t/s there. Revisit when the
+architecture is merged and a CUDA kernel path lands; the same file and a fresh
+`llama-bench` run would then settle it in an hour.
+
 ## Media generation (measured)
 
 Video and image generation run in their own containers with the LLM unloaded, so these numbers are

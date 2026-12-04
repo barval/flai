@@ -1717,8 +1717,10 @@ def rag_reindex(user, doc):
 @click.option("--dataset", required=True, help="JSONL with {message, lang, expected_intent, expected_tools, expected_skills}")
 @click.option("--mode", type=click.Choice(["router", "kernel", "both"]), default="both", show_default=True)
 @click.option("--out", default="", help="Write the metrics to this JSON file")
+@click.option("--matrix", is_flag=True, help="Print the full expected x predicted matrix")
+@click.option("--misses", is_flag=True, help="Print every case the decision got wrong")
 @with_appcontext
-def kernel_eval(dataset, mode, out):
+def kernel_eval(dataset, mode, out, matrix, misses):
     """Score the request kernel against the marker router on the same cases.
 
     Both modes call ``BaseModule.process_message``, so the comparison is between
@@ -1738,7 +1740,8 @@ def kernel_eval(dataset, mode, out):
     modes = ["router", "kernel"] if mode == "both" else [mode]
     payload = {}
     for name in modes:
-        report = score(run_evaluation(current_app._get_current_object(), cases, name), cases)
+        predictions = run_evaluation(current_app._get_current_object(), cases, name)
+        report = score(predictions, cases)
         payload[name] = serialise(report)
         click.echo(f"\n=== {name} ===")
         click.echo(f"cases            {report['cases']}")
@@ -1757,11 +1760,47 @@ def kernel_eval(dataset, mode, out):
             click.echo("  confusions (expected -> got):")
             for (expected, got), count in sorted(report["confusions"].items(), key=lambda item: -item[1]):
                 click.echo(f"    {expected} -> {got}: {count}")
+        if matrix:
+            _print_confusion_matrix(cases, predictions)
+        if misses:
+            _print_misses(cases, predictions)
 
     if out:
         with open(out, "w", encoding="utf-8") as handle:
             json.dump(payload, handle, ensure_ascii=False, indent=2)
         click.echo(f"\nwritten to {out}")
+
+
+def _print_misses(cases, predictions) -> None:
+    """Name every wrong decision with its message, so a fix has a target."""
+    from app.kernel_eval import _action
+
+    for (intent, tools, _skills), case in zip(predictions, cases, strict=True):
+        if intent == case.expected_intent or _action(intent) == _action(case.expected_intent):
+            continue
+        click.echo(f"    {case.expected_intent} -> {intent} [{case.lang}] tools={list(tools)}: {case.message}")
+
+
+def _print_confusion_matrix(cases, predictions) -> None:
+    """Print every expected intent against every predicted one.
+
+    A list of confusions shows the cells that are non-zero; a matrix also shows
+    the rows that are empty, which is how a category that never fires becomes
+    visible.
+    """
+    from collections import Counter
+
+    grid: Counter = Counter()
+    expected_counts: Counter = Counter()
+    for (intent, _tools, _skills), case in zip(predictions, cases, strict=True):
+        grid[(case.expected_intent, intent)] += 1
+        expected_counts[case.expected_intent] += 1
+    intents = sorted(expected_counts)
+    click.echo("  matrix (rows expected, columns predicted):")
+    click.echo("    " + " " * 11 + " ".join(f"{name[:9]:>9}" for name in intents))
+    for expected in intents:
+        cells = " ".join(f"{grid.get((expected, got), 0):>9}" for got in intents)
+        click.echo(f"    {expected[:10]:<11}{cells}")
 
 
 def _follow_graph_build(login: str) -> None:

@@ -83,3 +83,44 @@ def test_css_animation_is_still_accepted():
         '<svg xmlns="http://www.w3.org/2000/svg"><style>@keyframes spin { to { transform: rotate(360deg); } }'
         ' .s { animation: spin 2s linear infinite; }</style><circle class="s" r="4"/></svg>'
     )
+
+
+class TestAllowlist:
+    """A drawing is accepted by listing what it may contain, not by listing what it may not."""
+
+    def test_an_unknown_element_is_refused(self):
+        with pytest.raises(SvgValidationError) as exc:
+            validate_svg('<svg xmlns="http://www.w3.org/2000/svg"><blink/></svg>')
+        assert exc.value.code == "svg_element"
+        assert "blink" in str(exc.value)
+
+    def test_an_unknown_attribute_is_refused(self):
+        with pytest.raises(SvgValidationError) as exc:
+            validate_svg('<svg xmlns="http://www.w3.org/2000/svg"><rect formaction="/x"/></svg>')
+        assert exc.value.code == "svg_attribute"
+        assert "formaction" in str(exc.value)
+
+    def test_an_unknown_css_property_is_refused(self):
+        with pytest.raises(SvgValidationError) as exc:
+            validate_svg('<svg xmlns="http://www.w3.org/2000/svg"><rect style="background-image:url(#a)"/></svg>')
+        assert exc.value.code == "svg_css"
+        assert "background-image" in str(exc.value)
+
+    def test_an_unknown_at_rule_is_refused(self):
+        style = "<style>@font-face{font-family:x;src:local(y)}</style>"
+        with pytest.raises(SvgValidationError):
+            validate_svg(f'<svg xmlns="http://www.w3.org/2000/svg">{style}</svg>')
+
+    def test_keyframes_and_geometry_properties_are_accepted(self):
+        style = (
+            "<style>"
+            ".box { rx: 8; ry: 8; transform-box: fill-box; }"
+            "@keyframes pulse { 0% { opacity: 1 } 50% { opacity: .4 } }"
+            "rect:hover { fill: #f59e0b; cursor: pointer; }"
+            "</style>"
+        )
+        validate_svg(f'<svg xmlns="http://www.w3.org/2000/svg">{style}<rect class="box"/></svg>')
+
+    def test_a_selector_is_not_mistaken_for_a_property(self):
+        style = "<style>rect:hover { fill: red }</style>"
+        validate_svg(f'<svg xmlns="http://www.w3.org/2000/svg">{style}<rect/></svg>')

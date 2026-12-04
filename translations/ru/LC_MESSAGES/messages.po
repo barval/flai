@@ -6814,3 +6814,23 @@ msgstr "Запись разделяется на дорожки и придёт 
 #: app/tools.py
 msgid "The recording is being separated and will arrive as a separate message. On this machine it takes about {seconds} seconds."
 msgstr "Запись разделяется на дорожки и придёт отдельным сообщением. На этой машине это занимает около {seconds} секунд."
+
+#: app/templates/base.html
+msgid "GPU today"
+msgstr "GPU сегодня"
+
+#: app/templates/base.html
+msgid "{remaining} of {limit} minutes left today"
+msgstr "осталось {remaining} из {limit} минут на сегодня"
+
+#: app/settings_registry.py
+msgid "VRAM the isolation call reserves (MB); 0 derives it from the render chunk"
+msgstr "Сколько VRAM резервирует изоляция (МБ); 0 — вывести из размера чанка"
+
+#: app/settings_registry.py
+msgid "Render chunk for isolation in seconds (0 = checkpoint default of 8 s)"
+msgstr "Размер чанка рендера для изоляции в секундах (0 — по умолчанию чекпойнта, 8 с)"
+
+#: app/settings_registry.py
+msgid "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
+msgstr "Кроссфейд между чанками изоляции в секундах (0 — по умолчанию чекпойнта, 2 с)"

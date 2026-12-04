@@ -6758,3 +6758,23 @@ msgstr "The recording is being separated and will arrive as a separate message. 
 #: app/tools.py
 msgid "The recording is being separated and will arrive as a separate message. On this machine it takes about {seconds} seconds."
 msgstr "The recording is being separated and will arrive as a separate message. On this machine it takes about {seconds} seconds."
+
+#: app/templates/base.html
+msgid "GPU today"
+msgstr "GPU today"
+
+#: app/templates/base.html
+msgid "{remaining} of {limit} minutes left today"
+msgstr "{remaining} of {limit} minutes left today"
+
+#: app/settings_registry.py
+msgid "VRAM the isolation call reserves (MB); 0 derives it from the render chunk"
+msgstr "VRAM the isolation call reserves (MB); 0 derives it from the render chunk"
+
+#: app/settings_registry.py
+msgid "Render chunk for isolation in seconds (0 = checkpoint default of 8 s)"
+msgstr "Render chunk for isolation in seconds (0 = checkpoint default of 8 s)"
+
+#: app/settings_registry.py
+msgid "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
+msgstr "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"

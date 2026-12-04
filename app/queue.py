@@ -4092,6 +4092,12 @@ class RedisRequestQueue:
         extension = ".mp3" if output_format == "mp3" else ".wav"
         mime_out = "audio/mpeg" if output_format == "mp3" else "audio/wav"
 
+        # The render chunk decides both the peak and the quality. 0 keeps the
+        # checkpoint's own 8 s; a smaller chunk trades quality we have not
+        # listened to for card space, so it is an explicit setting.
+        chunk_seconds = float(setting("VOICE_ISOLATION_CHUNK_SECONDS", 0) or 0)
+        overlap_seconds = float(setting("VOICE_ISOLATION_OVERLAP_SECONDS", 0) or 0)
+
         def _isolate() -> bytes:
             return voice_isolation.isolate(
                 raw,
@@ -4099,6 +4105,8 @@ class RedisRequestQueue:
                 str(data.get("file_name") or "audio"),
                 max_minutes=max_minutes,
                 output_format=output_format,
+                chunk_seconds=chunk_seconds,
+                overlap_seconds=overlap_seconds,
             )
 
         def _isolate_cancellable() -> bytes | None:
@@ -4136,8 +4144,12 @@ class RedisRequestQueue:
                 # and let the post-task warm-up bring the model back.
                 with self._gpu_lock:
                     from app.resource_manager import get_resource_manager
+                    from app.vram_estimate import voice_isolation_vram_mb
 
-                    needed = int(setting("VOICE_ISOLATION_VRAM_MB", 8500) or 8500)
+                    configured = int(setting("VOICE_ISOLATION_VRAM_MB", 0) or 0)
+                    # The measured table follows the chunk; an explicit panel value
+                    # still wins, for a card whose peak differs from the reference.
+                    needed = configured or voice_isolation_vram_mb(chunk_seconds)
                     # A previous isolation may still hold the card; ask the
                     # sidecar and end its child before the gate decides anything
                     # (measured 2026-12-04: the child was invisible to the gate).

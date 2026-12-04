@@ -91,6 +91,19 @@
 
 ### Added
 
+- **The isolation buffer is the render chunk, and it is now a setting.** Measured
+  2026-12-04 with a 20 s clip on a 16 GB card (`--precision fp32`): an 8 s chunk
+  peaks at 8 500 MB, 4 s at 4 782, 2 s at 3 159, 1 s at 2 156 and 0.5 s at
+  1 203, at the same 8 s wall time. `VOICE_ISOLATION_CHUNK_SECONDS` and
+  `VOICE_ISOLATION_OVERLAP_SECONDS` pass the value to the sidecar, and
+  `VOICE_ISOLATION_VRAM_MB=0` (the new default) makes the reservation come from
+  `app/vram_estimate.py:voice_isolation_vram_mb`, the measured table, so the gate
+  reserves what the call will take. Verified live: with the chat model resident a
+  0.5 s-style 1 s chunk call answers 200 where the 8 s default no longer fits.
+- **The remaining GPU allowance is visible before a refusal.** The profile popup
+  asks `GET /api-keys/gpu-budget` and shows "N of M minutes left today", so the
+  daily ceiling is not discoverable only by being turned away.
+
 - **SenseNova Loop 9B was measured and parked.** The published GGUF declares
   `general.architecture = sensenova_loop` (read from the file header), and the
   llama.cpp build this project pins (b12407, commit `e574a17b0`) contains no such

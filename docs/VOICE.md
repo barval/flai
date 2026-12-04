@@ -91,13 +91,17 @@ transcription waits for it.
 reference CPU host, a recording costs 12–20× its own length (5 s → 27–38 s,
 10.8 s → 130–220 s). The same file on a 16 GB card took 3 s of model time — 6 s
 end to end. The NVIDIA stack therefore builds the sidecar with CUDA and gives it
-the card: the call holds about 8.1 GB of it — measured 2026-12-04 at 8 110-8 137
-MB, flat across an 8 s and a 20 s clip, which makes it a fixed working buffer
-rather than a cost that follows the recording — so on a 16 GB card it never fits
-beside a 13 GB chat model. The task therefore takes the global GPU lock, evicts
-the chat model through `ensure_vram_for()`, and the next answer reloads it
-(about 15 s). The reservation comes from that measurement; the earlier 2500 MB
-was the allocation named in a CUDA OOM and was three times short. CPU-only and
+the card — and the buffer is the **render chunk**, not the recording. Measured
+2026-12-04 with a 20 s clip on a 16 GB card, `--precision fp32`: 8 s chunks (the
+checkpoint default) peak at **8 500 MB**, 4 s at 4 782, 2 s at 3 159, 1 s at
+2 156 and 0.5 s at 1 203, with the same 8 s wall time on this clip. So on a 16 GB
+card the shipped 8 s setting never fits beside a 13 GB chat model, the task takes
+the global GPU lock and evicts it through `ensure_vram_for()` (the next answer
+reloads it in about 15 s) — and `VOICE_ISOLATION_CHUNK_SECONDS` is the knob that
+would make it fit: at 0.5 s the call leaves 13 254 + 1 203 + 1 200 below 16 311 MB.
+Quality below 2 s has not been listened to, which is why it is not the default.
+The reservation with `VOICE_ISOLATION_VRAM_MB=0` comes from the measured table in
+`app/vram_estimate.py:voice_isolation_vram_mb`; an explicit number still wins. CPU-only and
 AMD/Intel installations keep the CPU image and the same code path. Before
 queueing, the tool asks the sidecar for the length and states the estimate for
 the active device: a third of the recording plus ten seconds on a card, fifteen
@@ -125,7 +129,9 @@ needs no network.
 | `VOICE_ISOLATION_MAX_MINUTES` | `30` | Hard ceiling of the sidecar |
 | `VOICE_ISOLATION_ACTION_MAX_SECONDS` | `300` | Longest recording the action accepts |
 | `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | How long an availability answer is trusted |
-| `VOICE_ISOLATION_VRAM_MB` | `8500` | VRAM reserved on a card before the call (measured peak ~8 100) |
+| `VOICE_ISOLATION_VRAM_MB` | `0` | VRAM reserved on a card; `0` derives it from the chunk (measured table) |
+| `VOICE_ISOLATION_CHUNK_SECONDS` | `0` | Render chunk; `0` is the checkpoint's 8 s, which is the 8 500 MB peak |
+| `VOICE_ISOLATION_OVERLAP_SECONDS` | `0` | Crossfade between chunks; `0` is the checkpoint's 2 s |
 | `VOICE_ISOLATION_FORMAT` | `mp3` | Format of the delivered file: `mp3` or `wav` |
 
 The container starts with every voice profile (`with-voice-piper`,

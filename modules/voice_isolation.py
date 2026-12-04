@@ -139,6 +139,21 @@ def unload() -> bool:
         return False
 
 
+def _isolate_params(
+    max_minutes: int,
+    output_format: str,
+    chunk_seconds: float = 0.0,
+    overlap_seconds: float = 0.0,
+) -> dict[str, Any]:
+    """Query parameters for /isolate; a zero chunk means the checkpoint default."""
+    params: dict[str, Any] = {"max_minutes": int(max_minutes), "format": str(output_format or "wav")}
+    if chunk_seconds and chunk_seconds > 0:
+        params["chunk_seconds"] = float(chunk_seconds)
+    if overlap_seconds and overlap_seconds > 0:
+        params["overlap_seconds"] = float(overlap_seconds)
+    return params
+
+
 def isolate(
     audio_bytes: bytes,
     mime: str,
@@ -147,6 +162,8 @@ def isolate(
     max_minutes: int,
     timeout: float | None = None,
     output_format: str = "wav",
+    chunk_seconds: float = 0.0,
+    overlap_seconds: float = 0.0,
 ) -> bytes:
     """Return a cleaned WAV for ``audio_bytes``; raise ``IsolationError`` otherwise."""
     base = _url()
@@ -158,7 +175,7 @@ def isolate(
         response = _post(
             f"{base}/isolate",
             files={"file": (filename or "audio", audio_bytes, mime or "application/octet-stream")},
-            params={"max_minutes": int(max_minutes), "format": str(output_format or "wav")},
+            params=_isolate_params(max_minutes, output_format, chunk_seconds, overlap_seconds),
             timeout=wait,
         )
     except (requests.RequestException, OSError) as exc:

@@ -87,7 +87,9 @@ VOICE_ISOLATION_TIMEOUT_S=7200    # one file, sidecar side; CPU work is 12-20x t
 VOICE_ISOLATION_MAX_MB=100        # largest upload
 VOICE_ISOLATION_MAX_MINUTES=30    # hard ceiling of the sidecar
 VOICE_ISOLATION_ACTION_MAX_SECONDS=300  # longest recording the action accepts
-VOICE_ISOLATION_VRAM_MB=8500      # reserved on a card before the call (measured peak ~8 100)
+VOICE_ISOLATION_VRAM_MB=0         # 0 = derive from the render chunk (measured table)
+VOICE_ISOLATION_CHUNK_SECONDS=0   # 0 = checkpoint's 8 s; 8 s/2 s/1 s/0.5 s peak at 8500/3200/2200/1200 MB
+VOICE_ISOLATION_OVERLAP_SECONDS=0 # 0 = checkpoint's 2 s
 VOICE_ISOLATION_FORMAT=mp3        # delivered file: mp3 or wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # how long an availability answer is trusted
 STEM_SEPARATION_URL=               # Demucs sidecar; empty disables separate_stems (--with-stems starts it)

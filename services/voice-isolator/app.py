@@ -147,19 +147,24 @@ def _to_mp3(source: str, target: str) -> None:
         raise RuntimeError((result.stderr or b"").decode()[:400] or "ffmpeg failed")
 
 
-def _isolate(source: str, target: str) -> None:
+def _isolate(source: str, target: str, chunk_seconds: float = 0.0, overlap_seconds: float = 0.0) -> None:
     """Run the package CLI on a 48 kHz mono WAV and keep the isolated track."""
     # --no-background: the removed track is not part of the contract, and writing
     # it costs an extra file per request. The device follows the image: the CUDA
     # build reports cuda in /health and the web app takes the GPU gate for it.
-    result = _run(
-        [
-            "voice-isolate", source, target, "--no-background", "--device", _device(),
-            # auto runs bf16 on a card; the offline model then pumps the level.
-            "--precision", "fp32",
-        ],
-        timeout=CALL_TIMEOUT_S,
-    )
+    args = [
+        "voice-isolate", source, target, "--no-background", "--device", _device(),
+        # auto runs bf16 on a card; the offline model then pumps the level.
+        "--precision", "fp32",
+    ]
+    # The render chunk is the whole working buffer: measured 2026-12-04, 8 s
+    # chunks peak at 8 500 MB and 0.5 s at 1 200 MB. The caller sends it so the
+    # gate reserves the same number the call will take.
+    if chunk_seconds and chunk_seconds > 0:
+        args += ["--chunk-seconds", str(float(chunk_seconds))]
+    if overlap_seconds and overlap_seconds > 0:
+        args += ["--overlap-seconds", str(float(overlap_seconds))]
+    result = _run(args, timeout=CALL_TIMEOUT_S)
     if result.returncode != 0 or not os.path.exists(target):
         raise RuntimeError((result.stderr or b"").decode()[:400] or "voice-isolate failed")
 
@@ -224,7 +229,12 @@ def isolate():
             normalised = os.path.join(work, "input.wav")
             _to_wav(raw, normalised)
             cleaned = os.path.join(work, "clean.wav")
-            _isolate(normalised, cleaned)
+            _isolate(
+                normalised,
+                cleaned,
+                chunk_seconds=request.args.get("chunk_seconds", type=float) or 0.0,
+                overlap_seconds=request.args.get("overlap_seconds", type=float) or 0.0,
+            )
 
             # The CLI writes its own sample format; re-encode so the contract holds.
             final = os.path.join(work, "out.wav")

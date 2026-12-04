@@ -599,6 +599,33 @@ MUSIC_VRAM_MB_PER_10S = 30
 MUSIC_VRAM_CAP_MB = 8_000
 
 
+# Measured 2026-12-04 on a 16 GB card, 20 s clip, --precision fp32: the isolation
+# peak follows the render chunk, not the recording. (chunk seconds, card-wide MB)
+VOICE_ISOLATION_CHUNK_MB: tuple[tuple[float, int], ...] = (
+    (0.5, 1200),
+    (1.0, 2200),
+    (2.0, 3200),
+    (4.0, 4800),
+    (8.0, 8500),
+)
+
+
+def voice_isolation_vram_mb(chunk_seconds: float = 0.0) -> int:
+    """Measured peak for one isolation call, chosen by its render chunk.
+
+    ``0`` means the checkpoint default (8 s). A chunk that was not measured is
+    charged at the next larger one, so an unmeasured value can never reserve less
+    than the call might take. Above 8 s the peak is charged as the 8 s row: no
+    measurement exists there and the checkpoint's own default is the ceiling.
+    """
+    if chunk_seconds <= 0:
+        return VOICE_ISOLATION_CHUNK_MB[-1][1]
+    for chunk, mb in VOICE_ISOLATION_CHUNK_MB:
+        if chunk_seconds <= chunk:
+            return mb
+    return VOICE_ISOLATION_CHUNK_MB[-1][1]
+
+
 def music_vram_mb(duration_s: int = 30) -> int:
     """Estimated peak VRAM (MB) for one ACE-Step 1.5 song of the given length."""
     extra = max(0, int(duration_s) - 30) // 10 * MUSIC_VRAM_MB_PER_10S

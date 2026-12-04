@@ -173,12 +173,16 @@ def load_config(app):
     app.config["VOICE_ISOLATION_ACTION_MAX_SECONDS"] = int(
         os.getenv("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300)
     )
-    # Measured 2026-12-04 on a 16 GB card: the call holds 8 110-8 137 MB of device
-    # memory, flat across an 8 s and a 20 s clip, so it is a fixed working buffer
-    # rather than a cost that follows the recording. The old 2500 MB came from the
-    # allocation named in a CUDA OOM (1.76 GB) and was three times short of the
-    # peak, so the gate could report a fit and the call then lost the card.
-    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 8500))
+    # The isolation peak is the render chunk, not the recording: measured
+    # 2026-12-04 with a 20 s clip on a 16 GB card — 8 s -> 8 500 MB, 4 s -> 4 782,
+    # 2 s -> 3 159, 1 s -> 2 156, 0.5 s -> 1 203. 0 keeps the checkpoint default
+    # of 8 s; quality below 2 s has not been listened to, so 8 is what ships.
+    # The VRAM key at 0 means "derive from the chunk" (measured table in
+    # vram_estimate); an explicit number wins for a card that differs from the
+    # reference. The old 2500 MB came from the allocation named in a CUDA OOM.
+    app.config["VOICE_ISOLATION_CHUNK_SECONDS"] = float(os.getenv("VOICE_ISOLATION_CHUNK_SECONDS", 0) or 0)
+    app.config["VOICE_ISOLATION_OVERLAP_SECONDS"] = float(os.getenv("VOICE_ISOLATION_OVERLAP_SECONDS", 0) or 0)
+    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 0))
     app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
     # Demucs sidecar: splits a recording into vocals and accompaniment. CPU-only
     # in the first iteration — the CUDA build needs ~7 GB of a 16 GB card and a

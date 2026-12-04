@@ -86,3 +86,31 @@ def test_the_queue_checks_before_and_charges_after():
     single = source.split("def _process_single_task(", 1)[1].split("def _worker_loop_fast", 1)[0]
     assert "_charge_gpu_budget" in single
     assert "started_at = time.time()" in single
+
+
+def test_the_popup_reports_the_ceiling_is_off(test_app, monkeypatch):
+    import app.config as config
+
+    client = test_app.test_client()
+    with client.session_transaction() as sess:
+        sess["login"] = "alice"
+    monkeypatch.setattr(config, "setting", lambda key, default=None: 0 if key == "GPU_BUDGET_MINUTES_PER_DAY" else default)
+
+    response = client.get("/api-keys/gpu-budget")
+
+    assert response.status_code == 200
+    assert response.get_json() == {"enabled": False}
+
+
+def test_the_popup_refuses_an_anonymous_caller(test_app):
+    client = test_app.test_client()
+    assert client.get("/api-keys/gpu-budget").status_code == 401
+
+
+def test_the_popup_asks_for_the_remaining_share():
+    root = Path(__file__).resolve().parents[1]
+    script = (root / "app" / "static" / "js" / "api-keys.js").read_text(encoding="utf-8")
+    markup = (root / "app" / "templates" / "base.html").read_text(encoding="utf-8")
+    assert "/api-keys/gpu-budget" in script
+    assert "gpu-budget-section" in script and "gpu-budget-section" in markup
+    assert "remainingTemplate" in script

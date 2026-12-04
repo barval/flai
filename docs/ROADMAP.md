@@ -10,6 +10,27 @@ Nothing is in progress: v13.8 is open, and the candidates recorded from its revi
 
 ## 📅 Planned
 
+- **BigMoeOnEdge as a primary or fallback serving engine (research)** — Apache-2.0,
+  built on llama.cpp's public API, it keeps the weights every token reads and the
+  hottest experts in VRAM/RAM and streams the rest from flash, so a MoE model larger
+  than the machine still runs; it ships `bmoe-server`, an OpenAI-compatible endpoint
+  with tool calls, reasoning and `mmproj` vision. On the project's own model it is the
+  one candidate measured ahead (Qwen3.6-35B-A3B: 55 t/s on a 12 GB card against
+  Strata's 41). What FLAI needs before adopting it, as the main backend or as a
+  fallback for cards where the model does not fit: the same server contract llama-swap
+  answers today, the VRAM gate and eviction on a 16 GB card, reasoning and thinking
+  control, and one measured comparison on the reference hardware (decode and prefill
+  t/s, VRAM, answer quality on the kernel set). Deliverable: a short report and a
+  go/no-go for `LLAMACP_BACKEND`.
+
+- **Universal model: measure the two smaller Unsloth quants** — `Qwen4-35B-A3B-UD-IQ2_XS`
+  and `Qwen4-35B-A3B-UD-IQ3_XXS` have no row in `BENCHMARKS.md`. Measure both on the
+  reference card: decode and prefill t/s, VRAM at the tier context window, whether the
+  vision projector loads and answers a picture, and a quality gate (the kernel
+  evaluation set plus a fixed answer set) against the current universal quant. The
+  result decides whether a smaller file becomes the 16 GB seed or the 8–12 GB one.
+
+
 - **Targeted edits inside a document** — replacing a whole document shipped in v13.6
   (`edit_document`, `restore_document_version`, versions and rollback). Changing **one
   paragraph or one cell** is the remaining step, and it waits for a real need: the whole-body
@@ -50,12 +71,6 @@ Nothing is in progress: v13.8 is open, and the candidates recorded from its revi
   - **GPU video and speech recognition on AMD/Intel** — LTX-Video needs a ROCm/SYCL PyTorch base and the
     Whisper `-gpu` image is CUDA-only.
   - **Real-hardware verification** of the AMD and Intel files; this project has NVIDIA and CPU only.
-- **LTX-Video on a stable PyTorch** — the container force-installs a nightly (`2.12.0.dev+cu128`) for
-  sm_120 support. Stable `cu128` wheels reach 2.11.0, so moving means a downgrade in exchange for
-  reproducible builds; needs a rebuild and one measured clip on the reference card. **The CUDA floor does
-  not move:** both builds are `cu128`, so an RTX 3060 on a CUDA 12.2+ driver keeps working exactly as it
-  does today (minor-version compatibility plus `NVIDIA_DISABLE_REQUIRE`, the same mechanism the rest of the
-  stack already relies on).
 - **Video understanding with WeMM-Video** — FLAI generates video but cannot watch it. Tencent's
   WeMM-Video family (Apache 2.0) reads frames and the original soundtrack together and answers in
   text; the 2B and 4B checkpoints ship as GGUF Q4_K_M and run on CPU or a 6–8 GB card. The work is

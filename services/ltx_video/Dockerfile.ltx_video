@@ -39,7 +39,15 @@ RUN pip install --no-cache-dir \
     redis
 
 # Install the right PyTorch build for the selected backend.
-# CUDA: nightly cu128 for RTX 5060 Ti (sm_120) support.
+# CUDA: the nightly build is pinned to one exact version. Unpinned `--pre`
+# made every rebuild a different stack; stable cu128 is not a drop-in
+# replacement either — measured 2026-12-04 on the reference card through the
+# same harness (pipeline unloaded, chat model evicted), one 768x512x240 clip
+# took 105.4 s and 120.1 s on two builds of this nightly and 166.5 s on stable
+# 2.11.0+cu128. Why the stable build is slower here was not isolated (2.10.0
+# could not be measured: the scratch container stalled fetching model files),
+# so the version that was measured is the version that ships. Revisit when a
+# stable line matches.
 # CPU:  official CPU wheels from the pytorch.org index.
 # Must be AFTER ltx-video install, otherwise pip downgrades torch.
 ARG LTX_BACKEND
@@ -47,8 +55,8 @@ RUN if [ "${LTX_BACKEND}" = "cpu" ]; then \
         pip install --no-cache-dir --force-reinstall torch --index-url https://download.pytorch.org/whl/cpu && \
         pip install --no-cache-dir --force-reinstall --no-deps torchvision --index-url https://download.pytorch.org/whl/cpu; \
     else \
-        pip install --no-cache-dir --force-reinstall --pre torch --index-url https://download.pytorch.org/whl/nightly/cu128 && \
-        pip install --no-cache-dir --force-reinstall --pre --no-deps torchvision --index-url https://download.pytorch.org/whl/nightly/cu128; \
+        pip install --no-cache-dir --force-reinstall "torch==2.12.0.dev20260408+cu128" --index-url https://download.pytorch.org/whl/nightly/cu128 && \
+        pip install --no-cache-dir --force-reinstall --no-deps "torchvision==0.27.0.dev20260407+cu128" --index-url https://download.pytorch.org/whl/nightly/cu128; \
     fi
 
 # Create directories

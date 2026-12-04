@@ -54,6 +54,12 @@ to 5 seconds — shortened the video from 10 s to 5 s»).
 
 ## LTX-Video 2B
 
+- **PyTorch is pinned to the exact nightly `2.12.0.dev20260408+cu128`** (torchvision
+  `0.27.0.dev20260407`), not floated with `--pre`: an unpinned rebuild was a different
+  stack every time. Stable cu128 was measured and rejected — through the same harness
+  (pipeline unloaded, chat model evicted), one 768×512×240 clip took 105.4 s and 120.1 s
+  on this nightly and **166.5 s** on stable 2.11.0+cu128, and 2.10.0 could not be
+  measured because its scratch container stalled fetching model files.
 - 8-step distilled pipeline, T5-XXL text encoder (~8.9 GB in bf16) kept on the CPU.
 - Measured pipeline peak: **3057 MB** — the VRAM gate uses the measured value, not a constant.
 - The source image for image-to-video is resized to **768 px** on the longest side; the output

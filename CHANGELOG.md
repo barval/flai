@@ -2,6 +2,16 @@
 
 ### Changed
 
+- **LTX-Video's PyTorch is pinned, and stable was measured before it was
+  rejected.** The image used to install `--pre torch` from the nightly index, so
+  every rebuild produced a different stack. Both options were measured on
+  2026-12-04 through the same harness (pipeline unloaded, chat model evicted) with
+  one 768×512×240 clip: 105.4 s and 120.1 s on two builds of
+  `2.12.0.dev20260408+cu128`, and 166.5 s on stable `2.11.0+cu128`. Since stable is
+  58 % slower on this card and 2.10.0 could not be measured (its scratch container
+  stalled fetching model files), the roadmap's real goal — reproducible builds — is
+  met by pinning the exact nightly rather than by moving to stable.
+
 - **Redis moved from 8.4.8 to 8.10.3, and the queue was tested on it, not
   re-tagged.** The jump was validated live on 2026-12-04 rather than by editing a
   tag: the AOF loaded all 51 keys, then the primitives the queue is built on

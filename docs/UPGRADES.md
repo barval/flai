@@ -44,7 +44,7 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 | Voice isolator | `inworld-voice-isolation` 1.0.0 (Apache-2.0) on the torch CPU or CUDA wheel | 1.0.0 | New in v13.7; 245 MB of weights from the Hub, cached in `data/voice-isolator` |
 | SearXNG | `2026.11.6-ac11e14c5` + digest | 2026.11.6 | Pinned by dated tag and digest since 2026-11-07 (was a three-month-old digest) |
 | stable-diffusion.cpp | `be48649` | — | Pinned on purpose; moves only with a measured reason |
-| LTX-Video base | `pytorch/pytorch:2.5.0-cuda12.4` base, but the image force-installs nightly `2.12.0.dev+cu128` (sm_120) | stable `2.11.0+cu128` | Stable cu128 wheels stop at 2.11.0, so moving off the nightly is a downgrade in exchange for reproducible builds; needs a rebuild and one measured clip |
+| LTX-Video base | `pytorch/pytorch:2.5.0-cuda12.4` base, with PyTorch pinned to the exact nightly `2.12.0.dev20260408+cu128` (sm_120) | stable `2.11.0+cu128` | Reproducible now: the version is pinned instead of floated with `--pre`. Stable was measured on 2026-12-04 and is slower here — 166.5 s for a 768×512×240 clip against 105.4/120.1 s on two builds of the nightly, same harness — so the pin is the nightly, and the item reopens when a stable line matches |
 | Kubernetes-side services | — | — | Not applicable; the project is Compose-only |
 
 ## Security findings

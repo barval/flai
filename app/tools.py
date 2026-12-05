@@ -583,8 +583,11 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "docx is for a document edited in Word, pdf for one that must look the same everywhere; "
             "'# ' headings, '- ' bullets and **bold**/*italic* are kept. A '.doc' request is saved "
             "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
-            "never separate title/desc/defs fields. An HTML page is not a document — answer it as "
-            "a ```html block in the chat. 'допиши/append to X' means append=true with only the new "
+            "never separate title/desc/defs fields. A drawing the user only wants to see is not a "
+            "document: put it in the answer as a ```svg block and call this tool only when they ask "
+            "to save it, to make a file, or to edit an existing SVG document. An HTML page is not a "
+            "document — answer it as a ```html block in the chat. 'допиши/append to X' means "
+            "append=true with only the new "
             "line; the whole text under the same name makes a second file."
         ),
         "parameters": {

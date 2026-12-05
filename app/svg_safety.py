@@ -233,6 +233,10 @@ ALLOWED_CSS_PROPERTIES = frozenset(
         "stroke-linejoin",
         "stroke-dasharray",
         "stroke-dashoffset",
+        # The `font` shorthand is what a model writes for a heading
+        # (`font:700 15px sans-serif`); refusing it cost a whole round on
+        # 2026-12-05 — the model repeated the call instead of splitting it.
+        "font",
         "font-family",
         "font-size",
         "font-style",

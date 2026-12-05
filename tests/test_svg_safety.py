@@ -106,6 +106,16 @@ class TestAllowlist:
         assert exc.value.code == "svg_css"
         assert "background-image" in str(exc.value)
 
+    def test_the_font_shorthand_is_accepted(self):
+        """`font:700 15px sans-serif` is what a model writes for a heading.
+
+        Measured 2026-12-05: refusing it made the model repeat the same write
+        until the loop guard stopped it, and the answer then invented an 8 KB
+        limit that does not exist.
+        """
+        style = "<style>.h{font:700 15px sans-serif;fill:#fff}</style>"
+        assert validate_svg(f'<svg xmlns="http://www.w3.org/2000/svg">{style}</svg>') is None
+
     def test_an_unknown_at_rule_is_refused(self):
         style = "<style>@font-face{font-family:x;src:local(y)}</style>"
         with pytest.raises(SvgValidationError):

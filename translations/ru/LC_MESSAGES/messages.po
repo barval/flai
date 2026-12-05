@@ -6834,3 +6834,7 @@ msgstr "Размер чанка рендера для изоляции в сек
 #: app/settings_registry.py
 msgid "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
 msgstr "Кроссфейд между чанками изоляции в секундах (0 — по умолчанию чекпойнта, 2 с)"
+
+#: app/tools.py
+msgid "The SVG style uses a CSS property a document may not carry: {detail}. Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."
+msgstr "В стиле SVG использовано CSS-свойство, которое документ не может нести: {detail}. Используйте простые свойства (font-size, font-weight, font-family, fill, stroke)."

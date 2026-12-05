@@ -2222,6 +2222,10 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
             "append_svg": _("An SVG cannot be appended to: write a new file or edit the existing one"),
             "svg_invalid": _("The SVG is not well-formed XML: {detail}"),
             "svg_unsafe": _("The SVG contains something unsafe: {detail}"),
+            "svg_css": _(
+                "The SVG style uses a CSS property a document may not carry: {detail}. "
+                "Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."
+            ),
             "svg_smil": _(
                 "SMIL animation ({detail}) is refused in a document SVG. Animate with CSS instead: "
                 "a <style> block with @keyframes and a class that uses animation — it plays the same "

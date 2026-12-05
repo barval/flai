@@ -6778,3 +6778,7 @@ msgstr "Render chunk for isolation in seconds (0 = checkpoint default of 8 s)"
 #: app/settings_registry.py
 msgid "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
 msgstr "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
+
+#: app/tools.py
+msgid "The SVG style uses a CSS property a document may not carry: {detail}. Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."
+msgstr "The SVG style uses a CSS property a document may not carry: {detail}. Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."

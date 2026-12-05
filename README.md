@@ -113,6 +113,12 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
   new document built from it, and a scanned PDF without a text layer is reported rather than OCRed
   inside a tool call. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 
+- **A song can be split into its parts.** Ask to separate the vocals from the music and the
+  `separate_stems` tool returns one archive with `vocals.mp3` and `accompaniment.mp3`. It runs on a
+  CPU sidecar (`with-stems`, Demucs `htdemucs`, MIT, ~80 MB of checkpoints on first use), takes no
+  GPU slot, refuses a recording over `STEM_MAX_MINUTES`, and is offered only while the sidecar
+  answers. → [VOICE.md](docs/VOICE.md)
+
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🖼 Demo
@@ -144,6 +150,7 @@ on; every button answers with a notice instead of doing anything. → [DEMO.md](
 - **Video generation — two backends.** LTX-Video 2B (fast, up to 10 s) or Wan 2.2 TI2V 5B (slower, 5 s, better motion; **recommended from 24 GB VRAM**), both from a text or image+text prompt. → [VIDEO.md](docs/VIDEO.md)
 - **Music and songs** — ACE-Step 1.5 (MIT) in its own `with-music` container: ask for a song and it writes the lyrics, or hand it your own text; ask for music without words and it renders an instrumental piece. Songs arrive as mp3 with the lyrics under the player, the format and every model parameter are panel settings, and the GPU queue evicts the chat model for the duration. On a CPU host the same `--with-music` flag runs it, with a warning when RAM or disk is tight. → [MUSIC.md](docs/MUSIC.md)
 - **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is an mp3 by default (a panel setting; wav is available) with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. On a song or a dense music mix it can remove part of the voice along with the music. → [VOICE.md](docs/VOICE.md)
+- **Stem separation** — attach a song and ask to split it: Demucs returns one archive with `vocals` and `accompaniment`, each an mp3. It is its own optional `with-stems` CPU sidecar (MIT, ~80 MB of checkpoints), takes no GPU lock, and refuses a recording over `STEM_MAX_MINUTES`. → [VOICE.md](docs/VOICE.md)
 
 ### 🧩 Background tasks
 - **Agentic tasks** — a request is planned as steps and executed with checkpoints: web search, document and history search, camera snapshots, image analysis, site study, deep analysis, image/video generation. The planner records its plan as a `write_plan` tool call, a `research` step can search, open pages and refine its own query before answering, and chat always preempts a task. → [TASKS.md](docs/TASKS.md)
@@ -360,6 +367,7 @@ behind the planner in `resource_manager.py`. Add them to the base tier you run.
 | **Network diagnostics** (`with-net-tools`) | **~11 MiB** | — | the sidecar measured idle; no published port, no route to PostgreSQL or Redis |
 | **Reranker** (optional, off by default) | ~0.9 GB | — | `bge-reranker-v2-m3`, `cpu_only` group, never takes a GPU slot |
 | **Music** (`with-music`) | GPU: ~6 GB resident (offloaded weights) / CPU: **15 GB** | **6.9 GB peak** (5.5 GB idle) | ACE-Step 1.5 2B turbo + 0.6B LM; 30 s Russian song in 12–15 s on a 16 GB card, 4–5 min on CPU (~8x real time). Image 20.8 GB (GPU) or 11.8 GB (CPU), weights 11 GB |
+| **Stem separation** (`with-stems`) | ~1 GB | — | Demucs `htdemucs` on the crawler's CPU lane; measured 951 MB peak RSS and a 6.2 s song in 6.2 s warm |
 
 The TTS profiles are mutually exclusive (Piper is the default, Kokoro the quality option), and so
 are the video profiles (LTX is the default, Wan the quality option). Both TTS backends run on the

@@ -117,7 +117,7 @@
 - `llama-swap` — Docker-образ `ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973` (зафиксирован; в upstream в версии 243 изменился формат конфигурации, и плавающий тег `:cuda` сломал новые развёртывания — см. таблицу CUDA в README)
 
 **Профили Docker compose**: `with-image-gen`, `with-voice-piper`, `with-voice-kokoro`, `with-rag`, `with-video`, `with-slm`, `with-search`, `with-music`. (`with-voice` сохранён как псевдоним для `with-voice-piper`.)
-Любой голосовой профиль поднимает и `flai-voice-isolator` — CPU-сайдкар действия «выделить голос»; в путь распознавания он не входит.
+Любой голосовой профиль поднимает и `flai-voice-isolator` — CPU-сайдкар действия «выделить голос»; в путь распознавания он не входит. Необязательный профиль `with-stems` поднимает `flai-stem-separator` (Demucs `htdemucs`, MIT) — CPU-сайдкар, разделяющий песню на вокал и аккомпанемент и никогда не берущий GPU-блокировку.
 
 ## Жизненный цикл моделей на одной потребительской GPU
 

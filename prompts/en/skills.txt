@@ -7,6 +7,7 @@
   - 🎤 I recognize voice messages and carry out tasks based on them.
   - 🔊 I transcribe audio files — converting speech to text.
   - 🎧 I isolate a voice from a recording: music, traffic and other voices are removed and the speaker stays (when the isolation service is connected).
+  - 🎚️ I separate a recording into vocals and accompaniment (when the stem-separation service is connected).
   - 📹 I display snapshots from surveillance cameras (if connected) and answer questions about them.
   - 📚 I search for information in uploaded documents based on your request.
   - 🛠️ I use tools: calculator for math, web search, document search, cameras, current time.

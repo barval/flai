@@ -216,6 +216,12 @@ enable_env_features() {
     # распознавать, она умеет и чистить. Пустое значение — запасной вариант.
     set_env_key_value VOICE_ISOLATION_URL http://flai-voice-isolator:8002
     info "Очистка речи включена (Inworld Voice Isolator, flai-voice-isolator)"
+    if [[ "$WITH_STEMS" == "true" ]]; then
+        set_env_key_value STEM_SEPARATION_URL http://flai-stem-separator:8003
+        info "Разделение дорожек включено (Demucs htdemucs, flai-stem-separator)"
+    else
+        set_env_key_value STEM_SEPARATION_URL ""
+    fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan
@@ -796,6 +802,7 @@ resolve_stack() {
     [[ "$WITH_CRAWLER" == "true" ]] && PROFILES="$PROFILES --profile with-crawler"
     [[ "$WITH_NET_TOOLS" == "true" ]] && PROFILES="$PROFILES --profile with-net-tools"
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
+    [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
 
     # Платформа: --platform/--gpu-*, иначе FLAI_PLATFORM из окружения, иначе автоопределение.
     local platform="${FLAI_PLATFORM:-auto}"
@@ -1074,6 +1081,7 @@ FLAI v13.8 — Скрипт развёртывания
   --with-crawler      Развернуть Crawl4AI для глубокого чтения сайтов (по умолчанию: выключено)
   --with-music        Развернуть генерацию музыки ACE-Step 1.5 (песни по тексту)
                       (контейнер flai-music; ~11 ГБ весов при первом запуске)
+  --with-stems        Развернуть разделение дорожек Demucs (вокал / аккомпанемент)
   --with-slm          Развернуть SuperLocalMemory для долговременной памяти
                       (по умолчанию: выключено, используйте флаг для включения)
   --cpu               Принудительный режим только CPU (GPU не требуется)
@@ -1122,6 +1130,7 @@ WITH_RAG=false
 WITH_IMAGE_GEN=false
 WITH_VIDEO=false
 WITH_MUSIC=false
+WITH_STEMS=false
 WITH_SLM=false
 WITH_SEARCH=false
 WITH_CRAWLER=false
@@ -1144,6 +1153,7 @@ for arg in "$@"; do
         --with-video)                    WITH_VIDEO=true; VIDEO_USE_LTX=true ;;
         --with-video-wan)                WITH_VIDEO=true; VIDEO_USE_WAN=true ;;
         --with-music)                    WITH_MUSIC=true ;;
+        --with-stems)                    WITH_STEMS=true ;;
         --with-slm)                      WITH_SLM=true ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;

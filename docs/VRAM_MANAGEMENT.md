@@ -471,3 +471,10 @@ generation with its built-in MTP head (`--spec-type draft-mtp`; without it 89.1 
 
 Hosts with 16 GB of RAM should either use a smaller table (`--ple` with IQ4_NL,
 Q5_1, Q8_0 or BF16) or read it on demand with `--lazy-mode`.
+
+The sidecars now give the card back **before** the fit decision, not only when a
+full unload is chosen: `ensure_vram_for()` calls `release_music_vram()` and
+`release_voice_isolation_vram()` on every path, and the voice-isolate task
+releases the sidecar in its `finally`. Measured 2026-12-05: the music sidecar
+held 5 GB while `ensure_vram_for()` reported "13167MB fits next to []", and
+llama.cpp then failed to allocate the Qwen4 buffer.

@@ -108,3 +108,26 @@ def test_the_16gb_universal_seed_is_qwen4():
     from app.database import _UNIVERSAL_SEED
 
     assert _UNIVERSAL_SEED[14000] == "Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002"
+
+
+def test_ensure_vram_releases_sidecars_before_the_fit_decision():
+    """A 5 GB music sidecar must not survive into the "it fits" fast path.
+
+    Measured 2026-12-05: Qwen4 needs ~14.5 GB, the music sidecar held 5 GB, and
+    llama.cpp failed to allocate while the gate reported that the model fits.
+    """
+    from app.resource_manager import ResourceManager
+
+    rm = ResourceManager.__new__(ResourceManager)
+    rm.hardware = type("H", (), {"available_vram_mb": 16000, "total_vram_mb": 16311, "platform": "cuda", "cuda_detected": True})()
+    rm._model_last_used = {}
+    with (
+        patch.object(rm, "_resident_modules", return_value=[]),
+        patch.object(rm, "_eviction_plan", return_value=[]),
+        patch.object(rm, "_poll_vram"),
+        patch.object(rm, "release_music_vram") as music,
+        patch.object(rm, "release_voice_isolation_vram") as isolation,
+    ):
+        assert rm.ensure_vram_for("universal", 14500) is True
+    music.assert_called_once_with(14500)
+    isolation.assert_called_once_with(14500)

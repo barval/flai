@@ -4188,6 +4188,14 @@ class RedisRequestQueue:
                 lang,
             )
 
+        finally:
+            # The isolated child can leave its CUDA context behind; on a 16 GB
+            # card the 14.5 GB default model cannot load until it is gone.
+            try:
+                get_resource_manager().release_voice_isolation_vram()
+            except Exception as exc:  # noqa: BLE001 - cleanup must not fail the task
+                self.logger.debug(f"voice_isolate: VRAM release failed: {exc}")
+
         elapsed = round(time.time() - started, 1)
         file_name = f"{uuid.uuid4().hex}{extension}"
         directory = Path(self.app.config["UPLOAD_FOLDER"]) / session_id

@@ -909,6 +909,13 @@ class ResourceManager:
         loaded = self._resident_modules(llamacpp_url)
         plan = self._eviction_plan(model_type, needed_mb, loaded)
 
+        # Sidecars that hold the card outside llama-swap must give it back before
+        # the fit decision, not only when a full unload is chosen: with a 14.5 GB
+        # default model the music sidecar's 5 GB (or its 2.2 GB residual context)
+        # is the difference between a load and "failed to allocate CUDA0 buffer".
+        self.release_music_vram(needed_mb)
+        self.release_voice_isolation_vram(needed_mb)
+
         if not plan:
             self._poll_vram()
             if self.hardware.available_vram_mb >= needed_mb:
@@ -935,12 +942,8 @@ class ResourceManager:
             else:
                 logger.info(f"ensure_vram_for [{model_type}]: unloading all models, need {needed_mb}MB")
                 self.unload_llamacpp_model(llamacpp_url)
-                # The music sidecar holds ~5.5 GB. Since v13.8 it answers
-                # /v1/unload, so the weights go first and only the remainder of
-                # its CUDA context (~2.2 GB measured) may force a restart. The
-                # llama models are unloaded before this so the free-VRAM reading
-                # that decides "enough" is not distorted by a resident model.
-                self.release_music_vram(needed_mb)
+                # The sidecars were already released above, before the fit
+                # decision; this branch only has to drop the llama models.
 
             # 2. Unload video pipeline
             with contextlib.suppress(Exception):

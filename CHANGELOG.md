@@ -2,6 +2,13 @@
 
 ### Changed
 
+- **Two candidates closed by decision.** Stem separation stays on the CPU: the
+  CUDA build needs ~7 GB of a 16 GB card that already holds Qwen4 at 14.5 GB, so
+  every split would evict the chat model and reload it afterwards, while the CPU
+  sidecar already finishes a song in 6.2 s. An instrumental keeps rendering one
+  take, which is what the code already does — `MUSIC_TAKES=2` picks by lyric
+  recall and refuses to score without lyrics.
+
 - **An expired session is announced when it happens, and the draft survives it.**
   The chat now polls `GET /api/session` every minute and on tab focus (401 with
   `session_expired`), keeps the typed text in `sessionStorage` and leaves for

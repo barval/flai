@@ -437,7 +437,7 @@ download_universal_model() {
     elif (( VRAM_MB >= 24000 )); then
         MODEL="Qwen3.6-35B-A3B-UD-Q4_K_M"
     elif (( VRAM_MB >= 14000 )); then
-        MODEL="Qwen3.6-35B-A3B-UD-Q2_K_XL"
+        MODEL="Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002"
     elif (( VRAM_MB >= 11000 )); then
         MODEL="gemma-4-26B-A4B-it-UD-Q2_K_XL"
     else
@@ -447,8 +447,26 @@ download_universal_model() {
 
     case "$MODEL" in
         *gemma*) REPO="unsloth/gemma-4-26B-A4B-it-GGUF" ;;
+        Qwen4-*) REPO="unsloth/Qwen4-35B-A3B-GGUF" ;;
         *)       REPO="unsloth/Qwen3.6-35B-A3B-GGUF" ;;
     esac
+
+    # Qwen4 is a two-file model: the second shard is the per-layer n-gram table,
+    # which the app keeps in RAM. Both shards and the projector live in the
+    # model's own directory, the layout llama.cpp and the app both expect.
+    if [[ "$MODEL" == Qwen4-* ]]; then
+        local QDIR="$MODEL_DIR/Qwen4-35B-A3B-UD-IQ2_XS"
+        local QPREFIX="Qwen4-35B-A3B-UD-IQ2_XS"
+        if [[ -f "$QDIR/$QPREFIX-00001-of-00002.gguf" && -f "$QDIR/$QPREFIX-00002-of-00002.gguf" && -f "$QDIR/mmproj-$QPREFIX-F16.gguf" ]]; then
+            warn "$QPREFIX (universal) already exists — skipping."
+            return 0
+        fi
+        mkdir -p "$QDIR"
+        HF_DOWNLOAD "$REPO" "UD-IQ2_XS/$QPREFIX-00001-of-00002.gguf" "$QDIR/$QPREFIX-00001-of-00002.gguf"
+        HF_DOWNLOAD "$REPO" "UD-IQ2_XS/$QPREFIX-00002-of-00002.gguf" "$QDIR/$QPREFIX-00002-of-00002.gguf"
+        HF_DOWNLOAD "$REPO" "mmproj-F16.gguf" "$QDIR/mmproj-$QPREFIX-F16.gguf"
+        return 0
+    fi
 
     if [[ -f "$MODEL_DIR/$MODEL.gguf" && -f "$MODEL_DIR/mmproj-$MODEL-F16.gguf" ]]; then
         warn "$MODEL (универсальная) уже есть — пропускаю."

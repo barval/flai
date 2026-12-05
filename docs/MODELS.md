@@ -17,8 +17,13 @@ wget -O services/llamacpp/models/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf \
   "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf"
 
 # Reasoning model (complex tasks)
-wget -O services/llamacpp/models/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf \
-  "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf"
+mkdir -p services/llamacpp/models/Qwen4-35B-A3B-UD-IQ2_XS
+for f in Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf; do
+  wget -O "services/llamacpp/models/Qwen4-35B-A3B-UD-IQ2_XS/$f" \
+    "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ2_XS/$f"
+done
+wget -O services/llamacpp/models/Qwen4-35B-A3B-UD-IQ2_XS/mmproj-Qwen4-35B-A3B-UD-IQ2_XS-F16.gguf \
+  "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-F16.gguf"
 
 # Embedding model (RAG)
 wget -O services/llamacpp/models/bge-m3-Q8_0.gguf \
@@ -117,7 +122,7 @@ plus the projector:
 | Hardware | Mode | Model | Projector file | Measured |
 |---|---|---|---|---|
 | 24+ GB VRAM | single | Qwen3.6-35B-A3B-UD-Q4_K_M | `mmproj-Qwen3.6-35B-A3B-UD-Q4_K_M-F16.gguf` | ~21 GB weights |
-| 16 GB VRAM | single | Qwen3.6-35B-A3B-UD-Q2_K_XL | `mmproj-Qwen3.6-35B-A3B-UD-Q2_K_XL-F16.gguf` | 13 459 MiB VRAM, 105–119 t/s |
+| 16 GB VRAM | single | Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002 | `mmproj-Qwen4-35B-A3B-UD-IQ2_XS-F16.gguf` | 13 521 MB VRAM + 11.5 GB RAM, 122 t/s with MTP |
 | 12 GB VRAM | single | gemma-4-26B-A4B-it-UD-Q2_K_XL | `mmproj-gemma-4-26B-A4B-it-UD-Q2_K_XL-F16.gguf` | 11 124 MiB at ctx 4k, 108–120 t/s |
 | 8 GB VRAM | pair | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | — | 72.6 t/s (small) / 31 t/s (unified) |
 | CPU, 16+ GB RAM | single | Qwen3.6-35B-A3B-UD-Q2_K_XL | `mmproj-Qwen3.6-35B-A3B-UD-Q2_K_XL-F16.gguf` | 17.6 t/s, 11.3 GB RAM |

@@ -177,7 +177,8 @@ FLAI is a self-hosted multimodal AI assistant running on a **single consumer NVI
     trivial question spent 294 tokens thinking first, and the request kernel's JSON reply never
     appeared at all — 37 of 37 cases fell back to `none` (0.216 accuracy against 1.000 with thinking
     off). Seeds are tiered by hardware and require the file **and** its projector to exist: 24 GB+
-    Qwen3.6-35B Q4, 16 GB Q2, 12 GB gemma-4-26B-A4B Q2, CPU 16+ GB RAM 35B Q2, otherwise the pair.
+    Qwen3.6-35B Q4, 16 GB Qwen4-35B-A3B IQ2_XS with its built-in MTP head, 12 GB gemma-4-26B-A4B Q2,
+    CPU 16+ GB RAM 35B Q2, otherwise the pair.
     Measured: 35B+mmproj 13 459 MiB at 24k ctx and 105–119 t/s on a 16 GB card; gemma 108–120 t/s; the
     pair cannot be resident together (8 642 + 13 048 MB against 16 311), which is the 14 s swap the
     mode removes; on 8 GB the unified model drops to 31 t/s against 72.6 for the small model, hence

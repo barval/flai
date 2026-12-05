@@ -37,6 +37,7 @@ python3 .opencode/skills/preparing-flai-release/scripts/check_behaviour_claims.p
 python3 .opencode/skills/preparing-flai-release/scripts/check_deploy_keys.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_mypy_ratchet.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_skills_coverage.py
+python3 .opencode/skills/preparing-flai-release/scripts/check_default_model.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_readme_features.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_skill_claims.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_compose_profiles.py

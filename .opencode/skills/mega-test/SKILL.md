@@ -60,6 +60,13 @@ sidecars, localisation and the UI — the way a person meets it.
    `MCP_ENABLED`, `GRAPH_RAG_ENABLED`, `RLM_ENABLED`, the active video backend.
 4. Record the user whose language and libraries will be used, and their current
    language — it must be restored at the end.
+5. Confirm which model actually serves chat: `/v1/models` lists `universal`, and the
+   running command in llama-swap's `/running` matches it. On the 16 GB default
+   (Qwen4 `IQ2_XS`) the command must carry `-ot per_layer_token_embd=CPU` and
+   `--spec-type draft-mtp`, the card should show ~13–15 GB and the host ~11.5 GB for
+   the n-gram table; a missing `-ot` means the fitter offloaded transformer layers and
+   every timing in the report is wrong. A model that does not match the seed is a
+   finding, not a fixture detail.
 
 ## The fixture
 

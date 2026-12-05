@@ -101,3 +101,10 @@ def test_hub_vram_size_excludes_the_ngram_table():
         other = model_hub._vram_size_mb("repo", "UD-IQ2_XS/model-00001-of-00002.gguf", {"arch": ["Qwen3_5MoeForConditionalGeneration"]})
     assert qwen4 == pytest.approx(12374.0)
     assert other == pytest.approx(23360.0)
+
+
+def test_the_16gb_universal_seed_is_qwen4():
+    """The tier that ships on the reference card must be the measured model."""
+    from app.database import _UNIVERSAL_SEED
+
+    assert _UNIVERSAL_SEED[14000] == "Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002"

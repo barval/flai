@@ -325,7 +325,7 @@ that model (the projector included):
 | Hardware | Default mode | Model | Measured |
 |---|---|---|---|
 | 24+ GB VRAM | one model | Qwen3.6-35B-A3B UD-Q4_K_M + mmproj | ~21 GB weights, fits with ~1 GB spare |
-| 16 GB VRAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 13 459 MiB, 105–119 t/s |
+| 16 GB VRAM | one model | Qwen4-35B-A3B UD-IQ2_XS + mmproj | 13 521 MB VRAM + 11.5 GB RAM, **122 t/s** with MTP |
 | 12 GB VRAM | one model | gemma-4-26B-A4B-it UD-Q2_K_XL + mmproj | 11 124 MiB at 4k ctx, 108–120 t/s |
 | 8 GB VRAM | two models | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | small model alone: 72.6 t/s; unified 31 t/s |
 | CPU, 16+ GB RAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 17.6 t/s, 11.3 GB RAM |

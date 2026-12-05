@@ -93,7 +93,10 @@ dropped rather than waited out.
 Step 2 is model-dependent, and that is measured rather than assumed. On the 47-case seed set
 (`flask kernel-eval --mode kernel`) the universal Qwen3.6-35B-A3B (Q2) never fills the `skills`
 field — four prompt variants changed nothing — while Qwen3VL-8B, the multimodal half of the pair,
-names the right skill in every Russian positive case and misses both English ones. The field is
+names the right skill in every Russian positive case and misses both English ones. The 16 GB
+default, Qwen4 IQ2_XS, is better but not reliable either: on the 276-case set it names a skill in
+0.978 of cases, still misses 4 and adds 3 false ones — the same "an opportunity, not a guarantee"
+status, so the catalogue, the body and `activate_skill` remain the path that always works. The field is
 therefore an opportunity, not a guarantee: steps 1 and 4 are what still work when a model ignores
 it. The same runs put the trade in numbers: 0.957 intent and 0.400 tool selection for the 8B
 against 1.000 and 1.000 for the universal model, so the mode that activates skills is also the mode

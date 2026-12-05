@@ -13,20 +13,41 @@ Nothing is in progress: v13.8 is open, and the candidates recorded from its revi
 - **A second serving engine: BigMoeOnEdge and the alternatives (research)** — one
   item for every engine that could serve FLAI beside llama.cpp + llama-swap, with
   BigMoeOnEdge as the concrete candidate. It is Apache-2.0, built on llama.cpp's
-  public API, keeps the weights every token reads and the hottest experts in
+  public API (the serial streamer needs no fork; only the optional `--overlap` carries
+  a ~25-line hook), keeps the weights every token reads and the hottest experts in
   VRAM/RAM and streams the rest from flash, so a MoE model larger than the machine
   still runs; it ships `bmoe-server`, an OpenAI-compatible endpoint with tool calls,
-  reasoning and `mmproj` vision. On the project's own model it is the one candidate
-  measured ahead (Qwen3.6-35B-A3B: 55 t/s on a 12 GB card against Strata's 41); the
-  same review covers Strata, PolyStrata and the rest (OpenAI-compatible serving in
-  containers, the low-VRAM throughput they claim on 8 GB cards, multimodal and
-  embedding support, model formats, MIT licensing and maintenance risk). What FLAI
-  needs before adopting any of them, as the main backend or as a fallback for cards
-  where the model does not fit: the server contract llama-swap answers today, the
-  VRAM gate and eviction on a 16 GB card, reasoning and thinking control, and one
-  measured comparison on the reference hardware (decode and prefill t/s, VRAM,
-  answer quality on the kernel set). Deliverable: a short report and a go/no-go for
-  `LLAMACP_BACKEND`.
+  reasoning, `mmproj` vision and the llama-server routes its clients read (`/health`,
+  `/props`, `/tokenize`, `/detokenize`). The same review covers Strata, PolyStrata and
+  the rest (OpenAI-compatible serving in containers, the low-VRAM throughput they claim
+  on 8 GB cards, multimodal and embedding support, model formats, licensing and
+  maintenance risk).
+
+  **Checked 2026-12-06, against v0.52.0 (released 2026-12-04):**
+  - Published same-card numbers: Qwen3.6-35B-A3B Q4 at 99–102 t/s on 12 GB + 61 GB
+    RAM, Qwen3.8-Flash-Next 125B Q2 (66 GB) at 19–21 t/s on 16 GB + 32 GB RAM, and
+    156 t/s with the model whole on a 24 GB card; `--mtp` adds about 25 % on the
+    12 GB runs.
+  - One model and one turn at a time; no embeddings or reranking, `/infill`, LoRA or
+    slot save/restore, so RAG embeddings would stay on llama.cpp.
+  - `--auto` plans VRAM/RAM/flash itself, which competes with `ResourceManager` and
+    `ensure_vram_for`; the server exposes `/api/session/load|unload` but no `/running`,
+    which the current gate reads.
+  - Its pinned llama.cpp is from 2026-11-05, before `qwen4` (b12973, 2026-12-03), so
+    the shipped binary cannot load the default model; FLAI's previous b12407 refused
+    it with `unknown pre-tokenizer type: 'qwen4'`.
+  - Its own limitations page names the Qwen4 `per_layer_token_embd` table: it is not
+    an expert tensor, stays mmap'd and costs page faults on kilobyte reads — not
+    measured on a device, while FLAI already offloads that table to RAM (`-ot`) and
+    measures 122 t/s on the reference card.
+  - Streaming does not help a model that fits, and on 16 GB most of FLAI's models fit.
+
+  **Verdict:** no-go as the main backend now. A bounded experiment is worth one spike
+  only after the pinned llama.cpp passes b12973, and only for a >RAM model (125B Q2 at
+  19–21 t/s — background tasks, not chat), with an adapter for the VRAM gate and a
+  `/running` shim. What would change the verdict: a release built past b12973, one
+  measured run of the default Qwen4 on this card, and evidence that the mmap'd PLE
+  table is not the bottleneck.
 
 - **Targeted edits inside a document** — replacing a whole document shipped in v13.6
   (`edit_document`, `restore_document_version`, versions and rollback). Changing **one

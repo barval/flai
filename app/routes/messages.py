@@ -86,6 +86,21 @@ def api_get_messages(session_id):
     return jsonify({"messages": messages, "limit": limit, "offset": offset, "has_more": len(messages) >= limit})
 
 
+@bp.route("/session", methods=["GET"])
+def session_state():
+    """Is this browser still signed in?
+
+    The chat polls this while the page is open, so an expiry is discovered the
+    moment it happens instead of when the user presses Send: the typed message
+    is then saved and the browser leaves for the login page. The answer matches
+    every other /api route — 401 with ``session_expired`` — so one handler works
+    for the poll and for a send that loses the race.
+    """
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized"), "session_expired": True}), 401
+    return jsonify({"login": session["login"], "session_expired": False})
+
+
 @bp.route("/send_message", methods=["POST"])
 @limiter.limit("15 per minute;60 per hour", key_func=lambda: session.get("login") or request.remote_addr)  # type: ignore[arg-type, return-value]
 def send_message():

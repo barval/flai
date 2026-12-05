@@ -11,6 +11,71 @@ const originalDisplayMessage = displayMessage;
 const MAX_CHAT_IMAGES = window.FLAI_MAX_CHAT_IMAGES || 4;
 const MAX_CHAT_AUDIO = window.FLAI_MAX_CHAT_AUDIO || 4;
 
+// ===== Session expiry =====
+// The Flask session lives 8 hours and refreshes on every request, so an idle
+// tab can lose it while a message is being typed. The chat asks /api/session
+// every minute and on tab focus: on 401 the typed text is kept in
+// sessionStorage, the browser leaves for the login page immediately, and the
+// text comes back after signing in. Before this, the expiry was discovered only
+// when Send was pressed, and the composed message was lost with it.
+const SESSION_CHECK_MS = 60000;
+const EXPIRED_DRAFT_KEY = 'flai:expired-draft';
+
+function saveDraftForLogin() {
+    const input = document.getElementById('message-input');
+    if (input && input.value && input.value.trim()) {
+        try {
+            sessionStorage.setItem(EXPIRED_DRAFT_KEY, input.value);
+        } catch (e) {
+            dwarn('Could not keep the draft across the login redirect:', e);
+        }
+    }
+}
+
+function leaveForLogin() {
+    saveDraftForLogin();
+    window.location.href = '/login?expired=1';
+}
+
+function restoreDraftAfterLogin() {
+    let draft = null;
+    try {
+        draft = sessionStorage.getItem(EXPIRED_DRAFT_KEY);
+    } catch (e) {
+        return;
+    }
+    if (!draft) return;
+    const input = document.getElementById('message-input');
+    if (!input) return;
+    input.value = draft;
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+    try {
+        sessionStorage.removeItem(EXPIRED_DRAFT_KEY);
+    } catch (e) {
+        /* storage unavailable: the text is already in the input */
+    }
+}
+
+function checkSessionAlive() {
+    return fetch('/api/session', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (response) {
+            if (response.status === 401) leaveForLogin();
+        })
+        .catch(function () {
+            // Offline or a transient failure is not an expiry; the next tick retries.
+        });
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(restoreDraftAfterLogin, 500);
+    checkSessionAlive();
+    setInterval(checkSessionAlive, SESSION_CHECK_MS);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') checkSessionAlive();
+    });
+});
+
 function isImageFile(f) {
     return !!f && !!f.type && f.type.startsWith('image/');
 }
@@ -606,7 +671,7 @@ async function sendMessage() {
 
                     // Check if this is a session/auth issue (HTML login page returned)
                     if (text.includes('login') || text.includes('Login') || response.status === 401 || response.status === 403) {
-                        window.location.href = '/login';
+                        leaveForLogin();
                         return;
                     }
 
@@ -621,7 +686,7 @@ async function sendMessage() {
                 // Handle session expiry
                 if (data.session_expired) {
                     dwarn('Session expired — redirecting to login');
-                    window.location.href = '/login';
+                    leaveForLogin();
                     return;
                 }
 

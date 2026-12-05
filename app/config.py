@@ -557,9 +557,11 @@ def load_config(app):
     # Allow sessions across different hostnames/IPs in local network
     app.config["SESSION_COOKIE_DOMAIN"] = None  # None = allow all domains, or set specific domain
 
-    # Session expiry - sessions expire after 8 hours of inactivity
+    # Session expiry - sessions expire after 8 hours of inactivity. The name is
+    # SESSION_REFRESH_EACH_REQUEST; the misspelled key did nothing, so the
+    # default (also True) was in force and an active user never expired.
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
-    app.config["SESSION_REFRESH_EACH_OTHER"] = timedelta(hours=1)
+    app.config["SESSION_REFRESH_EACH_REQUEST"] = True
 
     # CSRF configuration
     app.config["WTF_CSRF_ENABLED"] = True

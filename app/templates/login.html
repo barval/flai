@@ -4,6 +4,9 @@
 <div class="login-wrapper">
     <div class="login-container">
         <h2>{{ _('Sign in') }}</h2>
+        {% if request.args.get('expired') %}
+        <div class="error">{{ _('Your session has expired. Please sign in again.') }}</div>
+        {% endif %}
         {% if error %}
         <div class="error">{{ error }}</div>
         {% endif %}

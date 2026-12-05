@@ -2,6 +2,16 @@
 
 ### Changed
 
+- **An expired session is announced when it happens, and the draft survives it.**
+  The chat now polls `GET /api/session` every minute and on tab focus (401 with
+  `session_expired`), keeps the typed text in `sessionStorage` and leaves for
+  `/login?expired=1` immediately; the login page says the session expired and the
+  text returns to the input after signing in. Before this the expiry surfaced only
+  when Send was pressed, the server answered 401 and the composed message was lost.
+  The same handler covers a send that loses the race. `PERMANENT_SESSION_LIFETIME`
+  stays at 8 hours and `SESSION_REFRESH_EACH_REQUEST=True` is now spelled
+  correctly — the old key was `SESSION_REFRESH_EACH_OTHER` and did nothing.
+
 - **Qwen4 is a supported model, not just a measured one.** Five parts:
   llama-swap moved to `v279-cuda13-b12973` (b12407 knows `qwen4exp` but not the
   `qwen4` tokenizer, so it rejected the file outright); the generated command

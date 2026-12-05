@@ -88,7 +88,7 @@ VOICE_ISOLATION_MAX_MB=100        # largest upload
 VOICE_ISOLATION_MAX_MINUTES=30    # hard ceiling of the sidecar
 VOICE_ISOLATION_ACTION_MAX_SECONDS=300  # longest recording the action accepts
 VOICE_ISOLATION_VRAM_MB=0         # 0 = derive from the render chunk (measured table)
-VOICE_ISOLATION_CHUNK_SECONDS=0   # 0 = checkpoint's 8 s; 8 s/2 s/1 s/0.5 s peak at 8500/3200/2200/1200 MB
+VOICE_ISOLATION_CHUNK_SECONDS=2   # shipped 2 s (3200 MB) — below 2 s is worse; 0 = checkpoint's 8 s (8500 MB)
 VOICE_ISOLATION_OVERLAP_SECONDS=0 # 0 = checkpoint's 2 s
 VOICE_ISOLATION_FORMAT=mp3        # delivered file: mp3 or wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # how long an availability answer is trusted

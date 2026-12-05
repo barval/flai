@@ -228,6 +228,10 @@ def test_voice_settings_group(app):
         from app.vram_estimate import voice_isolation_vram_mb
 
         assert voice_isolation_vram_mb(0) == 8500
+        # Shipped chunk: 2 s. 0.5 s and 1 s were audibly worse on real
+        # recordings (2026-12-05), so the reserve is the 2 s row.
+        assert setting("VOICE_ISOLATION_CHUNK_SECONDS") == 2
+        assert voice_isolation_vram_mb(setting("VOICE_ISOLATION_CHUNK_SECONDS")) == 3200
 
 
 # --- Task 7: the tool, the lane and the task ---------------------------------

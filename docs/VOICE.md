@@ -94,12 +94,13 @@ end to end. The NVIDIA stack therefore builds the sidecar with CUDA and gives it
 the card — and the buffer is the **render chunk**, not the recording. Measured
 2026-12-04 with a 20 s clip on a 16 GB card, `--precision fp32`: 8 s chunks (the
 checkpoint default) peak at **8 500 MB**, 4 s at 4 782, 2 s at 3 159, 1 s at
-2 156 and 0.5 s at 1 203, with the same 8 s wall time on this clip. So on a 16 GB
-card the shipped 8 s setting never fits beside a 13 GB chat model, the task takes
-the global GPU lock and evicts it through `ensure_vram_for()` (the next answer
-reloads it in about 15 s) — and `VOICE_ISOLATION_CHUNK_SECONDS` is the knob that
-would make it fit: at 0.5 s the call leaves 13 254 + 1 203 + 1 200 below 16 311 MB.
-Quality below 2 s has not been listened to, which is why it is not the default.
+2 156 and 0.5 s at 1 203, with the same 8 s wall time on this clip. **The shipped
+chunk is 2 s**: listened to on 2026-12-05 on real recordings, the 0.5 s and 1 s
+outputs were audibly worse, so 2 s is the floor. At 3 159 MB it does not fit
+beside the 14.5 GB Qwen4 default (14 884 + 3 159 + 1 200 above 16 311), so the
+task still takes the global GPU lock and evicts the chat model through
+`ensure_vram_for()`; the next answer reloads it in about 15 s. The old 8 s default
+paid the same eviction with 5 GB more to move.
 The reservation with `VOICE_ISOLATION_VRAM_MB=0` comes from the measured table in
 `app/vram_estimate.py:voice_isolation_vram_mb`; an explicit number still wins. CPU-only and
 AMD/Intel installations keep the CPU image and the same code path. Before
@@ -130,7 +131,7 @@ needs no network.
 | `VOICE_ISOLATION_ACTION_MAX_SECONDS` | `300` | Longest recording the action accepts |
 | `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | How long an availability answer is trusted |
 | `VOICE_ISOLATION_VRAM_MB` | `0` | VRAM reserved on a card; `0` derives it from the chunk (measured table) |
-| `VOICE_ISOLATION_CHUNK_SECONDS` | `0` | Render chunk; `0` is the checkpoint's 8 s, which is the 8 500 MB peak |
+| `VOICE_ISOLATION_CHUNK_SECONDS` | `2` | Render chunk; shipped 2 s (3 159 MB) — 0.5 s and 1 s were audibly worse on real recordings. `0` = the checkpoint's 8 s |
 | `VOICE_ISOLATION_OVERLAP_SECONDS` | `0` | Crossfade between chunks; `0` is the checkpoint's 2 s |
 | `VOICE_ISOLATION_FORMAT` | `mp3` | Format of the delivered file: `mp3` or `wav` |
 

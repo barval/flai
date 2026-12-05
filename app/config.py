@@ -180,7 +180,11 @@ def load_config(app):
     # The VRAM key at 0 means "derive from the chunk" (measured table in
     # vram_estimate); an explicit number wins for a card that differs from the
     # reference. The old 2500 MB came from the allocation named in a CUDA OOM.
-    app.config["VOICE_ISOLATION_CHUNK_SECONDS"] = float(os.getenv("VOICE_ISOLATION_CHUNK_SECONDS", 0) or 0)
+    # 2 s is the shipped chunk: on real recordings 2026-12-05 the 0.5 s and 1 s
+    # outputs were audibly worse, so 2 s is the floor. It costs 3 159 MB instead of
+    # 8 500 — the call still evicts the 14.5 GB Qwen4 default, just with less to
+    # reload. 0 means "the checkpoint's own 8 s".
+    app.config["VOICE_ISOLATION_CHUNK_SECONDS"] = float(os.getenv("VOICE_ISOLATION_CHUNK_SECONDS", 2) or 0)
     app.config["VOICE_ISOLATION_OVERLAP_SECONDS"] = float(os.getenv("VOICE_ISOLATION_OVERLAP_SECONDS", 0) or 0)
     app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 0))
     app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))

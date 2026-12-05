@@ -2,6 +2,14 @@
 
 ### Changed
 
+- **The isolation chunk ships at 2 s, and below that was audible.** Blind
+  listening on two real recordings (2026-12-05) put 8 s and 2 s on par and made
+  0.5 s and 1 s sound worse, so `VOICE_ISOLATION_CHUNK_SECONDS` defaults to 2
+  instead of the checkpoint's 8. The reservation follows the measured table:
+  3 159 MB instead of 8 500. The call still evicts the 14.5 GB Qwen4 default
+  (14 884 + 3 159 + 1 200 is above 16 311) and the next answer reloads it in
+  about 15 s, but with 5 GB less to move than before.
+
 - **Two candidates closed by decision.** Stem separation stays on the CPU: the
   CUDA build needs ~7 GB of a 16 GB card that already holds Qwen4 at 14.5 GB, so
   every split would evict the chat model and reload it afterwards, while the CPU

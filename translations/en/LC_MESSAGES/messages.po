@@ -6779,6 +6779,22 @@ msgstr "Render chunk for isolation in seconds (0 = checkpoint default of 8 s)"
 msgid "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
 msgstr "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
 
+#: app/settings_registry.py
+msgid "Demucs sidecar URL; empty disables stem separation"
+msgstr "Demucs sidecar URL; empty disables stem separation"
+
+#: app/settings_registry.py
+msgid "Offer the separate_stems tool (1/0)"
+msgstr "Offer the separate_stems tool (1/0)"
+
+#: app/settings_registry.py
+msgid "Longest recording the separator accepts (minutes)"
+msgstr "Longest recording the separator accepts (minutes)"
+
+#: app/settings_registry.py
+msgid "How long one separation may take (seconds)"
+msgstr "How long one separation may take (seconds)"
+
 #: app/tools.py
 msgid "The SVG style uses a CSS property a document may not carry: {detail}. Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."
 msgstr "The SVG style uses a CSS property a document may not carry: {detail}. Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."

@@ -98,12 +98,18 @@ def test_a_process_holding_memory_without_models_is_still_released():
     assert "MUSIC_IDLE_CUDA_MB" in body
 
 
-def test_the_gate_calls_the_release_path_from_the_full_unload_branch():
+def test_the_sidecars_are_released_before_the_fit_decision():
+    """Measured 2026-12-04: with a 14.5 GB default model the music sidecar's
+    memory is the difference between a load and a failed CUDA allocation, so the
+    release has to happen before the plan decides, not only in the full-unload
+    branch. A bare restart must not come back: it made every 16 GB chat wait for
+    the container even when an unload was enough."""
     source = RESOURCE.read_text(encoding="utf-8")
+    release = source.index("self.release_music_vram(needed_mb)")
+    decision = source.index("if not plan:", release)
+
+    assert release < decision
     branch = source.split('logger.info(f"ensure_vram_for [{model_type}]: unloading all models', 1)[1]
     branch = branch.split("# 2. Unload video pipeline", 1)[0]
-
-    assert "self.release_music_vram(needed_mb)" in branch
-    # The bare restart must not come back: it made every 16 GB chat wait for the
-    # container even when an unload would have been enough on a larger card.
+    assert "self.release_music_vram(needed_mb)" not in branch
     assert "self.restart_music_container()" not in branch

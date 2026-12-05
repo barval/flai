@@ -707,6 +707,7 @@ header {
 .api-keys-table tr.revoked { opacity: 0.5; text-decoration: line-through; }
 .api-keys-revoke { padding: 2px 8px; color: #c0392b; background: none; border: 1px solid #c0392b; border-radius: 4px; cursor: pointer; }
 .tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
+.gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
 .tavily-title { font-weight: 600; margin-bottom: 4px; }
 .tavily-hint { margin: 4px 0; font-size: 12px; opacity: 0.75; }
 .tavily-hint a { color: #2c3e50; text-decoration: underline; }
@@ -4073,6 +4074,118 @@ body.service-chat .message-input {
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
 }
+
+/* ===== DOCUMENT VERSIONS DIALOG ===== */
+/* The history of a generated document: the last ten stored states and the diff
+   between two neighbours. Kept beside the preview styles because it is the same
+   main-window surface, only modal. */
+.doc-versions-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1200;
+}
+
+.doc-versions-panel {
+    /* The project themes with a body class and plain colours, not variables:
+       var(--bg-primary) does not exist (see chat-graph.css). */
+    background: #ffffff;
+    color: #1e1e1e;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    width: min(860px, 94vw);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.doc-versions-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid #ddd;
+    font-weight: 600;
+}
+
+.doc-versions-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    color: inherit;
+}
+
+.doc-versions-body {
+    padding: 0.6rem 0.8rem;
+    overflow: auto;
+}
+
+.doc-version-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px dashed #eee;
+    font-size: 0.9rem;
+}
+
+.doc-version-number {
+    font-weight: 600;
+    min-width: 2.2rem;
+}
+
+.doc-version-note {
+    flex: 1;
+    color: #666;
+}
+
+.doc-version-size {
+    color: #666;
+    font-variant-numeric: tabular-nums;
+}
+
+.doc-version-diff {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 0.1rem 0.5rem;
+    cursor: pointer;
+    color: inherit;
+}
+
+.doc-diff {
+    margin-top: 0.6rem;
+    max-height: 45vh;
+    overflow: auto;
+    font-family: monospace;
+    font-size: 0.82rem;
+    white-space: pre;
+}
+
+.doc-diff .add {
+    color: #137333;
+}
+
+.doc-diff .del {
+    color: #b3261e;
+}
+
+.dark-theme .doc-versions-panel {
+    background: #1e1e1e;
+    color: #e0e0e0;
+    border-color: #444;
+}
+
+.dark-theme .doc-versions-head,
+.dark-theme .doc-version-row,
+.dark-theme .doc-version-diff {
+    border-color: #444;
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -4740,6 +4853,7 @@ body.service-chat .message-input {
 .dark-theme .api-keys-create button { background: #4a4a4a; border-color: #666; color: #eee; }
 .dark-theme .api-keys-revoke { color: #e74c3c; border-color: #e74c3c; }
 .dark-theme .tavily-section { border-bottom-color: #444; }
+.dark-theme .gpu-budget-section { border-bottom-color: #444; }
 .dark-theme .tavily-hint a { color: #3498db; }
 .dark-theme .tavily-create input { background: #2a2a2a; color: #eee; border-color: #555; }
 .dark-theme .tavily-create button { background: #4a4a4a; border-color: #666; color: #eee; }
@@ -5593,6 +5707,7 @@ body.service-chat .message-input {
 <div class="login-wrapper">
     <div class="login-container">
         <h2>Sign in</h2>
+
 
         <form method="POST" id="login-form" data-demo-login="1">
             <\!-- CSRF token -->
@@ -6540,6 +6655,7 @@ header {
 .api-keys-table tr.revoked { opacity: 0.5; text-decoration: line-through; }
 .api-keys-revoke { padding: 2px 8px; color: #c0392b; background: none; border: 1px solid #c0392b; border-radius: 4px; cursor: pointer; }
 .tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
+.gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
 .tavily-title { font-weight: 600; margin-bottom: 4px; }
 .tavily-hint { margin: 4px 0; font-size: 12px; opacity: 0.75; }
 .tavily-hint a { color: #2c3e50; text-decoration: underline; }
@@ -9906,6 +10022,118 @@ body.service-chat .message-input {
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
 }
+
+/* ===== DOCUMENT VERSIONS DIALOG ===== */
+/* The history of a generated document: the last ten stored states and the diff
+   between two neighbours. Kept beside the preview styles because it is the same
+   main-window surface, only modal. */
+.doc-versions-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1200;
+}
+
+.doc-versions-panel {
+    /* The project themes with a body class and plain colours, not variables:
+       var(--bg-primary) does not exist (see chat-graph.css). */
+    background: #ffffff;
+    color: #1e1e1e;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    width: min(860px, 94vw);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.doc-versions-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid #ddd;
+    font-weight: 600;
+}
+
+.doc-versions-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    color: inherit;
+}
+
+.doc-versions-body {
+    padding: 0.6rem 0.8rem;
+    overflow: auto;
+}
+
+.doc-version-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px dashed #eee;
+    font-size: 0.9rem;
+}
+
+.doc-version-number {
+    font-weight: 600;
+    min-width: 2.2rem;
+}
+
+.doc-version-note {
+    flex: 1;
+    color: #666;
+}
+
+.doc-version-size {
+    color: #666;
+    font-variant-numeric: tabular-nums;
+}
+
+.doc-version-diff {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 0.1rem 0.5rem;
+    cursor: pointer;
+    color: inherit;
+}
+
+.doc-diff {
+    margin-top: 0.6rem;
+    max-height: 45vh;
+    overflow: auto;
+    font-family: monospace;
+    font-size: 0.82rem;
+    white-space: pre;
+}
+
+.doc-diff .add {
+    color: #137333;
+}
+
+.doc-diff .del {
+    color: #b3261e;
+}
+
+.dark-theme .doc-versions-panel {
+    background: #1e1e1e;
+    color: #e0e0e0;
+    border-color: #444;
+}
+
+.dark-theme .doc-versions-head,
+.dark-theme .doc-version-row,
+.dark-theme .doc-version-diff {
+    border-color: #444;
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -10573,6 +10801,7 @@ body.service-chat .message-input {
 .dark-theme .api-keys-create button { background: #4a4a4a; border-color: #666; color: #eee; }
 .dark-theme .api-keys-revoke { color: #e74c3c; border-color: #e74c3c; }
 .dark-theme .tavily-section { border-bottom-color: #444; }
+.dark-theme .gpu-budget-section { border-bottom-color: #444; }
 .dark-theme .tavily-hint a { color: #3498db; }
 .dark-theme .tavily-create input { background: #2a2a2a; color: #eee; border-color: #555; }
 .dark-theme .tavily-create button { background: #4a4a4a; border-color: #666; color: #eee; }
@@ -11479,6 +11708,11 @@ body.service-chat .message-input {
                             <p class="tavily-quota" id="tavily-quota" hidden></p>
                         </div>
                     </div>
+                    <div class="gpu-budget-section" id="gpu-budget-section" hidden
+                         data-remaining-template="{remaining} of {limit} minutes left today">
+                        <div class="api-keys-header"><span>GPU today</span></div>
+                        <p class="api-keys-hint" id="gpu-budget-text"></p>
+                    </div>
                     <div class="api-keys-header">
                         <span>FLAI API keys</span>
                         <button class="api-keys-close" id="api-keys-close" title="Close">✕</button>
@@ -12079,6 +12313,11 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'documents_index_stale': "index is outdated",
     'documents_select_for_analysis': "Select for deep analysis",
     'documents_view_in_graph': "View in knowledge graph",
+    'documents_versions': "Document versions",
+    'documents_no_versions': "This document has no stored versions yet.",
+    'documents_version_compare': "What changed",
+    'documents_diff_unsupported': "There is no text to compare for this version.",
+    'close': "Close",
     'graph_title': "Knowledge graph",
     'graph_hint_select': "Click a node to inspect it",
     'graph_mentions': "Mentions",
@@ -12201,6 +12440,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'stage_writing_document': "\ud83d\udcc4 Writing the document...",
     'stage_creating_svg': "\ud83c\udfa8 Creating an SVG document...",
     'stage_voice_isolating': "\ud83c\udfa7 Isolating the voice...",
+    'stage_separating_stems': "\ud83c\udf9a\ufe0f Separating the stems...",
     'stage_editing_document': "\u270f\ufe0f Editing the document...",
     'stage_restoring_document': "\u21a9\ufe0f Restoring the earlier version...",
     'stage_working': "\u2699\ufe0f Working...",
@@ -13240,6 +13480,7 @@ function renderDocItem(doc) {
     // outside the owner-only block.
     const documentActions = `<div class="document-actions">
                 ${graphAvailable ? `<button class="graph-document-button" data-graph-doc="${doc.id}" title="${t('documents_view_in_graph')}">🕸️</button>` : ''}
+                ${doc.source === 'generated' && !sharedBy ? `<button class="versions-document-button" title="${t('documents_versions')}">🕘</button>` : ''}
                 ${sharedBy ? '' : `<button class="share-document-button" title="${t('documents_share')}">👥</button>
                 <button class="move-document-button" title="${t('folder_move')}">➤ 📂</button>
                 <button class="delete-document-button" title="${t('delete_document')}">🗑️</button>`}
@@ -13443,6 +13684,13 @@ function attachDocumentEventHandlers() {
             e.stopPropagation();
             const docItem = this.closest('.document-item');
             openShareDialog(docItem.dataset.documentId, docItem.dataset.documentName || '');
+        });
+    });
+    document.querySelectorAll('.versions-document-button').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const item = this.closest('.document-item');
+            openDocumentVersions(item.dataset.documentId, item.dataset.documentName || '');
         });
     });
     document.querySelectorAll('.move-document-button').forEach(btn => {
@@ -14034,6 +14282,71 @@ function isDocumentPreviewActive() {
     return !!previewDocId;
 }
 window.isDocumentPreviewActive = isDocumentPreviewActive;
+
+// The library keeps the last ten states of a generated document. The dialog
+// lists them and shows what changed between two neighbours, because "restore"
+// without "what changed" is a guess.
+function openDocumentVersions(docId, docName) {
+    if (!docId) return;
+    const existing = document.getElementById('doc-versions-dialog');
+    if (existing) existing.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'doc-versions-dialog';
+    overlay.className = 'doc-versions-overlay';
+    overlay.innerHTML = `
+        <div class="doc-versions-panel" role="dialog" aria-modal="true">
+            <div class="doc-versions-head">
+                <span>🕘 ${escapeHtml(docName)}</span>
+                <button type="button" class="doc-versions-close" title="${escapeHtml(t('close'))}">✕</button>
+            </div>
+            <div class="doc-versions-body">…</div>
+        </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', ev => { if (ev.target === overlay) close(); });
+    overlay.querySelector('.doc-versions-close').addEventListener('click', close);
+    document.addEventListener('keydown', function onEsc(ev) {
+        if (ev.key === 'Escape') { close(); document.removeEventListener('keydown', onEsc); }
+    });
+
+    const body = overlay.querySelector('.doc-versions-body');
+    fetch('/api/documents/' + encodeURIComponent(docId) + '/versions')
+        .then(res => res.json().catch(() => ({})))
+        .then(data => {
+            const versions = data.versions || [];
+            if (!versions.length) {
+                body.textContent = t('documents_no_versions');
+                return;
+            }
+            body.innerHTML = versions.map((v, index) => `
+                <div class="doc-version-row" data-version="${v.version}">
+                    <span class="doc-version-number">v${v.version}</span>
+                    <span class="doc-version-note">${escapeHtml(v.note || '')}</span>
+                    <span class="doc-version-size">${formatFileSize(v.bytes || 0)}</span>
+                    ${index + 1 < versions.length
+                        ? `<button type="button" class="doc-version-diff" data-old="${versions[index + 1].version}" data-new="${v.version}">${escapeHtml(t('documents_version_compare'))}</button>`
+                        : ''}
+                </div>`).join('') + '<pre class="doc-diff" hidden></pre>';
+            body.querySelectorAll('.doc-version-diff').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const out = body.querySelector('.doc-diff');
+                    out.hidden = false;
+                    out.textContent = '…';
+                    const url = '/api/documents/' + encodeURIComponent(docId)
+                        + '/versions/' + encodeURIComponent(this.dataset.old)
+                        + '/diff/' + encodeURIComponent(this.dataset.new);
+                    fetch(url).then(res => res.json().catch(() => ({}))).then(diff => {
+                        if (!diff.supported) { out.textContent = t('documents_diff_unsupported'); return; }
+                        out.innerHTML = String(diff.diff || '').split('\n').map(line => {
+                            const cls = line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : '';
+                            return `<span class="${cls}">${escapeHtml(line)}</span>`;
+                        }).join('\n');
+                    }).catch(() => { out.textContent = t('documents_diff_unsupported'); });
+                });
+            });
+        })
+        .catch(() => { body.textContent = t('documents_no_versions'); });
+}
 
 function openDocumentPreview(docId, docName) {
     if (!docId) return;
@@ -19655,6 +19968,7 @@ const STAGE_LABEL_KEYS = {
     calculating_date: 'stage_calculating_date',
     writing_document: 'stage_writing_document',
     voice_isolating: 'stage_voice_isolating',
+    separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
     editing_document: 'stage_editing_document',
     restoring_document: 'stage_restoring_document',
@@ -21378,6 +21692,71 @@ const originalDisplayMessage = displayMessage;
 const MAX_CHAT_IMAGES = window.FLAI_MAX_CHAT_IMAGES || 4;
 const MAX_CHAT_AUDIO = window.FLAI_MAX_CHAT_AUDIO || 4;
 
+// ===== Session expiry =====
+// The Flask session lives 8 hours and refreshes on every request, so an idle
+// tab can lose it while a message is being typed. The chat asks /api/session
+// every minute and on tab focus: on 401 the typed text is kept in
+// sessionStorage, the browser leaves for the login page immediately, and the
+// text comes back after signing in. Before this, the expiry was discovered only
+// when Send was pressed, and the composed message was lost with it.
+const SESSION_CHECK_MS = 60000;
+const EXPIRED_DRAFT_KEY = 'flai:expired-draft';
+
+function saveDraftForLogin() {
+    const input = document.getElementById('message-input');
+    if (input && input.value && input.value.trim()) {
+        try {
+            sessionStorage.setItem(EXPIRED_DRAFT_KEY, input.value);
+        } catch (e) {
+            dwarn('Could not keep the draft across the login redirect:', e);
+        }
+    }
+}
+
+function leaveForLogin() {
+    saveDraftForLogin();
+    window.location.href = '/login?expired=1';
+}
+
+function restoreDraftAfterLogin() {
+    let draft = null;
+    try {
+        draft = sessionStorage.getItem(EXPIRED_DRAFT_KEY);
+    } catch (e) {
+        return;
+    }
+    if (!draft) return;
+    const input = document.getElementById('message-input');
+    if (!input) return;
+    input.value = draft;
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+    try {
+        sessionStorage.removeItem(EXPIRED_DRAFT_KEY);
+    } catch (e) {
+        /* storage unavailable: the text is already in the input */
+    }
+}
+
+function checkSessionAlive() {
+    return fetch('/api/session', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (response) {
+            if (response.status === 401) leaveForLogin();
+        })
+        .catch(function () {
+            // Offline or a transient failure is not an expiry; the next tick retries.
+        });
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(restoreDraftAfterLogin, 500);
+    checkSessionAlive();
+    setInterval(checkSessionAlive, SESSION_CHECK_MS);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') checkSessionAlive();
+    });
+});
+
 function isImageFile(f) {
     return !!f && !!f.type && f.type.startsWith('image/');
 }
@@ -21973,7 +22352,7 @@ async function sendMessage() {
 
                     // Check if this is a session/auth issue (HTML login page returned)
                     if (text.includes('login') || text.includes('Login') || response.status === 401 || response.status === 403) {
-                        window.location.href = '/login';
+                        leaveForLogin();
                         return;
                     }
 
@@ -21988,7 +22367,7 @@ async function sendMessage() {
                 // Handle session expiry
                 if (data.session_expired) {
                     dwarn('Session expired — redirecting to login');
-                    window.location.href = '/login';
+                    leaveForLogin();
                     return;
                 }
 
@@ -23081,10 +23460,32 @@ function apiKeysRequest(url, options = {}) {
     return fetch(url, { ...options, credentials: 'same-origin' });
 }
 
+async function gpuBudgetLoad() {
+    const section = document.getElementById('gpu-budget-section');
+    const text = document.getElementById('gpu-budget-text');
+    if (!section || !text) return;
+    try {
+        const response = await apiKeysRequest('/api-keys/gpu-budget');
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.enabled) {
+            section.hidden = true;
+            return;
+        }
+        section.hidden = false;
+        text.textContent = (section.dataset.remainingTemplate || '{remaining} / {limit}')
+            .replace('{remaining}', String(data.remaining_minutes))
+            .replace('{limit}', String(data.limit_minutes));
+    } catch (error) {
+        section.hidden = true;
+    }
+}
+
 async function apiKeysLoad() {
     const body = document.getElementById('api-keys-body');
     const panel = apiKeysPanel();
     if (!body || !panel) return;
+    gpuBudgetLoad();
 
     const response = await apiKeysRequest(API_KEYS_ENDPOINT);
     if (!response.ok) return;

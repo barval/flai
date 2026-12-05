@@ -6835,6 +6835,22 @@ msgstr "Размер чанка рендера для изоляции в сек
 msgid "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
 msgstr "Кроссфейд между чанками изоляции в секундах (0 — по умолчанию чекпойнта, 2 с)"
 
+#: app/settings_registry.py
+msgid "Demucs sidecar URL; empty disables stem separation"
+msgstr "URL сайдкара Demucs; пусто отключает разделение дорожек"
+
+#: app/settings_registry.py
+msgid "Offer the separate_stems tool (1/0)"
+msgstr "Предлагать инструмент separate_stems (1/0)"
+
+#: app/settings_registry.py
+msgid "Longest recording the separator accepts (minutes)"
+msgstr "Максимальная длительность записи для разделения (минуты)"
+
+#: app/settings_registry.py
+msgid "How long one separation may take (seconds)"
+msgstr "Сколько может длиться одно разделение (секунды)"
+
 #: app/tools.py
 msgid "The SVG style uses a CSS property a document may not carry: {detail}. Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."
 msgstr "В стиле SVG использовано CSS-свойство, которое документ не может нести: {detail}. Используйте простые свойства (font-size, font-weight, font-family, fill, stroke)."

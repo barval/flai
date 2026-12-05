@@ -188,12 +188,14 @@ def test_empty_content_is_refused(writer_env):
     assert error.value.code == "empty"
 
 
-def test_the_usage_counter_grows_by_the_file_size(writer_env):
+def test_the_usage_counter_grows_by_the_file_and_its_version(writer_env):
+    """Since v13.8 the counter sums the file and the stored version bodies, so a
+    written document charges both."""
     before = db.get_user_storage_usage(LOGIN)
     doc = write_document_file(LOGIN, "n", "hello", fmt="txt")
     after = db.get_user_storage_usage(LOGIN)
 
-    assert after - before == doc.size
+    assert after - before == doc.size + len(b"hello")
 
 
 def test_two_writers_of_the_same_name_do_not_collide(writer_env, test_app):

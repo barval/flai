@@ -707,6 +707,7 @@ header {
 .api-keys-table tr.revoked { opacity: 0.5; text-decoration: line-through; }
 .api-keys-revoke { padding: 2px 8px; color: #c0392b; background: none; border: 1px solid #c0392b; border-radius: 4px; cursor: pointer; }
 .tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
+.gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
 .tavily-title { font-weight: 600; margin-bottom: 4px; }
 .tavily-hint { margin: 4px 0; font-size: 12px; opacity: 0.75; }
 .tavily-hint a { color: #2c3e50; text-decoration: underline; }
@@ -4073,6 +4074,118 @@ body.service-chat .message-input {
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
 }
+
+/* ===== DOCUMENT VERSIONS DIALOG ===== */
+/* The history of a generated document: the last ten stored states and the diff
+   between two neighbours. Kept beside the preview styles because it is the same
+   main-window surface, only modal. */
+.doc-versions-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1200;
+}
+
+.doc-versions-panel {
+    /* The project themes with a body class and plain colours, not variables:
+       var(--bg-primary) does not exist (see chat-graph.css). */
+    background: #ffffff;
+    color: #1e1e1e;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    width: min(860px, 94vw);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.doc-versions-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid #ddd;
+    font-weight: 600;
+}
+
+.doc-versions-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    color: inherit;
+}
+
+.doc-versions-body {
+    padding: 0.6rem 0.8rem;
+    overflow: auto;
+}
+
+.doc-version-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px dashed #eee;
+    font-size: 0.9rem;
+}
+
+.doc-version-number {
+    font-weight: 600;
+    min-width: 2.2rem;
+}
+
+.doc-version-note {
+    flex: 1;
+    color: #666;
+}
+
+.doc-version-size {
+    color: #666;
+    font-variant-numeric: tabular-nums;
+}
+
+.doc-version-diff {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 0.1rem 0.5rem;
+    cursor: pointer;
+    color: inherit;
+}
+
+.doc-diff {
+    margin-top: 0.6rem;
+    max-height: 45vh;
+    overflow: auto;
+    font-family: monospace;
+    font-size: 0.82rem;
+    white-space: pre;
+}
+
+.doc-diff .add {
+    color: #137333;
+}
+
+.doc-diff .del {
+    color: #b3261e;
+}
+
+.dark-theme .doc-versions-panel {
+    background: #1e1e1e;
+    color: #e0e0e0;
+    border-color: #444;
+}
+
+.dark-theme .doc-versions-head,
+.dark-theme .doc-version-row,
+.dark-theme .doc-version-diff {
+    border-color: #444;
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -4740,6 +4853,7 @@ body.service-chat .message-input {
 .dark-theme .api-keys-create button { background: #4a4a4a; border-color: #666; color: #eee; }
 .dark-theme .api-keys-revoke { color: #e74c3c; border-color: #e74c3c; }
 .dark-theme .tavily-section { border-bottom-color: #444; }
+.dark-theme .gpu-budget-section { border-bottom-color: #444; }
 .dark-theme .tavily-hint a { color: #3498db; }
 .dark-theme .tavily-create input { background: #2a2a2a; color: #eee; border-color: #555; }
 .dark-theme .tavily-create button { background: #4a4a4a; border-color: #666; color: #eee; }
@@ -5593,6 +5707,7 @@ body.service-chat .message-input {
 <div class="login-wrapper">
     <div class="login-container">
         <h2>Sign in</h2>
+
 
         <form method="POST" id="login-form" data-demo-login="1">
             <\!-- CSRF token -->
@@ -6541,6 +6656,7 @@ header {
 .api-keys-table tr.revoked { opacity: 0.5; text-decoration: line-through; }
 .api-keys-revoke { padding: 2px 8px; color: #c0392b; background: none; border: 1px solid #c0392b; border-radius: 4px; cursor: pointer; }
 .tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
+.gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
 .tavily-title { font-weight: 600; margin-bottom: 4px; }
 .tavily-hint { margin: 4px 0; font-size: 12px; opacity: 0.75; }
 .tavily-hint a { color: #2c3e50; text-decoration: underline; }
@@ -9907,6 +10023,118 @@ body.service-chat .message-input {
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
 }
+
+/* ===== DOCUMENT VERSIONS DIALOG ===== */
+/* The history of a generated document: the last ten stored states and the diff
+   between two neighbours. Kept beside the preview styles because it is the same
+   main-window surface, only modal. */
+.doc-versions-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1200;
+}
+
+.doc-versions-panel {
+    /* The project themes with a body class and plain colours, not variables:
+       var(--bg-primary) does not exist (see chat-graph.css). */
+    background: #ffffff;
+    color: #1e1e1e;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    width: min(860px, 94vw);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.doc-versions-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid #ddd;
+    font-weight: 600;
+}
+
+.doc-versions-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    color: inherit;
+}
+
+.doc-versions-body {
+    padding: 0.6rem 0.8rem;
+    overflow: auto;
+}
+
+.doc-version-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px dashed #eee;
+    font-size: 0.9rem;
+}
+
+.doc-version-number {
+    font-weight: 600;
+    min-width: 2.2rem;
+}
+
+.doc-version-note {
+    flex: 1;
+    color: #666;
+}
+
+.doc-version-size {
+    color: #666;
+    font-variant-numeric: tabular-nums;
+}
+
+.doc-version-diff {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 0.1rem 0.5rem;
+    cursor: pointer;
+    color: inherit;
+}
+
+.doc-diff {
+    margin-top: 0.6rem;
+    max-height: 45vh;
+    overflow: auto;
+    font-family: monospace;
+    font-size: 0.82rem;
+    white-space: pre;
+}
+
+.doc-diff .add {
+    color: #137333;
+}
+
+.doc-diff .del {
+    color: #b3261e;
+}
+
+.dark-theme .doc-versions-panel {
+    background: #1e1e1e;
+    color: #e0e0e0;
+    border-color: #444;
+}
+
+.dark-theme .doc-versions-head,
+.dark-theme .doc-version-row,
+.dark-theme .doc-version-diff {
+    border-color: #444;
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -10574,6 +10802,7 @@ body.service-chat .message-input {
 .dark-theme .api-keys-create button { background: #4a4a4a; border-color: #666; color: #eee; }
 .dark-theme .api-keys-revoke { color: #e74c3c; border-color: #e74c3c; }
 .dark-theme .tavily-section { border-bottom-color: #444; }
+.dark-theme .gpu-budget-section { border-bottom-color: #444; }
 .dark-theme .tavily-hint a { color: #3498db; }
 .dark-theme .tavily-create input { background: #2a2a2a; color: #eee; border-color: #555; }
 .dark-theme .tavily-create button { background: #4a4a4a; border-color: #666; color: #eee; }
@@ -15092,6 +15321,14 @@ window.CAMERA_ROOMS = [{"code": "bal", "created_at": "Tue, 09 Jun 2026 22:57:03 
     'Run Whisper transcription on the GPU': "Run Whisper transcription on the GPU",
     'VRAM budget for the Whisper container (MB)': "VRAM budget for the Whisper container (MB)",
     'Address of the voice-isolation sidecar (empty disables it)': "Address of the voice-isolation sidecar (empty disables it)",
+    'Daily recording minutes one account may clean (0 disables the ceiling)': "Daily recording minutes one account may clean (0 disables the ceiling)",
+    'Daily GPU minutes per account across media and isolation (0 disables)': "Daily GPU minutes per account across media and isolation (0 disables)",
+    'Render two takes and keep the one with the better lyric recall (2 = on)': "Render two takes and keep the one with the better lyric recall (2 = on)",
+    'VRAM the isolation call reserves (MB); 0 derives it from the render chunk': "VRAM the isolation call reserves (MB); 0 derives it from the render chunk",
+    'Render chunk for isolation in seconds (0 = checkpoint default of 8 s)': "Render chunk for isolation in seconds (0 = checkpoint default of 8 s)",
+    'Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)': "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)",
+    'POST every delivered reminder and action result to this URL (empty disables)': "POST every delivered reminder and action result to this URL (empty disables)",
+    'Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)': "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)",
     'Clean a recording on request': "Clean a recording on request",
     'Time budget for one isolated file (seconds)': "Time budget for one isolated file (seconds)",
     'Largest file the sidecar accepts (MB)': "Largest file the sidecar accepts (MB)",
@@ -15682,6 +15919,7 @@ const STAGE_LABEL_KEYS = {
     calculating_date: 'stage_calculating_date',
     writing_document: 'stage_writing_document',
     voice_isolating: 'stage_voice_isolating',
+    separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
     editing_document: 'stage_editing_document',
     restoring_document: 'stage_restoring_document',
@@ -21532,10 +21770,32 @@ function apiKeysRequest(url, options = {}) {
     return fetch(url, { ...options, credentials: 'same-origin' });
 }
 
+async function gpuBudgetLoad() {
+    const section = document.getElementById('gpu-budget-section');
+    const text = document.getElementById('gpu-budget-text');
+    if (!section || !text) return;
+    try {
+        const response = await apiKeysRequest('/api-keys/gpu-budget');
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.enabled) {
+            section.hidden = true;
+            return;
+        }
+        section.hidden = false;
+        text.textContent = (section.dataset.remainingTemplate || '{remaining} / {limit}')
+            .replace('{remaining}', String(data.remaining_minutes))
+            .replace('{limit}', String(data.limit_minutes));
+    } catch (error) {
+        section.hidden = true;
+    }
+}
+
 async function apiKeysLoad() {
     const body = document.getElementById('api-keys-body');
     const panel = apiKeysPanel();
     if (!body || !panel) return;
+    gpuBudgetLoad();
 
     const response = await apiKeysRequest(API_KEYS_ENDPOINT);
     if (!response.ok) return;

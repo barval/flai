@@ -45,6 +45,26 @@ def test_a_step_writes_a_document(env):
     assert [d["filename"] for d in db.get_user_documents(LOGIN)] == ["peoples.txt"]
 
 
+def test_a_goal_that_names_a_spreadsheet_writes_xlsx(env):
+    """Measured 2026-12-06: the planner put `rows` in `extra` but no `name`, the
+    goal said "named penalty-fix.xlsx", the name was not extracted and the step
+    wrote a .md file — the task ended without the requested spreadsheet."""
+    from app.tasks import runner
+
+    step = {
+        "id": "s1",
+        "tool": "document",
+        "goal": "Create an xlsx table named penalty-fix.xlsx summarizing the penalty",
+        "extra": {"rows": [["Contract", "Penalty"], ["14-R", "18562.5"]]},
+    }
+    with env.app_context():
+        outcome = runner.run_direct_step(env, step, "", lambda: False, user_id=LOGIN, verify="off")
+
+    assert outcome["status"] == "passed", outcome
+    assert "penalty-fix.xlsx" in outcome["result"]
+    assert [d["filename"] for d in db.get_user_documents(LOGIN)] == ["penalty-fix.xlsx"]
+
+
 def test_two_steps_append_to_one_file(env):
     from app.tasks import runner
 

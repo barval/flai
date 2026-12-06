@@ -373,6 +373,13 @@
   retries with `group: model unloaded`. Both now run under `_gpu_lock`, like every
   embedding call.
 
+- **A task's document step finds the file name in the goal and keeps a table a table.**
+  The planner now passes `rows`, but the runner still wrote a `.md` file when the name
+  lived only in the goal ("create a table named penalty-fix.xlsx"): the name was not
+  extracted and an empty format defaulted to markdown. `_quoted_file_name()` also reads
+  "named …", a step with `rows`/`sheets` and no format defaults to `.xlsx` (`.csv` only
+  for a `.csv` name), and `sheets` reaches the writer. Measured 2026-12-06.
+
 - **A task's document step is told how to pass a table.** The planner schema and
   the `document` capability prose named `{name, content, format, append}` only, so
   a spreadsheet step sent a markdown table in `content`, the writer refused it with

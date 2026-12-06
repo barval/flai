@@ -884,16 +884,26 @@ BARE_FILE = re.compile(
 )
 
 
+# The planner writes "create a table named penalty.xlsx" without the words
+# "file"/"document"; the bare pattern below missed it, the whole goal became the
+# name and the writer defaulted to markdown (measured 2026-12-06).
+NAMED_FILE = re.compile(
+    r"\b(?:named|по имени)\s+[\"'«“„]?"
+    r"([^\s,;:()\"'«»]{1,80}?\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc))",
+    re.IGNORECASE,
+)
+
+
 def _quoted_file_name(text: str) -> str:
-    """The first quoted file name in ``text``, or an empty string.
+    """The first quoted or named file name in ``text``, or an empty string.
 
     A planner that omits ``extra.name`` leaves the whole goal as the only name, and the
     goal is the instruction ("Write the forecast to \"weather.doc\""). Measured 2026-11-27:
     that became a file named after the instruction, with a second suffix, twice.
     """
-    match = QUOTED_FILE.search(str(text or ""))
-    if not match:
-        match = BARE_FILE.search(str(text or ""))
+    match = QUOTED_FILE.search(str(text or "")) or NAMED_FILE.search(str(text or "")) or BARE_FILE.search(
+        str(text or "")
+    )
     return match.group(1).strip() if match else ""
 
 
@@ -915,6 +925,14 @@ def _run_document_step(context: DirectStepContext) -> Any:
         name = _quoted_file_name(str(context.step.get("goal") or "")) or _quoted_file_name(
             context.task_request
         )
+    rows = extra.get("rows") if isinstance(extra.get("rows"), list) else None
+    sheets = extra.get("sheets") if isinstance(extra.get("sheets"), list) else None
+    fmt = str(extra.get("format") or "")
+    if not fmt and (rows or sheets):
+        # A table step with no format: keep csv only when the name says so; every
+        # other table is a spreadsheet. Without this the writer defaulted to
+        # markdown when the name could not be extracted (measured 2026-12-06).
+        fmt = "csv" if str(name).lower().endswith(".csv") else "xlsx"
     try:
         written = write_document_file(
             context.user_id,
@@ -922,8 +940,9 @@ def _run_document_step(context: DirectStepContext) -> Any:
             content=content,
             # Empty means "derive from the name": forcing markdown here turned a
             # requested ".txt" into ".md" (measured 2026-11-27).
-            fmt=str(extra.get("format") or ""),
-            rows=extra.get("rows") if isinstance(extra.get("rows"), list) else None,
+            fmt=fmt,
+            rows=rows,
+            sheets=sheets,
             append=bool(extra.get("append")),
         )
     except DocumentWriteError as exc:

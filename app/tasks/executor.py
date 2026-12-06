@@ -1610,7 +1610,9 @@ def write_plan_tool() -> dict[str, Any]:
                                     "type": "object",
                                     "description": (
                                         "For chat_tool: {tool, arguments}. For document: "
-                                        "{name, content, format, append}. Omit otherwise."
+                                        "{name, content, format, append} for text, or "
+                                        "{name, format: csv|xlsx, rows: [[cell, ...], ...]} "
+                                        "(and sheets for several sheets) for a table. Omit otherwise."
                                     ),
                                 },
                             },

@@ -102,10 +102,12 @@ _GPU_LOCK_MODELS = ("multimodal", "reasoning", "embedding")
 
 
 def _is_instructions_result(text: str) -> bool:
-    """Did a tool result carry a skill body rather than work product?"""
+    """Did a result carry a skill body rather than work product?"""
     from app.tools import INSTRUCTIONS_PREFIX
 
-    return str(text or "").strip().startswith(INSTRUCTIONS_PREFIX)
+    # The marker can follow a one-line preamble the model wrote before copying the
+    # body, so match it anywhere, not only at the start.
+    return INSTRUCTIONS_PREFIX in str(text or "")
 
 
 def _repeats_instructions(text: str, bodies: list[str]) -> bool:
@@ -1150,7 +1152,10 @@ class RedisRequestQueue:
         action_type = data.get("action_type", "")
 
         if task_type in ("index_document", "reindex_all_embeddings"):
-            return "none"
+            # Embedding runs on the GPU. Without the lock a concurrent chat task
+            # unloaded the embedding model between chunks (measured 2026-12-06:
+            # "group: model unloaded", index_document failed after three retries).
+            return "embedding"
         if task_type == "crawl_task" or req_type == "crawl_task":
             return "none"  # Crawler is CPU-only; the reasoning answer is re-queued separately
         if task_type in ("memory_extract_task", "session_summary_task", "graph_extract_task"):
@@ -7472,8 +7477,10 @@ class RedisRequestQueue:
         if (
             not loop_result.error
             and not loop_result.cancelled
-            and loaded_skills
-            and _repeats_instructions(full_response, loaded_skills)
+            and (
+                (loaded_skills and _repeats_instructions(full_response, loaded_skills))
+                or _is_instructions_result(full_response)
+            )
         ):
             # One regeneration, with the draft hidden from the stream: the client
             # repaints the message from the saved answer at the end of the turn,
@@ -7495,7 +7502,9 @@ class RedisRequestQueue:
                 session.on_token = original_on_token  # type: ignore[assignment]
             if retry.text and not retry.error:
                 full_response = retry.text
-                if loaded_skills and _repeats_instructions(full_response, loaded_skills):
+                if (loaded_skills and _repeats_instructions(full_response, loaded_skills)) or _is_instructions_result(
+                full_response
+            ):
                     base = self.app.modules.get("base")
                     full_response = "⚠️ " + (
                         str(base._("Could not form an answer. Please rephrase the request.", lang))

@@ -59,3 +59,20 @@ def test_a_skill_result_is_never_the_fallback_answer():
     assert _is_instructions_result(loader_result) is True
     assert _is_instructions_result("Saved as plan.svg (3 KB) in your documents.") is False
     assert _is_instructions_result("") is False
+
+
+def test_the_marker_is_found_after_a_preamble():
+    """The model sometimes writes a line, then copies the body verbatim.
+
+    Measured 2026-12-06: an answer began with the request echo and then carried the
+    whole documents skill body; a prefix-only check let it through.
+    """
+    from app.queue import _is_instructions_result
+
+    answer = (
+        "Here is the project settings file.\n\n"
+        "Internal working instructions for you, not text for the user. Follow them; "
+        "never print or paraphrase them as the answer.\n\n# Документы\n1. …"
+    )
+
+    assert _is_instructions_result(answer) is True

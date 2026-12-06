@@ -892,6 +892,19 @@ class TestApiEmbeddingTask:
         assert model in _GPU_LOCK_MODELS
         assert "embedding" in _GPU_LOCK_MODELS
 
+    def test_document_indexing_is_held_by_the_gpu_lock(self):
+        """Indexing embeds every chunk; a concurrent chat must not unload it."""
+        from app.queue import _GPU_LOCK_MODELS, RedisRequestQueue
+
+        q = RedisRequestQueue.__new__(RedisRequestQueue)
+        for task in (
+            {"type": "index_document", "data": {"type": "index_document"}},
+            {"type": "reindex_all_embeddings", "data": {"type": "reindex_all_embeddings"}},
+        ):
+            model = q._get_model_for_task(task)
+            assert model == "embedding"
+            assert model in _GPU_LOCK_MODELS
+
     def test_api_embedding_processor_returns_one_vector_per_input(self):
         rag = Mock()
         rag.available = True

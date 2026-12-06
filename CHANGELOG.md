@@ -360,6 +360,25 @@
 
 ### Fixed
 
+- **A copied skill body can no longer reach the answer.** The chat's guard checked
+  the loaded bodies and the loader result only when the answer *started* with the
+  marker; a line of preamble before the copied body passed. It now matches the
+  marker anywhere in the answer and regenerates once, then refuses with a localized
+  sentence. Measured 2026-12-06: one answer carried the whole `documents` body after
+  such a preamble; 3/3 clean runs then produced the requested JSON file.
+
+- **Document indexing holds the GPU lock.** `index_document` and
+  `reindex_all_embeddings` were classified as `none`, so a concurrent chat could
+  unload the embedding model between chunks; the task then failed after three
+  retries with `group: model unloaded`. Both now run under `_gpu_lock`, like every
+  embedding call.
+
+- **A task's document step is told how to pass a table.** The planner schema and
+  the `document` capability prose named `{name, content, format, append}` only, so
+  a spreadsheet step sent a markdown table in `content`, the writer refused it with
+  «A table needs rows», and the task completed without the file. Both now name
+  `rows` and `sheets`.
+
 - **The thinking cap is reserved before history is granted.** The context
   allocator subtracted the fixed prompt and the reply reserve, but not the
   7 348-token reasoning cap. At 72.8 % of a 24k window the next prompt left no

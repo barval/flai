@@ -322,6 +322,16 @@ is listed as a problem with `Next: accept`, not omitted.
   (`task_progress:<task_id>` in Redis).
 - Treating a `Force-restarting ...` log line as normal cleanup: it means the release path
   that should have freed the memory did not work.
+- Opening the saved HTML file instead of the ▶ preview URL. The preview runs through
+  `_ensure_three_importmap`, and it once rewrote a CDN URL in a classic loader's string
+  array to the bare specifier `three`, so the page requested `/api/html-preview/three`
+  (404 JSON) and reported the CDN unreachable while the saved file worked (measured
+  2026-12-06). Open the preview and read its network log — the saved bytes are not the
+  served page.
+- Filing a cut answer as a network or model failure. Two replies cut mid-code reported
+  `17 050 + 11 192` and `23 140 + 5 205` tokens against a `24 576` window (measured
+  2026-12-06): read the `messages` token columns and the prompt size before blaming the
+  model. A turn whose two counters exceed the window is a context-allocation defect.
 - Treating a disabled sidecar as a failed feature.
 - Fixing the first failure and continuing on a half-restarted container.
 - Using a real document "just to check retrieval" — the fixture exists for that.

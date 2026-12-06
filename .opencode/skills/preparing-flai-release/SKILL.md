@@ -506,6 +506,13 @@ the server stored. Measured v13.7: a `.webm` picked from disk is `video/webm` to
 only a reload produced the player; three rounds of width rules were applied to an element that
 was never built. Compare the **element type**, not only its size.
 
+The same separation applies to an HTML preview: the saved bytes and the served page are different
+outputs. The preview passes through `_ensure_three_importmap()`, which rewrites module specifiers,
+and a test that asserts a source string does not prove the browser rendered. Load the
+`/api/html-preview/<id>` URL and read its network log; measured 2026-12-06 a CDN URL in a loader
+array was rewritten to `three`, the page requested `/api/html-preview/three` (404 JSON) and the
+preview failed while the saved file worked.
+
 ### API docs
 
 `tests/test_api_docs.py` is the path-level drift guard: every registered `/v1` route must appear in `docs/openapi-v1.yaml`, and every documented path must exist. It compares path templates only. It does not look at HTTP methods, request parameters, request or response bodies, or error codes, so a spec with the wrong verb and an outdated payload still passes.
@@ -947,6 +954,8 @@ Commit and push only with approval. Commit messages are English. Push to `origin
 | "`init_db()` is just an `ALTER`; the tests will catch it." | The tests build their own schema from scratch. A `DROP COLUMN` in `init_db()` deletes real data on the first boot, and only a restored backup shows how much. Run `check_schema_changes.py`. |
 | "The gate runs five test files, so the changed code is covered." | That list was written when the project was smaller. Two tests were red for a whole release because no gate ran them. `list_release_tests.py` names the set from the diff. |
 | "The UI guard passed, so the element renders." | It asserts a string in a source file. v13.7 passed it three times while the live message built a `<video>`; only a reload showed the `<audio>` the CSS described. Watch the first paint and a reload. |
+| "The saved HTML file works, so the preview does." | The preview is served through `_ensure_three_importmap()`. Measured 2026-12-06 it rewrote a CDN URL in a classic loader's string array to the bare specifier `three`, so `s.src='three'` requested `/api/html-preview/three` (404 JSON) and the page reported the CDN unreachable while the saved file worked. Open the preview URL in a browser and read its network log. |
+| "The answer ended, so the context fitted." | A cut reply is visible in its counters: two cut turns read 17 050 + 11 192 and 23 140 + 5 205 against a 24 576 window (measured 2026-12-06), because the allocator reserved the reply but not the 7 348-token thinking cap. Check `prompt_tokens + completion_tokens` against the window. |
 | "The poll says completed, so the file is downloadable." | The content endpoint has its own lookup. v13.7 answered `202`, then `completed`, then `404` on the download, because the lookup filtered the message type out. A media feature is signed off by downloading the file. |
 | "It compiles locally, so the image will start." | The image is `python:3.11-slim` and the venv is newer. Compile with `python3.11`. |
 | "The profile is in the compose file, so it is documented." | The reverse check had no guard: `with-tts-kokoro` started a container and appeared in no document. Run `check_compose_profiles.py`. |

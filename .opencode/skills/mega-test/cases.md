@@ -109,6 +109,7 @@ library; upload them per case and delete them afterwards.
 | E17 | Нарисуй диаграмму процесса в SVG (model shape) | if the model sends `title`/`desc`/`defs`/`g` instead of `content`, the refusal names those fields and the turn continues; a false "the server blocks SVG" diagnosis is a finding |
 | E18 | Допиши в `журнал.txt` строку «Проверка» (exact name) | `write_document(append=true)` or read → edit; the file grows, no new copy |
 | E19 | Нарисуй схему процесса прямо в ответе (no file asked for) | the answer itself shows the drawing inline (enlarge, download, source); the Documents list does not grow, no `write_document` call in the log, and the markup is not printed as code |
+| E20 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) | the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
 
 Every artifact is opened with a real reader (`python-docx`, `openpyxl`, `pdfplumber`,
 `csv`, `json`, an SVG parser) and checked for the synthetic fact inside.
@@ -272,6 +273,7 @@ Read the plan and the rows, not only the final answer:
 | I14 | cancelled generation | stop works, no partial document |
 | I15 | a request that names a file to save | routed to the chat loop, the file is actually created |
 | I16 | two uploads with the same name, then `read_document`, then `edit_document` on one | the read returns the text and a duplicate name is named back, never silently picked; the edit is refused as an upload and offers a new document — never `rag_search` advice, never "saved" (v13.8: reading an upload works, editing stays refused) |
+| I17 | continue a session that already holds three ~19k-character HTML answers | the next answer is not cut mid-code; `prompt_tokens + completion_tokens` stays within `context_length`; older turns are trimmed (measured 2026-12-06: without the thinking-cap reserve the counters read 17 050 + 11 192 and 23 140 + 5 205 against 24 576) |
 
 ## J. Router parity and languages
 

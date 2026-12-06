@@ -205,18 +205,17 @@ Per-user SQLite databases at `/app/data/slm/{user}/.superlocalmemory/memory.db`.
 
 ## Context Budget Calculation
 
-`_get_context_for_model()` in `modules/base.py` manages token budget:
+`_get_context_for_model()` in `modules/base.py` delegates the split to `app/context_budget.py`:
 
-1. Fetch SLM facts first (two-phase: session-specific, then general)
-2. Measure actual SLM token cost
-3. Calculate history budget: `available_tokens - query_tokens - template_overhead - rag_tokens - slm_tokens`
-4. Load conversation history with SQL-level limit (`SESSION_SUMMARY_MAX_FETCH` window)
-5. Combine: RAG + SLM facts + rolling session summary + history
+1. Fetch SLM facts (two-phase: session-specific, then general) and measure their real token cost.
+2. Subtract the fixed prompt (measured for the request) and the reply reserve (`answer_reserve()` — 10 % of the window, clamped to 512–4 096).
+3. For a reasoning request, also subtract the thinking cap (`reasoning_budget_tokens(window)` — 7 348 on a 24 576 window). Measured 2026-12-06: omitting it let history grow to 72.8 % of the window, and two replies were cut mid-code.
+4. Split what remains between documents and history by measured need (`app/rag_budget.py`, session length), each side keeping its floor.
+5. Load history within the granted budget and combine RAG + SLM facts + rolling session summary + history.
 
-- **No hardcoded reserves** — actual fact sizes used throughout.
-- Safety margin: configurable via `CONTEXT_SAFETY_MARGIN` (default 0.85) applied on top of `CONTEXT_HISTORY_PERCENT` (default 80).
+- `RAG_CONTEXT_PERCENT` and `CONTEXT_HISTORY_PERCENT` are optional manual caps (0 = automatic), not fixed shares.
 - Template overhead: `TEMPLATE_OVERHEAD_TOKENS` (default 800).
-- Final validation: `_validate_prompt_size()` enforces 95% hard limit.
+- Final validation: `_validate_prompt_size()` enforces the 95 % hard limit.
 
 ### v11.3 — token calibration & rolling session summary
 
@@ -513,7 +512,7 @@ Progress stages stream via `task_progress`: `loading_reasoning_model`, then `rlm
 
 ## HTML Message Preview
 
-`GET /api/html-preview/<message_id>` (`app/routes/messages.py`) serves the first HTML code block from an authenticated user's own chat message in a separate response with a preview-specific CSP. This avoids the chat page's strict CSP blocking local previews. `_ensure_three_importmap()` repairs generated Three.js pages that import CDN addon modules without an import map: it injects a JSON-serialized map and rewrites compatible CDN imports to `three` aliases; pages with an existing map are left untouched.
+`GET /api/html-preview/<message_id>` (`app/routes/messages.py`) serves the first HTML code block from an authenticated user's own chat message in a separate response with a preview-specific CSP. This avoids the chat page's strict CSP blocking local previews. `_ensure_three_importmap()` repairs generated Three.js pages that import CDN addon modules without an import map: it injects a JSON-serialized map and rewrites compatible CDN imports to `three` aliases. Only `from`/`import` module specifiers are rewritten — a classic loader keeps its CDN URLs in string literals, and rewriting those once made `s.src='three'` request `/api/html-preview/three` (404 JSON) while the saved file worked (measured 2026-12-06). Pages with an existing map are left untouched.
 
 ## Task Cancellation
 

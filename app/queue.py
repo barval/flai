@@ -7410,7 +7410,7 @@ class RedisRequestQueue:
                     rounds=loop_result.rounds + 1,
                     tools_used=loop_result.tools_used,
                 )
-        full_response = strip_repetition_loop(loop_result.text)
+        full_response = _strip_generic_reasoning(strip_repetition_loop(loop_result.text))
         if len(full_response) < len(loop_result.text):
             self.logger.warning("Chat answer cut at a repetition loop after the stream")
         file_calls = [c for c in executed_calls if c[0] in _FILE_WRITING_TOOLS]

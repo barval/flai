@@ -1,4 +1,4 @@
-## [v13.8] — 2026-12-03
+## [v13.8] — 2026-12-06
 
 ### Changed
 
@@ -360,6 +360,21 @@
 
 ### Fixed
 
+- **An HTML page is never saved as a document.** Measured 2026-12-06: "create
+  page.html" reached the writer as `format="md"` with the page inside a fenced
+  block, and the library got a markdown stub. A requested `.html`/`.htm` name, or
+  a markdown body that wraps `<!DOCTYPE html>`/`<html>`, is now refused with the
+  sentence that the page belongs in the chat as a ```html block. Verified live:
+  forced save requests created no document (208 to 208), and the refusal names
+  the rule.
+
+- **A chat answer no longer opens with narration about the request.** The
+  universal model sometimes emitted "The user is asking ..." or "The user's
+  request is ambiguous ..." as the first sentence, below the two-marker threshold
+  of the old strip. The chat path now runs the generic strip, and one leading
+  English meta sentence is removed when a real answer follows. Unit tests pin
+  both observed forms and keep a normal answer that begins "The user guide ...".
+
 - **A refusal is not a server failure.** A request for a camera answered
   `500 task_failed` when the account had no permitted room: the camera fan-out
   named the reason but no status. It now answers `403` (`invalid_request`), while
@@ -374,14 +389,14 @@
   out, and all three passed a minute later).
 
 - **A promised action gets a real chance.** The corrective round that catches "I'll
-  ping the first one now" missed the Russian "Теперь создам …" and the bare
-  "Проверю план:" opening, and even when it fired it only asked the model again.
+  ping the first one now" missed the Russian phrasing for "I will create ... now" and the bare
+  "I will check the plan:" opening, and even when it fired it only asked the model again.
   The detector now covers those forms, and a turn that was asked for a file and
   promised one is corrected with the writer forced: measured 2026-12-03, three runs
-  of "оформи штраф.pdf" produced one or two files before, and three of three after.
+  of "produce the penalty notice as a PDF" produced one or two files before, and three of three after.
 
 - **A markdown table in a generated PDF is a table.** The reader used to get
-  `| Параметр | Значение | |---|` as body text; `render_pdf()` now renders the rows
+  a two-column Russian parameter/value header row as body text; `render_pdf()` now renders the rows
   with the grid and the header row, and a cell keeps its bold runs. Measured
   2026-12-03 on a model-composed penalty notice.
 
@@ -394,7 +409,7 @@
 - **A clip and a song attached together are muxed, not transcribed and re-generated.**
   A browser may label an `.mp4` as `audio/mp4`, and Whisper can read the sound of any
   container, so the audio branch took every clip: `video_part` was never set, the music
-  was transcribed (Whisper invented "Субтитры подогнал «Симон»" over it) and the text
+  was transcribed (Whisper invented a Russian subtitle-credit line over it) and the text
   request became a fresh LTX generation that ignored both attachments. `ffprobe` now
   decides at upload (`app/media_probe.py`): a container with a picture stream is the
   clip, one without stays an audio file, and a video MIME the probe cannot read falls
@@ -420,7 +435,7 @@
 - **A muxed clip answers the video task's own name and path.** `_add_music_to_clip`
   returned a path relative to the upload root and the caller opened it directly:
   `os.path.getsize` raised `FileNotFoundError`, the task died, and the chat received
-  `⚠️ Ошибка: [Errno 2] No such file or directory: '<session>/…_music.mp4'`. The helper
+  a localized warning followed by the raw `[Errno 2] No such file or directory: '<session>/…_music.mp4'`. The helper
   answers an absolute path, the task stores the relative one, sizes the absolute one and
   shows `clip-audio-<date>.mp4` instead of the UUID stem.
 
@@ -428,14 +443,14 @@
   reached the chat as a raw `str(e)` with an internal path. The message is now a localized
   sentence; the traceback stays in the log.
 
-- **Whisper's "Субтитры подогнал" credit line is filtered.** The verb was missing from the
+- **Whisper's Russian subtitle-credit line is filtered.** The verb was missing from the
   Russian credit list, so a credit line over music became the transcript of the message.
 
 - **A transcription no longer deadlocks the fast worker.** A transcription task carries
   `file_type: audio/mpeg`, and `_get_model_for_task()` sent anything with an audio file
   type to the multimodal model — so the fast worker took `_gpu_lock` before the task ran.
   The pre-transcription router call then asked for the same non-reentrant lock and blocked
-  on itself: the request sat at "Ожидаю видеокарту…" for good, the session list kept its
+  on itself: the request sat at the "waiting for the GPU" status for good, the session list kept its
   🎤 "transcribing" mark, and every later fast-lane task queued behind it. Transcription
   now resolves to `whisper`/`none` by its own request type, and the task takes the lock
   only when the worker did not already take it for this task.

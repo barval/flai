@@ -272,6 +272,18 @@ def _render(format_key: str, content: str, rows, sheets) -> bytes:
     return data
 
 
+_HTML_DOCUMENT_IN_MARKDOWN_RE = re.compile(
+    r"```(?:html)?\s*\n\s*(?:<!doctype html|<html\b)", re.IGNORECASE
+)
+_HTML_BARE_RE = re.compile(r"^\s*(?:<!doctype html|<html\b)", re.IGNORECASE)
+
+
+def _contains_html_document(content: str) -> bool:
+    """Whether a markdown/text body is really an HTML page."""
+    body = str(content or "")
+    return bool(_HTML_DOCUMENT_IN_MARKDOWN_RE.search(body) or _HTML_BARE_RE.match(body))
+
+
 def write_document_file(
     user_id: str,
     name: str,
@@ -289,6 +301,11 @@ def write_document_file(
     raw_format = str(fmt or "")
     if any(marker in raw_name or marker in raw_format for marker in ("<parameter=", "</parameter>", "<function=")):
         raise DocumentWriteError("argument_markup")
+    # Measured 2026-12-06 (E13): "create page.html" reached the writer as
+    # format="md", and the page was stored as a markdown stub. HTML is not a
+    # document format, whatever the name says.
+    if raw_name.strip().lower().endswith((".html", ".htm")):
+        raise DocumentWriteError("html_page")
     format_key = _resolve_format(raw_name, raw_format)
     if format_key not in FORMAT_EXTENSIONS:
         raise DocumentWriteError("format", format_key)
@@ -302,6 +319,10 @@ def write_document_file(
     if append and format_key == "svg":
         # One SVG is one XML document: a second root would make it unparseable.
         raise DocumentWriteError("append_svg", format_key)
+    if format_key in ("md", "txt") and _contains_html_document(content):
+        # The same request can arrive under a harmless name; a fenced HTML page
+        # inside markdown is still a page, not a document.
+        raise DocumentWriteError("html_page")
 
     data = _render(format_key, content, rows, sheets)
     # Appending writes text; a container never reaches it (refused above).

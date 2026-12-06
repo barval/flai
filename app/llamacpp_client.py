@@ -282,6 +282,25 @@ _REASONING_MARKERS_RE = re.compile(
 # These are model-generated meta-instructions that should not be shown to the user.
 _MD_PLAN_LINE_RE = re.compile(r"^\s*\*\*\s+\w", re.MULTILINE)
 
+# Measured 2026-12-06: the universal model sometimes opens with narration about
+# the request ("The user is asking …", "The user's request is ambiguous …") even
+# with thinking off. One such sentence is below the two-marker threshold, so it
+# survived the generic strip. Only the first sentence is removed, and only when a
+# real answer remains.
+_META_PREAMBLE_RE = re.compile(
+    r"^(?:The user(?:'s)?\s+(?:is asking|is requesting|wants|asked|has asked|request(?:\s+(?:is|was))?)"
+    r"|User\s+(?:is asking|wants))[^\n]*?[.!:]\s+",
+    re.IGNORECASE,
+)
+
+
+def _strip_meta_preamble(text: str) -> str:
+    match = _META_PREAMBLE_RE.match(text)
+    if not match:
+        return text
+    rest = text[match.end():].lstrip()
+    return rest if len(rest) >= 20 else text
+
 
 def _looks_structured(text: str) -> bool:
     """Whether the reply is a serialized payload (JSON object/array or a code fence).
@@ -316,6 +335,8 @@ def _strip_generic_reasoning(text: str) -> str:
         return text
     if _looks_structured(text):
         return text
+
+    text = _strip_meta_preamble(text)
 
     # Check for known reasoning markers
     matches = list(_REASONING_MARKERS_RE.finditer(text))

@@ -2209,6 +2209,9 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
         messages = {
             "empty": _("There is nothing to write: the content is empty"),
             "format": _("Unsupported document format: {detail}. Use md, csv, json, txt, svg, docx, xlsx or pdf"),
+            "html_page": _(
+                "An HTML page is answered in the chat as a ```html block, not saved as a document"
+            ),
             "argument_markup": _(
                 "The arguments carry XML markup instead of plain values. Send the call again with JSON values only."
             ),

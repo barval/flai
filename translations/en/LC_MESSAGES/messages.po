@@ -6796,6 +6796,10 @@ msgid "How long one separation may take (seconds)"
 msgstr "How long one separation may take (seconds)"
 
 #: app/tools.py
+msgid "An HTML page is answered in the chat as a ```html block, not saved as a document"
+msgstr "An HTML page is answered in the chat as a ```html block, not saved as a document"
+
+#: app/tools.py
 msgid "The SVG style uses a CSS property a document may not carry: {detail}. Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."
 msgstr "The SVG style uses a CSS property a document may not carry: {detail}. Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."
 

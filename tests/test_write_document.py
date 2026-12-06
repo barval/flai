@@ -198,6 +198,29 @@ def test_the_usage_counter_grows_by_the_file_and_its_version(writer_env):
     assert after - before == doc.size + len(b"hello")
 
 
+def test_an_html_page_name_is_refused(writer_env):
+    """Measured 2026-12-06 (E13): "create page.html" stored an .md stub with the
+    page inside. HTML is not a document format, whatever the name says."""
+    with pytest.raises(DocumentWriteError) as raised:
+        write_document_file(LOGIN, "page.html", "<!DOCTYPE html><html><body>x</body></html>", fmt="md")
+
+    assert raised.value.code == "html_page"
+
+
+def test_an_html_document_inside_markdown_is_refused(writer_env):
+    body = "# page\n\n```html\n<!DOCTYPE html>\n<html><body>x</body></html>\n```\n"
+    with pytest.raises(DocumentWriteError) as raised:
+        write_document_file(LOGIN, "page", body, fmt="md")
+
+    assert raised.value.code == "html_page"
+
+
+def test_markdown_that_merely_mentions_html_is_written(writer_env):
+    doc = write_document_file(LOGIN, "html-notes.md", "HTML is a markup language.")
+
+    assert doc.filename == "html-notes.md"
+
+
 def test_two_writers_of_the_same_name_do_not_collide(writer_env, test_app):
     """Two chat turns can write at once; both must get their own name and file."""
     import threading

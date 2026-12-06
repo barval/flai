@@ -459,6 +459,25 @@ class TestBuildCmd:
 
     @patch("app.resource_manager.get_resource_manager")
     @patch("app.llama_swap_config.get_model_config")
+    def test_universal_cmd_includes_reasoning_budget(self, mock_get_config, mock_get_rm):
+        """Measured 2026-12-06: one Rubik's-cube request spent 84 198 characters
+        of reasoning twice and never answered, because the universal entry (which
+        also serves the reasoning role) carried no budget."""
+        mock_get_config.return_value = {"context_length": 8192}
+        mock_rm = MagicMock()
+        mock_rm.compute_llamacpp_config.return_value = {
+            "flash_attn": True,
+            "n_gpu_layers": -1,
+            "offload_kqv": False,
+        }
+        mock_get_rm.return_value = mock_rm
+        gen = LlamaSwapConfigGenerator()
+        cmd = gen.build_cmd("universal", "/models/test.gguf", mmproj="/models/mmproj.gguf")
+        assert f"--reasoning-budget {reasoning_budget_tokens(8192)}" in cmd
+        assert "--reasoning-budget-message" in cmd
+
+    @patch("app.resource_manager.get_resource_manager")
+    @patch("app.llama_swap_config.get_model_config")
     def test_multimodal_cmd_no_budget(self, mock_get_config, mock_get_rm):
         mock_get_config.return_value = {"context_length": 8192}
         mock_rm = MagicMock()

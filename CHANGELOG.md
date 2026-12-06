@@ -360,6 +360,22 @@
 
 ### Fixed
 
+- **The universal model carries the reasoning budget.** A Rubik's-cube request
+  spent 84 198 characters of reasoning twice and returned nothing: the
+  `--reasoning-budget` flag was added only to the `reasoning` entry, while
+  single-model mode serves the reasoning role from `universal`. The flag (and
+  its budget message) is now emitted for both. Verified live: the same request
+  answered in 141 s with a ```html block, reasoning 26 819 characters.
+
+- **A VRAM measurement no longer includes the desktop.** `measure_model_vram()`
+  stored `total - free`, the whole card, including ~1.25 GB of desktop and
+  drivers. The gate then required 15 432 MB free on a 16 311 MB card, which can
+  never exist, and the next request after an unload failed with
+  `TIMEOUT after 120s` and HTTP 500. The stored value is now the used amount
+  minus an idle baseline recorded while no llama model is resident; a row that
+  leaves less than `VRAM_HEADROOM_MB` is ignored and the analytical estimate is
+  used. Verified live: the gate asked for 13 812 MB and the model loaded.
+
 - **An HTML page is never saved as a document.** Measured 2026-12-06: "create
   page.html" reached the writer as `format="md"` with the page inside a fenced
   block, and the library got a markdown stub. A requested `.html`/`.htm` name, or

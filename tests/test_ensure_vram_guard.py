@@ -129,7 +129,8 @@ class TestVramWaitSelfHealing:
             rm.unload_video_pipeline = MagicMock()
             rm._poll_vram = MagicMock()
             hw = MagicMock()
-            type(hw).available_vram_mb = PropertyMock(side_effect=[7000, 14000])
+            _free = iter([7000] + [14000] * 50)
+            type(hw).available_vram_mb = PropertyMock(side_effect=lambda: next(_free))
             hw.total_vram_mb = 16311
             hw.cuda_detected = True
             rm.hardware = hw

@@ -537,17 +537,21 @@ class LlamaSwapConfigGenerator:
             # RAG chunks can have up to ~550 tokens, so set both to 2048
             cmd_parts.extend(["--batch-size", "2048", "--ubatch-size", "2048"])
 
-        if module == "reasoning":
-            # gpt-oss models use native MXFP4 with auto reasoning format;
-            # Qwen3.6 and similar reasoning models use deepseek format.
-            model_lower = os.path.basename(model_path).lower().replace(".gguf", "") if model_path else ""
-            if "gpt-oss" in model_lower:
-                cmd_parts.extend(["--reasoning_format", "auto"])
-            else:
-                cmd_parts.extend(["--reasoning_format", "deepseek"])
+        if module in ("reasoning", "universal"):
+            if module == "reasoning":
+                # gpt-oss models use native MXFP4 with auto reasoning format;
+                # Qwen3.6 and similar reasoning models use deepseek format.
+                model_lower = os.path.basename(model_path).lower().replace(".gguf", "") if model_path else ""
+                if "gpt-oss" in model_lower:
+                    cmd_parts.extend(["--reasoning_format", "auto"])
+                else:
+                    cmd_parts.extend(["--reasoning_format", "deepseek"])
             # Cap thinking tokens via CLI (llama-server build 10603 ignores the
             # per-request `reasoning_budget` field). Without it the model can burn
-            # the whole context on reasoning and never emit an answer.
+            # the whole context on reasoning and never emit an answer. The
+            # universal entry serves the reasoning role too: measured 2026-12-06,
+            # one Rubik's-cube request spent 84 198 characters of reasoning twice
+            # and returned nothing because this branch covered only `reasoning`.
             if ctx_size and ctx_size > 0:
                 from app.utils import reasoning_budget_tokens
 

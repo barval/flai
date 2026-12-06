@@ -177,6 +177,8 @@ Tier classification (`_classify_model_fit(..., module="multimodal")`) subtracts 
 
 `measure_model_vram()` captures actual VRAM consumption after each successful model load and stores it in `model_vram_estimates` table with measurement count and context-length metadata.
 
+Since 2026-12-06 the stored number is the card usage **minus the idle baseline** — card usage with no llama model resident (the desktop and drivers). `ensure_vram_for()` records that baseline before the load. The earlier card-wide number counted the desktop twice: a 16 311 MB card recorded 15 432 MB for Qwen4 at 24 576, and the gate then required 15 432 MB *free*, which cannot exist on that card; the next request failed with `TIMEOUT after 120s` and HTTP 500. A stored row that leaves less than `VRAM_HEADROOM_MB` is ignored by `measured_total_mb()` and the analytical estimate is used instead.
+
 **Admin panel displays**:
 - `"✓ VRAM: X MB / Y MB — measured (N measurements)"`
 - `"ℹ VRAM: ~X MB — estimated"` with color-coded percentage bars

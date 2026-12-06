@@ -156,6 +156,13 @@ class TestAStoredMeasurementCannotBlindTheCheck:
         manager = self._manager(monkeypatch, 8650)
         assert manager.measured_total_mb("multimodal") == 8650
 
+    def test_a_row_that_leaves_no_room_for_the_desktop_is_ignored(self, monkeypatch):
+        """Measured 2026-12-06: a card-wide 15 432 MB row (model plus the
+        1.25 GB desktop) was compared with free space that already excludes the
+        desktop, so the gate demanded memory that can never be free."""
+        manager = self._manager(monkeypatch, 15432)
+        assert manager.measured_total_mb("multimodal") is None
+
 
 class TestTheMeasurementJudgesThePlacement:
     """The card is read after every answer — judge there, not only at the gate.
@@ -190,6 +197,7 @@ class TestTheMeasurementJudgesThePlacement:
 
     def test_a_lone_misplaced_model_is_unloaded_right_after_the_answer(self, monkeypatch):
         manager = self._manager(monkeypatch, 2587, [self._MM])
+        manager._idle_vram_mb = 0
         with patch("app.database.upsert_vram_estimate") as upsert, patch(
             "app.resource_manager.requests.post"
         ) as post:
@@ -209,10 +217,20 @@ class TestTheMeasurementJudgesThePlacement:
 
     def test_a_healthy_lone_model_is_stored_and_left_alone(self, monkeypatch):
         manager = self._manager(monkeypatch, 8600, [self._MM])
+        manager._idle_vram_mb = 600
         with patch("app.database.upsert_vram_estimate") as upsert, patch("app.resource_manager.requests.post") as post:
             manager.measure_model_vram("multimodal", "Qwen3VL-8B-Instruct-Q4_K_M.gguf", 32768, -1)
-        assert upsert.call_args.kwargs["measured_mb"] == 8600
+        assert upsert.call_args.kwargs["measured_mb"] == 8000
         post.assert_not_called()
+
+    def test_a_measurement_without_an_idle_baseline_is_not_stored(self, monkeypatch):
+        """Without a baseline the card-wide number includes the desktop; storing
+        it is how the gate learned to demand 15 432 MB free (measured 2026-12-06)."""
+        manager = self._manager(monkeypatch, 15054, [self._MM])
+        manager._idle_vram_mb = None
+        with patch("app.database.upsert_vram_estimate") as upsert:
+            manager.measure_model_vram("multimodal", "Qwen3VL-8B-Instruct-Q4_K_M.gguf", 32768, -1)
+        upsert.assert_not_called()
 
 
 class TestTheChatPathChecksThePlacement:

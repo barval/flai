@@ -128,6 +128,11 @@ class ResourceManager:
         # Measured KV cost per token, cached for a minute: compute_llamacpp_config
         # runs on every admin action and the value only changes with a new sample.
         self._measured_kv_cache: dict[str, tuple[float, float | None]] = {}
+        # Card usage with no llama model resident (desktop, drivers). A
+        # measurement is the model's only after this is subtracted; otherwise
+        # the desktop is counted twice and the gate demands memory that can
+        # never be free (measured 2026-12-06: 15 432 MB needed, 15 067 free).
+        self._idle_vram_mb: int | None = None
         # Last time a module was asked for, used as the LRU order when a new
         # model needs room and co-residency is allowed.
         self._model_last_used: dict[str, float] = {}
@@ -205,6 +210,11 @@ class ResourceManager:
             self._vram_poll_timer = threading.Timer(self._vram_poll_interval, self._poll_vram)
             self._vram_poll_timer.daemon = True
             self._vram_poll_timer.start()
+
+    def _record_idle_vram(self) -> None:
+        """Remember the card's baseline usage while no llama model is resident."""
+        if self.hardware.total_vram_mb and self.hardware.available_vram_mb is not None:
+            self._idle_vram_mb = max(0, self.hardware.total_vram_mb - self.hardware.available_vram_mb)
 
     def refresh_runtime(self) -> None:
         """Re-read runtime resource stats (RAM, VRAM, CPU) on demand.
@@ -476,6 +486,12 @@ class ResourceManager:
             if int(row.get("context_length") or 0) != ctx_size:
                 return None
             if self.hardware.total_vram_mb and measured > self.hardware.total_vram_mb:
+                return None
+            # A row that leaves less than the configured headroom cannot be a
+            # model footprint this card can load: it is a card-wide number that
+            # still includes the desktop (measured 2026-12-06).
+            headroom = int(setting("VRAM_HEADROOM_MB", 1200))
+            if self.hardware.total_vram_mb and measured + headroom > self.hardware.total_vram_mb:
                 return None
             # A row can record a failed placement: `measure_model_vram` reads the
             # card, and a model whose weights stayed in RAM is simply not there.
@@ -919,6 +935,8 @@ class ResourceManager:
         if not plan:
             self._poll_vram()
             if self.hardware.available_vram_mb >= needed_mb:
+                if not loaded:
+                    self._record_idle_vram()
                 logger.info(
                     f"ensure_vram_for [{model_type}]: {needed_mb}MB fits next to "
                     f"{[m['name'] for m in loaded]} — keeping them resident"
@@ -992,6 +1010,8 @@ class ResourceManager:
                 self._poll_vram()
                 free = self.hardware.available_vram_mb
                 if free >= needed_mb:
+                    if not models:
+                        self._record_idle_vram()
                     logger.info(f"ensure_vram_for [{model_type}]: {free}MB free >= {needed_mb}MB needed — OK")
                     return True
 
@@ -1673,9 +1693,17 @@ class ResourceManager:
             self._poll_vram()
             after_free = self.hardware.available_vram_mb
             total = self.hardware.total_vram_mb
+            baseline = self._idle_vram_mb
 
             if total > 0 and after_free > 0:
                 used = total - after_free
+                if baseline is None:
+                    logger.debug(f"VRAM measurement [{module}]: no idle baseline yet — not stored")
+                    return
+                model_used = used - baseline
+                if model_used <= 0:
+                    return
+                used = model_used
                 floor_mb = self.model_weights_mb(module)
                 if floor_mb and used < floor_mb:
                     self._unload_misplaced(module, entry, used, floor_mb)

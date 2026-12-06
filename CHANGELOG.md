@@ -360,6 +360,23 @@
 
 ### Fixed
 
+- **The thinking cap is reserved before history is granted.** The context
+  allocator subtracted the fixed prompt and the reply reserve, but not the
+  7 348-token reasoning cap. At 72.8 % of a 24k window the next prompt left no
+  room for thinking plus an answer, and the reply was cut mid-code twice in a
+  row (measured 2026-12-06: 17 050 + 11 192 and 23 140 + 5 205 tokens against a
+  24 576 window). `context_budget()` now takes `thinking_tokens`; the chat and
+  RAG builders pass the model's cap, so history is trimmed earlier.
+
+- **A CDN URL in a classic loader survives the preview rescue.** The
+  import-map repair rewrote every Three.js CDN URL inside an inline script to
+  the bare specifier `three` — including the string literals a classic loader
+  keeps in `THREE_URLS`. In the preview `s.src='three'` resolved to
+  `/api/html-preview/three` (404 JSON), so the page reported the CDN unreachable
+  while the saved file worked. Only actual `from`/`import` specifiers are
+  rewritten now; loader URLs stay absolute. Verified live: a snow-globe preview
+  loaded three.js from jsdelivr (200) and rendered.
+
 - **A persisted chat error is an answer, not HTTP 500.** When a model could not
   form a tool call after two retries, the queue stored the localized warning but
   its result carried only `error`, no `response`. The API layer treats `is_error`

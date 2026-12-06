@@ -831,8 +831,22 @@ def _rewrite_three_imports(match: re.Match[str]) -> str:
     closing: str = match.group(3)
     if re.search(r"\bsrc\s*=", opening, re.IGNORECASE):
         return opening + body + closing
-    body = _THREE_BUILD_URL_RE.sub("three", body)
-    body = _THREE_ADDONS_URL_RE.sub("three/addons/", body)
+    # Only a module specifier is aliased. A bare URL in a string literal is not
+    # an import: a classic loader keeps its CDN URLs in an array, and rewriting
+    # them made `s.src='three'` request /api/html-preview/three (404, measured
+    # 2026-12-06 — the preview said the CDN was unreachable while the saved file
+    # worked).
+    specifier = r"(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)"
+    body = re.sub(
+        rf"({specifier})(['\"]){_THREE_BUILD_URL_RE.pattern}\2",
+        lambda m: f"{m.group(1)}{m.group(2)}three{m.group(2)}",
+        body,
+    )
+    body = re.sub(
+        rf"({specifier})(['\"]){_THREE_ADDONS_URL_RE.pattern}([^'\"]*)(['\"])",
+        lambda m: f"{m.group(1)}{m.group(2)}three/addons/{m.group(3)}{m.group(4)}",
+        body,
+    )
     return opening + body + closing
 
 

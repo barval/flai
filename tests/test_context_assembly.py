@@ -108,6 +108,26 @@ def test_reasoning_budget_leaves_room_for_the_answer():
 
 
 @pytest.mark.unit
+def test_a_reasoning_prompt_reserves_the_thinking_budget(base_module):
+    """The history budget must not spend the room the thinking cap will need."""
+    from app.context_budget import context_budget
+    from app.utils import reasoning_budget_tokens
+
+    base_module._get_model_config = lambda model_type="multimodal": {"context_length": 24576}
+    history = [{"role": "user", "content": "q " * 2000}, {"role": "assistant", "content": "a " * 2000}]
+    with (
+        patch(
+            "modules.base.get_session_text_history",
+            return_value=(history, {"dropped_count": 0, "oldest_kept_id": 1}),
+        ),
+        patch("app.context_budget.context_budget", wraps=context_budget) as spy,
+    ):
+        base_module._get_context_for_model("s1", "reasoning", "продолжи код")
+
+    assert spy.call_args.kwargs["thinking_tokens"] == reasoning_budget_tokens(24576)
+
+
+@pytest.mark.unit
 def test_reasoning_budget_keeps_a_floor_on_tiny_windows():
     """A 4k window cannot satisfy the reserve; the floor still allows thinking."""
     from app.utils import reasoning_budget_tokens

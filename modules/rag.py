@@ -1210,7 +1210,13 @@ class RagModule:
                 self._estimate_tokens(str(message.get("content") or ""))
                 for message in (get_session_text_history(session_id, 10_000) or [])
             )
-        budget = context_budget(max_context_tokens, template_overhead + query_tokens)
+        from app.utils import reasoning_budget_tokens
+
+        budget = context_budget(
+            max_context_tokens,
+            template_overhead + query_tokens,
+            thinking_tokens=reasoning_budget_tokens(max_context_tokens),
+        )
         documents_tokens, history_tokens = budget.split(history_need=history_need, document_need=context_tokens)
         max_context_tokens_limit = cap_share(
             documents_tokens,

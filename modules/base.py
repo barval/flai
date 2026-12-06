@@ -590,7 +590,12 @@ class BaseModule(TranslationMixin):
             else TEMPLATE_OVERHEAD
         )
         query_tokens = self._estimate_tokens(current_query, model_type, lang)
-        budget = context_budget(max_context_tokens, template_overhead + query_tokens)
+        from app.utils import reasoning_budget_tokens
+
+        thinking_tokens = reasoning_budget_tokens(max_context_tokens) if model_type == "reasoning" else 0
+        budget = context_budget(
+            max_context_tokens, template_overhead + query_tokens, thinking_tokens=thinking_tokens
+        )
         available_tokens = cap_share(budget.available, budget.available, self.context_history_percent)
         # The estimator can be a few percent off; the margin stays as a guard
         # against that, not as an allocation policy.

@@ -65,6 +65,32 @@ def test_a_goal_that_names_a_spreadsheet_writes_xlsx(env):
     assert [d["filename"] for d in db.get_user_documents(LOGIN)] == ["penalty-fix.xlsx"]
 
 
+def test_a_markdown_table_in_content_becomes_rows(env):
+    """Measured 2026-12-06: the planner/replanner sometimes sends a markdown table
+    in `content` with no `rows`; the writer refused it and the task produced no
+    spreadsheet. The step runner parses the table instead."""
+    import openpyxl
+
+    from app.tasks import runner
+
+    step = {
+        "id": "s1",
+        "tool": "document",
+        "goal": "Create an xlsx table named penalty.xlsx",
+        "extra": {"content": "| Contract | Penalty |\n| --- | --- |\n| 14-R | 18562.5 |"},
+    }
+    with env.app_context():
+        outcome = runner.run_direct_step(env, step, "", lambda: False, user_id=LOGIN, verify="off")
+
+    assert outcome["status"] == "passed", outcome
+    docs = db.get_user_documents(LOGIN)
+    assert [d["filename"] for d in docs] == ["penalty.xlsx"]
+    path = f"{env.config['DOCUMENTS_FOLDER']}/{LOGIN}/{docs[0]['id']}.xlsx"
+    sheet = openpyxl.load_workbook(path).active
+    assert sheet["A2"].value == "14-R"
+    assert sheet["B2"].value == "18562.5"
+
+
 def test_two_steps_append_to_one_file(env):
     from app.tasks import runner
 

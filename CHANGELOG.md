@@ -378,7 +378,9 @@
   lived only in the goal ("create a table named penalty-fix.xlsx"): the name was not
   extracted and an empty format defaulted to markdown. `_quoted_file_name()` also reads
   "named …", a step with `rows`/`sheets` and no format defaults to `.xlsx` (`.csv` only
-  for a `.csv` name), and `sheets` reaches the writer. Measured 2026-12-06.
+  for a `.csv` name), and `sheets` reaches the writer; a markdown table left in
+  `content` is parsed into rows instead of failing with «A table needs rows».
+  Measured 2026-12-06.
 
 - **A task's document step is told how to pass a table.** The planner schema and
   the `document` capability prose named `{name, content, format, append}` only, so

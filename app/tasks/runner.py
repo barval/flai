@@ -907,6 +907,30 @@ def _quoted_file_name(text: str) -> str:
     return match.group(1).strip() if match else ""
 
 
+def _rows_from_markdown_table(text: str) -> list[list[str]]:
+    """Parse the first markdown table in ``text`` into writer rows.
+
+    The planner and its replanner sometimes put a table in ``content`` and omit
+    ``rows`` even when the goal names a spreadsheet (measured 2026-12-06: the
+    document step failed with «A table needs rows» and the task produced no
+    file). A markdown table is the same data in the only shape the model writes
+    reliably, so the step accepts it instead of losing the spreadsheet.
+    """
+    rows: list[list[str]] = []
+    for line in str(text or "").splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if not cells:
+            continue
+        if all(re.fullmatch(r":?-{2,}:?", cell.replace(" ", "")) for cell in cells if cell):
+            continue
+        if any(cells):
+            rows.append(cells)
+    return rows
+
+
 def _run_document_step(context: DirectStepContext) -> Any:
     """Write a document, or append to one this assistant wrote.
 
@@ -933,6 +957,14 @@ def _run_document_step(context: DirectStepContext) -> Any:
         # other table is a spreadsheet. Without this the writer defaulted to
         # markdown when the name could not be extracted (measured 2026-12-06).
         fmt = "csv" if str(name).lower().endswith(".csv") else "xlsx"
+    if not rows and not sheets and str(name).lower().endswith((".csv", ".xlsx")):
+        # The table arrived as markdown in ``content``: turn it back into rows
+        # rather than refusing a spreadsheet the person asked for.
+        parsed = _rows_from_markdown_table(content)
+        if parsed:
+            rows = parsed
+            if not fmt:
+                fmt = "csv" if str(name).lower().endswith(".csv") else "xlsx"
     try:
         written = write_document_file(
             context.user_id,

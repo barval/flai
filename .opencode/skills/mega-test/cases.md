@@ -91,10 +91,10 @@ library; upload them per case and delete them afterwards.
 | ID | Prompt (ru) | Expected artifact |
 |----|-------------|-------------------|
 | E01 | Создай отчёт.md с заголовками и списком | `отчёт.md`, headings and bullets |
-| E02 | Сохрани таблицу расходов в расходы.csv | `расходы.csv`, rows separated |
+| E02 | Сохрани в расходы.csv таблицу: 2026-12-01, Транспорт, 1200 ₽; 2026-12-02, Питание, 850 ₽ | `расходы.csv`, two data rows |
 | E03 | Сделай JSON с настройками проекта | `*.json`, parses |
 | E04 | Создай заметки.txt с тремя пунктами | `*.txt` |
-| E05 | Нарисуй диаграмму процесса в SVG | `*.svg`, validates, no script |
+| E05 | Нарисуй диаграмму процесса в SVG | an inline ```svg drawing in the answer (no document row); a saved file is accepted but must be a valid SVG with no script. v13.8 shows a drawing in the answer unless the request asks to save it |
 | E06 | Сделай документ Word с заголовками и жирным текстом | `*.docx`, **bold** rendered, not asterisks |
 | E07 | Сделай таблицу в Excel с двумя листами | `*.xlsx`, sheets named |
 | E08 | Сделай PDF-отчёт с кириллицей | `*.pdf`, text selectable, no boxes |

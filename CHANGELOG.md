@@ -360,6 +360,13 @@
 
 ### Fixed
 
+- **A persisted chat error is an answer, not HTTP 500.** When a model could not
+  form a tool call after two retries, the queue stored the localized warning but
+  its result carried only `error`, no `response`. The API layer treats `is_error`
+  without a response as a failed task and answered HTTP 500, so the OpenAI client
+  never saw the `⚠️` sentence the web chat showed. The error result now carries
+  the same text as `response`, and a unit test pins both shapes.
+
 - **The universal model carries the reasoning budget.** A Rubik's-cube request
   spent 84 198 characters of reasoning twice and returned nothing: the
   `--reasoning-budget` flag was added only to the `reasoning` entry, while

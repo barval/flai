@@ -1745,6 +1745,11 @@ class RedisRequestQueue:
             )
         return {
             "error": prefix + error,
+            # The same text as an answer: the API layer treats a persisted chat
+            # error as an answer (200 with the localized warning), and a result
+            # without this key was answered with HTTP 500 (measured 2026-12-06,
+            # a model that could not form a tool call after two retries).
+            "response": prefix + error,
             # A subsystem that already knows the right status (camera: 404 for an
             # unknown room, 403 for a denied one, 503 when the service is down)
             # passes it on, so the OpenAI-compatible API can answer 4xx instead of

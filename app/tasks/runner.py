@@ -907,6 +907,9 @@ FILE_TOKEN = re.compile(
 def _document_file_name(extra_name: str, goal: str, request: str = "") -> str:
     """The file name a document step writes: the first file-like token, else the raw name."""
     for text in (goal, extra_name, request):
+        quoted = _quoted_file_name(str(text or ""))
+        if quoted:
+            return quoted
         match = FILE_TOKEN.search(str(text or ""))
         if match:
             return match.group(1).strip()

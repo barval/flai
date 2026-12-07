@@ -145,7 +145,7 @@ def test_a_soundtrack_is_not_transcribed_when_the_text_asks_for_media():
     assert decision < loop
     assert "self._text_asks_for_media(" in body
     # A skipped file must not raise "Failed to recognize speech".
-    assert "if not transcribed and not file_is_soundtrack:" in body
+    assert 'if not transcribed and not file_is_soundtrack and not str(request_data.get("text") or "").strip():' in body
 
 
 def test_the_media_intent_is_video_or_a_song():

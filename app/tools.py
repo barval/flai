@@ -580,14 +580,14 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "the answer is meant to be a file. The name is a display name without a path; the "
             "extension follows the format.\n"
             "csv/xlsx take rows (a list of rows, each a list of cells), never a hand-built string. "
-            "docx is for a document edited in Word, pdf for one that must look the same everywhere; "
+            "docx is for a Word document; pdf for a fixed look; "
             "'# ' headings, '- ' bullets and **bold**/*italic* are kept. A '.doc' request is saved "
             "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
-            "never separate title/desc/defs fields. A drawing the user only wants to see is not a "
-            "document: answer it as a ```svg block; call this tool only to save or edit one. An HTML "
+            "never separate title/desc/defs fields. A drawing to view is a ```svg block, not a "
+            "document; call this only to save or edit one. An HTML "
             "page is answered as a ```html block. 'допиши/append to X' means "
             "append=true with only the new "
-            "line; the whole text under the same name makes a second file. Text is capped at 256 KB per call and a container at 5 MB, and the model context limits a single call to much less than that; if the request needs more, refuse and name the limit (or split it) instead of writing a smaller file under the requested name."
+            "line; the whole text under the same name makes a second file. One call holds 256 KB of text (5 MB for containers); refuse or split more."
         ),
         "parameters": {
             "type": "object",

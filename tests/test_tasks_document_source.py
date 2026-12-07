@@ -42,7 +42,7 @@ def _context(app, step: dict) -> runner.DirectStepContext:
 def capture(monkeypatch):
     calls: dict = {}
 
-    def fake_write(user_id, name, content, fmt, rows=None, append=False):
+    def fake_write(user_id, name, content, fmt, rows=None, append=False, **kwargs):
         calls.update(name=name, content=content, fmt=fmt)
         if not str(content).strip():
             from app.documents_write import DocumentWriteError

@@ -109,7 +109,14 @@ skill's inventory: every script in its `scripts/` directory must be named in its
 
 `check_compose_profiles.py` closes the direction `check_doc_claims.py` leaves open: a
 profile that exists and is documented nowhere. Measured — `with-tts-kokoro` started a
-container and was named in no README, no `AGENTS.md` and no `docs/` page.
+container and was named in no README, no `AGENTS.md` and no `docs/` page. It also
+compares the **service sets** of the default GPU stack
+(`docker-compose.gpu.base.yml` + `docker-compose.gpu.nvidia.yml`) and
+`docker-compose.cpu.yml`: a service present on one side and absent from the other is a
+finding unless it is listed in `GPU_ONLY_SERVICES`/`CPU_ONLY_SERVICES` with a reason.
+Measured 2026-12-07: Crawl4AI was added only to the GPU compose file in v12.4 and
+silently vanished from every CPU installation, although it is Playwright + Chromium
+with no GPU requirement; `whisper-gpu` is the one genuine GPU-only entry.
 
 `check_model_requirements.py` keeps the pinned inference build and the default model's
 requirement claims in step. It reads the llama-swap image tag from
@@ -211,7 +218,12 @@ For every feature added in the range, walk this list by hand, then add one entry
    new setting is in `app/config.py`, `.env`, `.env.example` and `docs/CONFIGURATION*.md`.
 3. **Deploy.** Both scripts parse the flag, write the env key, describe it in `--help`,
    and the agent skill `deploying-flai` names it. Compose profiles exist in every file
-   that runs that stack (GPU, CPU, AMD, Intel as applicable).
+   that runs that stack (GPU, CPU, AMD, Intel as applicable). A **service** — not just a
+   profile — is present in both `docker-compose.gpu.base.yml` and
+   `docker-compose.cpu.yml` unless it is a declared GPU-only exception; a GPU-only sidecar
+   must still be listed in `GPU_ONLY_SERVICES` in `check_compose_profiles.py`, and the CPU
+   `web` service must receive the token that sidecar needs (Crawl4AI was missing both
+   halves until v13.8).
 4. **Documentation.** Its own `docs/X.md` + `docs/X-ru.md`, a README row (EN and RU), a
    What's New bullet, and every place that enumerates capabilities or profiles:
    `CONFIGURATION`, `ARCHITECTURE`, `FAQ`.
@@ -734,6 +746,10 @@ release is a separate question, and no test answers it:
 - every profile a compose file defines is named in a user-facing document, and every
   profile a document names exists:
   `python3 .opencode/skills/preparing-flai-release/scripts/check_compose_profiles.py`;
+- every service in the default GPU stack exists in `docker-compose.cpu.yml` unless it
+  is a declared `GPU_ONLY_SERVICES` entry (the same script compares the sets), and the
+  CPU `web` service receives every token a sidecar needs (`CRAWL_API_TOKEN` for
+  Crawl4AI was missing until v13.8);
 - an update must leave the install command's stack running: compare
   `docker compose -f <file> ps --services` with the profiles that command names. A
   service missing from that list means `.env` advertises search, memory or voice that

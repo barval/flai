@@ -119,6 +119,19 @@ enable_env_key() {
     fi
 }
 
+# Добавляет ключ, если его нет в .env: enable_env_key() умеет только
+# раскомментировать существующую строку, поэтому старый .env молча игнорировал
+# флаг, добавленный позже (CRAWL_ENABLED на CPU-хосте, измерено 2026-12-07).
+ensure_env_key() {
+    local key="$1" value="$2"
+    grep -qE "^${key}=" .env 2>/dev/null && return 0
+    if grep -qE "^# ?${key}=" .env 2>/dev/null; then
+        sed -Ei "s|^#? ?${key}=.*|${key}=${value}|" .env
+    else
+        printf '\n%s=%s\n' "$key" "$value" >> .env
+    fi
+}
+
 # Отключить ключ: закомментировать активную строку, сохранив значение.
 set_env_key_value() {
     # Безусловный сеттер: в отличие от enable_env_key() перезаписывает
@@ -169,7 +182,9 @@ enable_env_features() {
         disable_env_key SEARXNG_URL "Отключаю веб-поиск (SearXNG) в .env..."
     fi
     if [[ "$WITH_CRAWLER" == "true" ]]; then
-        enable_env_key CRAWL_ENABLED "Включаю глубокий обход веба (Crawl4AI) в .env..." true
+        info "Включаю глубокий обход веба (Crawl4AI) в .env..."
+        set_env_key_value CRAWL_ENABLED true
+        ensure_env_key CRAWL4AI_API_TOKEN flai-crawler-token
     else
         disable_env_key CRAWL_ENABLED "Отключаю глубокий обход веба (Crawl4AI) в .env..."
     fi

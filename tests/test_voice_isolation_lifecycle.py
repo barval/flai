@@ -91,6 +91,18 @@ class _FakeResponse:
 class TestTheClient:
     """modules.voice_isolation speaks the two routes, and degrades to None."""
 
+    @pytest.fixture(autouse=True)
+    def _isolator_url(self, monkeypatch):
+        """Give the client a URL: the CI has no .env to supply one.
+
+        Without it `_url()` is empty, `vram_info()` returns None and `unload()`
+        returns False before the monkeypatched `_get`/`_post` is ever called —
+        the tests passed locally only because .env sets VOICE_ISOLATION_URL.
+        """
+        from modules import voice_isolation
+
+        monkeypatch.setattr(voice_isolation, "_url", lambda: "http://iso:8001")
+
     def test_vram_info_reads_the_data_block(self, monkeypatch):
         from modules import voice_isolation
 

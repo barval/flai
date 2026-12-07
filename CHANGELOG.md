@@ -360,6 +360,12 @@
 
 ### Fixed
 
+- **The CPU music image carries the lifecycle contract.** `Dockerfile.cpu`
+  copied only the entrypoint, so uvicorn failed with «Could not import module
+  flai_contract» and `flai-music` restart-looped while `/health` reported
+  `music: error` (measured on the CPU deployment, 2026-12-07). The contract is
+  copied as in the GPU image, and a test pins the line in both Dockerfiles.
+
 - **The Qwen4 requirements and the pinned build agree.** MODELS and UPGRADES
   named `b12977` while the image pins llama.cpp `b12973`; the README's 16 GB
   tier asked for 24 GB of RAM without saying Qwen4's 11.5 GB n-gram table is

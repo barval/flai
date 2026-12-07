@@ -45,3 +45,17 @@ def test_the_html_refusal_tells_the_model_to_write_the_block():
     )
 
     assert "Напиши страницу сейчас" in catalog.gettext(msgid)
+
+
+@pytest.mark.unit
+def test_the_malformed_tool_call_message_names_the_real_cause():
+    """The user read a size hint after a raw-newline JSON error (2026-12-07)."""
+    catalog = gettext.translation("messages", str(ROOT / "translations"), languages=["ru"])
+    msgid = (
+        "The model could not form a valid tool call (the arguments were not valid JSON). "
+        "The file was not created. Try again; if the request was a large document, one "
+        "call holds at most 256 KB of text (5 MB for docx/xlsx/pdf) — ask for a smaller "
+        "file or split it."
+    )
+
+    assert "аргументы не были корректным JSON" in catalog.gettext(msgid)

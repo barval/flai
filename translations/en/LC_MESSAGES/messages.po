@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FLAI 13.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:46+0300\n"
+"POT-Creation-Date: 2026-12-07 22:13+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
 "Last-Translator: Valeriy Barsukov\n"
 "Language: en\n"
@@ -133,25 +133,27 @@ msgstr ""
 "Модель аварийно завершилась при запуске. Проверьте совместимость файла "
 "модели и память GPU."
 
-#: app/llamacpp_client.py:176
+#: app/llamacpp_client.py:177
 msgid ""
-"The model could not form a tool call. If the request was to write a large"
-" document: one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf)"
-" — ask for a smaller file or split it, then try again."
+"The model could not form a valid tool call (the arguments were not valid "
+"JSON). The file was not created. Try again; if the request was a large "
+"document, one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf) "
+"— ask for a smaller file or split it."
 msgstr ""
-"The model could not form a tool call. If the request was to write a large"
-" document: one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf)"
-" — ask for a smaller file or split it, then try again."
+"The model could not form a valid tool call (the arguments were not valid "
+"JSON). The file was not created. Try again; if the request was a large "
+"document, one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf) "
+"— ask for a smaller file or split it."
 
-#: app/llamacpp_client.py:182
+#: app/llamacpp_client.py:184
 msgid "Server is busy. All slots are occupied. Please try again shortly."
 msgstr "Сервер занят. Все слоты заняты. Попробуйте снова через несколько секунд."
 
-#: app/llamacpp_client.py:184 app/llamacpp_client.py:186
+#: app/llamacpp_client.py:186 app/llamacpp_client.py:188
 msgid "Failed to load image or audio file. Check the image and try again."
 msgstr "Failed to load image or audio file. Check the image and try again."
 
-#: app/llamacpp_client.py:189
+#: app/llamacpp_client.py:191
 msgid ""
 "Requested model is not available on the model server. Check the selected "
 "model in the admin panel."
@@ -159,11 +161,11 @@ msgstr ""
 "Requested model is not available on the model server. Check the selected "
 "model in the admin panel."
 
-#: app/llamacpp_client.py:194
+#: app/llamacpp_client.py:196
 msgid "Model was unloaded to free GPU memory. Please repeat the request."
 msgstr "Model was unloaded to free GPU memory. Please repeat the request."
 
-#: app/llamacpp_client.py:199
+#: app/llamacpp_client.py:201
 msgid ""
 "Model server is reloading due to configuration changes. Please wait a few"
 " seconds and repeat the request."
@@ -171,14 +173,14 @@ msgstr ""
 "Model server is reloading due to configuration changes. Please wait a few"
 " seconds and repeat the request."
 
-#: app/llamacpp_client.py:226 app/routes/admin.py:1244 modules/sd_cpp.py:350
+#: app/llamacpp_client.py:228 app/routes/admin.py:1244 modules/sd_cpp.py:350
 #: modules/sd_cpp.py:549
 #, python-brace-format
 msgid "HTTP error {status}"
 msgstr "HTTP error {status}"
 
-#: app/llamacpp_client.py:753 app/llamacpp_client.py:853
-#: app/llamacpp_client.py:1202 app/llamacpp_client.py:1365
+#: app/llamacpp_client.py:755 app/llamacpp_client.py:855
+#: app/llamacpp_client.py:1204 app/llamacpp_client.py:1367
 msgid ""
 "Service temporarily unavailable. Circuit breaker is open after repeated "
 "failures."
@@ -186,13 +188,13 @@ msgstr ""
 "Service temporarily unavailable. Circuit breaker is open after repeated "
 "failures."
 
-#: app/llamacpp_client.py:762 app/llamacpp_client.py:1212 modules/base.py:1102
+#: app/llamacpp_client.py:764 app/llamacpp_client.py:1214 modules/base.py:1102
 #: modules/base.py:1188
 msgid "Model returned empty response"
 msgstr "Model returned empty response"
 
-#: app/llamacpp_client.py:801 app/llamacpp_client.py:1020
-#: app/llamacpp_client.py:1270 app/llamacpp_client.py:1597
+#: app/llamacpp_client.py:803 app/llamacpp_client.py:1022
+#: app/llamacpp_client.py:1272 app/llamacpp_client.py:1599
 #, python-brace-format
 msgid ""
 "Timeout ({timeout}s) when calling the model. Try increasing timeout in "
@@ -201,12 +203,12 @@ msgstr ""
 "Timeout ({timeout}s) when calling the model. Try increasing timeout in "
 "admin panel or simplify your request."
 
-#: app/llamacpp_client.py:807 app/llamacpp_client.py:1026
+#: app/llamacpp_client.py:809 app/llamacpp_client.py:1028
 msgid "Could not connect to llama-server"
 msgstr "Could not connect to llama-server"
 
-#: app/llamacpp_client.py:810 app/llamacpp_client.py:1029
-#: app/llamacpp_client.py:1287 app/llamacpp_client.py:1615
+#: app/llamacpp_client.py:812 app/llamacpp_client.py:1031
+#: app/llamacpp_client.py:1289 app/llamacpp_client.py:1617
 #: app/routes/admin.py:659 app/routes/admin.py:1339 app/routes/admin.py:1782
 #: app/routes/admin.py:1855 app/routes/admin.py:2109
 #: app/templates/admin.html:643 app/templates/chat.html:270 modules/cam.py:529
@@ -214,15 +216,15 @@ msgstr "Could not connect to llama-server"
 msgid "Error"
 msgstr "Error"
 
-#: app/llamacpp_client.py:1280 app/llamacpp_client.py:1607
+#: app/llamacpp_client.py:1282 app/llamacpp_client.py:1609
 msgid "Could not connect to llama-swap"
 msgstr "Could not connect to llama-swap"
 
-#: app/llamacpp_client.py:1292
+#: app/llamacpp_client.py:1294
 msgid "Internal error: no response from model"
 msgstr "Internal error: no response from model"
 
-#: app/llamacpp_client.py:1847 app/llamacpp_client.py:1891
+#: app/llamacpp_client.py:1849 app/llamacpp_client.py:1893
 #: modules/multimodal.py:278 modules/multimodal.py:306
 #: modules/multimodal.py:469 modules/multimodal.py:563
 #: modules/multimodal.py:667 modules/multimodal.py:783

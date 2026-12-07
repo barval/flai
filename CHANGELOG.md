@@ -677,7 +677,9 @@
   were plain constants, so `pybabel extract` never saw them: a Russian profile got
   the English sentence after `write_document` refused an HTML page. They are now
   `N_()`-marked and translated, and the refusal tells the model to write the page
-  as a ```html block now instead of stopping at the refusal.
+  as a ```html block now instead of stopping at the refusal. The malformed-tool-call
+  message now says the arguments were not valid JSON instead of reading as a size
+  limit (measured 2026-12-07: raw newlines in a generated write_document call).
 
 
 ## [v13.7] — 2026-11-30

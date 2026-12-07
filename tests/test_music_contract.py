@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = ROOT / "services" / "music" / "flai_contract.py"
 ENTRYPOINT = ROOT / "services" / "music" / "entrypoint.sh"
 DOCKERFILE = ROOT / "services" / "music" / "Dockerfile"
+DOCKERFILE_CPU = ROOT / "services" / "music" / "Dockerfile.cpu"
 MUSIC_MODULE = ROOT / "modules" / "music.py"
 RESOURCE = ROOT / "app" / "resource_manager.py"
 
@@ -113,3 +114,14 @@ def test_the_sidecars_are_released_before_the_fit_decision():
     branch = branch.split("# 2. Unload video pipeline", 1)[0]
     assert "self.release_music_vram(needed_mb)" not in branch
     assert "self.restart_music_container()" not in branch
+
+def test_both_music_images_copy_the_lifecycle_contract():
+    """The CPU image must carry flai_contract.py beside the upstream app.
+
+    Measured 2026-12-07 on lenovo-book: Dockerfile.cpu copied only the
+    entrypoint, uvicorn failed with "Could not import module flai_contract" and
+    the sidecar restart-looped while /health reported music=error.
+    """
+    for path in (DOCKERFILE, DOCKERFILE_CPU):
+        text = path.read_text(encoding="utf-8")
+        assert "COPY flai_contract.py /app/flai_contract.py" in text, path

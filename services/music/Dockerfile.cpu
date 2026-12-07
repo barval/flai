@@ -44,6 +44,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 WORKDIR /app
 EXPOSE 8001
 
+COPY flai_contract.py /app/flai_contract.py
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

@@ -1663,16 +1663,22 @@ class RedisRequestQueue:
     def _request_error_status(self, error: str, lang: str) -> int | None:
         """The HTTP status for a request-validation error, or None.
 
-        The prompt-size guard returns the same localized sentence everywhere;
-        comparing against the msgid (not a hardcoded phrase list) keeps this
-        correct in both languages. Measured 2026-11-29 (E14): an over-long
-        request answered 500 although nothing on the server had failed.
+        The prompt-size guard returns one of two localized sentences — the
+        session-history one when history is the bulk of the prompt, a generic
+        request one otherwise; both are matched by their msgid (not a
+        hardcoded phrase list) so this stays correct in both languages.
+        Measured 2026-11-29 (E14): an over-long request answered 500 although
+        nothing on the server had failed.
         """
         base = self.app.modules.get("base")
         if base is None:
             return None
-        too_long = str(base._("Request too long, please simplify your request", lang))
-        return 400 if too_long and too_long in str(error or "") else None
+        too_long_messages = (
+            str(base._("Request too long, please shorten the request", lang)),
+            str(base._("Session history is too long — start a new chat", lang)),
+        )
+        error_text = str(error or "")
+        return 400 if any(message and message in error_text for message in too_long_messages) else None
 
     def _charge_gpu_budget(self, task: dict[str, Any], seconds: float) -> None:
         """Add the time a task really held the card to the account's daily total."""
@@ -1833,8 +1839,10 @@ class RedisRequestQueue:
             "HTTP error",  # "HTTP error 400" (en)
             "Ошибка HTTP",  # RU error
             # Request errors (en + ru)
-            "Request too long",  # "Request too long, please simplify"
+            "Request too long",  # "Request too long, please shorten the request"
             "Запрос слишком длинный",  # RU error
+            "Session history is too long",  # "Session history is too long — start a new chat"
+            "История сессии слишком длинна",  # RU error
             "Request cancelled",  # "Request cancelled - too long in queue"
             "Запрос отменён",  # RU error
             # Model response errors (en + ru)

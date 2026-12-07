@@ -238,9 +238,13 @@ msgstr "RAG module unavailable"
 msgid "Request cancelled - too long in queue ({queue_time:.1f}s)"
 msgstr "Request cancelled - too long in queue ({queue_time:.1f}s)"
 
-#: app/queue.py:1674 modules/base.py:733
-msgid "Request too long, please simplify your request"
-msgstr "Request too long, please simplify your request"
+#: app/llamacpp_client.py:1740 app/queue.py:1675 modules/base.py:757
+msgid "Request too long, please shorten the request"
+msgstr "Request too long, please shorten the request"
+
+#: app/queue.py:1676 modules/base.py:756
+msgid "Session history is too long — start a new chat"
+msgstr "Session history is too long — start a new chat"
 
 #: app/queue.py:1709
 #, python-brace-format
@@ -3990,12 +3994,12 @@ msgid "Tokens reserved below the context limit"
 msgstr "Tokens reserved below the context limit"
 
 #: app/templates/admin.html:801
-msgid "Tokens reserved for the prompt template"
-msgstr "Tokens reserved for the prompt template"
+msgid "Minimum tokens reserved for the prompt template (the measured prompt wins when larger)"
+msgstr "Minimum tokens reserved for the prompt template (the measured prompt wins when larger)"
 
 #: app/templates/admin.html:802
-msgid "Characters per token used for estimates"
-msgstr "Characters per token used for estimates"
+msgid "Fallback characters per token for model types without a coefficient"
+msgstr "Fallback characters per token for model types without a coefficient"
 
 #: app/templates/admin.html:803
 msgid "Tokens charged for one attached image"

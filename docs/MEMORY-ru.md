@@ -203,4 +203,4 @@ docker logs flai-slm --tail 50
 
 - [DOCUMENTS-ru.md](DOCUMENTS-ru.md) — RAG по загруженным документам (другой механизм: векторный поиск по файлам, а не выученные факты)
 - [ADMINISTRATION-ru.md](ADMINISTRATION-ru.md) — удаление пользователей и процедура стирания по GDPR
-- [../CHANGELOG.md](../CHANGELOG.md) — когда появились извлечение и слияние на основе правил
+- [../CHANGELOG-ru.md](../CHANGELOG-ru.md) — когда появились извлечение и слияние на основе правил

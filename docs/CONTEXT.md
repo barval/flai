@@ -10,8 +10,8 @@ Three things are decided before anything is shared:
   reasoning request also reserves the thinking cap the server may spend
   (`reasoning_budget_tokens(window)`) — measured 2026-12-06, a prompt at 72.8 % of a 24k window
   left no room for it and the reply was cut mid-code;
-- the fixed prompt, measured for the request itself (800 tokens is the estimate used where the prompt
-  does not exist yet);
+- the fixed prompt, measured by rendering the request template (`TEMPLATE_OVERHEAD_TOKENS`, default
+  800, is only the floor);
 - nothing else: there is no second safety multiplier.
 
 What remains is shared between the documents and the conversation **by what each one needs** — the
@@ -50,6 +50,30 @@ same model answered "not now — quiet hours are 22:00–07:00 on weekdays, arti
 
 The multimodal model keeps its own simpler allocator: no search, no SLM and no summary — only the
 conversation.
+
+## Long answers in history
+
+History is trimmed by whole messages, so one huge answer used to be all-or-nothing: a 43 604-character
+generated HTML page cost 21 803 reasoning tokens of a 24 576-token window, the trim dropped it, and
+the 114-character question that followed was refused as "Request too long, please simplify your
+request" without the model being called. Four rules keep a session usable (`app/db.py`,
+`modules/base.py`):
+
+- HTML documents **older than the newest answer** are replaced in the history by a size note
+  (`[HTML document: N characters — not repeated]`); the stored message is untouched.
+- If the newest answer alone is larger than the whole history budget, its HTML is folded first; a
+  message that is still too large is truncated with an explicit `[truncated: N characters]` note
+  instead of being dropped.
+- History is measured with the **same** token coefficient as the final prompt check. The budget used
+  to measure at `TOKEN_CHARS` (3 characters/token) while the validator used the model coefficient
+  (2.0 for Russian reasoning), so the same answer counted as 14 739 tokens in the budget and 21 803
+  in the validation.
+- The fixed prompt is **measured** by rendering `reasoning.template` and `reasoning_user.template`
+  (or `chat.template`); `TEMPLATE_OVERHEAD_TOKENS` (800) is a floor, not the estimate.
+
+When a prompt still does not fit, the sentence names the real cause: with history as the bulk of the
+prompt it reads "Session history is too long — start a new chat"; otherwise "Request too long,
+please shorten the request".
 
 ## Assembly order
 

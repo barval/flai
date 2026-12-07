@@ -175,6 +175,17 @@ pgrep -c pytest         # must be 0 before the next run
 
 Stop the run if available RAM drops below ~4 GiB or swap is more than half used. Prefer targeted runs (`pytest -m unit`) plus the suites covering what you changed.
 
+### A short question is answered with "Request too long"
+
+The limit applies to the assembled prompt, not to the typed line. A long generated HTML
+answer earlier in the same session is the usual cause: read the `messages` token columns
+and the `Context loaded` / `Prompt too large` log lines before asking anyone to shorten a
+question. Older fenced HTML documents are folded to a size note, one oversized message is
+truncated with an explicit note, history is measured with the same coefficient as the
+final check, and the fixed prompt is measured rather than assumed. If the notice still
+appears, start a new chat or delete the heavy answer; the sentence now says whether the
+history or the request itself is too large.
+
 ### The web container restarts repeatedly
 
 ```bash

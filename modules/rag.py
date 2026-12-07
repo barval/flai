@@ -1105,10 +1105,9 @@ class RagModule:
         )
         return candidates, section
 
-    def _estimate_tokens(self, text: str) -> int:
-        """Estimate tokens using configured characters per token."""
-        token_chars = current_app.config.get("TOKEN_CHARS", 3)
-        return estimate_tokens(text, token_chars)
+    def _estimate_tokens(self, text: str, lang: str = "ru") -> int:
+        """Estimate reasoning tokens with the coefficient the validator uses."""
+        return estimate_tokens(str(text or ""), "reasoning", lang)
 
     def _build_context_prompt(self, history: list[dict[str, str]], lang: str = "ru") -> str:
         """Format conversation history into a string."""
@@ -1175,7 +1174,7 @@ class RagModule:
             f"chunk_sizes_chars={chunk_sizes}, "
             f"scores={[score for _, score in filtered]}, "
             f"total_context_chars={len(context)}, "
-            f"estimated_context_tokens={self._estimate_tokens(context)}"
+            f"estimated_context_tokens={self._estimate_tokens(context, lang)}"
         )
         # Output of previews of the first 10 chunks with relevance scores
         for i, (chunk_data, score) in enumerate(filtered[:10]):
@@ -1185,8 +1184,8 @@ class RagModule:
 
         # 3. Get conversation history (with token limit)
         # Estimate actual token counts for query and context
-        query_tokens = self._estimate_tokens(query)
-        context_tokens = self._estimate_tokens(context)
+        query_tokens = self._estimate_tokens(query, lang)
+        context_tokens = self._estimate_tokens(context, lang)
 
         # Get reasoning model config
         reasoning_config = get_model_config("reasoning")
@@ -1203,12 +1202,26 @@ class RagModule:
         from app.utils import load_prompt_template
 
         template_text = load_prompt_template("rag.template", lang) or ""
-        template_overhead = self._estimate_tokens(template_text)
+        # Render the template so the skills section is measured too: the raw
+        # file carries the literal {skills_section} placeholder, and the budget
+        # used to under-count the ~1 100 tokens it expands to.
+        rendered_template = format_prompt(
+            "rag.template",
+            {
+                "context": "",
+                "conversation_history": "",
+                "user_query": "",
+                "response_language": response_language_name(lang),
+                "response_style": get_style_instruction(lang, response_style),
+            },
+            lang=lang,
+        )
+        template_overhead = self._estimate_tokens(rendered_template or template_text, lang)
         history_need = 0
         if session_id:
             history_need = sum(
-                self._estimate_tokens(str(message.get("content") or ""))
-                for message in (get_session_text_history(session_id, 10_000) or [])
+                self._estimate_tokens(str(message.get("content") or ""), lang)
+                for message in (get_session_text_history(session_id, 10_000, model_type="reasoning", lang=lang) or [])
             )
         from app.utils import reasoning_budget_tokens
 
@@ -1238,7 +1251,7 @@ class RagModule:
                     text = chunk_data.get("text", chunk_data) if isinstance(chunk_data, dict) else chunk_data
                     context_parts.append(format_chunk_entry(source_label, filename, text))
                 context = "\n\n".join(context_parts)
-                context_tokens = self._estimate_tokens(context)
+                context_tokens = self._estimate_tokens(context, lang)
             self.logger.info(
                 f"RAG: trimmed context from {original_count} to {len(filtered)} chunks "
                 f"({context_tokens}/{max_context_tokens_limit} tokens, "
@@ -1248,7 +1261,9 @@ class RagModule:
         remaining_for_history = history_tokens
         history_str = ""
         if remaining_for_history > 0 and session_id:
-            history_msgs = get_session_text_history(session_id, remaining_for_history)
+            history_msgs = get_session_text_history(
+                session_id, remaining_for_history, model_type="reasoning", lang=lang
+            )
             history_str = self._build_context_prompt(history_msgs, lang)
 
         # 4. Get current time and response language

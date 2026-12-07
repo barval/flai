@@ -1487,11 +1487,19 @@ def estimate_tokens(
 
     # Prefer the real measured coefficient (median chars/token) when available;
     # it converges the heuristic onto the actual tokenizer used by the model.
+    # Then the per-model coefficient, and only then an explicit override: the
+    # override used to win, so every caller that passed the global TOKEN_CHARS=3
+    # measured a reasoning prompt at 3 chars/token while the validator measured
+    # it at 2.0 — a 43 604-character answer looked like 14 739 tokens to the
+    # history budget and 21 803 to the final check, and the request was refused
+    # as "too long" (measured 2026-12-07).
     calibrated = calibrate_token_chars(model_type, lang)
     if calibrated is not None:
         coeff = calibrated
     else:
-        coeff = token_chars if token_chars is not None else TOKEN_COEFFICIENTS.get((model_type, lang), 3.0)
+        coeff = TOKEN_COEFFICIENTS.get(
+            (model_type, lang), token_chars if token_chars is not None else 3.0
+        )
 
     # Apply safety margin to estimation
     estimated = len(text) / coeff + 1

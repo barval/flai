@@ -64,7 +64,7 @@ These are not negotiable and will be rejected in review:
 2. Read the relevant `docs/` file from the Documentation Map in `AGENTS.md`.
 3. Write the test first, make it fail, then make it pass.
 4. Update the docs: the `docs/` file that owns the topic, and the README only if the change alters what FLAI can do.
-5. Add a `CHANGELOG.md` entry if the change is user-visible.
+5. Add a `CHANGELOG.md` entry (and the matching `CHANGELOG-ru.md` entry) if the change is user-visible.
 
 ## Adding a model
 

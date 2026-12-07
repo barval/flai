@@ -131,6 +131,12 @@ inline and must **not** create a library row (E19) — the library grows only fr
 `write_document`. An **uploaded** file is readable: `read_document` returns its text
 (indexed chunks, or extracted on demand) while every write path still refuses it (F55).
 
+A generated page also has to survive the next turn. Ask a new one-line question in the same
+session right after a large `html` answer (the snow-globe case, 2026-12-07): the answer must
+arrive, the previous page must still be intact in the chat, and the log must show the folded
+history note rather than a 24 046-token prompt refused at 23 347. "Request too long" here is a
+context-allocation defect, not a request to shorten the question.
+
 ### 4. File intake
 
 Block F. Upload one file of every accepted type (documents and images), ask a question
@@ -332,6 +338,10 @@ is listed as a problem with `Next: accept`, not omitted.
   `17 050 + 11 192` and `23 140 + 5 205` tokens against a `24 576` window (measured
   2026-12-06): read the `messages` token columns and the prompt size before blaming the
   model. A turn whose two counters exceed the window is a context-allocation defect.
+- Reading "Request too long" as a problem with the typed question. The guard measures the
+  assembled prompt; a 43 604-character HTML answer in the session made a 114-character
+  question fail before any model call (measured 2026-12-07). Read `Context loaded` and
+  `Prompt too large`, and confirm the history copy was folded to a size note.
 - Treating a disabled sidecar as a failed feature.
 - Fixing the first failure and continuing on a half-restarted container.
 - Using a real document "just to check retrieval" — the fixture exists for that.

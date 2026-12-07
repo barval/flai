@@ -360,6 +360,12 @@
 
 ### Fixed
 
+- **A CPU-only host can plan its model configuration.** `compute_llamacpp_config()`
+  read `model_info` before the GGUF cache branch had assigned it (and `config`
+  could be unbound when the DB lookup raised), so the first call on a host
+  without a GPU raised `UnboundLocalError`. Both are initialized; the CPU-only,
+  8/16/24 GB and Vulkan tests pass (found by the GitHub CPU CI on 2026-12-07).
+
 - **`lxml-html-clean` is 0.4.7.** The locked 0.4.6 carries CVE-2026-141555:
   with `comments=False`, a comment inside `<noscript>` could survive cleaning
   and become live markup when the output is rendered. The patch release fixes

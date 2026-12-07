@@ -591,9 +591,14 @@ class TestWriteConfig:
         finally:
             os.unlink(tmp_path)
 
-    def test_write_failure(self):
+    def test_write_failure(self, tmp_path):
         gen = LlamaSwapConfigGenerator()
-        result = gen.write_config("/nonexistent/dir/config.yaml")
+        # A file where the parent directory should be: the write must fail.
+        # /nonexistent is the image's HOME and exists in a deployment container
+        # (measured on the CPU install), so a hardcoded path is not a failure.
+        blocker = tmp_path / "blocker"
+        blocker.write_text("x", encoding="utf-8")
+        result = gen.write_config(str(blocker / "config.yaml"))
         assert result is False
 
     @patch("app.llama_swap_config.get_model_config")

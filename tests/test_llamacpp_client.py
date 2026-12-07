@@ -19,6 +19,15 @@ from app.llamacpp_client import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _no_degrade_on_failure(monkeypatch):
+    """The streaming tests mock HTTP; on a CPU deployment a failed attempt
+    degrades the model and posts an unload, which inflates the request count
+    (measured 2026-12-07 on the lenovo CPU install). These tests exercise the
+    stream, not degradation."""
+    monkeypatch.setattr("app.llamacpp_client.LlamaSwapBackend._degrade_model_if_needed", lambda self, model_type: None)
+
+
 class TestReasoningStreamFilter:
     """Incremental plain-text reasoning strip for reasoning-model streams."""
 

@@ -55,7 +55,10 @@ def test_a_local_env_matches_the_example():
     # .env is untracked and absent in CI; when it exists it must agree.
     if not Path(".env").exists():
         pytest.skip(".env is not present")
-    assert _graph_keys(".env") == _graph_keys(".env.example")
+    # An installation keeps the .env of its first install: a key added later is
+    # absent and the code default applies, which is correct. Only a key the
+    # example does not know is a defect.
+    assert _graph_keys(".env") <= _graph_keys(".env.example")
 
 
 @pytest.mark.unit

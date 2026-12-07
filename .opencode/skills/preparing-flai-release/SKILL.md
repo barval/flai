@@ -38,6 +38,7 @@ python3 .opencode/skills/preparing-flai-release/scripts/check_deploy_keys.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_mypy_ratchet.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_skills_coverage.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_default_model.py
+python3 .opencode/skills/preparing-flai-release/scripts/check_model_requirements.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_readme_features.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_skill_claims.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_compose_profiles.py
@@ -109,6 +110,14 @@ skill's inventory: every script in its `scripts/` directory must be named in its
 `check_compose_profiles.py` closes the direction `check_doc_claims.py` leaves open: a
 profile that exists and is documented nowhere. Measured — `with-tts-kokoro` started a
 container and was named in no README, no `AGENTS.md` and no `docs/` page.
+
+`check_model_requirements.py` keeps the pinned inference build and the default model's
+requirement claims in step. It reads the llama-swap image tag from
+`docker-compose.gpu.base.yml` and requires the same llama.cpp build in README, MODELS,
+UPGRADES, BENCHMARKS and AGENTS, the Qwen4 build requirement, the **11.5 GB
+system-RAM note** in both READMEs, and the 24 GB RAM sentence in MODELS. Measured
+2026-12-07: MODELS and UPGRADES said `b12977` while the image pinned `b12973`, and the
+README's 16 GB tier asked for 24 GB of RAM without saying the Qwen4 n-gram table is why.
 
 `check_env_parity.py` compares the keys `app/config.py` reads with `.env.example`,
 excluding panel settings (they live in the database, so the template correctly omits
@@ -872,6 +881,7 @@ Check and record evidence:
 | The type check runs and only shrinks | `check_mypy_ratchet.py` | PASS / FAIL |
 | The self-description covers every capability | `check_skills_coverage.py` | PASS / FAIL |
 | The READMEs describe the product | `check_readme_features.py` | PASS / FAIL |
+| The pinned build and default-model requirements agree | `check_model_requirements.py` | PASS / FAIL |
 | Docs describe the current behaviour | reading audit, verdict per document | PASS / FAIL |
 | Deploy scripts and compose entries | `docker compose -f … config`, key review | PASS / FAIL |
 | Baked-in services rebuilt and verified | `docker compose build <svc>`, then the change observed live | PASS / NOT VERIFIED |
@@ -959,6 +969,7 @@ Commit and push only with approval. Commit messages are English. Push to `origin
 | "The poll says completed, so the file is downloadable." | The content endpoint has its own lookup. v13.7 answered `202`, then `completed`, then `404` on the download, because the lookup filtered the message type out. A media feature is signed off by downloading the file. |
 | "It compiles locally, so the image will start." | The image is `python:3.11-slim` and the venv is newer. Compile with `python3.11`. |
 | "The profile is in the compose file, so it is documented." | The reverse check had no guard: `with-tts-kokoro` started a container and appeared in no document. Run `check_compose_profiles.py`. |
+| "The requirement line names a build, so it is current." | A prose sentence can name a build the image does not carry: MODELS/UPGRADES said `b12977` while the image pinned `b12973`, and the 16 GB tier's 24 GB RAM had no explanation. Run `check_model_requirements.py`. |
 | "The feature works in the UI, so it ships." | The public API is a separate surface with its own reachability: serve it by `/v1` or name it web-only in both API documents. `check_api_parity.py` is the comparison. |
 | "The tests are green, so the feature works." | A sidecar, a GPU budget and a deployed container fail in ways mocks cannot see. Run one real request and check the artifact. |
 | "The flag works, so it is documented." | A key is parsed in `deploy.sh`, described in the usage text and named in the deployment skill — three places that drift. `--with-search` worked and appeared in neither usage text. Run `check_deploy_keys.py`. |

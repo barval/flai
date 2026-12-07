@@ -360,6 +360,13 @@
 
 ### Fixed
 
+- **The Qwen4 requirements and the pinned build agree.** MODELS and UPGRADES
+  named `b12977` while the image pins llama.cpp `b12973`; the README's 16 GB
+  tier asked for 24 GB of RAM without saying Qwen4's 11.5 GB n-gram table is
+  why. Both languages now say `b12973`, the README/MODELS/FAQ explain the RAM
+  requirement, and `check_model_requirements.py` is a pre-release and GitHub
+  CI gate for the pinned build and the Qwen4 VRAM/RAM facts.
+
 - **A CPU-only host can plan its model configuration.** `compute_llamacpp_config()`
   read `model_info` before the GGUF cache branch had assigned it (and `config`
   could be unbound when the DB lookup raised), so the first call on a host

@@ -3334,7 +3334,7 @@ class TaskExecutor:
         # (measured 2026-12-07, G09).
         plan_extra: dict[str, Any] = {}
         try:
-            task = get_task(str(row.get("task_id") or ""))
+            task = get_task(str(row.get("task_id") or "")) or {}
             steps = self._plan_dict(task).get("steps") or []
             seq = int(row.get("seq") or 0)
             plan_step = next(

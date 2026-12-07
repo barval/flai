@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FLAI 13.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 09:32+0300\n"
+"POT-Creation-Date: 2026-12-07 10:22+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
 "Last-Translator: Valeriy Barsukov\n"
 "Language: en\n"
@@ -133,19 +133,22 @@ msgstr ""
 "Модель аварийно завершилась при запуске. Проверьте совместимость файла "
 "модели и память GPU."
 
-#: app/llamacpp_client.py:173
-msgid "The model could not form a tool call. Please try again."
-msgstr "The model could not form a tool call. Please try again."
+#: app/llamacpp_client.py:176
+msgid ""
+"The model could not form a tool call. If the request was to write a large"
+" document: one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf)"
+" — ask for a smaller file or split it, then try again."
+msgstr "The model could not form a tool call. If the request was to write a large document: one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf) — ask for a smaller file or split it, then try again."
 
-#: app/llamacpp_client.py:175
+#: app/llamacpp_client.py:182
 msgid "Server is busy. All slots are occupied. Please try again shortly."
 msgstr "Сервер занят. Все слоты заняты. Попробуйте снова через несколько секунд."
 
-#: app/llamacpp_client.py:177 app/llamacpp_client.py:179
+#: app/llamacpp_client.py:184 app/llamacpp_client.py:186
 msgid "Failed to load image or audio file. Check the image and try again."
 msgstr "Failed to load image or audio file. Check the image and try again."
 
-#: app/llamacpp_client.py:182
+#: app/llamacpp_client.py:189
 msgid ""
 "Requested model is not available on the model server. Check the selected "
 "model in the admin panel."
@@ -153,11 +156,11 @@ msgstr ""
 "Requested model is not available on the model server. Check the selected "
 "model in the admin panel."
 
-#: app/llamacpp_client.py:187
+#: app/llamacpp_client.py:194
 msgid "Model was unloaded to free GPU memory. Please repeat the request."
 msgstr "Model was unloaded to free GPU memory. Please repeat the request."
 
-#: app/llamacpp_client.py:192
+#: app/llamacpp_client.py:199
 msgid ""
 "Model server is reloading due to configuration changes. Please wait a few"
 " seconds and repeat the request."
@@ -165,14 +168,14 @@ msgstr ""
 "Model server is reloading due to configuration changes. Please wait a few"
 " seconds and repeat the request."
 
-#: app/llamacpp_client.py:219 app/routes/admin.py:1244 modules/sd_cpp.py:350
+#: app/llamacpp_client.py:226 app/routes/admin.py:1244 modules/sd_cpp.py:350
 #: modules/sd_cpp.py:549
 #, python-brace-format
 msgid "HTTP error {status}"
 msgstr "HTTP error {status}"
 
-#: app/llamacpp_client.py:746 app/llamacpp_client.py:846
-#: app/llamacpp_client.py:1195 app/llamacpp_client.py:1358
+#: app/llamacpp_client.py:753 app/llamacpp_client.py:853
+#: app/llamacpp_client.py:1202 app/llamacpp_client.py:1365
 msgid ""
 "Service temporarily unavailable. Circuit breaker is open after repeated "
 "failures."
@@ -180,13 +183,13 @@ msgstr ""
 "Service temporarily unavailable. Circuit breaker is open after repeated "
 "failures."
 
-#: app/llamacpp_client.py:755 app/llamacpp_client.py:1205 modules/base.py:1039
+#: app/llamacpp_client.py:762 app/llamacpp_client.py:1212 modules/base.py:1039
 #: modules/base.py:1125
 msgid "Model returned empty response"
 msgstr "Model returned empty response"
 
-#: app/llamacpp_client.py:794 app/llamacpp_client.py:1013
-#: app/llamacpp_client.py:1263 app/llamacpp_client.py:1590
+#: app/llamacpp_client.py:801 app/llamacpp_client.py:1020
+#: app/llamacpp_client.py:1270 app/llamacpp_client.py:1597
 #, python-brace-format
 msgid ""
 "Timeout ({timeout}s) when calling the model. Try increasing timeout in "
@@ -195,12 +198,12 @@ msgstr ""
 "Timeout ({timeout}s) when calling the model. Try increasing timeout in "
 "admin panel or simplify your request."
 
-#: app/llamacpp_client.py:800 app/llamacpp_client.py:1019
+#: app/llamacpp_client.py:807 app/llamacpp_client.py:1026
 msgid "Could not connect to llama-server"
 msgstr "Could not connect to llama-server"
 
-#: app/llamacpp_client.py:803 app/llamacpp_client.py:1022
-#: app/llamacpp_client.py:1280 app/llamacpp_client.py:1608
+#: app/llamacpp_client.py:810 app/llamacpp_client.py:1029
+#: app/llamacpp_client.py:1287 app/llamacpp_client.py:1615
 #: app/routes/admin.py:659 app/routes/admin.py:1339 app/routes/admin.py:1782
 #: app/routes/admin.py:1855 app/routes/admin.py:2109
 #: app/templates/admin.html:643 app/templates/chat.html:270 modules/cam.py:529
@@ -208,15 +211,15 @@ msgstr "Could not connect to llama-server"
 msgid "Error"
 msgstr "Error"
 
-#: app/llamacpp_client.py:1273 app/llamacpp_client.py:1600
+#: app/llamacpp_client.py:1280 app/llamacpp_client.py:1607
 msgid "Could not connect to llama-swap"
 msgstr "Could not connect to llama-swap"
 
-#: app/llamacpp_client.py:1285
+#: app/llamacpp_client.py:1292
 msgid "Internal error: no response from model"
 msgstr "Internal error: no response from model"
 
-#: app/llamacpp_client.py:1840 app/llamacpp_client.py:1884
+#: app/llamacpp_client.py:1847 app/llamacpp_client.py:1891
 #: modules/multimodal.py:274 modules/multimodal.py:302
 #: modules/multimodal.py:465 modules/multimodal.py:559
 #: modules/multimodal.py:663 modules/multimodal.py:779
@@ -2646,7 +2649,9 @@ msgstr "Skipped: step {source} produced no image to animate."
 msgid ""
 "The task stopped asking for clarification and continued with its best "
 "assumption."
-msgstr "The task stopped asking for clarification and continued with its best assumption."
+msgstr ""
+"The task stopped asking for clarification and continued with its best "
+"assumption."
 
 #: app/tasks/executor.py:228
 #, python-brace-format
@@ -7024,4 +7029,7 @@ msgstr "Could not connect to video generation service"
 
 #~ msgid "Music needs the lyrics to sing"
 #~ msgstr "Music needs the lyrics to sing"
+
+#~ msgid "The model could not form a tool call. Please try again."
+#~ msgstr "The model could not form a tool call. Please try again."
 

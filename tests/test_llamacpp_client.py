@@ -11,6 +11,8 @@ Verifies that:
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from app.llamacpp_client import (
     _extract_error_message,
     _format_user_error,
@@ -683,3 +685,13 @@ class TestErrorSizeAndToolCallFallback:
         assert mock_post.call_count == 3
         assert "tools" in mock_post.call_args_list[1].kwargs["json"]
         assert "tools" not in mock_post.call_args_list[2].kwargs["json"]
+
+
+@pytest.mark.unit
+def test_an_oversized_tool_call_names_the_document_limit():
+    """A 400 KB document call is rejected by the request parser before the
+    writer's 256 KB check; the message must still name the limit (M9)."""
+    from app.llamacpp_client import _translate_llama_swap_error
+
+    message = _translate_llama_swap_error("Failed to parse tool call arguments", "en")
+    assert "256 KB" in message

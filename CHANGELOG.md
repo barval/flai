@@ -360,6 +360,19 @@
 
 ### Fixed
 
+- **Editing an upload is refused at once.** The `edit_document` description now
+  tells the model to answer that an upload is never modified in place and to
+  offer a new document, instead of asking what to change (I16b). Verified live:
+  the answer refused the in-place write and offered `editme_updated.md`.
+
+- **An oversized document call names the limit.** The request parser rejects a
+  very large tool-call JSON before the writer's 256 KB check runs; the parse
+  error now tells the user that one call holds at most 256 KB of text (5 MB for
+  docx/xlsx/pdf) and suggests a smaller file or a split (M9). The writer's own
+  `too_large` message already named the limit. The model still chooses its own
+  behaviour on a 400 KB request (measured: it answered an unrelated number), so
+  this remains a model limitation, not a size-limit guarantee.
+
 - **A task asks at most two clarifying questions.** G07 asked a third question
   after two complete answers and produced no artifact for 20 minutes; the next
   question is skipped with the localized «stopped asking for clarification»

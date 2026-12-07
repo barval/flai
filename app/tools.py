@@ -711,7 +711,7 @@ _EDIT_DOCUMENT_DEFINITION: dict[str, Any] = {
             "not at a URL, so never try to open it with read_page. Only a generated "
             "document can be changed: an uploaded file is never modified in place, because "
             "its bytes may be shared — write a NEW document from it with write_document "
-            "instead. The format stays what it was and the whole new body is passed, not a "
+            "instead — and say so at once, without asking what to change. The format stays what it was and the whole new body is passed, not a "
             "diff. The previous state is kept as a version, so the change can be undone."
         ),
         "parameters": {

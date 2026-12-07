@@ -169,8 +169,15 @@ def _translate_llama_swap_error(msg: str, lang: str = "ru") -> str:
     if "failed to parse tool call arguments" in lower or "parse tool call arguments" in lower:
         # A small model can drift into malformed tool-call syntax and repeat it until the
         # server refuses the message. The attempt is retried once without tools, so the
-        # user reads this only when even a plain answer failed.
-        return _tr("The model could not form a tool call. Please try again.", lang)
+        # user reads this only when even a plain answer failed. The most common cause on
+        # this host is an oversized document call: the request parser rejects the JSON
+        # before the writer's 256 KB check can run, so name the limit here.
+        return _tr(
+            "The model could not form a tool call. If the request was to write a large "
+            "document: one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf) — "
+            "ask for a smaller file or split it, then try again.",
+            lang,
+        )
     if "no slot available" in lower:
         return _tr("Server is busy. All slots are occupied. Please try again shortly.", lang)
     if "failed to load image or audio file" in lower:

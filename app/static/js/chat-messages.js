@@ -336,6 +336,27 @@ function wrapBareHtmlDocument(text) {
     return fence + 'html\n' + text.trim() + '\n' + fence;
 }
 
+function extractCleanMessageText(content) {
+    // A user message is stored as a JSON parts array
+    // ([{"type":"text","text":"..."},{"type":"image",...}]). `data-raw-text`
+    // keeps that envelope for export, but the copy and TTS buttons must read
+    // the text, not the JSON: measured 2026-12-07, the copy button on a sent
+    // message put `[{"type": "text", "text": "..."}]` on the clipboard.
+    if (typeof content !== 'string') return '';
+    const trimmed = content.trim();
+    if (!trimmed.startsWith('[')) return '';
+    try {
+        const parts = JSON.parse(trimmed);
+        if (!Array.isArray(parts)) return '';
+        const texts = parts
+            .filter(part => part && part.type === 'text' && typeof part.text === 'string')
+            .map(part => part.text);
+        return texts.join('\n').trim();
+    } catch (e) {
+        return '';
+    }
+}
+
 function displayMessage(role, content, fileData, fileType, fileName, filePath, timestamp, responseTime, modelName, mmTime, genTime, mmModel, genModel, messageId, responseStyle, completionTokens, fileSize, modelType, promptTokens, schedulerKind) {
     if (window.IS_RELOADING) {
         dlog('displayMessage: Skipping - IS_RELOADING');
@@ -391,6 +412,10 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         } catch (e) {
             // plain string, ignore
         }
+        // User messages are stored as a parts array; the copy/TTS buttons must
+        // not receive that envelope.
+        const partsText = extractCleanMessageText(rawContent);
+        if (partsText) msgDiv.dataset.cleanText = partsText;
     }
 
     if (responseStyle) {

@@ -298,7 +298,8 @@ the environment, and the ↺ button next to a field drops the override so the `.
 
 `deploy.sh` (and its Russian twin `deploy-ru.sh`) still edit `.env`: `--with-search`,
 `--with-crawler`, `--with-slm` and the voice backend flags comment or uncomment `SEARXNG_URL`,
-`CRAWL_ENABLED`, `SLM_URL`, `KOKORO_URL` and `PIPER_URL`.
+`CRAWL_ENABLED`, `SLM_URL`, `KOKORO_URL` and `PIPER_URL`. `--with-crawler` also appends
+`CRAWL_ENABLED=true` and the shared `CRAWL4AI_API_TOKEN` when an older `.env` never had them.
 
 Those five keys are editable in the admin panel and the database wins over `.env`, so the script
 asks the database first (the `flai-postgres` container and its `settings` table):

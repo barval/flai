@@ -116,6 +116,19 @@ enable_env_key() {
     fi
 }
 
+# Append a key that is absent from .env: enable_env_key() only uncomments an
+# existing line, so an older .env silently ignored a flag added later
+# (CRAWL_ENABLED on a CPU host, measured 2026-12-07).
+ensure_env_key() {
+    local key="$1" value="$2"
+    grep -qE "^${key}=" .env 2>/dev/null && return 0
+    if grep -qE "^# ?${key}=" .env 2>/dev/null; then
+        sed -Ei "s|^#? ?${key}=.*|${key}=${value}|" .env
+    else
+        printf '\n%s=%s\n' "$key" "$value" >> .env
+    fi
+}
+
 # Disable a key: comment out its active line, keeping the value.
 set_env_key_value() {
     # Unconditional setter: unlike enable_env_key() it overwrites an existing
@@ -166,7 +179,9 @@ enable_env_features() {
         disable_env_key SEARXNG_URL "Disabling web search (SearXNG) in .env..."
     fi
     if [[ "$WITH_CRAWLER" == "true" ]]; then
-        enable_env_key CRAWL_ENABLED "Enabling deep web crawl (Crawl4AI) in .env..." true
+        info "Enabling deep web crawl (Crawl4AI) in .env..."
+        set_env_key_value CRAWL_ENABLED true
+        ensure_env_key CRAWL4AI_API_TOKEN flai-crawler-token
     else
         disable_env_key CRAWL_ENABLED "Disabling deep web crawl (Crawl4AI) in .env..."
     fi

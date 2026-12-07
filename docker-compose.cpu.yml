@@ -54,6 +54,7 @@ services:
       - NET_TOOLS_ENABLED=${NET_TOOLS_ENABLED:-false}
       - NETDIAG_URL=http://flai-netdiag:8099
       - NETDIAG_API_TOKEN=${NETDIAG_API_TOKEN:-}
+      - CRAWL_API_TOKEN=${CRAWL4AI_API_TOKEN:-flai-crawler-token}
     networks:
       - flai_network
       - netdiag_network
@@ -625,6 +626,30 @@ services:
         reservations:
           cpus: '0.5'
           memory: 256M
+
+  # Crawl4AI sidecar (optional). It is Playwright + Chromium: no GPU, no CUDA,
+  # so the CPU stack runs the same image as the NVIDIA one. `web` receives the
+  # token as CRAWL_API_TOKEN above; the container's own token is the same value.
+  crawler:
+    image: unclecode/crawl4ai:0.9.5
+    container_name: flai-crawler
+    profiles: ["with-crawler"]
+    networks: [flai_network]
+    mem_limit: 2g
+    environment:
+      - CRAWL4AI_API_TOKEN=${CRAWL4AI_API_TOKEN:-flai-crawler-token}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:11235/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # Network diagnostics (dig, whois, ping, mtr, nmap, iperf3). Architecture
   # independent, so a CPU host can run it; its own network keeps PostgreSQL and

@@ -22,7 +22,7 @@ Web search has always gone through the self-hosted **SearXNG** metasearch engine
 
 ## 🕸️ Site reading & deep study (Crawl4AI)
 
-For URLs you paste in chat and for whole-site deep-study requests, FLAI can use **Crawl4AI** sidecar (enabled with `--with-crawler` at deploy time, or by setting `CRAWL_ENABLED=true` in `.env`).
+For URLs you paste in chat and for whole-site deep-study requests, FLAI can use **Crawl4AI** sidecar (enabled with `--with-crawler` at deploy time, or by setting `CRAWL_ENABLED=true` in `.env`). The sidecar is Playwright + Chromium and needs no GPU: since v13.8 `--with-crawler` starts the same image on the CPU stack, and the deploy script writes `CRAWL_ENABLED=true` and the shared `CRAWL4AI_API_TOKEN` into `.env` even when an older file had no such keys.
 
 **`read_page(url)` — one URL in a real browser**
 

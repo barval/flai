@@ -301,6 +301,8 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
 `deploy.sh` (и его русский близнец `deploy-ru.sh`) по-прежнему правит `.env`: флаги
 `--with-search`, `--with-crawler`, `--with-slm` и выбор голосового движка комментируют или
 раскомментируют `SEARXNG_URL`, `CRAWL_ENABLED`, `SLM_URL`, `KOKORO_URL` и `PIPER_URL`.
+`--with-crawler` также добавляет `CRAWL_ENABLED=true` и общий `CRAWL4AI_API_TOKEN`, если
+в старом `.env` этих ключей не было.
 
 Эти пять ключей редактируются в админ-панели, а база важнее `.env`, поэтому скрипт сначала
 спрашивает базу (контейнер `flai-postgres`, таблица `settings`):

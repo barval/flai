@@ -656,6 +656,22 @@
   "Request too long, please shorten the request" otherwise. `CHANGELOG-ru.md` is added
   as the Russian twin of this file; `check_doc_headings.py` compares the two.
 
+- **Crawl4AI runs on the CPU stack.** The sidecar was added in v12.4 only to the GPU
+  compose file, so `--with-crawler` started nothing on a CPU host although it is
+  Playwright + Chromium with no GPU requirement. `docker-compose.cpu.yml` now carries
+  the same service, the CPU `web` receives `CRAWL_API_TOKEN`, and both deploy scripts
+  write `CRAWL_ENABLED=true` and the shared token into an `.env` that never had them
+  (the old `enable_env_key()` only edited an existing line). The release gate
+  `check_compose_profiles.py` now compares the service sets of the default GPU stack
+  and the CPU file, with `whisper-gpu` as the one declared GPU-only exception.
+
+- **The copy button on a sent message copies the text, not the JSON envelope.**
+  A user message is stored as `[{"type": "text", "text": "..."}]`, and the copy
+  handler fell back to `data-raw-text` because the parts array never produced
+  `data-clean-text`: the clipboard received the JSON. The extractor now fills
+  `data-clean-text` for the parts array, which also fixes TTS reading the envelope
+  aloud.
+
 
 ## [v13.7] — 2026-11-30
 

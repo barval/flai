@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FLAI 13.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 10:22+0300\n"
+"POT-Creation-Date: 2026-12-07 10:48+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
 "Last-Translator: Valeriy Barsukov\n"
 "Language: ru\n"
@@ -141,7 +141,10 @@ msgid ""
 "The model could not form a tool call. If the request was to write a large"
 " document: one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf)"
 " — ask for a smaller file or split it, then try again."
-msgstr "Модель не смогла сформировать вызов инструмента. Если запрос был на большой документ: один вызов вмещает не более 256 КБ текста (5 МБ для docx/xlsx/pdf) — попросите файл меньше или разделите его и повторите."
+msgstr ""
+"Модель не смогла сформировать вызов инструмента. Если запрос был на "
+"большой документ: один вызов вмещает не более 256 КБ текста (5 МБ для "
+"docx/xlsx/pdf) — попросите файл меньше или разделите его и повторите."
 
 #: app/llamacpp_client.py:182
 msgid "Server is busy. All slots are occupied. Please try again shortly."
@@ -1118,7 +1121,7 @@ msgstr "Ошибка вычисления: {error}"
 
 #: app/tools.py:1062 app/tools.py:1131 app/tools.py:1173 app/tools.py:1501
 #: app/tools.py:1582 app/tools.py:2312 app/tools.py:2361 app/tools.py:2400
-#: app/tools.py:2442 app/tools.py:2474 app/tools.py:2820 app/tools.py:2839
+#: app/tools.py:2442 app/tools.py:2474 app/tools.py:2834 app/tools.py:2853
 msgid "The tool could not complete the request."
 msgstr "Инструмент не смог выполнить запрос."
 
@@ -1681,11 +1684,19 @@ msgstr ""
 "Вызов отклонён: он повторяет вызов с теми же аргументами, результат "
 "которого уже приведён выше."
 
-#: app/tools.py:2772
+#: app/tools.py:2781
+msgid ""
+"The document call was rejected: its arguments were too large or not valid"
+" JSON. One call holds at most 256 KB of text (5 MB for docx/xlsx/pdf), "
+"and the model context limits a single call to much less — ask for a "
+"smaller file or split it."
+msgstr "Вызов документа отклонён: аргументы слишком велики или не являются корректным JSON. Один вызов вмещает не более 256 КБ текста (5 МБ для docx/xlsx/pdf), а контекст модели ограничивает один вызов заметно меньшим объёмом — попросите файл меньше или разделите его."
+
+#: app/tools.py:2786
 msgid "The tool call was rejected: its arguments were not valid JSON."
 msgstr "Вызов инструмента отклонён: аргументы не являются корректным JSON."
 
-#: app/tools.py:2826
+#: app/tools.py:2840
 #, python-brace-format
 msgid "Unknown tool: {tool}"
 msgstr "Неизвестный инструмент: {tool}"

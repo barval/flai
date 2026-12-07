@@ -6990,8 +6990,8 @@ class RedisRequestQueue:
                 # An unparsable call used to run with {} — a search with an empty
                 # query, which teaches the model nothing about what went wrong.
                 self.logger.warning(f"{log_label}: {tool_name} arguments are not valid JSON, rejecting the call")
-                session.append_tool(tc_id, invalid_arguments_message(lang))
-                session.report_tool_result(tool_name, invalid_arguments_message(lang))
+                session.append_tool(tc_id, invalid_arguments_message(lang, tool_name))
+                session.report_tool_result(tool_name, invalid_arguments_message(lang, tool_name))
                 continue
             if loop_guard is not None and not loop_guard.check(tool_name, arguments, schemas.get(tool_name)):
                 self.logger.warning(f"{log_label}: {tool_name} repeated with the same arguments, refusing the call")

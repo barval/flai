@@ -587,7 +587,7 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "document: answer it as a ```svg block; call this tool only to save or edit one. An HTML "
             "page is answered as a ```html block. 'допиши/append to X' means "
             "append=true with only the new "
-            "line; the whole text under the same name makes a second file. Text is capped at 256 KB per call and a container at 5 MB; if the request needs more, refuse and name the limit instead of writing a smaller file under the requested name."
+            "line; the whole text under the same name makes a second file. Text is capped at 256 KB per call and a container at 5 MB, and the model context limits a single call to much less than that; if the request needs more, refuse and name the limit (or split it) instead of writing a smaller file under the requested name."
         ),
         "parameters": {
             "type": "object",
@@ -2766,9 +2766,23 @@ def repeated_call_message(lang: str = "ru") -> str:
         return str(_("The tool call was refused: it repeats a call made with the same arguments, whose result is above."))
 
 
-def invalid_arguments_message(lang: str = "ru") -> str:
-    """What the model is told when its tool call could not be parsed."""
+def invalid_arguments_message(lang: str = "ru", tool_name: str = "") -> str:
+    """What the model is told when its tool call could not be parsed.
+
+    A document call is the one case with a known cause: its content is larger
+    than the request parser accepts, so the JSON arrives truncated. Name the
+    writer's limit and the need to split, instead of a generic syntax error
+    (measured 2026-12-07, E14: the model then called the calculator).
+    """
     with force_locale(lang):
+        if tool_name in ("write_document", "edit_document"):
+            return str(
+                _(
+                    "The document call was rejected: its arguments were too large or not valid JSON. "
+                    "One call holds at most 256 KB of text (5 MB for docx/xlsx/pdf), and the model "
+                    "context limits a single call to much less — ask for a smaller file or split it."
+                )
+            )
         return str(_("The tool call was rejected: its arguments were not valid JSON."))
 
 

@@ -368,10 +368,18 @@
 - **An oversized document call names the limit.** The request parser rejects a
   very large tool-call JSON before the writer's 256 KB check runs; the parse
   error now tells the user that one call holds at most 256 KB of text (5 MB for
-  docx/xlsx/pdf) and suggests a smaller file or a split (M9). The writer's own
-  `too_large` message already named the limit. The model still chooses its own
-  behaviour on a 400 KB request (measured: it answered an unrelated number), so
-  this remains a model limitation, not a size-limit guarantee.
+  docx/xlsx/pdf) and suggests a smaller file or a split (M9). The invalid-argument
+  path for `write_document`/`edit_document` returns the same sentence instead of
+  a generic JSON error (the E14 log showed the call arriving as invalid JSON and
+  the model then calculating `409600 / 85`). The writer's own `too_large` message
+  already named the limit. The model still chooses its own behaviour on a 400 KB
+  request (measured: it wrote a 22 KB file and then reported the limit), so this
+  remains a model limitation, not a size-limit guarantee.
+
+- **Reading one named file is `read_document`, not RAG.** The kernel rule now
+  sends "read the uploaded X" to `none` with `read_document`; when two uploaded
+  files share the display name, the tool names both and the answer does not pick
+  one (I16a, measured live with two `dupY.md` files).
 
 - **A task asks at most two clarifying questions.** G07 asked a third question
   after two complete answers and produced no artifact for 20 minutes; the next

@@ -162,6 +162,17 @@ FLAI accepts PDF, DOC, DOCX, MD, HTML, ODT, RTF, TXT, CSV, JSON, EPUB, XLSX, XLS
 
 ---
 
+## Answers and tool calls
+
+### A document request ends with "could not form a tool call"
+
+The sentence comes from llama-server: the model generated tool-call arguments that were not
+valid JSON — typically raw newlines inside a large `write_document` content, or a call larger
+than the parser accepts. The chat retries the round once with the tools and once without
+them; the notice is shown only when every attempt failed, and nothing was saved. Check the
+log for `Failed to parse tool call arguments`. If the request was an HTML page, the correct
+path is a ```html block in the chat, not a document: ask for the page as a block or retry.
+
 ## Slowness and resource use
 
 ### The host runs out of memory during tests

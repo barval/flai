@@ -360,6 +360,76 @@
 
 ### Fixed
 
+- **A task asks at most two clarifying questions.** G07 asked a third question
+  after two complete answers and produced no artifact for 20 minutes; the next
+  question is skipped with the localized «stopped asking for clarification»
+  sentence and the task continues with its best assumption
+  (`TASK_MAX_QUESTIONS` = 2, measured 2026-12-07).
+
+- **A value from the user's documents is document search, even when it looks
+  like a network lookup.** F06 ("Who owns 203.0.113.42?") went to `net_whois`
+  although the answer was in the uploaded CSV. The marker category 5 and the
+  kernel `rag` rule now say that a person, IP, domain, amount or date present in
+  the user's files is answered from those files, not from WHOIS/ping/DNS.
+  Verified live: the answer names Petrov from `access.csv`.
+
+- **The document tools say what they are for and what they hold.** `write_document`
+  states the 256 KB text / 5 MB container limit and tells the model to refuse an
+  oversized request with the limit instead of writing a small file; `read_document`
+  says a create/save request is `write_document`, never a read (E14: the model no
+  longer reads a file that does not exist). A 400 KB request still ends in the
+  generic "could not form a tool call" fallback because the model attempts the
+  oversized call — recorded as a measured limitation, not as a size-limit refusal.
+
+- **An audio upload with an unknown MIME no longer blocks the slow lane.**
+  `_classify_task` matched `transcribe_audio` only at the top level; a web
+  upload with `file_type=application/octet-stream` fell through to the slow
+  default, sat in `slow_processing_requests` for hours and kept Whisper idle
+  (measured 2026-12-07, F31). The request type is matched as well.
+
+- **A retry clears the cancel flag.** `task_retry` re-queued a cancelled task
+  without deleting `task:cancelled:<id>`, so the executor read the old flag and
+  cancelled the fresh run again (measured 2026-12-07, G13: HTTP 202, status
+  `cancelled`). The flag is deleted before the re-queue.
+
+- **A redo keeps the plan's arguments, and a replan cannot install an
+  unrunnable `chat_tool`.** A redo carried only the row's runtime `extra` and
+  asked for `tool ''` (measured 2026-12-07, G09); the plan step at that `seq`
+  is now merged in, and `_apply_replan` refuses a `chat_tool` without
+  `extra.tool` even if a parser was bypassed.
+
+- **A task document step replaces its own generated file instead of
+  multiplying copies.** An existing generated name used to push each retry to
+  `name (2)`, `name (3)` while the verifier rejected the renamed copy
+  (measured 2026-12-07, G02: six copies, no requested file). The step passes
+  `overwrite=True`: the generated file with the requested name is replaced and
+  versioned; an upload with that name is still refused.
+
+- **A document name is a file name, not the sentence around it.** The planner
+  sometimes puts the whole instruction in `extra.name`; the first file-like
+  token of the goal (then the name, then the request) is used (measured
+  2026-12-07, G03/G08).
+
+- **A typed question about an image or clip is answered even when the attached
+  audio has no speech.** The transcription error used to end the turn with
+  «Failed to recognize speech» and the visual was never described (measured
+  2026-12-07, F41/F49).
+
+- **One picture per video with sound.** Four pictures plus an audio file used
+  to produce a mux of the first one; the route now refuses with a localized
+  sentence (measured 2026-12-07, F46).
+
+- **RTF and EPUB are extracted again.** The installed `striprtf` exposes no
+  `parse_rtf` (the import succeeded, the extractor failed), and the EPUB path
+  imported a module that does not exist and read the zip as text ("raw
+  binary"). RTF uses the package's helper with the pure fallback; EPUB is read
+  with `zipfile` and HTML stripping, so no AGPL reader is added (measured
+  2026-12-07, F14/F17: both index and answer "Romashka LLC").
+
+- **A WebP/HEIC/AVIF chat image is converted before validation.** The upload
+  path already converted them; the chat image path validated the raw format
+  and answered "WEBP not supported" (measured 2026-12-07).
+
 - **A copied skill body can no longer reach the answer.** The chat's guard checked
   the loaded bodies and the loader result only when the answer *started* with the
   marker; a line of preamble before the copied body passed. It now matches the

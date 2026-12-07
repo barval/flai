@@ -587,7 +587,7 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "document: answer it as a ```svg block; call this tool only to save or edit one. An HTML "
             "page is answered as a ```html block. 'допиши/append to X' means "
             "append=true with only the new "
-            "line; the whole text under the same name makes a second file."
+            "line; the whole text under the same name makes a second file. Text is capped at 256 KB per call and a container at 5 MB; if the request needs more, refuse and name the limit instead of writing a smaller file under the requested name."
         ),
         "parameters": {
             "type": "object",
@@ -679,7 +679,7 @@ _READ_DOCUMENT_DEFINITION: dict[str, Any] = {
             "upload is read from its indexed text or extracted on demand, and is never edited. "
             "Call it before edit_document, which replaces the whole body: without the current "
             "text the edit cannot preserve the parts the user did not ask to change. "
-            "Call list_documents first when the name is short or not exact."
+            "Call list_documents first when the name is short or not exact. A request to create or save a file is write_document, not this tool: never read a file only because its name appears in the request."
         ),
         "parameters": {
             "type": "object",

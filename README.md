@@ -80,6 +80,13 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.8
 
+- **Qwen4 is the default model on a 16 GB card.** The 16 GB tier now seeds
+  `Qwen4-35B-A3B UD-IQ2_XS` with its built-in MTP head: the 12.95 GiB transformer
+  stays on the card, the 11.5 GB per-layer n-gram table lives in RAM
+  (`-ot per_layer_token_embd=CPU`), and generation measures **122 t/s** against 117
+  for Qwen3.6. A fresh install downloads the model and its projector from the deploy
+  script; 24 GB keeps Qwen3.6 Q4 and 8 GB keeps the pair. → [MODELS.md](docs/MODELS.md)
+
 - **A video can carry the sound you attach.** Send a clip together with an audio file and the clip
   becomes the video's soundtrack: `ffmpeg` muxes the two, so nothing is re-rendered and the file is
   never transcribed. A short track is looped to the clip's length, a long one is cut to it, and an

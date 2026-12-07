@@ -379,3 +379,34 @@ def test_a_declared_charset_is_honoured():
     assert _html_charset(b'<meta charset="windows-1251">') == "windows-1251"
     assert _html_charset(b"<html><body>x</body></html>") == "utf-8"
     assert _html_charset(b'<meta charset="not-a-codec">') == "utf-8"
+
+def test_rtf_is_extracted(tmp_path):
+    """The installed striprtf build has no parse_rtf; the fallback must read it.
+
+    Measured 2026-12-07 (F14): the import succeeded, the attribute did not, and
+    the document indexed as empty.
+    """
+    from app.utils import extract_text_from_file
+
+    path = tmp_path / "letter.rtf"
+    path.write_bytes(
+        rb"{\rtf1\ansi\deff0 {\fonttbl {\f0 Arial;}}\f0 Romashka LLC. Contract 14-R. Penalty 12.5 percent.\par}"
+    )
+    text = extract_text_from_file(str(path)) or ""
+    assert "Romashka" in text and "12.5" in text
+
+
+def test_epub_reads_the_xhtml_chapters(tmp_path):
+    """An EPUB is a zip of XHTML; no AGPL reader is needed to read it."""
+    from app.utils import extract_text_from_file
+
+    path = tmp_path / "book.epub"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip")
+        archive.writestr(
+            "EPUB/ch1.xhtml",
+            "<html><body><h1>Romashka LLC</h1><p>Penalty 12.5 percent.</p></body></html>",
+        )
+    text = extract_text_from_file(str(path)) or ""
+    assert "Romashka" in text and "12.5" in text
+    assert "<h1>" not in text

@@ -245,3 +245,7 @@ served by `GET /v1/flai/tasks/{id}/content`.
 - **Clip looks lower-resolution than asked** — the VRAM chain picked the largest preset that
   fits. Check `docker logs flai-sd` (Wan) or `docker logs flai-ltxvideo` (LTX) for the chosen
   size.
+
+### One picture per soundtrack (v13.8)
+
+A soundtrack muxes under one still image or one clip. Several pictures plus an audio file are refused with a localized sentence instead of muxing the first one (F46); an audio file that is a soundtrack is not transcribed, and the message's display name is `clip-audio-<date>.mp4`.

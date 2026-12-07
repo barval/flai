@@ -361,3 +361,7 @@ Click a document card in the Documents tab to open it in the main window (the ch
 - A format without a preview gets a localized «Preview is not available for this format» note. Text previews are capped at 200 000 characters with a «Preview is truncated» note.
 
 All preview endpoints are owner-scoped and use the same `realpath` containment check as the download route; only PDF/images are served inline (never HTML).
+
+### RTF, EPUB and task-created files (v13.8)
+
+RTF is read through `striprtf`'s `parse_rtf`/`rtf_to_text` when the installed build exposes one, with the pure control-word fallback otherwise; the build on the image exposes neither, so the fallback is the working path (F14). EPUB is read with the standard library (`zipfile` plus HTML stripping of the XHTML chapters): the old code imported a module that does not exist and indexed the zip bytes as text, and `ebooklib` is AGPL and is not added (F17). A document step in a task replaces its own generated file when the requested name already exists, keeping a version; chat writes never overwrite, and an upload with that name is refused.

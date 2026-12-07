@@ -495,6 +495,20 @@ class TestTasksApi:
         assert get_task(task_id)["status"] == "cancelled"
         test_app.request_queue.redis.set.assert_any_call(f"task:cancelled:{task_id}", "1", ex=3600)
 
+    def test_retry_clears_the_cancel_flag(self, tasks_env, client, test_app):
+        """A retry after a stop must remove task:cancelled:<id>.
+
+        Measured 2026-12-07 (G13): retry answered 202, but the executor read the
+        old flag and cancelled the fresh run again.
+        """
+        task_id = _seed_task(status="cancelled")
+        _login(client)
+
+        response = client.post(f"/api/tasks/{task_id}/retry")
+
+        assert response.status_code == 202, response.get_json()
+        test_app.request_queue.redis.delete.assert_any_call(f"task:cancelled:{task_id}")
+
     def test_stop_active_only_raises_flag(self, tasks_env, client, test_app):
         task_id = _seed_task(status="active", plan={"steps": [{"seq": 1, "goal": "g", "tool": "llm"}]})
         _login(client)

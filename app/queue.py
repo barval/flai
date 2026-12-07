@@ -991,8 +991,11 @@ class RedisRequestQueue:
         # behind a render or evict the chat model.
         if req_type == "media_mux":
             return "fast"
-        # Transcription is medium — use fast queue
-        if task_type == "transcribe_audio":
+        # Transcription is medium — use fast queue. Match the request type as
+        # well: an audio file sent as application/octet-stream has no audio/*
+        # file_type, fell through to the slow lane and blocked it for hours
+        # (measured 2026-12-07, F31).
+        if task_type == "transcribe_audio" or req_type == "transcribe_audio":
             return "fast"
         # The API variant is the same Whisper call without a chat session.
         if req_type == "api_transcribe":
@@ -8391,6 +8394,9 @@ class RedisRequestQueue:
         process_start = time.time()
         is_error = False
         images = [file_data] if isinstance(file_data, str) else list(file_data)
+        from app.utils import convert_to_supported_format_if_needed
+
+        images = [convert_to_supported_format_if_needed(img, file_type, file_name)[0] for img in images if img]
         first_image = images[0] if images else ""
 
         if "multimodal" not in self.app.modules or not self.app.modules["multimodal"].available:
@@ -8525,6 +8531,9 @@ class RedisRequestQueue:
         image_marker = "[-IMAGE-]"
         process_start = time.time()
         images = [file_data] if isinstance(file_data, str) else list(file_data)
+        from app.utils import convert_to_supported_format_if_needed
+
+        images = [convert_to_supported_format_if_needed(img, file_type, file_name)[0] for img in images if img]
         first_image = images[0] if images else ""
 
         # Status until the first stream_token arrives (auto-removed by the
@@ -8544,6 +8553,9 @@ class RedisRequestQueue:
                 response_style=response_style,
             )
 
+        from app.utils import convert_to_supported_format_if_needed
+
+        first_image = convert_to_supported_format_if_needed(first_image, file_type, file_name)[0]
         file_size = int((len(first_image) * 3) / 4) if first_image else 0
         is_valid, error = self.app.modules["multimodal"].validate_image(first_image, file_type, file_name, file_size)
         if not is_valid:
@@ -9026,7 +9038,10 @@ class RedisRequestQueue:
                 response_time=str(round(process_time, 1)),
             )
 
-        if not transcribed and not file_is_soundtrack:
+        # A typed question about an attached image or clip must still be answered
+        # when the audio has no speech: the visual is the subject (measured
+        # 2026-12-07, F41/F49 — the turn ended with "Failed to recognize speech").
+        if not transcribed and not file_is_soundtrack and not str(request_data.get("text") or "").strip():
             error_msg = self.app.modules["base"]._("Failed to recognize speech", lang)
             save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
             return {"error": error_msg, "session_id": session_id, "is_error": True}

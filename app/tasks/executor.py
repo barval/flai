@@ -79,6 +79,10 @@ TASK_POLL_INTERVAL_S = 1.0
 TASK_TOTAL_BUDGET_S = 86400
 TASK_STEP_MAX_ATTEMPTS = 3
 TASK_STEP_REDO_MAX = 1
+# A task may ask for clarification, but not without end: measured 2026-12-07
+# (G07), the planner asked a third question after two complete answers and
+# produced no artifact for 20 minutes. A safety bound, not a tunable.
+TASK_MAX_QUESTIONS = 2
 TASK_QUIET_PERIOD_S = 15
 TASK_CONTINUITY_MAX_CHARS = 2000
 
@@ -127,6 +131,9 @@ _FALLBACK_NO_FINAL = "The final answer could not be generated; please check the 
 _PARTIAL_RESULT_NOTICE = (
     "Part of the work was not completed: {count} step(s) failed. The answer below is built "
     "from what was available."
+)
+_MSG_QUESTION_LIMIT = N_(
+    "The task stopped asking for clarification and continued with its best assumption."
 )
 _FALLBACK_BUDGET_NO_SUMMARY = "Execution budget exhausted; the summary could not be generated."
 
@@ -3161,6 +3168,20 @@ class TaskExecutor:
             seen.add(key)
             deduped.append(s)
         todo = deduped
+        # Defence in depth: both plan parsers reject a ``chat_tool`` step with
+        # no ``extra.tool``, but a redo/replan path can still carry one from an
+        # older row. It fails at execution with «tool '' is not in the chat
+        # catalogue» and costs an attempt (measured 2026-12-07, G09). Keep the
+        # plan rather than install a step that cannot run.
+        unrunnable = [
+            s
+            for s in todo
+            if str(s.get("tool") or "") == "chat_tool"
+            and not str((s.get("extra") or {}).get("tool") or "").strip()
+        ]
+        if unrunnable:
+            logger.warning("task %s: replan proposed a chat_tool step without extra.tool — plan kept", task_id)
+            return update_task(task_id, step_plan={**plan, "replanned_upto": idx}) or task
         if self._unanswerable_question_after_unknown_tool(task_id, idx, todo):
             # Measured 2026-11-27: the planner invented "network_check", both steps
             # failed on it, and the reviewer answered with "how should the report be
@@ -3307,6 +3328,25 @@ class TaskExecutor:
         raw_extra = cand.get("extra")
         if isinstance(raw_extra, dict):
             cand_extra = dict(raw_extra)
+        # The row's extra is partly runtime bookkeeping. A redo with an empty
+        # candidate used to keep only that, losing the plan's `tool` and asking
+        # for `""` again; the plan at this position is the authoritative copy
+        # (measured 2026-12-07, G09).
+        plan_extra: dict[str, Any] = {}
+        try:
+            task = get_task(str(row.get("task_id") or ""))
+            steps = self._plan_dict(task).get("steps") or []
+            seq = int(row.get("seq") or 0)
+            plan_step = next(
+                (s for s in steps if isinstance(s, dict) and int(s.get("seq") or 0) == seq),
+                None,
+            )
+            if isinstance(plan_step, dict):
+                raw_plan_extra = plan_step.get("extra")
+                if isinstance(raw_plan_extra, dict):
+                    plan_extra = dict(raw_plan_extra)
+        except Exception:
+            plan_extra = {}
         update_step(
             row["id"],
             status="pending",
@@ -3315,7 +3355,7 @@ class TaskExecutor:
             attempts=0,
             goal=str(cand.get("goal") or row.get("goal") or ""),
             checkpoint_criteria=str(cand.get("checkpoint_criteria") or row.get("checkpoint_criteria") or ""),
-            extra={**extra, **cand_extra},
+            extra={**plan_extra, **extra, **cand_extra},
         )
         logger.info(f"task step {row.get('seq')}: redo of a failed step re-opened (redo {redos + 1}/{redo_max})")
         return int(row["seq"]) - 1
@@ -4041,6 +4081,26 @@ class TaskExecutor:
         """question step: the question text lands in ``result``, task → awaiting_user,
         slot released (the cycle's selection loop picks the next task)."""
         task_id = task["id"]
+        asked = [
+            row
+            for row in get_task_steps(task_id)
+            if str(row.get("kind") or "") == "question"
+            and str(row.get("status") or "") in ("awaiting_user", "answered", "passed")
+        ]
+        if len(asked) >= TASK_MAX_QUESTIONS:
+            from app.llamacpp_client import _tr
+
+            row = self._step_row_for(task_id, idx, step)
+            self._clear_running_step(task_id)
+            update_step(
+                row["id"],
+                status="skipped",
+                result=_tr(_MSG_QUESTION_LIMIT, lang=str(task.get("lang") or "ru")),
+            )
+            logger.info(f"task {task_id}: question limit reached at step {idx + 1} — continuing")
+            update_task(task_id, status="active", next_step_index=idx + 1)
+            self._publish_task_update(task_id)
+            return
         row = self._step_row_for(task_id, idx, step)
         self._clear_running_step(task_id)
         # started_at doubles as the message timestamp for the conversation

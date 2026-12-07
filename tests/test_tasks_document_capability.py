@@ -122,3 +122,30 @@ def test_a_refused_append_fails_the_step(env):
     # A person reads this line in the task view: a sentence, not the code `append_target`.
     assert outcome["result"].startswith("⚠️ ")
     assert "загрузку" in outcome["result"]   # a localized sentence, not the code `append_target`
+
+@pytest.mark.unit
+def test_a_document_name_is_extracted_from_the_instruction():
+    """The planner sometimes puts the whole sentence in extra.name.
+
+    Measured 2026-12-07 (G03/G08): the file became
+    "Save the penalty result into штраф.xlsx with rows … .xlsx". The goal's
+    file token is the name; the explicit name is the fallback.
+    """
+    from app.tasks.runner import _document_file_name
+
+    assert (
+        _document_file_name(
+            "Save the penalty calculation result into штраф.xlsx with rows: 12.5 %",
+            "Save the penalty calculation result into штраф.xlsx with rows: 12.5 %",
+        )
+        == "штраф.xlsx"
+    )
+    assert (
+        _document_file_name(
+            "Write ip.txt containing all found IPs and the verification result (5).md",
+            "Write ip.txt containing all found IPs and the verification result",
+        )
+        == "ip.txt"
+    )
+    assert _document_file_name("Отчёт.md", "edit the report") == "Отчёт.md"
+    assert _document_file_name("report", "write the report") == "report"

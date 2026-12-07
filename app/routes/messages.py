@@ -602,6 +602,13 @@ def send_message():
         # (or under a still image) without touching the transcription lane.
         media_request_data: dict | None = None
         if request_type == "media_mux":
+            visual_count = (1 if (file_data and file_type and file_type.startswith("image/")) else 0) + len(
+                extra_images
+            )
+            if video_part is None and visual_count > 1:
+                # One picture per soundtrack: four pictures + audio used to
+                # produce a mux of the first one (measured 2026-12-07, F46).
+                return jsonify({"status": "error", "error": "⚠️ " + _("One picture per video with sound")}), 400
             # The audio file is already saved as the row attachment; reuse it
             # instead of charging the quota twice.
             soundtrack_path = file_path

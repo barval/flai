@@ -893,6 +893,25 @@ NAMED_FILE = re.compile(
     re.IGNORECASE,
 )
 
+# Any file-like token with a known suffix. The planner sometimes puts the whole
+# instruction in `extra.name` ("Save the penalty result into штраф.xlsx with
+# rows …"), and the writer used that sentence as the file name (measured
+# 2026-12-07, G03/G08). The goal is the instruction, so its token is the best
+# candidate; the explicit name and the request follow.
+FILE_TOKEN = re.compile(
+    r"([^\s,;:()\"'«»]{1,80}?\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc))\b",
+    re.IGNORECASE,
+)
+
+
+def _document_file_name(extra_name: str, goal: str, request: str = "") -> str:
+    """The file name a document step writes: the first file-like token, else the raw name."""
+    for text in (goal, extra_name, request):
+        match = FILE_TOKEN.search(str(text or ""))
+        if match:
+            return match.group(1).strip()
+    return str(extra_name or "").strip()
+
 
 def _quoted_file_name(text: str) -> str:
     """The first quoted or named file name in ``text``, or an empty string.
@@ -944,11 +963,7 @@ def _run_document_step(context: DirectStepContext) -> Any:
     content = _document_content(context.step, context.context_digest)
     # The plan may omit the name (measured 2026-11-27: ``extra`` came empty), and the goal
     # is an instruction, not a file name. The request names the file the person wants.
-    name = str(extra.get("name") or "").strip()
-    if not name:
-        name = _quoted_file_name(str(context.step.get("goal") or "")) or _quoted_file_name(
-            context.task_request
-        )
+    name = _document_file_name(str(extra.get("name") or "").strip(), str(context.step.get("goal") or ""), context.task_request)
     rows = extra.get("rows") if isinstance(extra.get("rows"), list) else None
     sheets = extra.get("sheets") if isinstance(extra.get("sheets"), list) else None
     fmt = str(extra.get("format") or "")
@@ -976,6 +991,7 @@ def _run_document_step(context: DirectStepContext) -> Any:
             rows=rows,
             sheets=sheets,
             append=bool(extra.get("append")),
+            overwrite=True,
         )
     except DocumentWriteError as exc:
         raise ValueError(_write_document_message(exc.code, exc.detail, context.lang)) from exc

@@ -292,6 +292,7 @@ def write_document_file(
     rows: list[list[str]] | None = None,
     append: bool = False,
     sheets: list | None = None,
+    overwrite: bool = False,
 ) -> WrittenDocument:
     """Store one document, or extend one this tool wrote. Refuses before writing."""
     # Measured: a model mixed the XML pseudo-call into the JSON values —
@@ -376,6 +377,66 @@ def write_document_file(
             raise DocumentWriteError("quota")
 
         wanted = _display_name(name, extension)
+        if overwrite and not append:
+            # A task document step is asked to produce this exact file. When an
+            # earlier attempt (or an earlier request) created a generated file
+            # with this name, replace it and keep a version instead of writing
+            # "name (2)", "name (3)" on every retry (measured 2026-12-07, G02:
+            # six copies and no requested file). An upload keeps its name.
+            target = next(
+                (
+                    doc
+                    for doc in db.get_user_documents(user_id)
+                    if doc.get("filename") == wanted and doc.get("source") == "generated"
+                ),
+                None,
+            )
+            if target is not None:
+                absolute = os.path.join(root, target["file_path"])
+                if not os.path.realpath(absolute).startswith(root + os.sep) or not os.path.isfile(absolute):
+                    raise DocumentWriteError("name", wanted)
+                old_size = os.path.getsize(absolute)
+                delta = len(data) - old_size
+                if delta > 0 and _storage_full(user_id, delta):
+                    raise DocumentWriteError("quota")
+                temp = absolute + ".tmp"
+                try:
+                    if binary:
+                        with open(temp, "wb") as handle:
+                            handle.write(data)
+                    else:
+                        with open(temp, "w", encoding="utf-8", newline="") as handle:
+                            handle.write(payload)
+                    os.replace(temp, absolute)
+                    db.update_document_size(target["id"], len(data))
+                    if delta:
+                        db.update_user_storage(user_id, delta)
+                    if target.get("index_status") in (db.INDEX_STATUS_INDEXED, db.INDEX_STATUS_INDEXING):
+                        db.update_document_index_status(target["id"], db.INDEX_STATUS_STALE)
+                    version = db.next_document_version(target["id"])
+                    db.add_document_version(
+                        target["id"],
+                        version,
+                        format_key,
+                        content=content,
+                        rows=rows,
+                        sheets=sheets,
+                        note="replaced by a task",
+                    )
+                except Exception:
+                    with contextlib.suppress(OSError):
+                        os.remove(temp)
+                    raise
+                logger.info(f"document replaced by a task: {wanted} ({len(data)} bytes) for {user_id!r}")
+                return WrittenDocument(
+                    id=target["id"],
+                    filename=wanted,
+                    size=len(data),
+                    file_path=target["file_path"],
+                    absolute_path=absolute,
+                    version=version,
+                    requested_name=wanted,
+                )
         _refuse_uploaded_name(user_id, wanted)
         filename = _free_name(user_id, wanted)
         doc_id = uuid.uuid4().hex

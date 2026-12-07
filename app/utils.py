@@ -1175,8 +1175,13 @@ def _extract_rtf(file_path: str) -> str:
     try:
         import striprtf
 
-        text = striprtf.parse_rtf(content)  # type: ignore[attr-defined]
-    except ImportError:
+        parser = getattr(striprtf, "parse_rtf", None) or getattr(striprtf, "rtf_to_text", None)
+        text = parser(content) if parser else _rtf_to_text(content)
+    except Exception:
+        # The installed `striprtf` build exposes neither helper; the pure
+        # fallback still reads the text. Measured 2026-12-07 (F14): the import
+        # succeeded, `parse_rtf` did not exist, and the document indexed as
+        # empty.
         text = _rtf_to_text(content)
     return _pdf_to_markdown(text)
 
@@ -1236,28 +1241,33 @@ def _json_value_to_markdown(value, indent=0) -> str:
         return str(value)
 
 
-def _extract_epub(file_path: str) -> str:
-    """Extract text from EPUB and convert to Markdown."""
+def _extract_epub(file_path: str) -> str | None:
+    """Extract text from an EPUB container: a zip of XHTML chapters.
+
+    Done with the standard library: ``ebooklib`` is AGPL, and the standalone
+    ``epub`` module was never installed, so the old import fell back to reading
+    the zip bytes as text ("raw binary" — measured 2026-12-07, F17).
+    """
+    import html
+    import zipfile
+
     try:
-        import epub
-
-        md_lines = ["# Book\n"]
-
-        book = epub.read_epub(file_path)
-
-        for item in book.get_items():
-            if item.get_type() == 9:  # Epub HTML
-                content = item.get_content()
-                # Simple HTML to text conversion
-                text = re.sub(r"<[^>]+>", "", content)
-                text = text.strip()
-                if text:
-                    md_lines.append(text)
-
-        return _pdf_to_markdown("\n".join(md_lines))
-    except ImportError:
-        current_app.logger.warning("epub not installed, using plain text for EPUB")
-        return _extract_plain_text(file_path)
+        with zipfile.ZipFile(file_path) as archive:
+            parts: list[str] = []
+            for name in archive.namelist():
+                if not name.lower().endswith((".xhtml", ".html", ".htm")):
+                    continue
+                raw = archive.read(name).decode("utf-8", errors="ignore")
+                raw = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)
+                text = re.sub(r"(?s)<[^>]+>", " ", raw)
+                text = " ".join(html.unescape(text).split())
+                if text and (not parts or parts[-1] != text):
+                    parts.append(text)
+            if not parts:
+                return None
+            return _pdf_to_markdown("\n\n".join(parts))
+    except (zipfile.BadZipFile, OSError):
+        return None
 
 
 def _extract_plain_text(file_path: str) -> str:

@@ -70,6 +70,42 @@ def test_an_existing_name_gets_a_suffix_and_nothing_is_overwritten(writer_env):
     assert (writer_env / LOGIN / f"{first.id}.md").read_text(encoding="utf-8").strip() == "one"
 
 
+def test_a_task_overwrite_replaces_the_generated_file_and_keeps_a_version(writer_env):
+    """A task document step owns the name it was asked for.
+
+    Measured 2026-12-07 (G02): an existing generated file pushed every retry to
+    "note (2).md", "note (3).md"; the verifier rejected the renamed copy and the
+    task wrote six files without the requested one.
+    """
+    first = write_document_file(LOGIN, "note", "one", fmt="md")
+    second = write_document_file(LOGIN, "note", "two", fmt="md", overwrite=True)
+
+    assert second.filename == "note.md"
+    assert second.id == first.id
+    assert second.version == 2
+    body = (writer_env / LOGIN / f"{first.id}.md").read_text(encoding="utf-8")
+    assert body.strip() == "two"
+    versions = db.get_document_versions(first.id)
+    assert max(v["version"] for v in versions) == 2
+
+
+def test_a_task_overwrite_never_replaces_an_upload(writer_env):
+    """An upload's bytes are the user's file, whatever the task asked for."""
+    from app.database import get_db
+
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO documents (id, user_id, filename, file_size, file_ext, file_path, source) "
+            "VALUES (%s, %s, %s, %s, %s, %s, 'upload')",
+            ("upload-note", LOGIN, "note.md", 3, ".md", f"{LOGIN}/upload-note.md"),
+        )
+
+    with pytest.raises(DocumentWriteError) as exc:
+        write_document_file(LOGIN, "note", "two", fmt="md", overwrite=True)
+    assert exc.value.code == "name_taken"
+
+
 def test_xml_markup_in_the_arguments_is_refused(writer_env):
     """Measured: a model sent a name with a `<parameter>` tag glued into the value."""
     with pytest.raises(DocumentWriteError) as caught:

@@ -1161,6 +1161,10 @@ def task_retry(task_id):
         return jsonify({"error": "⚠️ " + _("Task not found")}), 404
     if task.get("status") not in ("failed", "expired", "cancelled"):
         return jsonify({"error": "⚠️ " + _("Only failed, expired or cancelled tasks can be restarted")}), 409
+    # A retry of a cancelled task must clear the cancel flag, or the executor
+    # reads task:cancelled:<id> and cancels the fresh run again (measured
+    # 2026-12-07: G13 answered 202 and stayed cancelled).
+    current_flai_app().request_queue.redis.delete(f"task:cancelled:{task_id}")
     update_task(task_id, status="queued", next_step_index=0, abort_reason=None, completed_at=None)
     t = get_task(task_id)
     publish_task_update(current_app._get_current_object(), t)

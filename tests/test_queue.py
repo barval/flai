@@ -1317,3 +1317,18 @@ class TestTaskStepErrorMessageNotPersistedGuards:
 
         save.assert_called_once()
         assert result["message_id"] == 3
+
+
+@pytest.mark.unit
+def test_a_file_transcription_is_fast_even_with_an_unknown_mime():
+    """An audio upload sent as octet-stream must not reach the slow lane.
+
+    Measured 2026-12-07 (F31): the task had no ``audio/*`` file_type, fell
+    through to the slow default and blocked that lane for more than three hours
+    while the GPU sat idle and Whisper was never called.
+    """
+    from app.queue import RedisRequestQueue
+
+    queue = RedisRequestQueue.__new__(RedisRequestQueue)
+    task = {"data": {"type": "transcribe_audio", "file_type": "application/octet-stream"}}
+    assert queue._classify_task(task) == "fast"

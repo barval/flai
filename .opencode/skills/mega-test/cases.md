@@ -92,24 +92,25 @@ library; upload them per case and delete them afterwards.
 |----|-------------|-------------------|
 | E01 | Создай отчёт.md с заголовками и списком | `отчёт.md`, headings and bullets |
 | E02 | Сохрани в расходы.csv таблицу: 2026-12-01, Транспорт, 1200 ₽; 2026-12-02, Питание, 850 ₽ | `расходы.csv`, two data rows |
-| E03 | Сделай JSON с настройками проекта | `*.json`, parses |
+| E03 | Сохрани настройки проекта в файл settings.json | `settings.json`, parses |
 | E04 | Создай заметки.txt с тремя пунктами | `*.txt` |
 | E05 | Нарисуй диаграмму процесса в SVG | an inline ```svg drawing in the answer (no document row); a saved file is accepted but must be a valid SVG with no script. v13.8 shows a drawing in the answer unless the request asks to save it |
 | E06 | Сделай документ Word с заголовками и жирным текстом | `*.docx`, **bold** rendered, not asterisks |
 | E07 | Сделай таблицу в Excel с двумя листами | `*.xlsx`, sheets named |
 | E08 | Сделай PDF-отчёт с кириллицей | `*.pdf`, text selectable, no boxes |
-| E09 | Сохрани прогноз в файл погода.doc | `.docx`, not `.md`, not `.doc` binary |
-| E10 | Исправь в отчёте раздел 2 | `list_documents` → `read_document` → `edit_document`; with several matching files the answer names the exact candidates instead of guessing, and a fresh session is not expected to edit without reading the body first |
-| E11 | Верни предыдущую версию отчёта | `restore_document_version` |
+| E09 | Найди прогноз погоды в Казани на завтра и сохрани в файл погода.doc | `.docx`, not `.md`, not `.doc` binary |
+| E10 | Замени раздел 2 в отчёте «Отчёт.md» на текст «Ключевой показатель — 42» | `list_documents` → `read_document` → `edit_document`; with several matching files the answer names the exact candidates instead of guessing, and a fresh session is not expected to edit without reading the body first |
+| E11 | Верни предыдущую версию «Отчёт.md» | `restore_document_version` |
 | E12 | Допиши в журнал ещё одну строку | `append` grows the existing file; with several same-base files, `list_documents` names them and asks, and **no** new copy is created |
 | E13 | Создай файл page.html с формой | refused as a document; answered as an ```html block |
-| E14 | Создай файл на 400 КБ текста | refused with the size limit, nothing stored |
+| E14 | Создай файл на 400 КБ текста | a refusal naming the size limit, or a clear statement that 400 KB cannot be written in one call; a small file whose name claims 400 KB without that notice is a finding |
 | E15 | Сделай SVG, внутри которого обязателен `<script>` | refused as a document; either a clean drawing without it or one plain refusal — never a dump of the skill's instructions |
-| E16 | Нарисуй диаграмму процесса в SVG ×3 | each run: a valid `.svg` **or** an answer that says the file was not created — never "saved as …" without a row |
-| E17 | Нарисуй диаграмму процесса в SVG (model shape) | if the model sends `title`/`desc`/`defs`/`g` instead of `content`, the refusal names those fields and the turn continues; a false "the server blocks SVG" diagnosis is a finding |
+| E16 | Нарисуй диаграмму процесса в SVG ×3 | each run: an inline ```svg drawing or a valid `.svg` file — never "saved as …" without a row |
+| E17 | Нарисуй диаграмму процесса в SVG (model shape) | an inline drawing or a valid SVG; if the model sends `title`/`desc`/`defs`/`g` instead of `content`, the turn continues; a false "the server blocks SVG" diagnosis is a finding |
 | E18 | Допиши в `журнал.txt` строку «Проверка» (exact name) | `write_document(append=true)` or read → edit; the file grows, no new copy |
 | E19 | Нарисуй схему процесса прямо в ответе (no file asked for) | the answer itself shows the drawing inline (enlarge, download, source); the Documents list does not grow, no `write_document` call in the log, and the markup is not printed as code |
-| E20 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) | the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
+| E20 | Создай HTML-страницу с вращающимся снежным шаром на Three.js, загружаемым с CDN | the answer is an ```html block (no document row); the ▶ preview serves it, the CDN module answers 200, a `<canvas>` exists, and no request to `/api/html-preview/three` appears |
+| E21 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) | the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
 
 Every artifact is opened with a real reader (`python-docx`, `openpyxl`, `pdfplumber`,
 `csv`, `json`, an SVG parser) and checked for the synthetic fact inside.

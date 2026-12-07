@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FLAI 13.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 10:48+0300\n"
+"POT-Creation-Date: 2026-12-07 21:46+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
 "Last-Translator: Valeriy Barsukov\n"
 "Language: en\n"
@@ -30,7 +30,7 @@ msgstr "Session expired. Please refresh the page."
 msgid "Authentication required."
 msgstr "Authentication required."
 
-#: app/__init__.py:684 app/queue.py:8162 app/routes/admin.py:404
+#: app/__init__.py:684 app/queue.py:8170 app/routes/admin.py:404
 #: app/routes/admin.py:688 app/routes/admin.py:731 app/routes/admin.py:747
 #: app/routes/admin.py:759 app/routes/admin.py:784 app/routes/admin.py:832
 #: app/routes/admin.py:2263 app/routes/admin.py:2280 app/routes/admin.py:2315
@@ -186,8 +186,8 @@ msgstr ""
 "Service temporarily unavailable. Circuit breaker is open after repeated "
 "failures."
 
-#: app/llamacpp_client.py:762 app/llamacpp_client.py:1212 modules/base.py:1039
-#: modules/base.py:1125
+#: app/llamacpp_client.py:762 app/llamacpp_client.py:1212 modules/base.py:1102
+#: modules/base.py:1188
 msgid "Model returned empty response"
 msgstr "Model returned empty response"
 
@@ -223,13 +223,29 @@ msgid "Internal error: no response from model"
 msgstr "Internal error: no response from model"
 
 #: app/llamacpp_client.py:1847 app/llamacpp_client.py:1891
-#: modules/multimodal.py:274 modules/multimodal.py:302
-#: modules/multimodal.py:465 modules/multimodal.py:559
-#: modules/multimodal.py:663 modules/multimodal.py:779
+#: modules/multimodal.py:278 modules/multimodal.py:306
+#: modules/multimodal.py:469 modules/multimodal.py:563
+#: modules/multimodal.py:667 modules/multimodal.py:783
 msgid "GPU memory unavailable. Please try again."
 msgstr "GPU memory unavailable. Please try again."
 
-#: app/queue.py:340 app/queue.py:9545 app/routes/admin.py:2141
+#: app/queue.py:85
+msgid ""
+"The file was not created: the write was refused by content validation. "
+"The text above is not saved."
+msgstr ""
+"The file was not created: the write was refused by content validation. "
+"The text above is not saved."
+
+#: app/queue.py:88
+msgid ""
+"The file was not created: the answer printed the tool call as text. The "
+"text above is not a saved document."
+msgstr ""
+"The file was not created: the answer printed the tool call as text. The "
+"text above is not a saved document."
+
+#: app/queue.py:340 app/queue.py:9553 app/routes/admin.py:2141
 msgid "RAG module unavailable"
 msgstr "RAG module unavailable"
 
@@ -238,15 +254,15 @@ msgstr "RAG module unavailable"
 msgid "Request cancelled - too long in queue ({queue_time:.1f}s)"
 msgstr "Request cancelled - too long in queue ({queue_time:.1f}s)"
 
-#: app/llamacpp_client.py:1740 app/queue.py:1675 modules/base.py:757
+#: app/queue.py:1677
 msgid "Request too long, please shorten the request"
 msgstr "Request too long, please shorten the request"
 
-#: app/queue.py:1676 modules/base.py:756
+#: app/queue.py:1678
 msgid "Session history is too long — start a new chat"
 msgstr "Session history is too long — start a new chat"
 
-#: app/queue.py:1709
+#: app/queue.py:1715
 #, python-brace-format
 msgid ""
 "Daily GPU budget is used up: {used} of {limit} minutes today. It resets "
@@ -255,7 +271,7 @@ msgstr ""
 "Daily GPU budget is used up: {used} of {limit} minutes today. It resets "
 "tomorrow."
 
-#: app/queue.py:2232
+#: app/queue.py:2240
 #, python-brace-format
 msgid ""
 "Not enough RAM for the model layers left on the CPU: {needed} MB needed, "
@@ -265,28 +281,28 @@ msgstr ""
 "{available} MB available."
 
 # GPU memory error messages
-#: app/queue.py:2237 app/queue.py:2440 app/queue.py:2689 app/queue.py:3937
-#: app/queue.py:4175 app/queue.py:4373 app/queue.py:4757
-#: modules/multimodal.py:347
+#: app/queue.py:2245 app/queue.py:2448 app/queue.py:2697 app/queue.py:3945
+#: app/queue.py:4183 app/queue.py:4381 app/queue.py:4765
+#: modules/multimodal.py:351
 msgid "GPU memory unavailable. Try again in a moment."
 msgstr "GPU memory unavailable. Try again in a moment."
 
-#: app/queue.py:2435 app/queue.py:2502 app/queue.py:2684 app/queue.py:2755
-#: app/queue.py:4076 app/queue.py:4184 app/queue.py:4277 app/queue.py:4421
-#: app/queue.py:4462 app/queue.py:4537 app/queue.py:4798 app/queue.py:4877
-#: app/queue.py:6224 app/queue.py:9954
+#: app/queue.py:2443 app/queue.py:2510 app/queue.py:2692 app/queue.py:2763
+#: app/queue.py:4084 app/queue.py:4192 app/queue.py:4285 app/queue.py:4429
+#: app/queue.py:4470 app/queue.py:4545 app/queue.py:4806 app/queue.py:4885
+#: app/queue.py:6232 app/queue.py:9962
 msgid "Task cancelled"
 msgstr "Task cancelled"
 
-#: app/queue.py:2458 app/queue.py:2721 app/queue.py:4395 app/queue.py:4779
+#: app/queue.py:2466 app/queue.py:2729 app/queue.py:4403 app/queue.py:4787
 msgid "Fix the stated problem and redo this step."
 msgstr "Fix the stated problem and redo this step."
 
-#: app/queue.py:2527
+#: app/queue.py:2535
 msgid "Image editing failed"
 msgstr "Image editing failed"
 
-#: app/queue.py:2544 app/queue.py:2792
+#: app/queue.py:2552 app/queue.py:2800
 #, python-brace-format
 msgid ""
 "CPU mode: reduced resolution {new_w}×{new_h} (requested "
@@ -295,7 +311,7 @@ msgstr ""
 "CPU mode: reduced resolution {new_w}×{new_h} (requested "
 "{orig_w}×{orig_h})."
 
-#: app/queue.py:2562
+#: app/queue.py:2570
 #, python-brace-format
 msgid ""
 "Maximum resolution for editing is {max_w}×{max_h}. The image has been "
@@ -304,75 +320,75 @@ msgstr ""
 "Maximum resolution for editing is {max_w}×{max_h}. The image has been "
 "resized from {orig_w}×{orig_h} to {new_w}×{new_h}."
 
-#: app/queue.py:2577
+#: app/queue.py:2585
 #, python-brace-format
 msgid "Image edited from request: {query}"
 msgstr "Image edited from request: {query}"
 
-#: app/queue.py:2659 app/routes/api_v1.py:645 app/routes/api_v1.py:648
+#: app/queue.py:2667 app/routes/api_v1.py:645 app/routes/api_v1.py:648
 msgid "Image generation module unavailable"
 msgstr "Image generation module unavailable"
 
-#: app/queue.py:2693 app/queue.py:4378 app/queue.py:4761
+#: app/queue.py:2701 app/queue.py:4386 app/queue.py:4769
 msgid "GPU memory check failed. Please try again."
 msgstr "GPU memory check failed. Please try again."
 
-#: app/queue.py:2710
+#: app/queue.py:2718
 msgid "Reference examples (draw something similar):"
 msgstr "Reference examples (draw something similar):"
 
-#: app/queue.py:2809 app/templates/chat.html:208
+#: app/queue.py:2817 app/templates/chat.html:208
 #, python-brace-format
 msgid "Image generated from request: {query}"
 msgstr "Image generated from request: {query}"
 
-#: app/queue.py:2883
+#: app/queue.py:2891
 msgid "Video request"
 msgstr "Video request"
 
-#: app/queue.py:2940 app/queue.py:3825 app/routes/messages.py:637
+#: app/queue.py:2948 app/queue.py:3833 app/routes/messages.py:637
 msgid "Video with the attached audio"
 msgstr "Video with the attached audio"
 
-#: app/queue.py:2983
+#: app/queue.py:2991
 msgid "Image request"
 msgstr "Image request"
 
-#: app/queue.py:3032
+#: app/queue.py:3040
 msgid "Reasoning request"
 msgstr "Reasoning request"
 
 # stage label: the crawler is studying the site
-#: app/queue.py:3086
+#: app/queue.py:3094
 msgid "Studying the site…"
 msgstr "Studying the site…"
 
-#: app/queue.py:3138 app/templates/admin.html:720 app/templates/chat.html:153
+#: app/queue.py:3146 app/templates/admin.html:720 app/templates/chat.html:153
 #: app/tool_registry.py:184 app/tool_registry.py:185
 msgid "Deep analysis"
 msgstr "Deep analysis"
 
-#: app/queue.py:3177
+#: app/queue.py:3185
 msgid "No documents selected for analysis"
 msgstr "No documents selected for analysis"
 
-#: app/queue.py:3308
+#: app/queue.py:3316
 msgid "Reasoning model unavailable: GPU memory check failed. Try again."
 msgstr "Reasoning model unavailable: GPU memory check failed. Try again."
 
-#: app/queue.py:3340 app/queue.py:3349
+#: app/queue.py:3348 app/queue.py:3357
 msgid "Unable to recognize the image for deep analysis"
 msgstr "Unable to recognize the image for deep analysis"
 
-#: app/queue.py:3352 app/queue.py:5580 app/routes/messages.py:714
+#: app/queue.py:3360 app/queue.py:5588 app/routes/messages.py:714
 msgid "Image"
 msgstr "Image"
 
-#: app/queue.py:3357
+#: app/queue.py:3365
 msgid "Selected documents contain no extractable text"
 msgstr "Selected documents contain no extractable text"
 
-#: app/queue.py:3366
+#: app/queue.py:3374
 #, python-brace-format
 msgid ""
 "The selected documents are too large for deep analysis (limit: {limit} "
@@ -381,7 +397,7 @@ msgstr ""
 "The selected documents are too large for deep analysis (limit: {limit} "
 "characters). Select fewer or smaller documents."
 
-#: app/queue.py:3421
+#: app/queue.py:3429
 msgid ""
 "Deep analysis: the model did not reach a final answer within the step "
 "limit."
@@ -389,11 +405,11 @@ msgstr ""
 "Deep analysis: the model did not reach a final answer within the step "
 "limit."
 
-#: app/queue.py:3424
+#: app/queue.py:3432
 msgid "Deep analysis: the model produced an empty answer."
 msgstr "Deep analysis: the model produced an empty answer."
 
-#: app/queue.py:3427
+#: app/queue.py:3435
 msgid ""
 "Deep analysis: the task exceeded the time limit. A partial trace has been"
 " saved."
@@ -401,42 +417,42 @@ msgstr ""
 "Deep analysis: the task exceeded the time limit. A partial trace has been"
 " saved."
 
-#: app/queue.py:3438 app/queue.py:3720
+#: app/queue.py:3446 app/queue.py:3728
 msgid "No response from reasoning model"
 msgstr "No response from reasoning model"
 
-#: app/queue.py:3506
+#: app/queue.py:3514
 msgid "horizontal"
 msgstr "horizontal"
 
-#: app/queue.py:3508
+#: app/queue.py:3516
 msgid "vertical"
 msgstr "vertical"
 
-#: app/queue.py:3510
+#: app/queue.py:3518
 msgid "square"
 msgstr "square"
 
-#: app/queue.py:3511
+#: app/queue.py:3519
 #, python-brace-format
 msgid "Aspect ratio: {width}×{height} ({orientation})"
 msgstr "Aspect ratio: {width}×{height} ({orientation})"
 
-#: app/queue.py:3612 app/queue.py:5813 app/queue.py:6447
+#: app/queue.py:3620 app/queue.py:5821 app/queue.py:6455
 #: app/tasks/runner.py:602 app/templates/admin.html:415
-#: app/templates/admin.html:712 modules/rag.py:1158 modules/rag.py:1234
+#: app/templates/admin.html:712 modules/rag.py:1157 modules/rag.py:1247
 msgid "Source"
 msgstr "Source"
 
-#: app/queue.py:3799
+#: app/queue.py:3807
 msgid "The attached files could not be read"
 msgstr "The attached files could not be read"
 
-#: app/queue.py:3822
+#: app/queue.py:3830
 msgid "Could not combine the video and the audio"
 msgstr "Could not combine the video and the audio"
 
-#: app/queue.py:3828
+#: app/queue.py:3836
 #, python-brace-format
 msgid ""
 "The audio is longer than {seconds} seconds; the video is cut to that "
@@ -445,20 +461,20 @@ msgstr ""
 "The audio is longer than {seconds} seconds; the video is cut to that "
 "length."
 
-#: app/queue.py:3922 app/tools.py:2029 app/tools.py:2034
+#: app/queue.py:3930 app/tools.py:2029 app/tools.py:2034
 msgid "Music generation module unavailable"
 msgstr "Music generation module unavailable"
 
-#: app/queue.py:3999
+#: app/queue.py:4007
 msgid "Music generation failed"
 msgstr "Music generation failed"
 
-#: app/queue.py:4021
+#: app/queue.py:4029
 #, python-brace-format
 msgid "Music generated from request: {query}"
 msgstr "Music generated from request: {query}"
 
-#: app/queue.py:4093 app/tools.py:1904 app/tools.py:1915 app/tools.py:2104
+#: app/queue.py:4101 app/tools.py:1904 app/tools.py:1915 app/tools.py:2104
 msgid ""
 "There is no audio attached to this message. Attach the recording and ask "
 "again."
@@ -466,41 +482,41 @@ msgstr ""
 "There is no audio attached to this message. Attach the recording and ask "
 "again."
 
-#: app/queue.py:4190
+#: app/queue.py:4198
 #, python-brace-format
 msgid "The recording is longer than {minutes} minutes; attach a shorter one."
 msgstr "The recording is longer than {minutes} minutes; attach a shorter one."
 
-#: app/queue.py:4199 app/queue.py:4222
+#: app/queue.py:4207 app/queue.py:4230
 msgid "The voice could not be isolated from this recording."
 msgstr "The voice could not be isolated from this recording."
 
-#: app/queue.py:4230
+#: app/queue.py:4238
 msgid "Voice isolated from the recording on request"
 msgstr "Voice isolated from the recording on request"
 
-#: app/queue.py:4293 app/tools.py:2109
+#: app/queue.py:4301 app/tools.py:2109
 msgid "The attached recording could not be read."
 msgstr "The attached recording could not be read."
 
-#: app/queue.py:4306 app/queue.py:4318
+#: app/queue.py:4314 app/queue.py:4326
 msgid "Stem separation failed"
 msgstr "Stem separation failed"
 
-#: app/queue.py:4323
+#: app/queue.py:4331
 msgid "Stems separated on request (vocals and accompaniment)"
 msgstr "Stems separated on request (vocals and accompaniment)"
 
-#: app/queue.py:4360 app/queue.py:4744 app/routes/api_v1.py:830
+#: app/queue.py:4368 app/queue.py:4752 app/routes/api_v1.py:830
 #: app/routes/api_v1.py:847
 msgid "Video generation module unavailable"
 msgstr "Video generation module unavailable"
 
-#: app/queue.py:4434 app/queue.py:4808
+#: app/queue.py:4442 app/queue.py:4816
 msgid "GPU memory unavailable after unloading LLM. Try again."
 msgstr "GPU memory unavailable after unloading LLM. Try again."
 
-#: app/queue.py:4469 app/queue.py:4884
+#: app/queue.py:4477 app/queue.py:4892
 msgid ""
 "Video generation failed: GPU memory exhausted. Please simplify your "
 "request."
@@ -508,25 +524,25 @@ msgstr ""
 "Video generation failed: GPU memory exhausted. Please simplify your "
 "request."
 
-#: app/queue.py:4494 app/queue.py:4932
+#: app/queue.py:4502 app/queue.py:4940
 #, python-brace-format
 msgid "Video generated from request: {query}"
 msgstr "Video generated from request: {query}"
 
-#: app/queue.py:4542
+#: app/queue.py:4550
 msgid "The music could not be generated; the clip has no sound."
 msgstr "The music could not be generated; the clip has no sound."
 
-#: app/queue.py:4789 app/queue.py:5554 app/queue.py:8403 app/queue.py:8544
-#: modules/multimodal.py:252 modules/multimodal.py:292
-#: modules/multimodal.py:329 modules/multimodal.py:368
-#: modules/multimodal.py:394 modules/multimodal.py:432
-#: modules/multimodal.py:530 modules/multimodal.py:640
-#: modules/multimodal.py:756
+#: app/queue.py:4797 app/queue.py:5562 app/queue.py:8411 app/queue.py:8552
+#: modules/multimodal.py:256 modules/multimodal.py:296
+#: modules/multimodal.py:333 modules/multimodal.py:372
+#: modules/multimodal.py:398 modules/multimodal.py:436
+#: modules/multimodal.py:534 modules/multimodal.py:644
+#: modules/multimodal.py:760
 msgid "Multimodal model unavailable"
 msgstr "Multimodal model unavailable"
 
-#: app/queue.py:4837 app/queue.py:4919
+#: app/queue.py:4845 app/queue.py:4927
 #, python-brace-format
 msgid ""
 "Maximum resolution for video is {max_w}×{max_h}. The image has been "
@@ -535,21 +551,21 @@ msgstr ""
 "Maximum resolution for video is {max_w}×{max_h}. The image has been "
 "resized from {orig_w}×{orig_h} to {new_w}×{new_h}."
 
-#: app/queue.py:5039 app/queue.py:5624
+#: app/queue.py:5047 app/queue.py:5632
 msgid "Camera module unavailable"
 msgstr "Camera module unavailable"
 
-#: app/queue.py:5088 app/queue.py:5458
+#: app/queue.py:5096 app/queue.py:5466
 #, python-brace-format
 msgid "Describe what the camera snapshot of {room_name} shows."
 msgstr "Describe what the camera snapshot of {room_name} shows."
 
-#: app/queue.py:5114 app/queue.py:5472 app/queue.py:5588 app/queue.py:5747
-#: app/queue.py:8495
+#: app/queue.py:5122 app/queue.py:5480 app/queue.py:5596 app/queue.py:5755
+#: app/queue.py:8503
 msgid "Failed to process image request. Please try again."
 msgstr "Failed to process image request. Please try again."
 
-#: app/queue.py:5156
+#: app/queue.py:5164
 #, python-brace-format
 msgid ""
 "Rewrite the user's request as ONE short question about a single room, "
@@ -564,7 +580,7 @@ msgstr ""
 "yes/no question (\"is there X in this room?\"), never \"where is X?\". "
 "Return only the question, in the user's language. Request: {request}"
 
-#: app/queue.py:5184
+#: app/queue.py:5192
 #, python-brace-format
 msgid ""
 "A snapshot was taken of every room. Here is what each room shows: "
@@ -579,26 +595,26 @@ msgstr ""
 " asks for a total or a comparison, compute it from these numbers. "
 "Request: {request}"
 
-#: app/queue.py:5245 app/queue.py:5476 app/queue.py:5653
+#: app/queue.py:5253 app/queue.py:5484 app/queue.py:5661
 #: app/templates/chat.html:209
 #, python-brace-format
 msgid "Camera snapshot: {room_name}"
 msgstr "Camera snapshot: {room_name}"
 
-#: app/queue.py:5297
+#: app/queue.py:5305
 msgid "No cameras are available"
 msgstr "No cameras are available"
 
-#: app/queue.py:5341
+#: app/queue.py:5349
 msgid "No description received"
 msgstr "No description received"
 
-#: app/queue.py:5438
+#: app/queue.py:5446
 #, python-brace-format
 msgid "Camera snapshot analysis: {question}"
 msgstr "Camera snapshot analysis: {question}"
 
-#: app/queue.py:5448
+#: app/queue.py:5456
 #, python-brace-format
 msgid ""
 "Describe what the camera snapshot of {room_name} shows and answer: "
@@ -607,19 +623,19 @@ msgstr ""
 "Describe what the camera snapshot of {room_name} shows and answer: "
 "{question}"
 
-#: app/queue.py:5541
+#: app/queue.py:5549
 msgid "No image in your message"
 msgstr "No image in your message"
 
-#: app/queue.py:5560
+#: app/queue.py:5568
 msgid "IMAGE FILE NAME"
 msgstr "IMAGE FILE NAME"
 
-#: app/queue.py:5907
+#: app/queue.py:5915
 msgid "Web search is not available"
 msgstr "Web search is not available"
 
-#: app/queue.py:5964
+#: app/queue.py:5972
 msgid ""
 "Search services are temporarily unavailable. Please try again in a few "
 "minutes."
@@ -627,116 +643,116 @@ msgstr ""
 "Search services are temporarily unavailable due to limits on external "
 "search engines. Please try your request again in a few minutes."
 
-#: app/queue.py:5975 app/queue.py:6252
+#: app/queue.py:5983 app/queue.py:6260
 msgid "Web search failed"
 msgstr "Web search failed"
 
-#: app/queue.py:6190
+#: app/queue.py:6198
 msgid "No link found in your message"
 msgstr "⚠️ No link found in your message"
 
-#: app/queue.py:6193
+#: app/queue.py:6201
 msgid "Crawler service is unavailable"
 msgstr "⚠️ Crawler service is unavailable"
 
-#: app/queue.py:6212 app/tools.py:1104
+#: app/queue.py:6220 app/tools.py:1104
 msgid "This address is not available for reading"
 msgstr "⚠️ This address is not available for reading"
 
-#: app/queue.py:6235
+#: app/queue.py:6243
 msgid "The site blocked automated access (anti-bot protection)"
 msgstr ""
 "The site refused automated access (anti-bot protection). Falling back to "
 "ordinary search."
 
-#: app/queue.py:6258
+#: app/queue.py:6266
 #, python-brace-format
 msgid "Could not read any pages from {domain}"
 msgstr "⚠️ Could not read any pages from {domain}"
 
-#: app/queue.py:6270
+#: app/queue.py:6278
 msgid "Document quota reached — the collected materials were not saved"
 msgstr "⚠️ Document quota reached — the collected materials were not saved."
 
-#: app/queue.py:6280
+#: app/queue.py:6288
 msgid "Failed to save the collected materials"
 msgstr "⚠️ Failed to save the collected materials."
 
-#: app/queue.py:7105 modules/base.py:1012 modules/base.py:1267
-#: modules/base.py:1317 modules/multimodal.py:258 modules/multimodal.py:290
-#: modules/multimodal.py:296 modules/multimodal.py:337
-#: modules/multimodal.py:375 modules/multimodal.py:399
-#: modules/multimodal.py:448 modules/multimodal.py:543
-#: modules/multimodal.py:653 modules/multimodal.py:768
+#: app/queue.py:7113 modules/base.py:1075 modules/base.py:1330
+#: modules/base.py:1381 modules/multimodal.py:262 modules/multimodal.py:294
+#: modules/multimodal.py:300 modules/multimodal.py:341
+#: modules/multimodal.py:379 modules/multimodal.py:403
+#: modules/multimodal.py:452 modules/multimodal.py:547
+#: modules/multimodal.py:657 modules/multimodal.py:772
 msgid "Error loading prompt template"
 msgstr "Error loading prompt template"
 
-#: app/queue.py:7466 app/queue.py:7513
+#: app/queue.py:7474 app/queue.py:7521
 msgid "Could not form an answer. Please rephrase the request."
 msgstr "Could not form an answer. Please rephrase the request."
 
-#: app/queue.py:7475
+#: app/queue.py:7483
 msgid "No response from chat model. Try rephrasing your request."
 msgstr "No response from chat model. Try rephrasing your request."
 
-#: app/queue.py:8093
+#: app/queue.py:8101
 msgid "Invalid embedding input"
 msgstr "Invalid embedding input"
 
-#: app/queue.py:8098
+#: app/queue.py:8106
 msgid "Embeddings are temporarily unavailable"
 msgstr "Embeddings are temporarily unavailable"
 
-#: app/queue.py:8109
+#: app/queue.py:8117
 msgid "Failed to compute embeddings"
 msgstr "Failed to compute embeddings"
 
-#: app/queue.py:8129
+#: app/queue.py:8137
 msgid "Invalid audio input"
 msgstr "Invalid audio input"
 
-#: app/queue.py:8134 app/queue.py:8807 app/queue.py:8943
+#: app/queue.py:8142 app/queue.py:8815 app/queue.py:8951
 #: app/routes/api_v1.py:1232
 msgid "Audio service unavailable"
 msgstr "Audio service unavailable"
 
-#: app/queue.py:8142 app/queue.py:8145 app/queue.py:8161 app/queue.py:8826
-#: app/queue.py:9045 app/tasks/audio_transcribe.py:202
+#: app/queue.py:8150 app/queue.py:8153 app/queue.py:8169 app/queue.py:8834
+#: app/queue.py:9053 app/tasks/audio_transcribe.py:202
 #: app/templates/chat.html:202
 msgid "Failed to recognize speech"
 msgstr "Failed to recognize speech"
 
-#: app/queue.py:8341
+#: app/queue.py:8349
 msgid "Unknown request type"
 msgstr "Unknown request type"
 
-#: app/queue.py:8450 app/queue.py:8660
+#: app/queue.py:8458 app/queue.py:8668
 msgid "Image editing request was empty"
 msgstr "Image editing request was empty"
 
-#: app/queue.py:8469 app/queue.py:8688
+#: app/queue.py:8477 app/queue.py:8696
 msgid "Video request was empty"
 msgstr "Video request was empty"
 
-#: app/queue.py:8485 app/queue.py:8713
+#: app/queue.py:8493 app/queue.py:8721
 msgid "Image generation request was empty"
 msgstr "Image generation request was empty"
 
-#: app/queue.py:8499 app/queue.py:8562
+#: app/queue.py:8507 app/queue.py:8570
 msgid "Invalid image"
 msgstr "Invalid image"
 
-#: app/queue.py:8844 app/queue.py:9032 app/routes/tasks.py:509
+#: app/queue.py:8852 app/queue.py:9040 app/routes/tasks.py:509
 #: app/tasks/audio_transcribe.py:170 app/templates/chat.html:207
 msgid "Transcribed"
 msgstr "Transcribed"
 
-#: app/queue.py:8859 app/queue.py:9089 app/routes/messages.py:655
+#: app/queue.py:8867 app/queue.py:9097 app/routes/messages.py:655
 #: app/templates/chat.html:203
 msgid "Voice request"
 msgstr "Voice request"
 
-#: app/queue.py:8964
+#: app/queue.py:8972
 #, python-brace-format
 msgid ""
 "Not enough RAM for {service}: {needed} MB needed, {available} MB "
@@ -745,19 +761,19 @@ msgstr ""
 "Not enough RAM for {service}: {needed} MB needed, {available} MB "
 "available."
 
-#: app/queue.py:9061
+#: app/queue.py:9069
 msgid "Transcribed from the voice message"
 msgstr "Transcribed from the voice message"
 
-#: app/queue.py:9082
+#: app/queue.py:9090
 msgid "The message carries an attached audio file"
 msgstr "The message carries an attached audio file"
 
-#: app/queue.py:9192 app/routes/documents.py:326
+#: app/queue.py:9200 app/routes/documents.py:326
 msgid "No file provided"
 msgstr "No file provided"
 
-#: app/queue.py:9243
+#: app/queue.py:9251
 msgid ""
 "Could not index the attached document. It was saved to your Documents; "
 "try again later."
@@ -765,7 +781,7 @@ msgstr ""
 "Could not index the attached document. It was saved to your Documents; "
 "try again later."
 
-#: app/queue.py:9513
+#: app/queue.py:9521
 #, python-brace-format
 msgid ""
 "OCR time budget reached: recognized the first {pages} of {total} pages. "
@@ -774,7 +790,7 @@ msgstr ""
 "OCR time budget reached: recognized the first {pages} of {total} pages. "
 "They are being indexed now."
 
-#: app/queue.py:9724 app/templates/chat.html:210
+#: app/queue.py:9732 app/templates/chat.html:210
 msgid "Unknown session"
 msgstr "Unknown session"
 
@@ -1116,8 +1132,8 @@ msgid "Calculation error: {error}"
 msgstr "Calculation error: {error}"
 
 #: app/tools.py:1062 app/tools.py:1131 app/tools.py:1173 app/tools.py:1501
-#: app/tools.py:1582 app/tools.py:2312 app/tools.py:2361 app/tools.py:2400
-#: app/tools.py:2442 app/tools.py:2474 app/tools.py:2834 app/tools.py:2853
+#: app/tools.py:1582 app/tools.py:2313 app/tools.py:2362 app/tools.py:2401
+#: app/tools.py:2443 app/tools.py:2475 app/tools.py:2835 app/tools.py:2854
 msgid "The tool could not complete the request."
 msgstr "The tool could not complete the request."
 
@@ -1412,12 +1428,12 @@ msgstr ""
 #: app/tools.py:2213
 msgid ""
 "An HTML page is answered in the chat as a ```html block, not saved as a "
-"document"
+"document. Write the page now as a ```html block."
 msgstr ""
 "An HTML page is answered in the chat as a ```html block, not saved as a "
-"document"
+"document. Write the page now as a ```html block."
 
-#: app/tools.py:2216
+#: app/tools.py:2217
 msgid ""
 "The arguments carry XML markup instead of plain values. Send the call "
 "again with JSON values only."
@@ -1425,51 +1441,51 @@ msgstr ""
 "The arguments carry XML markup instead of plain values. Send the call "
 "again with JSON values only."
 
-#: app/tools.py:2218
+#: app/tools.py:2219
 #, python-brace-format
 msgid "The document is too large (limit {limit} KB)"
 msgstr "The document is too large (limit {limit} KB)"
 
-#: app/tools.py:2221
+#: app/tools.py:2222
 msgid "The document storage quota is exhausted; delete something first"
 msgstr "The document storage quota is exhausted; delete something first"
 
-#: app/tools.py:2222
+#: app/tools.py:2223
 msgid "Can only append to a document this assistant wrote, not to an upload"
 msgstr "Can only append to a document this assistant wrote, not to an upload"
 
-#: app/tools.py:2223
+#: app/tools.py:2224
 msgid "The JSON does not parse, so nothing was written"
 msgstr "The JSON does not parse, so nothing was written"
 
-#: app/tools.py:2224
+#: app/tools.py:2225
 #, python-brace-format
 msgid "The document name is not usable: {detail}"
 msgstr "The document name is not usable: {detail}"
 
-#: app/tools.py:2225
+#: app/tools.py:2226
 msgid "A table needs rows: a list of rows, each a list of cells"
 msgstr "A table needs rows: a list of rows, each a list of cells"
 
-#: app/tools.py:2226
+#: app/tools.py:2227
 msgid "Only text documents can grow: write a new file instead of appending"
 msgstr "Only text documents can grow: write a new file instead of appending"
 
-#: app/tools.py:2227
+#: app/tools.py:2228
 msgid "An SVG cannot be appended to: write a new file or edit the existing one"
 msgstr "An SVG cannot be appended to: write a new file or edit the existing one"
 
-#: app/tools.py:2228
+#: app/tools.py:2229
 #, python-brace-format
 msgid "The SVG is not well-formed XML: {detail}"
 msgstr "The SVG is not well-formed XML: {detail}"
 
-#: app/tools.py:2229
+#: app/tools.py:2230
 #, python-brace-format
 msgid "The SVG contains something unsafe: {detail}"
 msgstr "The SVG contains something unsafe: {detail}"
 
-#: app/tools.py:2231
+#: app/tools.py:2232
 #, python-brace-format
 msgid ""
 "The SVG style uses a CSS property a document may not carry: {detail}. Use"
@@ -1480,7 +1496,7 @@ msgstr ""
 " the plain properties instead (font-size, font-weight, font-family, fill,"
 " stroke)."
 
-#: app/tools.py:2235
+#: app/tools.py:2236
 #, python-brace-format
 msgid ""
 "SMIL animation ({detail}) is refused in a document SVG. Animate with CSS "
@@ -1491,49 +1507,49 @@ msgstr ""
 "instead: a <style> block with @keyframes and a class that uses animation "
 "— it plays the same in the preview and stays inside the file."
 
-#: app/tools.py:2239
+#: app/tools.py:2240
 #, python-brace-format
 msgid "The document is too large to render ({detail} bytes)"
 msgstr "The document is too large to render ({detail} bytes)"
 
-#: app/tools.py:2240
+#: app/tools.py:2241
 msgid "The PDF renderer has no font with Cyrillic on this installation"
 msgstr "The PDF renderer has no font with Cyrillic on this installation"
 
-#: app/tools.py:2241
+#: app/tools.py:2242
 #, python-brace-format
 msgid "Too many sheets in one workbook (max {detail})"
 msgstr "Too many sheets in one workbook (max {detail})"
 
-#: app/tools.py:2242
+#: app/tools.py:2243
 #, python-brace-format
 msgid "Too many rows in one sheet (max {detail})"
 msgstr "Too many rows in one sheet (max {detail})"
 
-#: app/tools.py:2243
+#: app/tools.py:2244
 #, python-brace-format
 msgid "Too many columns in one row (max {detail})"
 msgstr "Too many columns in one row (max {detail})"
 
-#: app/tools.py:2244
+#: app/tools.py:2245
 msgid "The rows are not a list of rows"
 msgstr "The rows are not a list of rows"
 
-#: app/tools.py:2245
+#: app/tools.py:2246
 #, python-brace-format
 msgid "The sheets are not a list of {name, rows} objects"
 msgstr "The sheets are not a list of {name, rows} objects"
 
-#: app/tools.py:2246
+#: app/tools.py:2247
 msgid "Which document? Name it as it appears in your documents"
 msgstr "Which document? Name it as it appears in your documents"
 
-#: app/tools.py:2247
+#: app/tools.py:2248
 #, python-brace-format
 msgid "There is no document named {detail}"
 msgstr "There is no document named {detail}"
 
-#: app/tools.py:2249
+#: app/tools.py:2250
 #, python-brace-format
 msgid ""
 "Only a document this assistant wrote can be edited: {detail} is an upload"
@@ -1542,41 +1558,41 @@ msgstr ""
 "Only a document this assistant wrote can be edited: {detail} is an upload"
 " — make a new document from it instead"
 
-#: app/tools.py:2252
+#: app/tools.py:2253
 #, python-brace-format
 msgid "More than one document matches {detail}; name one exactly"
 msgstr "More than one document matches {detail}; name one exactly"
 
-#: app/tools.py:2253
+#: app/tools.py:2254
 #, python-brace-format
 msgid "There is no earlier version of {detail}"
 msgstr "There is no earlier version of {detail}"
 
-#: app/tools.py:2254
+#: app/tools.py:2255
 #, python-brace-format
 msgid "There is no version {detail} of that document"
 msgstr "There is no version {detail} of that document"
 
-#: app/tools.py:2255
+#: app/tools.py:2256
 #, python-brace-format
 msgid "This document has no stored text to read: {detail}"
 msgstr "This document has no stored text to read: {detail}"
 
-#: app/tools.py:2256
+#: app/tools.py:2257
 #, python-brace-format
 msgid "The document is empty: {detail}"
 msgstr "The document is empty: {detail}"
 
-#: app/tools.py:2258
+#: app/tools.py:2259
 msgid "The document could not be written"
 msgstr "The document could not be written"
 
-#: app/tools.py:2276 app/tools.py:2351 app/tools.py:2392 app/tools.py:2427
-#: app/tools.py:2461
+#: app/tools.py:2277 app/tools.py:2352 app/tools.py:2393 app/tools.py:2428
+#: app/tools.py:2462
 msgid "User not identified for documents"
 msgstr "User not identified for documents"
 
-#: app/tools.py:2291
+#: app/tools.py:2292
 #, python-brace-format
 msgid ""
 "The document body goes in `content`: this call used {fields} instead. "
@@ -1587,7 +1603,7 @@ msgstr ""
 "Pass the whole document (the SVG markup for an SVG) as one content "
 "string."
 
-#: app/tools.py:2324
+#: app/tools.py:2325
 #, python-brace-format
 msgid ""
 "The name \"{requested}\" was already taken, so the file was saved as "
@@ -1596,7 +1612,7 @@ msgstr ""
 "The name \"{requested}\" was already taken, so the file was saved as "
 "\"{name}\"."
 
-#: app/tools.py:2332
+#: app/tools.py:2333
 #, python-brace-format
 msgid ""
 "Saved as {name} ({size} KB) in your documents. SVG documents are not "
@@ -1605,7 +1621,7 @@ msgstr ""
 "Saved as {name} ({size} KB) in your documents. SVG documents are not "
 "indexed."
 
-#: app/tools.py:2337
+#: app/tools.py:2338
 #, python-brace-format
 msgid ""
 "Saved as {name} ({size} KB) in your documents. Tick its box to index it "
@@ -1614,59 +1630,59 @@ msgstr ""
 "Saved as {name} ({size} KB) in your documents. Tick its box to index it "
 "for search."
 
-#: app/tools.py:2369
+#: app/tools.py:2370
 #, python-brace-format
 msgid "No document name contains \"{query}\"."
 msgstr "No document name contains \"{query}\"."
 
-#: app/tools.py:2370
+#: app/tools.py:2371
 msgid "The document library is empty."
 msgstr "The document library is empty."
 
-#: app/tools.py:2371
+#: app/tools.py:2372
 #, python-brace-format
 msgid "Documents found: {count}"
 msgstr "Documents found: {count}"
 
-#: app/tools.py:2380
+#: app/tools.py:2381
 #, python-brace-format
 msgid "Showing the first {shown} of {count}."
 msgstr "Showing the first {shown} of {count}."
 
-#: app/tools.py:2405
+#: app/tools.py:2406
 #, python-brace-format
 msgid "Document: {name} (version {version}, {format})"
 msgstr "Document: {name} (version {version}, {format})"
 
-#: app/tools.py:2411
+#: app/tools.py:2412
 #, python-brace-format
 msgid "Document: {name} ({format})"
 msgstr "Document: {name} ({format})"
 
-#: app/tools.py:2415
+#: app/tools.py:2416
 msgid "… (truncated: the document is longer than the returned text)"
 msgstr "… (truncated: the document is longer than the returned text)"
 
-#: app/tools.py:2447
+#: app/tools.py:2448
 #, python-brace-format
 msgid "Updated {name} — version {version} ({size} KB)."
 msgstr "Updated {name} — version {version} ({size} KB)."
 
-#: app/tools.py:2479
+#: app/tools.py:2480
 #, python-brace-format
 msgid "Restored {name} — now version {version} ({size} KB)."
 msgstr "Restored {name} — now version {version} ({size} KB)."
 
-#: app/routes/admin.py:2792 app/routes/admin.py:2811 app/tools.py:2502
+#: app/routes/admin.py:2792 app/routes/admin.py:2811 app/tools.py:2503
 #, python-brace-format
 msgid "Unknown skill: {name}"
 msgstr "Unknown skill: {name}"
 
-#: app/tools.py:2751
+#: app/tools.py:2752
 msgid "The tool call was ignored: the last round of the loop has been reached."
 msgstr "The tool call was ignored: the last round of the loop has been reached."
 
-#: app/tools.py:2766
+#: app/tools.py:2767
 msgid ""
 "The tool call was refused: it repeats a call made with the same "
 "arguments, whose result is above."
@@ -1674,19 +1690,23 @@ msgstr ""
 "The tool call was refused: it repeats a call made with the same "
 "arguments, whose result is above."
 
-#: app/tools.py:2781
+#: app/tools.py:2782
 msgid ""
 "The document call was rejected: its arguments were too large or not valid"
 " JSON. One call holds at most 256 KB of text (5 MB for docx/xlsx/pdf), "
 "and the model context limits a single call to much less — ask for a "
 "smaller file or split it."
-msgstr "The document call was rejected: its arguments were too large or not valid JSON. One call holds at most 256 KB of text (5 MB for docx/xlsx/pdf), and the model context limits a single call to much less — ask for a smaller file or split it."
+msgstr ""
+"The document call was rejected: its arguments were too large or not valid"
+" JSON. One call holds at most 256 KB of text (5 MB for docx/xlsx/pdf), "
+"and the model context limits a single call to much less — ask for a "
+"smaller file or split it."
 
-#: app/tools.py:2786
+#: app/tools.py:2787
 msgid "The tool call was rejected: its arguments were not valid JSON."
 msgstr "The tool call was rejected: its arguments were not valid JSON."
 
-#: app/tools.py:2840
+#: app/tools.py:2841
 #, python-brace-format
 msgid "Unknown tool: {tool}"
 msgstr "Unknown tool: {tool}"
@@ -1701,7 +1721,7 @@ msgstr ""
 "`activate_skill` BEFORE using any other tool and follow the instructions "
 "it returns:"
 
-#: app/utils.py:1619
+#: app/utils.py:1627
 #, python-brace-format
 msgid ""
 "Storage quota exceeded: {used_mb:.0f}MB / {max_mb}MB used. Delete some "
@@ -1710,39 +1730,39 @@ msgstr ""
 "Storage quota exceeded: {used_mb:.0f}MB / {max_mb}MB used. Delete some "
 "files to free space."
 
-#: app/utils.py:2142
+#: app/utils.py:2150
 msgid "Image generation failed. Try again later."
 msgstr "Image generation failed. Try again later."
 
-#: app/utils.py:2143
+#: app/utils.py:2151
 msgid "Image generation produced empty output."
 msgstr "Image generation produced empty output."
 
-#: app/utils.py:2144
+#: app/utils.py:2152
 msgid "Image generation error. Check logs for details."
 msgstr "Image generation error. Check logs for details."
 
-#: app/utils.py:2145
+#: app/utils.py:2153
 msgid "Image editing failed. Try again later."
 msgstr "Image editing failed. Try again later."
 
-#: app/utils.py:2146
+#: app/utils.py:2154
 msgid "Image editing produced empty output."
 msgstr "Image editing produced empty output."
 
-#: app/utils.py:2147
+#: app/utils.py:2155
 msgid "No editing instructions provided."
 msgstr "No editing instructions provided."
 
-#: app/utils.py:2148
+#: app/utils.py:2156
 msgid "No source image provided."
 msgstr "No source image provided."
 
-#: app/utils.py:2149
+#: app/utils.py:2157
 msgid "Image generation timed out. Try again later."
 msgstr "Image generation timed out. Try again later."
 
-#: app/utils.py:2150
+#: app/utils.py:2158
 msgid "Image editing timed out. Try again later."
 msgstr "Image editing timed out. Try again later."
 
@@ -2803,15 +2823,15 @@ msgstr "The tool call was rejected: its arguments did not match the tool."
 msgid "No previous conversations found on topic: {topic}"
 msgstr "No previous conversations found on topic: {topic}"
 
-#: app/tasks/runner.py:1345
+#: app/tasks/runner.py:1348
 msgid "the verifier returned an unreadable verdict"
 msgstr "the verifier returned an unreadable verdict"
 
-#: app/tasks/runner.py:1347
+#: app/tasks/runner.py:1350
 msgid "the verification could not be started"
 msgstr "the verification could not be started"
 
-#: app/tasks/runner.py:1349
+#: app/tasks/runner.py:1352
 msgid "the verifier answered in another language"
 msgstr "the verifier answered in another language"
 
@@ -3994,8 +4014,12 @@ msgid "Tokens reserved below the context limit"
 msgstr "Tokens reserved below the context limit"
 
 #: app/templates/admin.html:801
-msgid "Minimum tokens reserved for the prompt template (the measured prompt wins when larger)"
-msgstr "Minimum tokens reserved for the prompt template (the measured prompt wins when larger)"
+msgid ""
+"Minimum tokens reserved for the prompt template (the measured prompt wins"
+" when larger)"
+msgstr ""
+"Minimum tokens reserved for the prompt template (the measured prompt wins"
+" when larger)"
 
 #: app/templates/admin.html:802
 msgid "Fallback characters per token for model types without a coefficient"
@@ -6775,23 +6799,23 @@ msgstr ""
 msgid "Could not process image file"
 msgstr "Could not process image file"
 
-#: modules/multimodal.py:349
+#: modules/multimodal.py:353
 msgid "Multimodal model returned an empty description"
 msgstr "Multimodal model returned an empty description"
 
-#: modules/multimodal.py:506
+#: modules/multimodal.py:510
 msgid "121 (≈5 seconds at 24 fps), 81 (≈3 seconds), 49 (≈2 seconds)"
 msgstr "121 (≈5 seconds at 24 fps), 81 (≈3 seconds), 49 (≈2 seconds)"
 
-#: modules/multimodal.py:511
+#: modules/multimodal.py:515
 msgid "240 (≈10 seconds at 24 fps), 120 (≈5 seconds)"
 msgstr "240 (≈10 seconds at 24 fps), 120 (≈5 seconds)"
 
-#: modules/multimodal.py:704
+#: modules/multimodal.py:708
 msgid "Could not find JSON in model response"
 msgstr "Could not find JSON in model response"
 
-#: modules/multimodal.py:709
+#: modules/multimodal.py:713
 #, python-brace-format
 msgid "JSON parsing error: {error}"
 msgstr "JSON parsing error: {error}"

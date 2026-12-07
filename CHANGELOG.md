@@ -360,6 +360,13 @@
 
 ### Fixed
 
+- **`lxml-html-clean` is 0.4.7.** The locked 0.4.6 carries CVE-2026-141555:
+  with `comments=False`, a comment inside `<noscript>` could survive cleaning
+  and become live markup when the output is rendered. The patch release fixes
+  it. GitHub's `pip-audit --strict` gate failed on 0.4.6; the lock is bumped
+  and the local audit is clean. `tests/test_read_page_tool.py` and
+  `tests/test_crawler_module.py` pass with 0.4.7.
+
 - **Editing an upload is refused at once.** The `edit_document` description now
   tells the model to answer that an upload is never modified in place and to
   offer a new document, instead of asking what to change (I16b). Verified live:

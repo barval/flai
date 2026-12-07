@@ -361,14 +361,13 @@ def test_with_crawler_flag_toggles_the_env_key(name):
     start = next(i for i, line in enumerate(lines) if 'if [[ "$WITH_CRAWLER" == "true" ]]; then' in line)
     block = "\n".join(_balanced_block(lines, start))
     assert "CRAWL_ENABLED" in block, f"{name}: --with-crawler does not touch CRAWL_ENABLED"
-    # The key is switched through the shared helpers, never by a literal
-    # KEY=VALUE line: enable_env_key() keeps an existing value and refuses to
-    # touch a key that the admin panel overrides.
-    assert "enable_env_key CRAWL_ENABLED" in block
+    # The enable branch forces the key (an older .env may hold false) and adds
+    # the token when it is absent; the disable branch keeps the old helper.
+    assert "set_env_key_value CRAWL_ENABLED true" in block
+    assert "ensure_env_key CRAWL4AI_API_TOKEN flai-crawler-token" in block
     assert "disable_env_key CRAWL_ENABLED" in block
-    # parity: the sibling feature reports what it does, and the message names
-    # the feature. The wording travels as an argument to the helpers, which are
-    # the ones that call info().
-    messages = re.findall(r'(?:enable|disable)_env_key CRAWL_ENABLED\s+"([^"]+)"', block)
-    assert len(messages) == 2, f"{name}: both branches must carry a message: {block}"
-    assert all("Crawl4AI" in message for message in messages), f"{name}: {messages}"
+    # The wording travels as an argument to the helper that calls info().
+    messages = re.findall(r'disable_env_key CRAWL_ENABLED\s+"([^"]+)"', block)
+    assert len(messages) == 1, f"{name}: the disable branch must carry a message: {block}"
+    assert "Crawl4AI" in messages[0], f"{name}: {messages}"
+    assert "Crawl4AI" in block, f"{name}: the enable message must name the feature"

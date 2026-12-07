@@ -169,13 +169,15 @@ def _translate_llama_swap_error(msg: str, lang: str = "ru") -> str:
     if "failed to parse tool call arguments" in lower or "parse tool call arguments" in lower:
         # A small model can drift into malformed tool-call syntax and repeat it until the
         # server refuses the message. The attempt is retried once without tools, so the
-        # user reads this only when even a plain answer failed. The most common cause on
-        # this host is an oversized document call: the request parser rejects the JSON
-        # before the writer's 256 KB check can run, so name the limit here.
+        # user reads this only when even a plain answer failed. Measured 2026-12-07: the
+        # second attempt emitted raw newlines inside the JSON string ("control character
+        # U+000A (LF) must be escaped"), so the cause is a malformed call, not size; the
+        # size hint stays because an oversized document call is the other common cause.
         return _tr(
-            "The model could not form a tool call. If the request was to write a large "
-            "document: one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf) — "
-            "ask for a smaller file or split it, then try again.",
+            "The model could not form a valid tool call (the arguments were not valid "
+            "JSON). The file was not created. Try again; if the request was a large "
+            "document, one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf) — "
+            "ask for a smaller file or split it.",
             lang,
         )
     if "no slot available" in lower:

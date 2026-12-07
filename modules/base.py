@@ -262,6 +262,20 @@ def _normalize_notice(text: str) -> str:
 TRUSTED_FACT_SOURCES = frozenset({"llm_extract", "user_request", "profile_consolidation"})
 
 
+def prompt_too_long_msgid(context_tokens: int, max_tokens: int) -> str:
+    """Which sentence to show when a prompt does not fit.
+
+    "Please simplify your request" was shown for a 114-character question whose
+    session history held a 43 604-character HTML answer (measured 2026-12-07):
+    the thing that did not fit was the history, not the request. Blame the
+    history when it is the bulk of the prompt; otherwise keep a generic
+    sentence that is at least honest.
+    """
+    if max_tokens and context_tokens >= int(max_tokens * 0.5):
+        return "Session history is too long — start a new chat"
+    return "Request too long, please shorten the request"
+
+
 class BaseModule(TranslationMixin):
     """Base module for chat and reasoning model interactions."""
 
@@ -367,6 +381,41 @@ class BaseModule(TranslationMixin):
     def _build_context_prompt(self, history: list[dict[str, str]], lang: str = "ru") -> str:
         """Format conversation history into a string."""
         return build_context_prompt(history, lang)
+
+    def _fixed_prompt_tokens(self, model_type: str, lang: str, fallback: int) -> int:
+        """Measure the instructions that ride with every request.
+
+        The budget used to reserve ``TEMPLATE_OVERHEAD_TOKENS`` (800) while the
+        reasoning prompt already carried a ~1 700-token system turn plus the
+        skills list. Measured 2026-12-07, that assumption was the difference
+        between a valid 23 347-token prompt and the 24 046-token one that was
+        refused before the model was called.
+        """
+        measured = 0
+        try:
+            instance = {
+                "current_time_str": "2026-01-01 00:00 (UTC)",
+                "response_language": response_language_name(lang),
+                "response_style": get_style_instruction(lang, "neutral"),
+            }
+            if model_type == "reasoning":
+                system = format_prompt("reasoning.template", instance, lang=lang)
+                user = format_prompt(
+                    "reasoning_user.template",
+                    {"conversation_history": "", "reasoning_query": "", "graph_section": ""},
+                    lang=lang,
+                )
+                measured = self._estimate_tokens(f"{system or ''}\n\n{user or ''}", model_type, lang)
+            else:
+                system = format_prompt(
+                    "chat.template",
+                    {**instance, "style_instruction": instance["response_style"], "context_str": ""},
+                    lang=lang,
+                )
+                measured = self._estimate_tokens(system or "", model_type, lang)
+        except Exception as exc:  # noqa: BLE001 - the configured floor is the fallback
+            self.logger.debug(f"Fixed prompt measurement failed ({exc}); using {fallback} tokens")
+        return max(int(fallback or 0), int(measured or 0))
 
     def _format_summary_section(self, summary: str | None, lang: str = "ru") -> str:
         """Build the injectable prompt section for a stored session summary."""
@@ -589,6 +638,9 @@ class BaseModule(TranslationMixin):
             if hasattr(self, "app") and self.app
             else TEMPLATE_OVERHEAD
         )
+        # Measure the template instead of trusting the 800-token estimate: the
+        # reasoning system turn and the skills list are part of every request.
+        template_overhead = self._fixed_prompt_tokens(model_type, lang, int(template_overhead))
         query_tokens = self._estimate_tokens(current_query, model_type, lang)
         from app.utils import reasoning_budget_tokens
 
@@ -685,7 +737,12 @@ class BaseModule(TranslationMixin):
         # When the budget trims old messages, a rolling summary of the trimmed
         # prefix is injected so the conversation thread is not lost.
         history_result = get_session_text_history(
-            session_id, remaining_for_history, max_messages=self.summary_max_fetch, return_meta=True
+            session_id,
+            remaining_for_history,
+            max_messages=self.summary_max_fetch,
+            return_meta=True,
+            model_type=model_type,
+            lang=lang,
         )
         history_msgs, hist_meta = history_result
         history_str = self._build_context_prompt(history_msgs, lang) if history_msgs else ""
@@ -719,7 +776,13 @@ class BaseModule(TranslationMixin):
 
         return context
 
-    def _validate_final_prompt(self, prompt: str, model_type: str = "multimodal", lang: str = "ru") -> str | None:
+    def _validate_final_prompt(
+        self,
+        prompt: str,
+        model_type: str = "multimodal",
+        lang: str = "ru",
+        context_tokens: int = 0,
+    ) -> str | None:
         """
         Validate final prompt before sending to llama-server.
         Returns None if valid, error message string if invalid.
@@ -730,7 +793,7 @@ class BaseModule(TranslationMixin):
         if not is_valid:
             error_msg = f"Prompt too large: {estimated} tokens (max: {int(max_tokens * 0.95)})"
             self.logger.error(error_msg)
-            return self._("Request too long, please simplify your request", lang)
+            return self._(prompt_too_long_msgid(context_tokens, max_tokens), lang)
 
         self.logger.info(
             f"Prompt validation passed: {estimated}/{max_tokens} tokens ({estimated / max_tokens * 100:.1f}%)"
@@ -1268,7 +1331,8 @@ class BaseModule(TranslationMixin):
 
         # Validate the whole prompt (system + user) before sending
         reasoning_prompt = "\n\n".join(message["content"] for message in messages)
-        error = self._validate_final_prompt(reasoning_prompt, "reasoning", lang)
+        context_tokens = self._estimate_tokens(context_str, "reasoning", lang)
+        error = self._validate_final_prompt(reasoning_prompt, "reasoning", lang, context_tokens=context_tokens)
         if error:
             return "⚠️ " + error
 
@@ -1318,7 +1382,8 @@ class BaseModule(TranslationMixin):
             return
         prompt = "\n\n".join(message["content"] for message in messages)
 
-        error = self._validate_final_prompt(prompt, "reasoning", lang)
+        context_tokens = self._estimate_tokens(context_str, "reasoning", lang)
+        error = self._validate_final_prompt(prompt, "reasoning", lang, context_tokens=context_tokens)
         if error:
             yield "⚠️ " + error
             return

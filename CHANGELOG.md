@@ -640,6 +640,22 @@
   now resolves to `whisper`/`none` by its own request type, and the task takes the lock
   only when the worker did not already take it for this task.
 
+- **A generated page no longer makes the next short question fail.** A 43 604-character
+  HTML answer cost 21 803 reasoning tokens, but history was measured at the global
+  `TOKEN_CHARS` (3 characters/token) while the final prompt check used the model
+  coefficient (2.0 for Russian reasoning): the same answer counted as 14 739 tokens in
+  the budget and 21 803 in the check, the assembled prompt reached 24 046 against a
+  23 347 limit, and a 114-character follow-up was answered "Request too long, please
+  simplify your request" without the model being called. History is now measured with
+  the same coefficient as the validator; fenced HTML documents older than the newest
+  answer are folded to a size note (`[HTML document: N characters — not repeated]`),
+  a single message larger than the whole budget is truncated with an explicit note
+  instead of disappearing, and the fixed prompt is measured by rendering the template
+  (`TEMPLATE_OVERHEAD_TOKENS` is only a floor). The refusal sentence now names the real
+  cause: "Session history is too long — start a new chat" when history is the bulk,
+  "Request too long, please shorten the request" otherwise. `CHANGELOG-ru.md` is added
+  as the Russian twin of this file; `check_doc_headings.py` compares the two.
+
 
 ## [v13.7] — 2026-11-30
 

@@ -214,7 +214,8 @@ Per-user SQLite databases at `/app/data/slm/{user}/.superlocalmemory/memory.db`.
 5. Load history within the granted budget and combine RAG + SLM facts + rolling session summary + history.
 
 - `RAG_CONTEXT_PERCENT` and `CONTEXT_HISTORY_PERCENT` are optional manual caps (0 = automatic), not fixed shares.
-- Template overhead: `TEMPLATE_OVERHEAD_TOKENS` (default 800).
+- Template overhead is measured by rendering the request template; `TEMPLATE_OVERHEAD_TOKENS` (default 800) is the floor used when it cannot be rendered.
+- History compaction: older fenced HTML documents are folded to a size note, one oversized message is truncated with a note, and history is measured with the same token coefficient as the final check (`app/db.py`).
 - Final validation: `_validate_prompt_size()` enforces the 95 % hard limit.
 
 ### v11.3 — token calibration & rolling session summary

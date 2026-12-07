@@ -175,4 +175,4 @@ LLM-роутер классифицирует каждое сообщение в
 
 ### Что-то сломалось
 
-Начните с [TROUBLESHOOTING-ru.md](TROUBLESHOOTING-ru.md). Если вашей проблемы там нет, проверьте [../CHANGELOG.md](../CHANGELOG.md) — возможно, это известная регрессия.
+Начните с [TROUBLESHOOTING-ru.md](TROUBLESHOOTING-ru.md). Если вашей проблемы там нет, проверьте [../CHANGELOG-ru.md](../CHANGELOG-ru.md) — возможно, это известная регрессия.

@@ -4,8 +4,8 @@
 Read-only. Run from the repository root.
 
 Every ``docs/X.md`` must have a ``docs/X-ru.md`` twin with the same sequence of
-heading levels. ``README.md`` and ``CONTRIBUTING.md`` are checked the same way.
-Headings inside fenced code blocks are ignored.
+heading levels. ``README.md``, ``CONTRIBUTING.md`` and ``CHANGELOG.md`` are checked the
+same way. Headings inside fenced code blocks are ignored.
 
 Exit codes:
     0  every pair matches
@@ -69,7 +69,7 @@ def main() -> int:
     args = parser.parse_args()
 
     pairs: list[tuple[Path, Path]] = []
-    for name in ("README.md", "CONTRIBUTING.md"):
+    for name in ("README.md", "CONTRIBUTING.md", "CHANGELOG.md"):
         english = args.root / name
         if english.exists():
             pairs.append((english, args.root / name.replace(".md", "-ru.md")))

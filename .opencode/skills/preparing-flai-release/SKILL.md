@@ -164,7 +164,7 @@ The branch, translation, catalog-drift, API, TOC, secrets, dead-path and doc-cla
 - Merge branches one at a time: ask before each merge, report the commits and conflicts, and stop on the first conflict. Do not invent resolutions.
 - Back up the database before any DB work (schema check, data repair, migration).
 - Tests: the narrow set below is mandatory. CI is the next gate. A full local `pytest` run happens only with explicit user permission. Check `pgrep -c pytest` and `free -h` first; never run two suites at once or background one.
-- Code, comments, logs, tests, `AGENTS.md`, `CHANGELOG.md`, `README.md`, and `docs/*.md` are English only. Russian is allowed only as the documented exceptions: localized content and Russian-language data.
+- Code, comments, logs, tests, `AGENTS.md`, `CHANGELOG.md`, `README.md`, and `docs/*.md` are English only. Russian is allowed only as the documented exceptions: localized content and Russian-language data (`CHANGELOG-ru.md` is the Russian twin of `CHANGELOG.md`).
 - User-facing text is localized; every error shown to a user starts with `⚠️ `.
 - `APP_VERSION` in `app/config.py` is the only code source of the version; `pyproject.toml` carries the full `X.Y.Z`.
 - `.po` and compiled `.mo` are both tracked.
@@ -302,7 +302,7 @@ demo page carries «Русский» because a language switcher must name each 
 
 Classify every remaining hit:
 
-- Allowed: `prompts/ru/**`, `translations/ru/**`, `README-ru.md`, `docs/*-ru.md`, `LICENSE-ru`, `CONTRIBUTING-ru.md`, `deploy-ru.sh`.
+- Allowed: `prompts/ru/**`, `translations/ru/**`, `README-ru.md`, `docs/*-ru.md`, `CHANGELOG-ru.md`, `LICENSE-ru`, `CONTRIBUTING-ru.md`, `deploy-ru.sh`.
 - Allowed as data: Russian regexes, word lists, month/weekday names, stop words, SLM/Kokoro/search fixtures and assertions that exercise Russian behavior.
 - The only Cyrillic allowed in `app/` is the language-switcher labels in `base.html` and `header.js`.
 - A Russian comment, docstring, log message or test name in English code is a defect.
@@ -570,6 +570,7 @@ Update:
 - `AGENTS.md`: version title, architecture summary, critical rules, known issues; move history out.
 - `README.md` and `README-ru.md`: Features, What's New, Core Components, Hardware Tiers, Benchmarks, Quick Start, Compose profiles, Configuration, Contents links.
 - `CHANGELOG.md`: `## [vX.Y] — YYYY-MM-DD`, all significant changes, migration notes. While the release is being prepared the heading reads `## [vX.Y] — Unreleased`; replacing `Unreleased` with the release date is part of the version bump, not of writing the entries.
+- `CHANGELOG-ru.md`: the Russian twin of every entry, with the same `##` and `###` sequence. `check_doc_headings.py` compares the two; a version present in one and missing from the other is a release blocker.
 - `docs/ROADMAP.md` and `-ru`: remove delivered items, rewrite the partially done ones (see below).
 - `docs/RELEASE_GUIDE.md` and `-ru` if the process itself changed.
 - `docs/CONFIGURATION.md` and `-ru`, `.env`, `.env.example` for every environment change; key order and sections match.

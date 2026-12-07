@@ -1344,7 +1344,69 @@ def get_session_recent_history(session_id, limit=6, exclude_message_id=None):
     return filtered[-limit:]
 
 
-def get_session_text_history(session_id, max_tokens=None, max_messages=None, return_meta=False):
+#: Fenced HTML documents in a stored answer. A generated page is tens of
+#: thousands of characters the model does not need to read again on the next
+#: turn; the note that replaces it keeps the fact that the answer exists and
+#: how big it was.
+_HTML_FENCE_RE = re.compile(r"```html[ \t]*\r?\n?(.*?)```", re.DOTALL | re.IGNORECASE)
+
+_HTML_NOTE = {
+    "ru": "[HTML-документ: {count} символов — не повторяется]",
+    "en": "[HTML document: {count} characters — not repeated]",
+}
+_TRUNCATION_NOTE = {
+    "ru": "[обрезано: {count} символов]",
+    "en": "[truncated: {count} characters]",
+}
+
+
+def collapse_html_blocks(text: str, lang: str = "ru") -> str:
+    """Replace every fenced ```html document with a size note.
+
+    Measured 2026-12-07: a 43 604-character generated page cost 21 803 real
+    tokens of a 24 576-token window, so a one-line follow-up could not be sent
+    at all. The page stays intact in the stored message; only the copy that
+    enters the model's history is folded.
+    """
+    if not text:
+        return text
+    template = _HTML_NOTE.get(lang, _HTML_NOTE["en"])
+
+    def _replace(match: re.Match[str]) -> str:
+        return template.format(count=len(match.group(1)))
+
+    return _HTML_FENCE_RE.sub(_replace, text)
+
+
+def truncate_to_tokens(text: str, max_tokens: int, model_type: str = "multimodal", lang: str = "ru") -> str:
+    """Cut ``text`` to fit ``max_tokens`` and say how much was left out.
+
+    Used for the one message that is larger than the whole history budget:
+    history is trimmed by whole messages, and refusing the request instead
+    told the user to "simplify" a 114-character question (measured
+    2026-12-07).
+    """
+    from .utils import estimate_tokens
+
+    if max_tokens <= 0 or estimate_tokens(text, model_type, lang) <= max_tokens:
+        return text
+    template = _TRUNCATION_NOTE.get(lang, _TRUNCATION_NOTE["en"])
+    # Reserve the note itself, then binary-search the longest prefix that fits.
+    note = template.format(count=len(text))
+    limit = max(1, max_tokens - estimate_tokens(note, model_type, lang) - 8)
+    low, high = 0, len(text)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if estimate_tokens(text[:middle], model_type, lang) <= limit:
+            low = middle
+        else:
+            high = middle - 1
+    return text[:low] + "\n" + template.format(count=len(text) - low)
+
+
+def get_session_text_history(
+    session_id, max_tokens=None, max_messages=None, return_meta=False, model_type="multimodal", lang="ru"
+):
     """Get session messages for context building (text only).
     Filters out pairs of user+assistant messages where the assistant
     responded with a generation marker ([-VIDEO-], [-IMAGE-], etc.)
@@ -1355,6 +1417,13 @@ def get_session_text_history(session_id, max_tokens=None, max_messages=None, ret
     budget), ``oldest_kept_id`` (id of the oldest retained message, None if
     the history is empty) and ``total_count`` (fetched messages after the
     generation-marker filter).
+
+    HTML documents older than the newest answer are folded to a size note,
+    and a single message larger than the whole budget is truncated, so one
+    generated page cannot make the next short question fail. ``model_type``
+    and ``lang`` select the token coefficient the caller's prompt will use —
+    measuring with a different one is how a 14 739-token history became a
+    24 046-token prompt.
     """
     limit = max_messages or 200
     messages = get_session_messages(session_id, limit=limit)
@@ -1382,14 +1451,43 @@ def get_session_text_history(session_id, max_tokens=None, max_messages=None, ret
 
     messages = filtered
 
+    # From here on the caller sees text, not the stored JSON envelope, so a
+    # message is measured and folded exactly as the prompt will contain it.
+    messages = [{**message, "content": _extract_text_content(message.get("content", ""))} for message in messages]
+
+    if messages:
+        # The newest answer is the one a follow-up may need verbatim; every
+        # older generated page is history, not evidence.
+        last_answer = max((i for i, message in enumerate(messages) if message.get("role") == "assistant"), default=-1)
+        for index, message in enumerate(messages):
+            if index != last_answer:
+                message["content"] = collapse_html_blocks(message["content"], lang)
+    else:
+        last_answer = -1
+
     if max_tokens is not None:
         from .utils import estimate_tokens
+
+        # One message can be larger than the whole budget on its own. Fold its
+        # HTML first (the size stays visible), then truncate anything else.
+        candidates = []
+        if messages:
+            candidates.append(len(messages) - 1)
+        if last_answer >= 0 and last_answer != len(messages) - 1:
+            candidates.append(last_answer)
+        for index in candidates:
+            message = messages[index]
+            if estimate_tokens(message["content"], model_type, lang) <= max_tokens:
+                continue
+            message["content"] = collapse_html_blocks(message["content"], lang)
+            if estimate_tokens(message["content"], model_type, lang) > max_tokens:
+                message["content"] = truncate_to_tokens(message["content"], max_tokens, model_type, lang)
 
         result = []
         total = 0
         for msg in reversed(messages):
-            text_content = _extract_text_content(msg.get("content", ""))
-            tokens = estimate_tokens(text_content)
+            text_content = msg["content"]
+            tokens = estimate_tokens(text_content, model_type, lang)
             if total + tokens > max_tokens:
                 break
             result.append({**msg, "content": text_content})

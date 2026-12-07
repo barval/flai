@@ -126,6 +126,14 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
   GPU slot, refuses a recording over `STEM_MAX_MINUTES`, and is offered only while the sidecar
   answers. → [VOICE.md](docs/VOICE.md)
 
+- **A generated page no longer breaks the next question.** History used to be measured at
+  3 characters/token while the final check used the model's 2.0, so a 43 604-character HTML
+  answer passed the budget as 14 739 tokens and then made the assembled prompt 24 046 against
+  a 23 347 limit — a 114-character follow-up was refused as "Request too long". History is
+  measured with the same coefficient as the validator, older HTML documents are folded to a
+  size note, one oversized message is truncated with a note, the fixed prompt is measured, and
+  the refusal names the real cause. → [CONTEXT.md](docs/CONTEXT.md)
+
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🖼 Demo

@@ -34,6 +34,7 @@ When releasing a new version, update these files **in order**:
 
 - Add a new section for the version
 - Include all significant changes, bug fixes, and migration notes
+- Add the same section to `CHANGELOG-ru.md`; `check_doc_headings.py` compares the heading sequence of the two files
 - See `CHANGELOG.md` template below
 
 ### 4. Git: release branch + push

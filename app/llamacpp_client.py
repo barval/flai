@@ -1737,7 +1737,7 @@ class LlamaCppClient:
                         total_tokens += 4096
 
         if total_tokens > hard_limit:
-            return self._translate("Request too long, please simplify your request", lang)
+            return self._translate("Request too long, please shorten the request", lang)
         return None
 
     def reset_active_model(self):

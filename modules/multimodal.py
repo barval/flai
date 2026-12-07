@@ -141,8 +141,10 @@ class MultimodalModule(TranslationMixin):
             return False, self._("Could not process image file", lang)
 
     # --- Context handling ---
-    def _estimate_tokens(self, text: str) -> int:
-        return estimate_tokens(text, self.token_chars)
+    def _estimate_tokens(self, text: str, lang: str = "ru") -> int:
+        # The model type used to be omitted and the configured chars/token was
+        # passed in its place, so the per-model coefficient never applied.
+        return estimate_tokens(text, "multimodal", lang)
 
     def _build_context_prompt(self, history: list[dict[str, str]], lang: str = "ru") -> str:
         return build_context_prompt(history, lang)
@@ -159,12 +161,14 @@ class MultimodalModule(TranslationMixin):
         available_tokens = int(max_context_tokens * (self.context_history_percent / 100.0))
 
         overhead = 500
-        query_tokens = self._estimate_tokens(current_query)
+        query_tokens = self._estimate_tokens(current_query, lang)
         remaining_for_history = available_tokens - query_tokens - overhead
         if remaining_for_history <= 0:
             return ""
 
-        history_msgs = get_session_text_history(session_id, remaining_for_history)
+        history_msgs = get_session_text_history(
+            session_id, remaining_for_history, model_type="multimodal", lang=lang
+        )
         return self._build_context_prompt(history_msgs, lang)
 
     def _prepare_image_prompt(

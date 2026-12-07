@@ -101,3 +101,42 @@ def test_a_request_to_save_a_report_counts_as_a_file_request():
     assert _file_asked("Сделай заметку о встрече")
     assert not _file_asked("What is the weather in Kazan?")
     assert not _file_asked("I'll explain the results below.")
+
+
+def test_a_refused_html_write_hands_back_the_page_already_written():
+    """The arguments held the whole page; retrying the call produced bad JSON."""
+    import json
+
+    from app.queue import _refused_html_page
+
+    content = "<!DOCTYPE html>\n<html><body>snow</body></html>"
+    call = {"function": {"name": "write_document", "arguments": json.dumps(
+        {"name": "snow.html", "format": "html", "content": content}
+    )}}
+
+    assert _refused_html_page([call], REFUSED) == content
+
+
+def test_raw_newlines_in_the_arguments_do_not_lose_the_page():
+    from app.queue import _refused_html_page
+
+    content = "<!DOCTYPE html>\n<html><body>cube</body></html>"
+    raw = '{"name": "cube.html", "format": "html", "content": "' + content + '"}'
+
+    assert _refused_html_page([{"function": {"name": "write_document", "arguments": raw}}], REFUSED) == content
+
+
+def test_a_successful_or_non_html_write_is_not_recovered():
+    import json
+
+    from app.queue import _refused_html_page
+
+    html_call = {"function": {"name": "write_document", "arguments": json.dumps(
+        {"name": "snow.html", "content": "<!DOCTYPE html><html></html>"}
+    )}}
+    report_call = {"function": {"name": "write_document", "arguments": json.dumps(
+        {"name": "report.md", "format": "md", "content": "# Report"}
+    )}}
+
+    assert _refused_html_page([html_call], SAVED) == ""
+    assert _refused_html_page([report_call], REFUSED) == ""

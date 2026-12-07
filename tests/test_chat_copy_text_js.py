@@ -62,7 +62,7 @@ def test_attachments_do_not_leak_into_the_copied_text():
 
 @pytest.mark.unit
 def test_a_plain_answer_is_left_to_the_callers_other_fields():
-    assert _extract("Готово, Валерий.") == ""
+    assert _extract("Готово, пользователь.") == ""
     assert _extract('{"prefix": "p", "text": "t"}') == ""
 
 

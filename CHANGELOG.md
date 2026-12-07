@@ -672,6 +672,13 @@
   `data-clean-text` for the parts array, which also fixes TTS reading the envelope
   aloud.
 
+- **The "file was not created" notice is localized, and the HTML refusal says what
+  to do next.** The two notices appended when every file-writing call was refused
+  were plain constants, so `pybabel extract` never saw them: a Russian profile got
+  the English sentence after `write_document` refused an HTML page. They are now
+  `N_()`-marked and translated, and the refusal tells the model to write the page
+  as a ```html block now instead of stopping at the refusal.
+
 
 ## [v13.7] — 2026-11-30
 

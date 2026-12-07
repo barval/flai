@@ -81,10 +81,10 @@ _FILE_NAME_ONLY = _re.compile(
 # them was refused must not end with "saved as X" (measured 2026-11-28: four
 # refusals, then a confirmation naming a file that never existed).
 _FILE_WRITING_TOOLS = frozenset({"write_document", "edit_document", "restore_document_version"})
-_DOCUMENT_NOT_SAVED_NOTICE = (
+_DOCUMENT_NOT_SAVED_NOTICE = N_(
     "The file was not created: the write was refused by content validation. The text above is not saved."
 )
-_DOCUMENT_LEAKED_CALL_NOTICE = (
+_DOCUMENT_LEAKED_CALL_NOTICE = N_(
     "The file was not created: the answer printed the tool call as text. The text above is not a saved document."
 )
 

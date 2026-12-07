@@ -169,6 +169,34 @@ def _file_not_saved(executed_calls: list[tuple[str, str]]) -> bool:
     return not any(not str(result).startswith("⚠️ ") for _, result in file_calls)
 
 
+def _refused_html_page(tool_calls: list[dict[str, Any]], result: str) -> str:
+    """The page a refused write_document call already carried, if any.
+
+    Measured 2026-12-07: the model produced a complete HTML page as the
+    ``write_document`` arguments, the tool refused it (HTML is a chat block, not
+    a document), and the retry emitted raw LF inside the generated JSON —
+    llama-server answered 500 twice and the user got a generic tool-call error.
+    The page existed all along in the refused call; return it so the turn can
+    deliver it as a ```html block instead of asking the model again.
+    """
+    if not str(result).startswith("⚠️ "):
+        return ""
+    for call in tool_calls:
+        function = call.get("function") or {}
+        if function.get("name") != "write_document":
+            continue
+        arguments, usable = parse_tool_arguments(function.get("arguments"), None)
+        if not usable:
+            continue
+        content = arguments.get("content")
+        if not isinstance(content, str) or not content.strip():
+            continue
+        head = content.lstrip()[:500].lower()
+        if "<!doctype html" in head or "<html" in head:
+            return content
+    return ""
+
+
 _LEAKED_FILE_CALL = re.compile(
     r"(?im)^[\s`]*(?:write_document|edit_document|restore_document_version)\s*\("
 )
@@ -7181,6 +7209,16 @@ class RedisRequestQueue:
             return True
 
         def generate(round_tool_choice: str | dict[str, Any] | None) -> Turn:
+            if recovered_page["content"] and not recovered_page["served"]:
+                # The page is already written; the only thing left is to hand it
+                # over. Asking the model again is what produced the malformed
+                # retry (measured 2026-12-07).
+                recovered_page["served"] = True
+                block = "```html\n" + recovered_page["content"].strip() + "\n```"
+                if stream:
+                    for offset in range(0, len(block), 4000):
+                        session.on_token(block[offset : offset + 4000])
+                return Turn(text=block)
             self._bound_tool_context(messages, lang)
             if not stream:
                 response = llamacpp.chat(
@@ -7282,6 +7320,9 @@ class RedisRequestQueue:
         # Every executed call, in order, so the turn can tell whether a file
         # really reached the library before the answer claims one did.
         executed_calls: list[tuple[str, str]] = []
+        # A refused HTML write already holds the page; deliver it as a block
+        # instead of letting the model retry a call llama-server cannot parse.
+        recovered_page: dict[str, Any] = {"content": "", "served": False}
 
         def execute(tool_calls: list[dict[str, Any]], assistant_content: str) -> str:
             label = current_label["value"]
@@ -7298,6 +7339,10 @@ class RedisRequestQueue:
                 session=session,
                 outcomes=executed_calls,
             )
+            page = _refused_html_page(tool_calls, result)
+            if page and not recovered_page["content"]:
+                recovered_page["content"] = page
+                self.logger.info("chat: recovered an HTML page from a refused write_document call")
             self.logger.info(
                 f"Tool calling round: executed {len(tool_calls)} tools: "
                 f"{[tc.get('function', {}).get('name', '?') for tc in tool_calls]}"
@@ -7370,7 +7415,8 @@ class RedisRequestQueue:
             loop_result.tools_used
         )
         if (
-            not loop_result.error
+            not recovered_page["served"]
+            and not loop_result.error
             and not loop_result.cancelled
             and (
                 _needs_file_round(file_named, tuple(loop_result.tools_used), executed_calls)
@@ -7437,7 +7483,9 @@ class RedisRequestQueue:
         file_calls = [c for c in executed_calls if c[0] in _FILE_WRITING_TOOLS]
         saved_any = any(not str(result).startswith("⚠️ ") for _, result in file_calls)
         leaked_call = _leaked_file_call(full_response) and not saved_any
-        if not loop_result.error and (_file_not_saved(executed_calls) or leaked_call):
+        if not recovered_page["served"] and not loop_result.error and (
+            _file_not_saved(executed_calls) or leaked_call
+        ):
             # Measured 2026-11-28: every write_document call was refused by the SVG
             # validator, and the answer still said "your diagram is saved as …".
             # The library has no such file, so the turn says so — appended, because

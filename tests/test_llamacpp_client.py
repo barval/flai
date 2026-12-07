@@ -704,3 +704,31 @@ def test_an_oversized_tool_call_names_the_document_limit():
 
     message = _translate_llama_swap_error("Failed to parse tool call arguments", "en")
     assert "256 KB" in message
+
+
+@pytest.mark.unit
+def test_a_malformed_tool_call_does_not_degrade_the_model():
+    """A JSON slip is not a VRAM problem; degrading halves every later answer."""
+    from unittest.mock import Mock
+
+    from app.llamacpp_client import LlamaSwapBackend
+
+    backend = object.__new__(LlamaSwapBackend)
+    breaker = Mock()
+    degrade = Mock()
+    backend._get_circuit_breaker = lambda model_type: breaker
+    backend._degrade_model_if_needed = degrade
+
+    backend._record_llama_failure("multimodal", degrade=False)
+
+    breaker.record_failure.assert_called_once()
+    degrade.assert_not_called()
+
+
+@pytest.mark.unit
+def test_the_http_failure_path_skips_degradation_for_a_malformed_tool_call():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "llamacpp_client.py").read_text(encoding="utf-8")
+
+    assert source.count("degrade=not _tool_call_was_unparsable(response)") == 2

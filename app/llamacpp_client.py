@@ -1087,16 +1087,18 @@ class LlamaSwapBackend(AbstractLlamaBackend):
         except Exception as e:
             self.logger.error(f"Failed to degrade {model_type}: {e}")
 
-    def _record_llama_failure(self, model_type: str):
-        """Record circuit breaker failure and degrade on ANY failure.
+    def _record_llama_failure(self, model_type: str, degrade: bool = True):
+        """Record a circuit-breaker failure; optionally degrade the GPU config.
 
         Degradation reduces n_gpu_layers so the model fits in available VRAM.
+        It must not run for a malformed tool call: that is a generation slip,
+        not a memory problem, and rewriting llama-swap to half the layers made
+        every later answer slower (measured 2026-12-07).
         """
         cb = self._get_circuit_breaker(model_type)
         cb.record_failure()
-        # Degrade on every failure — not just circuit breaker open —
-        # to adapt VRAM usage immediately after the first crash.
-        self._degrade_model_if_needed(model_type)
+        if degrade:
+            self._degrade_model_if_needed(model_type)
 
     def get_base_url(self) -> str:
         url = os.getenv("LLAMA_SWAP_URL")
@@ -1258,7 +1260,9 @@ class LlamaSwapBackend(AbstractLlamaBackend):
                         self.logger.warning(f"chat {response.status_code} on attempt {attempt + 1}, retrying in 5s")
                         time.sleep(5)
                         continue
-                    self._record_llama_failure(model_type)
+                    self._record_llama_failure(
+                        model_type, degrade=not _tool_call_was_unparsable(response)
+                    )
                     err_body = response.text[:500]
                     self.logger.error(f"chat HTTP {response.status_code} from {model_type}: {err_body}")
                     return _format_user_error(response, lang)
@@ -1414,7 +1418,9 @@ class LlamaSwapBackend(AbstractLlamaBackend):
                             self.logger.warning(f"chat_stream {reason} on attempt {attempt + 1}, retrying in {delay}s")
                             time.sleep(delay)
                             continue
-                        self._record_llama_failure(model_type)
+                        self._record_llama_failure(
+                            model_type, degrade=not _tool_call_was_unparsable(response)
+                        )
                         err_body = response.text[:500]
                         self.logger.error(f"chat_stream HTTP {response.status_code} from {model_type}: {err_body}")
                         yield _format_user_error(response, lang)

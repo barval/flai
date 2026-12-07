@@ -87,3 +87,14 @@ def test_an_unknown_id_has_no_spec():
 def test_the_routing_views_agree_with_the_specs():
     assert subtask_tools() == {spec.id for spec in TOOL_SPECS if spec.exec == "queue"}
     assert set(subtask_types()) == subtask_tools()
+
+
+@pytest.mark.unit
+def test_the_document_capability_names_the_table_fields():
+    """The planner prose must name rows/sheets; measured 2026-12-06, a document
+    step without them failed and the task produced no spreadsheet."""
+    spec = spec_for("document")
+    assert spec is not None
+    text = str(spec.description)
+    assert "rows" in text
+    assert "sheets" in text

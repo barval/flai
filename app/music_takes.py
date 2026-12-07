@@ -1,0 +1,56 @@
+"""Choosing between two takes of the same song.
+
+One render is a lottery: measured 2026-12-04, two runs of the same configuration
+scored 0.04 and 0.50 lyric recall on the long fixture, so half the requests that
+produce a song produce one the model did not really sing. Rendering twice and
+keeping the better take needs a signal, and the only one available offline is
+Whisper: transcribe both songs and ask how much of the requested lyric came back.
+
+The measure is deliberately crude — the share of distinct lyric words that appear
+in the transcript — because a transcription of singing is bad in absolute terms
+(0.04 is a real number, not a bug) and only the comparison matters. Punctuation,
+case and word order are ignored; a word shorter than three characters is skipped,
+since "и" and "the" say nothing about whether the line was sung.
+
+No lyrics means no signal: an instrumental cannot be scored this way, so the
+second take is not rendered and the caller keeps one song.
+"""
+
+from __future__ import annotations
+
+import re
+
+_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+
+def lyric_words(lyrics: str) -> list[str]:
+    """Distinct singable words of the lyric, normalised for comparison."""
+    seen: dict[str, None] = {}
+    for line in (lyrics or "").splitlines():
+        stripped = line.strip()
+        if not stripped or (stripped.startswith("[") and stripped.endswith("]")):
+            continue
+        for word in _WORD.findall(stripped.lower()):
+            if len(word) >= 3:
+                seen.setdefault(word, None)
+    return list(seen)
+
+
+def lyric_recall(lyrics: str, transcript: str) -> float:
+    """Share of the requested words that the transcript contains, 0.0-1.0."""
+    words = lyric_words(lyrics)
+    if not words:
+        return 0.0
+    heard = set(_WORD.findall((transcript or "").lower()))
+    if not heard:
+        return 0.0
+    return round(sum(1 for word in words if word in heard) / len(words), 4)
+
+
+def pick_better(first: float, second: float) -> int:
+    """Index of the take to keep: 0 for the first, 1 for the second.
+
+    A tie keeps the first, so an identical pair does not depend on the order the
+    transcriptions finished in.
+    """
+    return 1 if second > first else 0

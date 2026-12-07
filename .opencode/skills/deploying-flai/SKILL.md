@@ -96,6 +96,7 @@ The full key set, and every one of them is a documented flag of the script:
 | `--with-video` | LTX-Video (fast, clips up to 10 s) |
 | `--with-video-wan` | Wan 2.2 (quality, 5 s, GPU only) |
 | `--with-music` | ACE-Step 1.5 music generation (`flai-music`, MIT; ~11 GB of weights on first start; writes `MUSIC_URL`) |
+| `--with-stems` | Demucs stem separation into vocals and accompaniment (`flai-stem-separator`, MIT, CPU-only, ~80 MB of checkpoints on first use; writes `STEM_SEPARATION_URL`) |
 
 Every voice profile above also starts `flai-voice-isolator` (Inworld Voice Isolator v1, ~245 MB of
 weights on first request, writes `VOICE_ISOLATION_URL`) and it is the only thing that writes that key.
@@ -107,10 +108,13 @@ The sidecar is CPU-only and its action is capped at one minute; it is never part
 | `--run-tests` | run the test suite after deployment |
 | `--two-models` | keep the multimodal + reasoning pair instead of one universal model |
 | `--strict-stack` | switch off the services the flags do not name (without it an existing `.env` is additive) |
+| `--down` | stop the stack and exit: the main compose project (all profiles) and the camera sidecar, then list any `flai-*` container it did not start |
 | `--help` | the authoritative list, always read it first |
 
 `--with-video` and `--with-video-wan` are mutually exclusive; the voice backends
-are too.
+are too. `--down` never passes `-v`, so the database and the uploads survive it;
+`docker compose down -v` is the only command that deletes them, and it must never
+be run on a user's behalf without an explicit request.
 
 The script checks prerequisites, creates directories, writes `.env` from
 `.env.example` with a generated `SECRET_KEY`, resolves the compose file and
@@ -130,7 +134,7 @@ the multimodal+reasoning pair below that:
 | Hardware | Mode | Model to download (+ projector) |
 |---|---|---|
 | 24+ GB VRAM | one model | `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` + `mmproj-…-F16.gguf` |
-| 16 GB VRAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector |
+| 16 GB VRAM | one model | `Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf` + shard 2 + projector (12.95 GiB transformer on the card, 11.5 GB n-gram table in RAM, MTP on) |
 | 12 GB VRAM | one model | `gemma-4-26B-A4B-it-UD-Q2_K_XL.gguf` + projector |
 | 8 GB VRAM | pair | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 |
 | CPU 16+ GB RAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector |

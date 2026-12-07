@@ -10,7 +10,8 @@ Choose exactly one:
 - a song, lyrics or music request is none: the generate_music tool renders the audio file, so name it in "tools". It is never video and never image.
 - a request to isolate a voice from an attached recording is none: the isolate_voice tool cleans the audio already attached, so name it in "tools". It is never search, video or image.
 - camera — the user asks to see a room's state NOW ("what is happening in the kitchen", "is anyone in the hall"). When every room is meant or no room is named ("check all rooms", "where are the cats"), the query is a single asterisk: "*".
-- rag — the answer lives in the user's own uploaded documents (reports, contracts, records, CVs, invoices).
+- a question about an uploaded or library plan, diagram, screenshot or photo ("describe the office plan", "what is on this picture", "save the plan to a file") is never camera: it is rag (the file is in the library) or none (the picture is attached), and it is answered from the document, not from a live room.
+- rag — the answer lives in the user's own uploaded documents (reports, contracts, records, CVs, invoices). Opening or reading ONE named file ("read the uploaded X", "show me the file X") is none with the read_document tool, not rag: rag answers a question from the library. If several documents share the display name, read_document names them — do not pick one. A value in those documents (a person, an IP, a domain, an amount, a date) makes the question rag even when it also looks like a network lookup: whois/ping/dns answer about the public internet, not about the user's records.
 - search — current facts from the internet: news, weather, prices, rates, a website's content.
 - history — a question about what was said or sent earlier in OUR conversation ("what did we discuss", "when did
   we talk about ..."). The subject must be the conversation itself, never the world.
@@ -44,10 +45,17 @@ Choose exactly one:
   A web search would answer from strangers' pages instead of the one the user gave.
 {network_rule}
 - A request to write code that draws or animates something is reasoning, not image or video.
+- A skill never decides the intent. A request for a picture, photo, poster or illustration
+  AS A PICTURE is image, even when the svg-graphics skill is in the catalogue; that skill is
+  for a drawing written as code and saved as a file, not for a raster picture.
+- A request that asks for a COMPARISON, VERDICT, RISK ASSESSMENT or a TREND over current
+  facts is reasoning_web, not search: search only returns what the pages say, and the
+  analysis has to happen after the lookup. Measured on the 62-case slice: naming a skill or
+  the obvious page made 17 of 20 such requests fall to search.
 - A request to see a room NOW is camera; "what did we see earlier" is history.
 - A request that names a time AND asks for a reminder or for something to be DONE then is
-  schedule: never none, and never search — a search engine cannot schedule anything. Put
-  the whole request in "query".
+  schedule: never none — the scheduler tools live in the chat loop, but the intent is what
+  keeps search and reasoning away from it — and never search. Put the whole request in "query".
 - A request to CREATE, SAVE or WRITE a file or document ("create тест.txt with the date",
   "save this to a file", "make a report file") is none — never reasoning, and never search,
   even when the content must be found first ("find the weather and save it to a file"): the

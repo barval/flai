@@ -102,3 +102,14 @@ def test_arguments_are_repaired_before_the_tool_sees_them(app):
     _, executed, _ = _run(app, [_call("calculator", '{"expression": "2+2"}')])
     assert executed.call_count == 1
     assert executed.call_args.args[1] == {"expression": "2+2"}
+
+
+@pytest.mark.unit
+def test_a_rejected_document_call_names_the_limit():
+    """E14: a 400 KB write_document arrives as truncated JSON; the model must
+    be told the limit and to split, not a generic syntax error."""
+    from app.tools import invalid_arguments_message
+
+    message = invalid_arguments_message("en", "write_document")
+    assert "256 KB" in message and "split" in message
+    assert "256 KB" not in invalid_arguments_message("en", "calculator")

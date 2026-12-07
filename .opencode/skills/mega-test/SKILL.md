@@ -60,6 +60,13 @@ sidecars, localisation and the UI — the way a person meets it.
    `MCP_ENABLED`, `GRAPH_RAG_ENABLED`, `RLM_ENABLED`, the active video backend.
 4. Record the user whose language and libraries will be used, and their current
    language — it must be restored at the end.
+5. Confirm which model actually serves chat: `/v1/models` lists `universal`, and the
+   running command in llama-swap's `/running` matches it. On the 16 GB default
+   (Qwen4 `IQ2_XS`) the command must carry `-ot per_layer_token_embd=CPU` and
+   `--spec-type draft-mtp`, the card should show ~13–15 GB and the host ~11.5 GB for
+   the n-gram table; a missing `-ot` means the fitter offloaded transformer layers and
+   every timing in the report is wrong. A model that does not match the seed is a
+   finding, not a fixture detail.
 
 ## The fixture
 
@@ -119,6 +126,11 @@ first, filter and cap), `read_document` must return the stored body before an ed
 short name ("the report") must resolve by the base of the file. Open each file with a real
 reader: a file nobody can open is a failed case even if the tool said "written".
 
+Two paths sit beside the writer. A drawing the model prints in the answer is rendered
+inline and must **not** create a library row (E19) — the library grows only from
+`write_document`. An **uploaded** file is readable: `read_document` returns its text
+(indexed chunks, or extracted on demand) while every write path still refuses it (F55).
+
 ### 4. File intake
 
 Block F. Upload one file of every accepted type (documents and images), ask a question
@@ -126,6 +138,24 @@ whose answer is inside it, and check: the upload is accepted, the preview opens,
 index reaches `indexed`, the answer quotes the synthetic fact, and the card shows the
 right badge. Include a scanned PDF (OCR), a legacy `.doc`, a password-protected file
 (refused) and an oversized file (refused before writing).
+
+**An attached audio file is not a voice note** (F38–F53). A microphone recording is
+always transcribed; a file is a soundtrack only when the text (or the attachments, when
+there is no text) asks for video or music. Judge three mux routes on the artifact, not
+the sentence: `ffprobe` must show `h264` + `aac`, the length must follow the rule (still =
+audio capped by `MEDIA_STILL_MAX_SECONDS`, clip = the clip's own length, generated clip =
+the clip), and the chat name must be readable (`clip-audio-<date>.mp4`, `music-<date>.mp3`),
+never a UUID — including in the browser's "Save link as…" dialog.
+
+What a part **is** comes from its streams, not its MIME type: a browser may send an
+`.mp4` as `audio/mp4`. A clip that comes alone is still a recording (F35), and a clip
+that arrives with an audio file is the visual half of a mux (F39, F48) — check that the
+song was not transcribed (`🎤 Распознано` absent) and that no LTX generation ran. A
+typed request that is not about video must answer the question, transcribe the file and
+build nothing (F41, F49). Check `docker logs flai-web` for `media_mux` on the fast
+lane — a mux that loaded a model or waited for `_gpu_lock` is a finding — and for
+`Missing variable in template create_video_music.template`, which silences the
+soundtrack of a generated clip (F51).
 
 ### 5. Tasks
 
@@ -163,6 +193,11 @@ chat while it runs. Each media case gets three more verdicts, all from evidence:
 - **A song announces its render.** `generating_music` must appear; a single
   "Preparing resources..." followed by minutes of silence is the same defect in another
   task.
+- **The sidecar is not evicted under the render.** Read `docker logs flai-music` for the
+  window between the request and the artifact: a `POST /v1/unload` there, or a
+  `Model not fully initialized` answer, means the card manager and the background preload
+  fought over the sidecar (measured 2026-12-03, K05). A song that needs a second try
+  because the sidecar had been unloaded is a finding even when the artifact arrives.
 
 A media artifact that arrives is not a pass for the requests behind it.
 
@@ -287,6 +322,16 @@ is listed as a problem with `Next: accept`, not omitted.
   (`task_progress:<task_id>` in Redis).
 - Treating a `Force-restarting ...` log line as normal cleanup: it means the release path
   that should have freed the memory did not work.
+- Opening the saved HTML file instead of the ▶ preview URL. The preview runs through
+  `_ensure_three_importmap`, and it once rewrote a CDN URL in a classic loader's string
+  array to the bare specifier `three`, so the page requested `/api/html-preview/three`
+  (404 JSON) and reported the CDN unreachable while the saved file worked (measured
+  2026-12-06). Open the preview and read its network log — the saved bytes are not the
+  served page.
+- Filing a cut answer as a network or model failure. Two replies cut mid-code reported
+  `17 050 + 11 192` and `23 140 + 5 205` tokens against a `24 576` window (measured
+  2026-12-06): read the `messages` token columns and the prompt size before blaming the
+  model. A turn whose two counters exceed the window is a context-allocation defect.
 - Treating a disabled sidecar as a failed feature.
 - Fixing the first failure and continuing on a half-restarted container.
 - Using a real document "just to check retrieval" — the fixture exists for that.

@@ -169,8 +169,15 @@ def _translate_llama_swap_error(msg: str, lang: str = "ru") -> str:
     if "failed to parse tool call arguments" in lower or "parse tool call arguments" in lower:
         # A small model can drift into malformed tool-call syntax and repeat it until the
         # server refuses the message. The attempt is retried once without tools, so the
-        # user reads this only when even a plain answer failed.
-        return _tr("The model could not form a tool call. Please try again.", lang)
+        # user reads this only when even a plain answer failed. The most common cause on
+        # this host is an oversized document call: the request parser rejects the JSON
+        # before the writer's 256 KB check can run, so name the limit here.
+        return _tr(
+            "The model could not form a tool call. If the request was to write a large "
+            "document: one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf) — "
+            "ask for a smaller file or split it, then try again.",
+            lang,
+        )
     if "no slot available" in lower:
         return _tr("Server is busy. All slots are occupied. Please try again shortly.", lang)
     if "failed to load image or audio file" in lower:
@@ -282,6 +289,25 @@ _REASONING_MARKERS_RE = re.compile(
 # These are model-generated meta-instructions that should not be shown to the user.
 _MD_PLAN_LINE_RE = re.compile(r"^\s*\*\*\s+\w", re.MULTILINE)
 
+# Measured 2026-12-06: the universal model sometimes opens with narration about
+# the request ("The user is asking …", "The user's request is ambiguous …") even
+# with thinking off. One such sentence is below the two-marker threshold, so it
+# survived the generic strip. Only the first sentence is removed, and only when a
+# real answer remains.
+_META_PREAMBLE_RE = re.compile(
+    r"^(?:The user(?:'s)?\s+(?:is asking|is requesting|wants|asked|has asked|request(?:\s+(?:is|was))?)"
+    r"|User\s+(?:is asking|wants))[^\n]*?[.!:]\s+",
+    re.IGNORECASE,
+)
+
+
+def _strip_meta_preamble(text: str) -> str:
+    match = _META_PREAMBLE_RE.match(text)
+    if not match:
+        return text
+    rest = text[match.end():].lstrip()
+    return rest if len(rest) >= 20 else text
+
 
 def _looks_structured(text: str) -> bool:
     """Whether the reply is a serialized payload (JSON object/array or a code fence).
@@ -316,6 +342,8 @@ def _strip_generic_reasoning(text: str) -> str:
         return text
     if _looks_structured(text):
         return text
+
+    text = _strip_meta_preamble(text)
 
     # Check for known reasoning markers
     matches = list(_REASONING_MARKERS_RE.finditer(text))

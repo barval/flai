@@ -1,11 +1,11 @@
-"""An SVG pasted into the answer instead of being written as a document.
+"""A drawing pasted into the answer instead of written as a document.
 
 Measured: a request for an "svg-document" came back as a 13 000-character
-```` ```svg ```` block. Chat renders it as code with no way to open it (the
-preview button belongs to ```` ```html ````), and nothing lands in the document
-library. The text is already written by the time the loop sees it, so the only
-thing left is to make it the document the person asked for — the drawing is
-validated and stored by the same writer the tool uses.
+```` ```svg ```` block, and chat rendered it as code with no way to open it. The
+block is now shown inline by the browser (`app/static/js/chat-svg.js`), and it
+becomes a document only when the model writes it with `write_document`. This
+module keeps the streaming filter (the raw markup is not streamed) and the
+extraction the tests and the safety path use.
 """
 
 from __future__ import annotations

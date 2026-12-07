@@ -17,7 +17,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFProtect
 
-from .app_types import FlaiApp
+from .app_types import FlaiApp, ModuleMap
 from .config import load_config
 from .database import init_db
 from .events import init_events_publisher
@@ -370,7 +370,10 @@ def create_app() -> FlaiApp:
     else:
         app.logger.info("Web search module disabled (SEARXNG_URL not set)")
 
-    app.modules = modules
+    # The dict is built incrementally with exact keys; the cast is the one seam
+    # between that dynamic construction and the TypedDict, and
+    # tests/test_module_map.py keeps the two lists equal.
+    app.modules = cast(ModuleMap, modules)
 
     # Background SLM import: process unimported messages without blocking startup
     if modules.get("slm") and modules["slm"].available:
@@ -629,8 +632,22 @@ def create_app() -> FlaiApp:
                     mimetype = "image/jpeg"
                 else:
                     mimetype = "application/octet-stream"
+            # Files are stored under a UUID, but the chat shows a readable name
+            # (music-2026-12-02_12-23-41.mp3). A plain click uses the anchor's
+            # `download` attribute, while the browser's "Save link as..." reads
+            # this header and offered the UUID (measured 2026-12-02). The name
+            # travels here and only ever affects the header, never the path.
+            download_name = re.sub(r'[\r\n"\\/]', "", (request.args.get("download") or ""))[:120]
+            # A path fragment in the name is not a path here — it only lands in
+            # the header — but ".." has no business in a file name.
+            download_name = re.sub(r"\.{2,}", ".", download_name).lstrip(".")
             app.logger.info(f"Serving file: {safe_path} (mimetype: {mimetype})")
-            return send_file(safe_path, mimetype=mimetype, as_attachment=False)
+            return send_file(
+                safe_path,
+                mimetype=mimetype,
+                as_attachment=bool(download_name),
+                download_name=download_name or None,
+            )
         except Exception as e:
             app.logger.error(f"Error serving file {safe_path}: {e}")
             abort(404)

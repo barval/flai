@@ -1,4 +1,621 @@
-## [v13.7] — 2026-11-29
+## [v13.8] — 2026-12-06
+
+### Changed
+
+- **The isolation chunk ships at 2 s, and below that was audible.** Blind
+  listening on two real recordings (2026-12-05) put 8 s and 2 s on par and made
+  0.5 s and 1 s sound worse, so `VOICE_ISOLATION_CHUNK_SECONDS` defaults to 2
+  instead of the checkpoint's 8. The reservation follows the measured table:
+  3 159 MB instead of 8 500. The call still evicts the 14.5 GB Qwen4 default
+  (14 884 + 3 159 + 1 200 is above 16 311) and the next answer reloads it in
+  about 15 s, but with 5 GB less to move than before.
+
+- **Two candidates closed by decision.** Stem separation stays on the CPU: the
+  CUDA build needs ~7 GB of a 16 GB card that already holds Qwen4 at 14.5 GB, so
+  every split would evict the chat model and reload it afterwards, while the CPU
+  sidecar already finishes a song in 6.2 s. An instrumental keeps rendering one
+  take, which is what the code already does — `MUSIC_TAKES=2` picks by lyric
+  recall and refuses to score without lyrics.
+
+- **An expired session is announced when it happens, and the draft survives it.**
+  The chat now polls `GET /api/session` every minute and on tab focus (401 with
+  `session_expired`), keeps the typed text in `sessionStorage` and leaves for
+  `/login?expired=1` immediately; the login page says the session expired and the
+  text returns to the input after signing in. Before this the expiry surfaced only
+  when Send was pressed, the server answered 401 and the composed message was lost.
+  The same handler covers a send that loses the race. `PERMANENT_SESSION_LIFETIME`
+  stays at 8 hours and `SESSION_REFRESH_EACH_REQUEST=True` is now spelled
+  correctly — the old key was `SESSION_REFRESH_EACH_OTHER` and did nothing.
+
+- **Qwen4 is a supported model, not just a measured one.** Five parts:
+  llama-swap moved to `v279-cuda13-b12973` (b12407 knows `qwen4exp` but not the
+  `qwen4` tokenizer, so it rejected the file outright); the generated command
+  carries `-ot per_layer_token_embd=CPU`, keeping the 11.5 GB n-gram table in RAM
+  and the 12.95 GiB transformer on the card; `estimate_cpu_ram_mb()` charges that
+  table even when every layer is on the GPU (it used to answer 0 while 11.5 GB was
+  resident); the Hub classifies Qwen4 by its transformer, not by the table; and
+  `available_models()` no longer offers the table shard as a model of its own.
+- **The built-in MTP head is worth 37 %.** Qwen4's draft head lives in the main
+  file, so `--spec-type draft-mtp` needs no extra download. Measured with the same
+  image and flags: generation 89.1 → **122.0 t/s** on `IQ2_XS` (prefill 1 990 →
+  1 935), 41.7 → 46.8 on `IQ3_XXS`; through the app's llama-swap path 1 892 / 120.2
+  with the projector loaded at 14 889 MB VRAM. On CPU (12 threads, 8 192 ctx) the
+  same head takes 2.3 → 2.8 t/s for −11 % prefill, and `Qwen3.6-35B-A3B Q2_K_XL`
+  measures 2.6 t/s there. With MTP, Qwen4 `IQ2_XS` is the fastest generation
+  measured on this card, and `flask kernel-eval` scores 0.949/0.943 intent.
+
+- **Correction: Qwen4 does fit a 16 GB card — the n-gram table goes to RAM.**
+  The first measurement treated both GGUF files as transformer weights. The
+  second is the per-layer n-gram table (Engram, 11.5 GB at IQ4_NL), an embedding
+  lookup that the model was designed to keep in system memory. With
+  `-ngl 999 -ot per_layer_token_embd=CPU` the 12.95 GiB transformer sits on the
+  card (13 123 MB) and the table in RAM; `--ple <table>` was verified live on
+  b12977 with the same result (1 996 t/s prompt / 80.9 t/s generation). So the
+  earlier "no Qwen4 file fits" verdict was wrong: it runs at 94 % of the
+  incumbent's prefill and 70 % of its generation on this card. `BENCHMARKS.md`
+  carries the corrected verdict, `MODELS.md` the launch recipe and the table's
+  role, and `--lazy-mode` is the SSD path.
+
+- **Qwen4-35B-A3B measured in both requested quants, and the verdict is
+  "not on this card".** `UD-IQ2_XS` (24.08 GiB) gives **2 013 t/s prompt /
+  81.8 t/s generation** at 13 023 MB VRAM plus 9 GB in RAM; `UD-IQ3_XXS`
+  (28.70 GiB) gives 1 184 / 62.3 at 14 882 MB plus ~14 GB. Against the incumbent
+  measured the same way (2 145 / 117.4) that is 70 % and 53 % of generation. The
+  reason is structural: the smallest published Qwen4 quant is 21.3 GiB
+  (`UD-IQ1_S`), so **no Qwen4 file fits a 16 GB card**, and 8–12 GB is two to
+  three times too small. Quality spot checks passed (`17*23` → 391, "Four." from
+  a fact question), `mmproj` vision works (14 084 MB with the projector), and the
+  model thinks by default — `enable_thinking: false` answers in 3 tokens.
+- **A second prerequisite surfaced before the benchmark could run: the pinned
+  llama.cpp cannot load Qwen4 at all.** b12407 knows the `qwen4exp` architecture
+  but rejects the file with `unknown pre-tokenizer type: 'qwen4'`; the tokenizer
+  exists only in newer upstream (build b12977 loads it). Any Qwen4 adoption
+  therefore starts with moving the llama.cpp pin, which is now recorded in
+  `UPGRADES.md`.
+
+- **LTX-Video's PyTorch is pinned, and stable was measured before it was
+  rejected.** The image used to install `--pre torch` from the nightly index, so
+  every rebuild produced a different stack. Both options were measured on
+  2026-12-04 through the same harness (pipeline unloaded, chat model evicted) with
+  one 768×512×240 clip: 105.4 s and 120.1 s on two builds of
+  `2.12.0.dev20260408+cu128`, and 166.5 s on stable `2.11.0+cu128`. Since stable is
+  58 % slower on this card and 2.10.0 could not be measured (its scratch container
+  stalled fetching model files), the roadmap's real goal — reproducible builds — is
+  met by pinning the exact nightly rather than by moving to stable.
+
+- **Redis moved from 8.4.8 to 8.10.3, and the queue was tested on it, not
+  re-tagged.** The jump was validated live on 2026-12-04 rather than by editing a
+  tag: the AOF loaded all 51 keys, then the primitives the queue is built on
+  answered as on 8.4 — sorted-set class ordering, `BZPOPMIN` on an idle lane, the
+  `SET NX EX` scheduler lease, the result pipeline with its TTL, a request on a
+  deleted session reading back as cancelled, the chat-activity step flag, one
+  real embedding task through the worker (1 vector, 1024 dimensions) and one
+  reminder delivered by the live scheduler tick 63 s after it was created. 8.10
+  was chosen over 8.12.0 because it has three patch releases behind it.
+
+- **`app.modules` is typed per key, not as `dict[str, BaseModule]`.** The roadmap
+  entry assumed a common base class; there is none — `SlmModule`, `SearchModule`,
+  `CamModule`, `AudioModule`, `MultimodalModule`, `SdCppModule`, `TTSModule` and
+  `VideoModule` derive from `TranslationMixin`, while `RagModule`, `RlmModule`,
+  `CrawlerModule` and `MusicModule` derive from nothing, so a single value type
+  would have been wrong for every key but `base`. `app/app_types.py:ModuleMap` is
+  a `TypedDict` with one row per key instead: all 174 lookups are now precise,
+  `.get("slm")` returns `SlmModule | None` without a cast, and `mypy` accepted the
+  whole code base with a single cast at the builder seam (measured: the
+  `dict[str, BaseModule]` variant raised six attribute errors in five files before
+  this was clear). `tests/test_module_map.py` reads `create_app`'s source and fails
+  if the builder writes a key the map does not declare, or the map declares a key
+  the builder never writes.
+
+- **The tool catalogue is 10 % smaller with the same routing.** The four largest
+  definitions were rewritten on 2026-12-04 — `time_calc` 3 463 → 2 213 characters,
+  `write_document` 2 511 → 2 195, `schedule_action` 2 074 → 1 779,
+  `schedule_reminder` 1 900 → 1 649 — so the whole catalogue is 19 990 instead of
+  22 102 (~5 000 tokens). No rule was dropped: the examples were reduced to one
+  per operation, the accepted period values kept their list. `flask kernel-eval`
+  still reports intent 1.000 and tool exact 1.000 on 47 cases, and eight live
+  questions (five date, one document, two scheduler) produced the same calls as
+  before. `tests/test_tools.py::TestCatalogueBudget` is the ratchet.
+- **A small-card candidate now has a rule and a verdict.** `BENCHMARKS.md` states
+  the four conditions a model must meet to enter a tier's seed list and records
+  the Bonsai 2.5 decision: no-go on 16 GB (44.6 t/s plain, 89.8 with the MTP head,
+  against 117.4 for Qwen3.6-35B-A3B, and the head needs a fork), unresolved on
+  8–12 GB because no card of that class exists here and 44.6 t/s was measured on
+  16 GB.
+- **Batch audio was already delivered and is now recorded as such.** A chat
+  message carries up to `MAX_CHAT_AUDIO` (4) audio items, the browser caps them
+  (`chat-init.js`), the route saves every part to disk and the worker transcribes
+  each in order, saving one labelled message per file and joining the transcripts
+  into the question. The archive-document alternative was not built: separate
+  messages already give every file its own result.
+
+- **The voice isolator's VRAM reservation comes from a measurement, and it is
+  8 500 MB, not 2 500.** Measured 2026-12-04 on a 16 GB card with the chat model
+  unloaded: the call holds 8 110–8 137 MB of device memory, and the number is the
+  same for an 8 s and a 20 s clip, so it is a fixed working buffer rather than a
+  cost that follows the recording. The old 2 500 MB was the allocation named in a
+  CUDA OOM message (1.76 GB) and was three times short of the peak, which let the
+  gate report a fit that the call then lost. Eviction of the chat model is
+  therefore correct on a 16 GB card (13 254 + 8 137 + 1 200 against 16 311 MB),
+  not a defect to remove; the remaining question — a smaller buffer — is recorded
+  in the roadmap.
+
+- **A download link names its file even when the browser is asked to save the link.**
+  Generated media is stored as `session/<uuid>.mp3` while the chat shows
+  `music-2026-12-02_12-23-41.mp3`. A plain click saved the readable name (the
+  anchor's `download` attribute), but "Save link as…" read the response header
+  and offered the UUID — the route sent `Content-Disposition: inline;
+  filename=<uuid>.mp3`. Download links now carry the name as `?download=`, and
+  `/api/files` returns it as `attachment; filename="…"` after stripping path
+  separators and control characters; the name only ever reaches the header and
+  never the filesystem. Players and previews keep the plain URL, so audio and
+  video still stream inline. Measured 2026-12-02 on a generated song.
+
+- **The music sidecar answers a lifecycle contract, so the card is given back without a
+  restart.** `services/music/flai_contract.py` imports the upstream FastAPI app and adds
+  `GET /v1/vram_info` and `POST /v1/unload` beside it — no upstream file is patched, and
+  the image serves the contract through its own entrypoint. `resource_manager` now asks
+  what the sidecar holds and unloads the weights first; a restart remains only the
+  fallback for a card where the remainder does not fit. Measured 2026-12-01: unload takes
+  4 s and leaves ~180 MB of process memory (2.2 GB only after a failed init), and
+  `ensure_vram_for("multimodal")` then found 15 399 MB free against 14 178 MB needed and
+  loaded the chat model **without restarting** `flai-music`. A sidecar that reports no
+  model but still holds memory is released too — that state was measured after a failed
+  init and flag-only logic skipped it.
+
+- **A finished song reaches the chat 9.2 s sooner.** The music sidecar keeps ~5.5 GB
+  after a song and has no unload endpoint, so the task used to restart it inside a
+  `finally` — the answer waited for the restart. Measured 2026-12-01: 3.2 s of the
+  docker command plus 6.0 s until the new process answered `/health`. The restart now
+  happens in the background preload that follows every task (`ensure_vram_for`
+  restarts the sidecar in its full-unload branch), so the song arrives immediately
+  and the card is reclaimed behind it. If the next request arrives within that window,
+  the VRAM gate performs the same restart in the request's own thread.
+
+  The same measurement withdrew the old "~170 s for the first song after a container
+  start": the container is up in 9.2 s, `/v1/init` takes 18–26 s (19 s of it the 0.6B
+  LM) and a 30 s song 12.2 s, so a cold path is ~39 s.
+
+- **A drawing stays in the answer, and `read_document` reads uploaded files.** A
+  fenced ```svg block used to be stored as a document the moment it appeared, so a
+  drawing made in passing became a library entry and was offered to
+  `edit_document`. It is now rendered inline: a picture in the message (and in a
+  task result) with click-to-enlarge, download, replay and a source toggle, no
+  script execution, and the library is untouched. A file exists only when the
+  model calls `write_document`, which is how an explicit "save it" request is
+  carried out. Animation plays in the message; a **stored** drawing still accepts
+  CSS animation only, because the writer refuses SMIL.
+
+  `read_document` resolved only documents the assistant wrote, so "read the
+  contract and fix clause 3" stopped at the first step. Reading is not editing: an
+  upload is now read from its indexed chunks, or extracted on demand when it was
+  never indexed, under the documents-root containment check and a character limit.
+  A scanned PDF without a text layer is reported, never OCRed inside a tool call.
+  An upload has no version, so the tool header omits it. Editing an upload stays
+  refused.
+
+### Added
+
+- **The isolation buffer is the render chunk, and it is now a setting.** Measured
+  2026-12-04 with a 20 s clip on a 16 GB card (`--precision fp32`): an 8 s chunk
+  peaks at 8 500 MB, 4 s at 4 782, 2 s at 3 159, 1 s at 2 156 and 0.5 s at
+  1 203, at the same 8 s wall time. `VOICE_ISOLATION_CHUNK_SECONDS` and
+  `VOICE_ISOLATION_OVERLAP_SECONDS` pass the value to the sidecar, and
+  `VOICE_ISOLATION_VRAM_MB=0` (the new default) makes the reservation come from
+  `app/vram_estimate.py:voice_isolation_vram_mb`, the measured table, so the gate
+  reserves what the call will take. Verified live: with the chat model resident a
+  0.5 s-style 1 s chunk call answers 200 where the 8 s default no longer fits.
+- **The remaining GPU allowance is visible before a refusal.** The profile popup
+  asks `GET /api-keys/gpu-budget` and shows "N of M minutes left today", so the
+  daily ceiling is not discoverable only by being turned away.
+
+- **SenseNova Loop 9B was measured and parked.** The published GGUF declares
+  `general.architecture = sensenova_loop` (read from the file header), and the
+  llama.cpp build this project pins (b12407, commit `e574a17b0`) contains no such
+  architecture, so the loader refuses it; upstream support is an unmerged pull
+  request, and the best published fork number is 18.1-21.0 t/s on an 8 GB card
+  against 72.6 t/s for the incumbent there. The decision and the rule it fails are
+  recorded in `BENCHMARKS.md`; the model is parked until the architecture is
+  merged with a CUDA path.
+
+- **The kernel evaluation set is worth its name.** `tests/data/kernel_eval.jsonl`
+  grew from 47 to **276 cases**, at least ten per intent in both languages over the
+  twelve intents, and `flask kernel-eval` gained `--matrix` (the full
+  expected-by-predicted grid, which also shows a category that never fires) and
+  `--misses` (each wrong decision with its message). Scoring treats `schedule` as
+  satisfied by `none`, because the runtime maps both to the same action.
+  Measured 2026-12-04: intent 0.953, tool exact 1.000, 0 false tools, skills 0.975;
+  the wider set immediately caught three real prompt gaps (a skill overriding the
+  image intent, an analysis falling to search, scheduling never labelled) and the
+  prompt now states the first two.
+
+- **Stem separation is a second audio sidecar, not a stronger denoiser.** Measured
+  on a song, `isolate_voice` kept 11-19 % of the level and removed the voice too,
+  so "separate the vocals from the music" needed a different model: the optional
+  `services/stem-separator` runs Demucs v4 `htdemucs` (MIT, ~80 MB of checkpoints)
+  and answers with one zip of `vocals.mp3` and `accompaniment.mp3`. The tool
+  `separate_stems` is offered only while the sidecar answers `/health`, refuses a
+  recording over `STEM_MAX_MINUTES` before promising work, and runs on the
+  crawler's CPU lane without a GPU lock. CPU-only in this image on purpose: the
+  CUDA build needs ~7 GB of a 16 GB card, which the chat model cannot spare, and
+  the task takes no gate. Measured 2026-12-04: a 6.2 s song takes 6.2 s warm
+  (14.7 s on the first run, which downloads the checkpoints), peak RSS 951 MB, and
+  the card does not move. `deploy.sh --with-stems` starts the profile.
+
+- **SVG validation is an allowlist.** `app/svg_safety.py` now accepts only the 40
+  element names, 95 attribute names and 53 CSS properties a drawing may contain,
+  with distinct codes for each (`svg_element`, `svg_attribute`, `svg_css`) so the
+  model can correct the drawing instead of reading "unsafe". The list was built
+  from the 53 SVG documents the installation had produced by 2026-12-04, and all
+  53 still validate — measured, not assumed. `<image>` joined the forbidden set:
+  a raster is either a remote fetch or a `data:` URI nothing here inspects.
+
+- **Two takes of a song, chosen by what Whisper hears.** `MUSIC_TAKES=2` renders
+  the song twice and keeps the take whose transcript contains more of the
+  requested lyric (`app/music_takes.py`: the share of distinct lyric words, so
+  punctuation, case and order do not matter; the winning `recall` is stored in the
+  message and the losing file is deleted). It was measured that two runs of one
+  configuration scored 0.04 and 0.50 recall, so a single take is a lottery. Two
+  limits are deliberate: an instrumental has nothing to score, and a GPU Whisper
+  is skipped because the render already holds the card. One by default.
+
+- **A daily GPU budget per account.** `GPU_BUDGET_MINUTES_PER_DAY` (0 = off,
+  the default) caps GPU time across image generation and editing, video, music,
+  deep analysis, media muxing and voice isolation, per login and per day in Redis
+  (`app/gpu_budget.py`). The check runs before the task starts, with a per-type
+  reserve, so a ten-minute video is refused on the last ten seconds instead of
+  after it ran; the charge afterwards is the measured wall time around the task,
+  not the queue wait. Chat and reasoning are deliberately outside it. The refusal
+  names the used and limit minutes. Seven unit tests, including a wiring guard
+  that the queue checks before dispatch and charges after.
+
+- **A scheduler firing can leave FLAI.** `SCHEDULER_WEBHOOK_URL` POSTs every
+  delivered reminder and action result as JSON (`event`, `kind`, `user`, `item_id`,
+  `title`, `text`, `message_id`, `fired_at`), signed with `X-FLAI-Signature:
+  sha256=<hex>` when `SCHEDULER_WEBHOOK_SECRET` is set. The call runs in a daemon
+  thread with a 5 s timeout and never blocks the tick; a receiver that is down is
+  logged, not retried. Measured 2026-12-04: no URL sends nothing, a failing
+  receiver returns False and never raises, and the HMAC matches an independent
+  computation.
+- **The tool catalogue is measured.** 26 definitions, 22 102 characters (~5 500
+  tokens); the kernel's narrowing sends 9-10 tools (~11 500 characters) when it
+  has an opinion, and the full set only when it returns none. Kernel baseline on
+  the 47-case seed set: intent 1.000, tools exact 1.000, skills 0.915.
+
+- **Document versions are visible, comparable and counted.** A generated document
+  keeps its last ten states; the card now carries a 🕘 button that lists them with
+  their size and shows a unified diff between two neighbours (`GET
+  /api/documents/<id>/versions`, `.../versions/<n>` and `.../versions/<from>/diff/<to>`,
+  owner-scoped, diff computed on the stored body in `app/documents_diff.py`). A
+  container version opens the list and reports that there is no text to compare.
+  The stored version bodies are now part of `get_user_storage_usage()`, so the quota
+  the admin sees matches the bytes the volume holds. Measured 2026-12-04: two 500-byte
+  bodies raise the reported usage by 1000 bytes; the diff names the changed line.
+
+- **Voice isolation has a daily allowance and states its place in the queue.**
+  The sidecar serves one request at a time and five minutes of audio costs
+  75-100 minutes on the CPU, so `VOICE_ISOLATION_DAILY_MINUTES` (panel, default
+  60, `0` disables) is charged in input seconds per account per day in Redis. A
+  recording that does not fit is refused before it is promised, with the limit in
+  the message; otherwise the answer names the requests ahead of it and adds their
+  estimated wait. Measured 2026-12-04: the allowance counts, refuses at the
+  ceiling, and `0` disables it.
+
+- **A song take is reproducible.** The sidecar already reported the seed it used
+  and the message already stored it; now that number can be passed back
+  (`generate_music` → `seed`), which turns `use_random_seed` off and renders the
+  same take. The message metadata keeps both `seed` (what the render used) and
+  `requested_seed` (what the caller asked for). Measured 2026-12-04: without a
+  seed the payload keeps `use_random_seed: true` and carries no seed.
+
+- **The voice isolator answers the media lifecycle contract.** `GET /v1/vram_info`
+  reports whether a child is running and what CUDA holds (nothing, between
+  requests), and `POST /v1/unload` ends the running child — the same action as
+  `/cancel`. `resource_manager` gained `voice_isolation_vram_info()`,
+  `unload_voice_isolation()` and `release_voice_isolation_vram()`, and the CUDA
+  isolation path asks them before `ensure_vram_for()`, so a previous isolation
+  can no longer hold the card while the gate decides it is free. Whisper is
+  documented as the single exception: its third-party image has no unload route,
+  so the branch now returns whether the container restart succeeded instead of
+  reporting an unload that never happened. Measured on the reference host: an
+  idle sidecar reports zero, and `/v1/unload` returns `cancelled: false` with no
+  child running.
+
+- **A message can carry an audio file as the soundtrack of a video.** A microphone
+  recording is always transcribed and used as the text of the request; an attached audio
+  file depends on the message. Audio alone is transcribed; audio with "clean the voice"
+  is isolated; audio with a clip and no text is muxed as is, cut to the clip's length;
+  audio with a still image and no text becomes a video of the image for the audio's
+  length (capped by `MEDIA_STILL_MAX_SECONDS`, 300 s, editable in Admin -> Settings ->
+  Media generation); audio with text or an image asking for a video gives the generated
+  clip with that audio. The two mux routes are ffmpeg in the CPU lane: no model, no GPU
+  lock, so a long picture does not wait behind a render. A short track is looped and a
+  long one cut; a browser clip (VP9/VP8) is re-encoded to H.264 because mp4 cannot carry
+  it; audio is AAC 192 kbit/s through EBU R128 loudnorm. `MAX_SOUNDTRACK_SIZE_MB` (25)
+  is separate from the voice-note cap.
+
+- **A clip can carry a soundtrack, and only when it is asked for.** "With music", "with a
+  soundtrack" or "set to a song" adds an instrumental track under the generated clip: the
+  video pipeline is released, `ensure_vram_for("music")` takes the card, ACE-Step writes a
+  track of the clip's length (never under its 10 s floor) and `ffmpeg` muxes it — video
+  copied, audio AAC 192 kbit/s through EBU R128 `loudnorm`. The answer is one mp4; the
+  silent clip and the raw track are deleted. A plain clip request stays silent.
+
+  The soundtrack is decided by a **second, independent call** on the multimodal model with
+  its own template. One JSON carrying both halves bled in measurement: the visual prompt
+  gained "music playing" (the video model cannot hear and draws artefacts) and the music
+  prompt described the scene (ACE-Step narrated the clip instead of scoring it). The video
+  templates now forbid mentioning sound at all. If the song fails, the clip is still
+  delivered, with a localized note — a soundtrack never costs the video.
+
+- **`./deploy.sh --down` stops the whole installation.** `docker compose down` without a
+  profile sees only the services without one — measured on the reference stack, it left
+  eleven `flai-*` containers running because they live in profiles, and it never touches
+  the camera sidecar, which is its own compose project. The script stops the main
+  project with `--profile "*" --remove-orphans`, stops the camera sidecar when it is
+  running, and lists any remaining `flai-*` container with the `docker stop` command for
+  it. The platform (and therefore the compose file) comes from `.env`, `--cpu` or
+  `--platform=`. A section in both READMEs documents the command and warns that
+  `down -v` deletes the database and uploaded documents.
+
+### Fixed
+
+- **Editing an upload is refused at once.** The `edit_document` description now
+  tells the model to answer that an upload is never modified in place and to
+  offer a new document, instead of asking what to change (I16b). Verified live:
+  the answer refused the in-place write and offered `editme_updated.md`.
+
+- **An oversized document call names the limit.** The request parser rejects a
+  very large tool-call JSON before the writer's 256 KB check runs; the parse
+  error now tells the user that one call holds at most 256 KB of text (5 MB for
+  docx/xlsx/pdf) and suggests a smaller file or a split (M9). The invalid-argument
+  path for `write_document`/`edit_document` returns the same sentence instead of
+  a generic JSON error (the E14 log showed the call arriving as invalid JSON and
+  the model then calculating `409600 / 85`). The writer's own `too_large` message
+  already named the limit. The model still chooses its own behaviour on a 400 KB
+  request (measured: it wrote a 22 KB file and then reported the limit), so this
+  remains a model limitation, not a size-limit guarantee.
+
+- **Reading one named file is `read_document`, not RAG.** The kernel rule now
+  sends "read the uploaded X" to `none` with `read_document`; when two uploaded
+  files share the display name, the tool names both and the answer does not pick
+  one (I16a, measured live with two `dupY.md` files).
+
+- **A task asks at most two clarifying questions.** G07 asked a third question
+  after two complete answers and produced no artifact for 20 minutes; the next
+  question is skipped with the localized «stopped asking for clarification»
+  sentence and the task continues with its best assumption
+  (`TASK_MAX_QUESTIONS` = 2, measured 2026-12-07).
+
+- **A value from the user's documents is document search, even when it looks
+  like a network lookup.** F06 ("Who owns 203.0.113.42?") went to `net_whois`
+  although the answer was in the uploaded CSV. The marker category 5 and the
+  kernel `rag` rule now say that a person, IP, domain, amount or date present in
+  the user's files is answered from those files, not from WHOIS/ping/DNS.
+  Verified live: the answer names Petrov from `access.csv`.
+
+- **The document tools say what they are for and what they hold.** `write_document`
+  states the 256 KB text / 5 MB container limit and tells the model to refuse an
+  oversized request with the limit instead of writing a small file; `read_document`
+  says a create/save request is `write_document`, never a read (E14: the model no
+  longer reads a file that does not exist). A 400 KB request still ends in the
+  generic "could not form a tool call" fallback because the model attempts the
+  oversized call — recorded as a measured limitation, not as a size-limit refusal.
+
+- **An audio upload with an unknown MIME no longer blocks the slow lane.**
+  `_classify_task` matched `transcribe_audio` only at the top level; a web
+  upload with `file_type=application/octet-stream` fell through to the slow
+  default, sat in `slow_processing_requests` for hours and kept Whisper idle
+  (measured 2026-12-07, F31). The request type is matched as well.
+
+- **A retry clears the cancel flag.** `task_retry` re-queued a cancelled task
+  without deleting `task:cancelled:<id>`, so the executor read the old flag and
+  cancelled the fresh run again (measured 2026-12-07, G13: HTTP 202, status
+  `cancelled`). The flag is deleted before the re-queue.
+
+- **A redo keeps the plan's arguments, and a replan cannot install an
+  unrunnable `chat_tool`.** A redo carried only the row's runtime `extra` and
+  asked for `tool ''` (measured 2026-12-07, G09); the plan step at that `seq`
+  is now merged in, and `_apply_replan` refuses a `chat_tool` without
+  `extra.tool` even if a parser was bypassed.
+
+- **A task document step replaces its own generated file instead of
+  multiplying copies.** An existing generated name used to push each retry to
+  `name (2)`, `name (3)` while the verifier rejected the renamed copy
+  (measured 2026-12-07, G02: six copies, no requested file). The step passes
+  `overwrite=True`: the generated file with the requested name is replaced and
+  versioned; an upload with that name is still refused.
+
+- **A document name is a file name, not the sentence around it.** The planner
+  sometimes puts the whole instruction in `extra.name`; the first file-like
+  token of the goal (then the name, then the request) is used (measured
+  2026-12-07, G03/G08).
+
+- **A typed question about an image or clip is answered even when the attached
+  audio has no speech.** The transcription error used to end the turn with
+  «Failed to recognize speech» and the visual was never described (measured
+  2026-12-07, F41/F49).
+
+- **One picture per video with sound.** Four pictures plus an audio file used
+  to produce a mux of the first one; the route now refuses with a localized
+  sentence (measured 2026-12-07, F46).
+
+- **RTF and EPUB are extracted again.** The installed `striprtf` exposes no
+  `parse_rtf` (the import succeeded, the extractor failed), and the EPUB path
+  imported a module that does not exist and read the zip as text ("raw
+  binary"). RTF uses the package's helper with the pure fallback; EPUB is read
+  with `zipfile` and HTML stripping, so no AGPL reader is added (measured
+  2026-12-07, F14/F17: both index and answer "Romashka LLC").
+
+- **A WebP/HEIC/AVIF chat image is converted before validation.** The upload
+  path already converted them; the chat image path validated the raw format
+  and answered "WEBP not supported" (measured 2026-12-07).
+
+- **A copied skill body can no longer reach the answer.** The chat's guard checked
+  the loaded bodies and the loader result only when the answer *started* with the
+  marker; a line of preamble before the copied body passed. It now matches the
+  marker anywhere in the answer and regenerates once, then refuses with a localized
+  sentence. Measured 2026-12-06: one answer carried the whole `documents` body after
+  such a preamble; 3/3 clean runs then produced the requested JSON file.
+
+- **Document indexing holds the GPU lock.** `index_document` and
+  `reindex_all_embeddings` were classified as `none`, so a concurrent chat could
+  unload the embedding model between chunks; the task then failed after three
+  retries with `group: model unloaded`. Both now run under `_gpu_lock`, like every
+  embedding call.
+
+- **A task's document step finds the file name in the goal and keeps a table a table.**
+  The planner now passes `rows`, but the runner still wrote a `.md` file when the name
+  lived only in the goal ("create a table named penalty-fix.xlsx"): the name was not
+  extracted and an empty format defaulted to markdown. `_quoted_file_name()` also reads
+  "named …", a step with `rows`/`sheets` and no format defaults to `.xlsx` (`.csv` only
+  for a `.csv` name), and `sheets` reaches the writer; a markdown table left in
+  `content` is parsed into rows instead of failing with «A table needs rows».
+  Measured 2026-12-06.
+
+- **A task's document step is told how to pass a table.** The planner schema and
+  the `document` capability prose named `{name, content, format, append}` only, so
+  a spreadsheet step sent a markdown table in `content`, the writer refused it with
+  «A table needs rows», and the task completed without the file. Both now name
+  `rows` and `sheets`.
+
+- **The thinking cap is reserved before history is granted.** The context
+  allocator subtracted the fixed prompt and the reply reserve, but not the
+  7 348-token reasoning cap. At 72.8 % of a 24k window the next prompt left no
+  room for thinking plus an answer, and the reply was cut mid-code twice in a
+  row (measured 2026-12-06: 17 050 + 11 192 and 23 140 + 5 205 tokens against a
+  24 576 window). `context_budget()` now takes `thinking_tokens`; the chat and
+  RAG builders pass the model's cap, so history is trimmed earlier.
+
+- **A CDN URL in a classic loader survives the preview rescue.** The
+  import-map repair rewrote every Three.js CDN URL inside an inline script to
+  the bare specifier `three` — including the string literals a classic loader
+  keeps in `THREE_URLS`. In the preview `s.src='three'` resolved to
+  `/api/html-preview/three` (404 JSON), so the page reported the CDN unreachable
+  while the saved file worked. Only actual `from`/`import` specifiers are
+  rewritten now; loader URLs stay absolute. Verified live: a snow-globe preview
+  loaded three.js from jsdelivr (200) and rendered.
+
+- **A persisted chat error is an answer, not HTTP 500.** When a model could not
+  form a tool call after two retries, the queue stored the localized warning but
+  its result carried only `error`, no `response`. The API layer treats `is_error`
+  without a response as a failed task and answered HTTP 500, so the OpenAI client
+  never saw the `⚠️` sentence the web chat showed. The error result now carries
+  the same text as `response`, and a unit test pins both shapes.
+
+- **The universal model carries the reasoning budget.** A Rubik's-cube request
+  spent 84 198 characters of reasoning twice and returned nothing: the
+  `--reasoning-budget` flag was added only to the `reasoning` entry, while
+  single-model mode serves the reasoning role from `universal`. The flag (and
+  its budget message) is now emitted for both. Verified live: the same request
+  answered in 141 s with a ```html block, reasoning 26 819 characters.
+
+- **A VRAM measurement no longer includes the desktop.** `measure_model_vram()`
+  stored `total - free`, the whole card, including ~1.25 GB of desktop and
+  drivers. The gate then required 15 432 MB free on a 16 311 MB card, which can
+  never exist, and the next request after an unload failed with
+  `TIMEOUT after 120s` and HTTP 500. The stored value is now the used amount
+  minus an idle baseline recorded while no llama model is resident; a row that
+  leaves less than `VRAM_HEADROOM_MB` is ignored and the analytical estimate is
+  used. Verified live: the gate asked for 13 812 MB and the model loaded.
+
+- **An HTML page is never saved as a document.** Measured 2026-12-06: "create
+  page.html" reached the writer as `format="md"` with the page inside a fenced
+  block, and the library got a markdown stub. A requested `.html`/`.htm` name, or
+  a markdown body that wraps `<!DOCTYPE html>`/`<html>`, is now refused with the
+  sentence that the page belongs in the chat as a ```html block. Verified live:
+  forced save requests created no document (208 to 208), and the refusal names
+  the rule.
+
+- **A chat answer no longer opens with narration about the request.** The
+  universal model sometimes emitted "The user is asking ..." or "The user's
+  request is ambiguous ..." as the first sentence, below the two-marker threshold
+  of the old strip. The chat path now runs the generic strip, and one leading
+  English meta sentence is removed when a real answer follows. Unit tests pin
+  both observed forms and keep a normal answer that begins "The user guide ...".
+
+- **A refusal is not a server failure.** A request for a camera answered
+  `500 task_failed` when the account had no permitted room: the camera fan-out
+  named the reason but no status. It now answers `403` (`invalid_request`), while
+  an unknown room keeps its `404`, both with the localized sentence. Measured
+  2026-12-03 in the English sweep: the same request in Russian already answered
+  `404 Unknown room: …`; the English one lost the room name and ended in a 500.
+
+- **A search outage answers 503.** When every engine times out the request used to
+  return `500 task_failed` with a "try again" sentence; that status says the client
+  sent something wrong. It is now `503`, and the same query succeeds on retry
+  (measured 2026-12-03: three searches failed that way while SearXNG engines timed
+  out, and all three passed a minute later).
+
+- **A promised action gets a real chance.** The corrective round that catches "I'll
+  ping the first one now" missed the Russian phrasing for "I will create ... now" and the bare
+  "I will check the plan:" opening, and even when it fired it only asked the model again.
+  The detector now covers those forms, and a turn that was asked for a file and
+  promised one is corrected with the writer forced: measured 2026-12-03, three runs
+  of "produce the penalty notice as a PDF" produced one or two files before, and three of three after.
+
+- **A markdown table in a generated PDF is a table.** The reader used to get
+  a two-column Russian parameter/value header row as body text; `render_pdf()` now renders the rows
+  with the grid and the header row, and a cell keeps its bold runs. Measured
+  2026-12-03 on a model-composed penalty notice.
+
+- **An uploaded plan is not a camera.** "Describe the office plan" could be routed
+  to the room list, answering "no cameras are configured"; the kernel prompt now
+  says an uploaded or library plan, diagram, screenshot or photo is rag (or none
+  when attached) and never a live room. Measured 2026-12-03 on `plan.png`: three of
+  three English runs describe the image and save the file after the rule.
+
+- **A clip and a song attached together are muxed, not transcribed and re-generated.**
+  A browser may label an `.mp4` as `audio/mp4`, and Whisper can read the sound of any
+  container, so the audio branch took every clip: `video_part` was never set, the music
+  was transcribed (Whisper invented a Russian subtitle-credit line over it) and the text
+  request became a fresh LTX generation that ignored both attachments. `ffprobe` now
+  decides at upload (`app/media_probe.py`): a container with a picture stream is the
+  clip, one without stays an audio file, and a video MIME the probe cannot read falls
+  back to the MIME type.
+
+- **The text decides the role of an audio file before Whisper touches it.** The design
+  said the router reads the text first; the transcription task still transcribed every
+  file and only then routed, so "make a video with sound" spent 3.5 s of ASR on a song
+  and showed its hallucination as the question. With typed text and no voice recording
+  the router is now asked first (under the GPU lock, because it loads the chat model); a
+  video or song intent skips the file transcription and the file travels as the
+  soundtrack. Any other intent transcribes as before.
+
+- **A request that carries a clip and asks for a video is muxed.** The router's video
+  intent always rendered a new clip, so a supplied clip was thrown away. When the message
+  carries both the clip and its audio, the answer is the ffmpeg mux of those two files.
+
+- **The video-music decision was never asked.** `create_video_music.template` carried a
+  raw JSON sample whose braces `format_prompt` read as fields, so every call raised
+  `KeyError: '\n  "music"'` and the caller fell back to "no soundtrack". The braces are
+  escaped in both languages; a video request that asks for music now gets one.
+
+- **A muxed clip answers the video task's own name and path.** `_add_music_to_clip`
+  returned a path relative to the upload root and the caller opened it directly:
+  `os.path.getsize` raised `FileNotFoundError`, the task died, and the chat received
+  a localized warning followed by the raw `[Errno 2] No such file or directory: '<session>/…_music.mp4'`. The helper
+  answers an absolute path, the task stores the relative one, sizes the absolute one and
+  shows `clip-audio-<date>.mp4` instead of the UUID stem.
+
+- **An unexpected task failure no longer prints the exception.** That `FileNotFoundError`
+  reached the chat as a raw `str(e)` with an internal path. The message is now a localized
+  sentence; the traceback stays in the log.
+
+- **Whisper's Russian subtitle-credit line is filtered.** The verb was missing from the
+  Russian credit list, so a credit line over music became the transcript of the message.
+
+- **A transcription no longer deadlocks the fast worker.** A transcription task carries
+  `file_type: audio/mpeg`, and `_get_model_for_task()` sent anything with an audio file
+  type to the multimodal model — so the fast worker took `_gpu_lock` before the task ran.
+  The pre-transcription router call then asked for the same non-reentrant lock and blocked
+  on itself: the request sat at the "waiting for the GPU" status for good, the session list kept its
+  🎤 "transcribing" mark, and every later fast-lane task queued behind it. Transcription
+  now resolves to `whisper`/`none` by its own request type, and the task takes the lock
+  only when the worker did not already take it for this task.
+
+
+## [v13.7] — 2026-11-30
 
 ### Added
 

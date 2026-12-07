@@ -42,6 +42,14 @@ BUSY_FLAG_MARGIN_S = 120.0
 # worker's ~0.5 GB) survive torch.cuda.empty_cache(); anything above this is a
 # live process that an unload still has to release, not an idle worker.
 IDLE_CUDA_RESERVED_MB = 512
+# A music sidecar that released its weights still reports what torch keeps in its
+# pool (measured 2026-12-01: ~180 MB after /v1/unload, 2.2 GB after a failed init).
+# Below this the process holds nothing worth a release call.
+MUSIC_IDLE_CUDA_MB = 512
+# The isolator's model lives in a child process and exists only while that child
+# runs, so between requests it holds nothing on the card at all. Anything below
+# this is the sidecar's own runtime, not a render worth a release call.
+VOICE_ISOLATION_IDLE_CUDA_MB = 512
 
 
 class HardwareInfo:
@@ -120,6 +128,11 @@ class ResourceManager:
         # Measured KV cost per token, cached for a minute: compute_llamacpp_config
         # runs on every admin action and the value only changes with a new sample.
         self._measured_kv_cache: dict[str, tuple[float, float | None]] = {}
+        # Card usage with no llama model resident (desktop, drivers). A
+        # measurement is the model's only after this is subtracted; otherwise
+        # the desktop is counted twice and the gate demands memory that can
+        # never be free (measured 2026-12-06: 15 432 MB needed, 15 067 free).
+        self._idle_vram_mb: int | None = None
         # Last time a module was asked for, used as the LRU order when a new
         # model needs room and co-residency is allowed.
         self._model_last_used: dict[str, float] = {}
@@ -197,6 +210,11 @@ class ResourceManager:
             self._vram_poll_timer = threading.Timer(self._vram_poll_interval, self._poll_vram)
             self._vram_poll_timer.daemon = True
             self._vram_poll_timer.start()
+
+    def _record_idle_vram(self) -> None:
+        """Remember the card's baseline usage while no llama model is resident."""
+        if self.hardware.total_vram_mb and self.hardware.available_vram_mb is not None:
+            self._idle_vram_mb = max(0, self.hardware.total_vram_mb - self.hardware.available_vram_mb)
 
     def refresh_runtime(self) -> None:
         """Re-read runtime resource stats (RAM, VRAM, CPU) on demand.
@@ -300,7 +318,7 @@ class ResourceManager:
             from app.model_config import get_model_config
             from app.utils import get_gguf_models_cached
 
-            if model_type not in ("multimodal", "reasoning", "embedding"):
+            if model_type not in ("multimodal", "reasoning", "embedding", "universal"):
                 return 0
             config = get_model_config(model_type) or {}
             model_name = str(config.get("model_name") or "").replace(".gguf", "")
@@ -308,10 +326,17 @@ class ResourceManager:
             file_mb = float(meta.get("file_size_mb") or 0)
             blocks = int(meta.get("block_count") or 0)
             ngl = self.compute_llamacpp_config(model_type).get("n_gpu_layers", -1)
+            from app.vram_estimate import is_qwen4_model, ple_table_mb
+
+            # Qwen4 with every layer on the GPU still needs its n-gram table in
+            # RAM; without this term the estimate answers 0 while 11.5 GB is
+            # actually resident, and the gate lets the host run out of memory.
+            table_mb = ple_table_mb(model_name) if is_qwen4_model(model_name) else 0
+
             if ngl == -1 or not file_mb or not blocks:
-                return 0
+                return table_mb
             ratio = min(1.0, max(0, int(ngl)) / blocks)
-            return int(file_mb * (1.0 - ratio)) + 400
+            return int(file_mb * (1.0 - ratio)) + 400 + table_mb
         except Exception as e:
             logger.debug(f"estimate_cpu_ram_mb[{model_type}]: {e}")
             return 0
@@ -462,6 +487,12 @@ class ResourceManager:
                 return None
             if self.hardware.total_vram_mb and measured > self.hardware.total_vram_mb:
                 return None
+            # A row that leaves less than the configured headroom cannot be a
+            # model footprint this card can load: it is a card-wide number that
+            # still includes the desktop (measured 2026-12-06).
+            headroom = int(setting("VRAM_HEADROOM_MB", 1200))
+            if self.hardware.total_vram_mb and measured + headroom > self.hardware.total_vram_mb:
+                return None
             # A row can record a failed placement: `measure_model_vram` reads the
             # card, and a model whose weights stayed in RAM is simply not there.
             # Live, 2026-11-05: a 3 230 MB row for Qwen3VL at 32 768 (4 917
@@ -565,7 +596,11 @@ class ResourceManager:
         # experts to the CPU, which cost half the throughput (51.8 t/s against
         # 105–119 with every layer on the card).
         moe_factor = 0.95 if expert_count > 0 else 1.0
-        mtp_factor = 1.15 if supports_mtp else 1.0
+        # Qwen4 keeps its MTP head in a separate file that ships only on request;
+        # charging 15% for a head that is not loaded pushed the fitter into
+        # offloading layers of a model that fits (measured 14 084 MB at 24 576).
+        is_qwen4 = str((model_info or {}).get("architecture") or "").lower() == "qwen4exp"
+        mtp_factor = 1.15 if supports_mtp and not is_qwen4 else 1.0
         weights_full_mb = float(file_size_mb or 0) * moe_factor * mtp_factor
         kv_per_token = self.kv_per_token_for(model_type) or KV_PER_TOKEN_MB.get(model_type, 0.12)
         kv_mb = ctx_size * kv_per_token
@@ -742,7 +777,8 @@ class ResourceManager:
             ngl = block_count or 1
 
         moe_factor = 0.95 if (expert_count or 0) > 0 else 1.0
-        mtp_factor = 1.15 if supports_mtp else 1.0
+        qwen4_arch = str(gguf_info.get("architecture") or "").lower() == "qwen4exp"
+        mtp_factor = 1.15 if supports_mtp and not qwen4_arch else 1.0
         ratio = min(1.0, ngl / block_count) if (block_count or 0) > 0 else 1.0
         weights_mb = (file_size_mb or 0) * ratio * moe_factor * mtp_factor
 
@@ -889,9 +925,18 @@ class ResourceManager:
         loaded = self._resident_modules(llamacpp_url)
         plan = self._eviction_plan(model_type, needed_mb, loaded)
 
+        # Sidecars that hold the card outside llama-swap must give it back before
+        # the fit decision, not only when a full unload is chosen: with a 14.5 GB
+        # default model the music sidecar's 5 GB (or its 2.2 GB residual context)
+        # is the difference between a load and "failed to allocate CUDA0 buffer".
+        self.release_music_vram(needed_mb)
+        self.release_voice_isolation_vram(needed_mb)
+
         if not plan:
             self._poll_vram()
             if self.hardware.available_vram_mb >= needed_mb:
+                if not loaded:
+                    self._record_idle_vram()
                 logger.info(
                     f"ensure_vram_for [{model_type}]: {needed_mb}MB fits next to "
                     f"{[m['name'] for m in loaded]} — keeping them resident"
@@ -914,13 +959,9 @@ class ResourceManager:
                     self.unload_llamacpp_model(llamacpp_url, model_id=model_id)
             else:
                 logger.info(f"ensure_vram_for [{model_type}]: unloading all models, need {needed_mb}MB")
-                # The music sidecar has no unload endpoint and holds ~5.5 GB; a
-                # chat model needing 14.2 GB cannot fit beside it (measured).
-                # Only when music is configured: an installation without it must
-                # not pay a docker call inside the VRAM wait.
-                if setting("MUSIC_URL", ""):
-                    self.restart_music_container()
                 self.unload_llamacpp_model(llamacpp_url)
+                # The sidecars were already released above, before the fit
+                # decision; this branch only has to drop the llama models.
 
             # 2. Unload video pipeline
             with contextlib.suppress(Exception):
@@ -969,6 +1010,8 @@ class ResourceManager:
                 self._poll_vram()
                 free = self.hardware.available_vram_mb
                 if free >= needed_mb:
+                    if not models:
+                        self._record_idle_vram()
                     logger.info(f"ensure_vram_for [{model_type}]: {free}MB free >= {needed_mb}MB needed — OK")
                     return True
 
@@ -1232,6 +1275,139 @@ class ResourceManager:
         logger.warning("Force-restarting LTX-Video container to free CUDA context")
         self._restart_ltx_container()
 
+    def music_vram_info(self) -> dict[str, Any] | None:
+        """What the music sidecar holds, or ``None`` when it has no contract."""
+        url = str(setting("MUSIC_URL", "")).rstrip("/")
+        if not url:
+            return None
+        try:
+            resp = requests.get(f"{url}/v1/vram_info", timeout=3)
+            if resp.status_code != 200:
+                return None
+            payload = (resp.json() or {}).get("data")
+            return payload if isinstance(payload, dict) else None
+        except Exception:
+            return None
+
+    def unload_music_model(self) -> bool:
+        """Ask the sidecar to drop its weights; the process and context stay."""
+        url = str(setting("MUSIC_URL", "")).rstrip("/")
+        if not url:
+            return False
+        try:
+            resp = requests.post(f"{url}/v1/unload", timeout=120)
+            if resp.status_code == 200:
+                logger.info("flai-music: weights unloaded through /v1/unload")
+                return True
+            logger.warning(f"flai-music unload failed: HTTP {resp.status_code}")
+        except Exception as exc:  # noqa: BLE001 - an older image has no route
+            logger.debug(f"flai-music unload unavailable: {exc}")
+        return False
+
+    def release_music_vram(self, needed_mb: int = 0) -> None:
+        """Give the card back from the music sidecar, cheapest step first.
+
+        Measured 2026-12-01: the weights are ~4.7 GB, the process keeps ~2.2 GB of
+        CUDA context after an unload, and a container restart drops both but costs
+        9.2 s and forces the next song through a full cold start. So the unload is
+        tried first and the restart happens only when the remainder is too big for
+        the model that needs the card — the arithmetic that distinguishes a 16 GB
+        installation from a 24 GB one. An image without the route falls back to the
+        restart, which is what every earlier release did.
+        """
+        if not setting("MUSIC_URL", ""):
+            return
+
+        info = self.music_vram_info()
+        if (
+            info is not None
+            and not info.get("models_loaded")
+            and not info.get("lm_loaded")
+            and int(info.get("cuda_allocated_mb") or 0) < MUSIC_IDLE_CUDA_MB
+        ):
+            logger.debug("flai-music holds no model and no meaningful context — nothing to release")
+            return
+        if info is not None:
+            logger.info(
+                f"flai-music holds {info.get('cuda_allocated_mb')}MB "
+                f"(models_loaded={info.get('models_loaded')}) — releasing"
+            )
+
+        if self.unload_music_model():
+            deadline = time.time() + 10
+            while time.time() < deadline:
+                self._poll_vram()
+                if self.hardware.available_vram_mb >= needed_mb:
+                    logger.info(
+                        f"flai-music: unload freed enough for {needed_mb}MB "
+                        f"({self.hardware.available_vram_mb}MB available) — no restart"
+                    )
+                    return
+                time.sleep(0.5)
+            logger.info(
+                f"flai-music: unload left {self.hardware.available_vram_mb}MB available "
+                f"for {needed_mb}MB — restarting to drop the CUDA context"
+            )
+        self.restart_music_container()
+
+    def voice_isolation_vram_info(self) -> dict[str, Any] | None:
+        """What the isolator holds, or ``None`` when it has no contract."""
+        if not setting("VOICE_ISOLATION_URL", ""):
+            return None
+        from modules import voice_isolation
+
+        return voice_isolation.vram_info()
+
+    def unload_voice_isolation(self) -> bool:
+        """End a running isolation, if one is running.
+
+        The sidecar runs its model in a child process, so an unload is the same
+        action as cancel: nothing stays resident afterwards.
+        """
+        if not setting("VOICE_ISOLATION_URL", ""):
+            return False
+        from modules import voice_isolation
+
+        if voice_isolation.unload():
+            logger.info("flai-voice-isolator: running child ended through /v1/unload")
+            return True
+        return False
+
+    def release_voice_isolation_vram(self, needed_mb: int = 0) -> None:
+        """Give the card back from the isolator, by fact rather than by container.
+
+        Unlike the music sidecar there is no restart step: the model is a child
+        process and its memory goes away with it. A sidecar without the contract
+        reports ``None`` and is left untouched — the caller's own VRAM wait then
+        behaves exactly as it did before the contract existed.
+        """
+        info = self.voice_isolation_vram_info()
+        if info is None:
+            return
+        if (
+            not info.get("models_loaded")
+            and not info.get("busy")
+            and int(info.get("cuda_allocated_mb") or 0) < VOICE_ISOLATION_IDLE_CUDA_MB
+        ):
+            logger.debug("flai-voice-isolator holds nothing — no release needed")
+            return
+        logger.info(
+            f"flai-voice-isolator holds {info.get('cuda_allocated_mb')}MB "
+            f"(busy={info.get('busy')}) — ending the running child"
+        )
+        if not self.unload_voice_isolation():
+            return
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            self._poll_vram()
+            if self.hardware.available_vram_mb >= needed_mb:
+                logger.info(
+                    f"flai-voice-isolator: unload freed enough for {needed_mb}MB "
+                    f"({self.hardware.available_vram_mb}MB available)"
+                )
+                return
+            time.sleep(0.5)
+
     def restart_music_container(self) -> None:
         """Restart flai-music to release the CUDA context it holds.
 
@@ -1264,8 +1440,13 @@ class ResourceManager:
         except Exception as exc:  # noqa: BLE001 - best effort, never break a task
             logger.warning(f"Music restart failed: {exc}")
 
-    def _restart_whisper_container(self) -> None:
-        """Restart flai-whisper to release the VRAM its CUDA context holds."""
+    def _restart_whisper_container(self) -> bool:
+        """Restart flai-whisper to release the VRAM its CUDA context holds.
+
+        The image is third-party and has no unload route, so a restart is the
+        only way to free the card. It is reported as a restart: an unload that
+        never happened made the caller believe the model had left VRAM in place.
+        """
         try:
             result = subprocess.run(
                 ["docker", "restart", "flai-whisper"],
@@ -1275,12 +1456,13 @@ class ResourceManager:
             )
             if result.returncode == 0:
                 logger.info("flai-whisper restarted to release GPU memory")
-            else:
-                logger.error(f"Whisper restart failed (rc={result.returncode}): {result.stderr}")
+                return True
+            logger.error(f"Whisper restart failed (rc={result.returncode}): {result.stderr}")
         except FileNotFoundError:
             logger.error("Docker CLI not found in container — cannot restart flai-whisper")
         except Exception as e:
             logger.error(f"Failed to restart flai-whisper: {e}")
+        return False
 
     def _restart_ltx_container(self) -> None:
         """Restart the flai-ltxvideo container via Docker socket."""
@@ -1511,9 +1693,17 @@ class ResourceManager:
             self._poll_vram()
             after_free = self.hardware.available_vram_mb
             total = self.hardware.total_vram_mb
+            baseline = self._idle_vram_mb
 
             if total > 0 and after_free > 0:
                 used = total - after_free
+                if baseline is None:
+                    logger.debug(f"VRAM measurement [{module}]: no idle baseline yet — not stored")
+                    return
+                model_used = used - baseline
+                if model_used <= 0:
+                    return
+                used = model_used
                 floor_mb = self.model_weights_mb(module)
                 if floor_mb and used < floor_mb:
                     self._unload_misplaced(module, entry, used, floor_mb)
@@ -1567,10 +1757,14 @@ class ResourceManager:
         import os
 
         if model_id == "whisper":
-            # The ASR container has no unload endpoint: only a restart releases
-            # the CUDA context it holds while the model is resident.
-            self._restart_whisper_container()
-            return True
+            # The ASR image is third-party: no unload route exists, so only a
+            # container restart releases the CUDA context. This is the single
+            # documented exception to the sidecar lifecycle contract, and the
+            # return value says whether the restart happened rather than
+            # pretending the model left VRAM on its own.
+            restarted = self._restart_whisper_container()
+            logger.info("whisper: VRAM freed by restarting flai-whisper (the image has no unload route)")
+            return restarted
 
         backend_type = os.getenv("LLAMACP_BACKEND", "llamacpp")
 

@@ -6,6 +6,7 @@ re-exports these names for backward compatibility — no behavior changes.
 """
 
 import os
+import re
 
 import requests
 from flask_babel import gettext as _
@@ -599,7 +600,98 @@ MUSIC_VRAM_MB_PER_10S = 30
 MUSIC_VRAM_CAP_MB = 8_000
 
 
+# Measured 2026-12-04 on a 16 GB card, 20 s clip, --precision fp32: the isolation
+# peak follows the render chunk, not the recording. (chunk seconds, card-wide MB)
+VOICE_ISOLATION_CHUNK_MB: tuple[tuple[float, int], ...] = (
+    (0.5, 1200),
+    (1.0, 2200),
+    (2.0, 3200),
+    (4.0, 4800),
+    (8.0, 8500),
+)
+
+
+def voice_isolation_vram_mb(chunk_seconds: float = 0.0) -> int:
+    """Measured peak for one isolation call, chosen by its render chunk.
+
+    ``0`` means the checkpoint default (8 s). A chunk that was not measured is
+    charged at the next larger one, so an unmeasured value can never reserve less
+    than the call might take. Above 8 s the peak is charged as the 8 s row: no
+    measurement exists there and the checkpoint's own default is the ceiling.
+    """
+    if chunk_seconds <= 0:
+        return VOICE_ISOLATION_CHUNK_MB[-1][1]
+    for chunk, mb in VOICE_ISOLATION_CHUNK_MB:
+        if chunk_seconds <= chunk:
+            return mb
+    return VOICE_ISOLATION_CHUNK_MB[-1][1]
+
+
 def music_vram_mb(duration_s: int = 30) -> int:
     """Estimated peak VRAM (MB) for one ACE-Step 1.5 song of the given length."""
     extra = max(0, int(duration_s) - 30) // 10 * MUSIC_VRAM_MB_PER_10S
     return min(MUSIC_VRAM_CAP_MB, MUSIC_VRAM_BASE_MB + extra)
+
+
+# Qwen4's second GGUF shard is not transformer weights: it holds only the
+# per-layer n-gram table (`per_layer_token_embd`, 20.5 billion values). Llama.cpp
+# keeps it in system RAM with `-ot per_layer_token_embd=CPU`, and the transformer
+# stays on the card. Treating the shard as weights doubles the VRAM estimate and
+# makes the fitter offload real layers; treating it as nothing hides 11.5 GB of
+# RAM. These helpers keep both numbers honest.
+_SPLIT_RE = re.compile(r"^(?P<prefix>.+)-(?P<num>\d{4,5})-of-(?P<total>\d{4,5})\.gguf$", re.IGNORECASE)
+
+
+def is_qwen4_model(model_name: str, cache: dict | None = None) -> bool:
+    """True when the GGUF declares Qwen4's architecture.
+
+    Read from the GGUF cache (``architecture``), which the scanner fills from
+    the file header, so no file is opened here.
+    """
+    try:
+        if cache is None:
+            from app.utils import get_gguf_models_cached
+
+            cache = get_gguf_models_cached("/models")
+        meta = cache.get(str(model_name).replace(".gguf", "")) or {}
+        return str(meta.get("architecture") or "").lower() == "qwen4exp"
+    except Exception:  # noqa: BLE001 - an unknown model is simply not Qwen4
+        return False
+
+
+def split_siblings(model_path: str) -> list[str]:
+    """Every GGUF of the same multi-part set as ``model_path``, in order."""
+    import glob
+    import os as _os
+
+    base = _os.path.basename(model_path)
+    match = _SPLIT_RE.match(base)
+    if not match:
+        return [model_path]
+    pattern = _os.path.join(_os.path.dirname(model_path), f"{match.group('prefix')}-*-of-{match.group('total')}.gguf")
+    return sorted(glob.glob(pattern))
+
+
+def ple_table_mb_for_path(model_path: str) -> int:
+    """Size of the per-layer n-gram table shipped as the last shard (MB)."""
+    import os as _os
+
+    files = split_siblings(model_path)
+    if len(files) < 2:
+        return 0
+    try:
+        return int(_os.path.getsize(files[-1]) / (1024 * 1024))
+    except OSError:
+        return 0
+
+
+def ple_table_mb(model_name: str, models_dir: str = "/models") -> int:
+    """The table's size for a model named in the config, found under ``/models``."""
+    import glob
+    import os as _os
+
+    name = str(model_name).replace(".gguf", "")
+    matches = sorted(glob.glob(_os.path.join(models_dir, "**", name + ".gguf"), recursive=True))
+    if not matches:
+        return 0
+    return ple_table_mb_for_path(matches[0])

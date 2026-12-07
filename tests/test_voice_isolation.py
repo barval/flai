@@ -222,7 +222,16 @@ def test_voice_settings_group(app):
         assert setting("VOICE_ISOLATION_ACTION_MAX_SECONDS") == 300
         assert setting("VOICE_ISOLATION_MAX_MINUTES") == 30
         assert setting("VOICE_ISOLATION_TIMEOUT_S") == 7200
-        assert setting("VOICE_ISOLATION_VRAM_MB") == 2500
+        # 0 means "derive from the chunk": the measured table answers 8500 for
+        # the checkpoint's own 8 s chunk.
+        assert setting("VOICE_ISOLATION_VRAM_MB") == 0
+        from app.vram_estimate import voice_isolation_vram_mb
+
+        assert voice_isolation_vram_mb(0) == 8500
+        # Shipped chunk: 2 s. 0.5 s and 1 s were audibly worse on real
+        # recordings (2026-12-05), so the reserve is the 2 s row.
+        assert setting("VOICE_ISOLATION_CHUNK_SECONDS") == 2
+        assert voice_isolation_vram_mb(setting("VOICE_ISOLATION_CHUNK_SECONDS")) == 3200
 
 
 # --- Task 7: the tool, the lane and the task ---------------------------------
@@ -234,9 +243,25 @@ from app import tools as tools_module
 from app.queue import RedisRequestQueue
 
 
+class _FakeRedis:
+    def __init__(self):
+        self.store = {}
+
+    def get(self, key):
+        return self.store.get(key)
+
+    def incrby(self, key, amount):
+        self.store[key] = int(self.store.get(key, 0)) + int(amount)
+        return self.store[key]
+
+    def expire(self, key, ttl):
+        return True
+
+
 class _FakeRequestQueue:
     def __init__(self):
         self.calls = []
+        self.redis = _FakeRedis()
 
     def add_request(self, user_id, session_id, data, user_class, lang="ru", task_type=None):
         self.calls.append(
@@ -459,7 +484,7 @@ def test_sidecar_answers_a_playable_wav(monkeypatch):
     module = _sidecar_module()
     monkeypatch.setattr(module, "_duration_s", lambda path: 10.0)
     monkeypatch.setattr(module, "_to_wav", lambda source, target: _write_silence(target))
-    monkeypatch.setattr(module, "_isolate", lambda source, target: _write_silence(target))
+    monkeypatch.setattr(module, "_isolate", lambda source, target, **kwargs: _write_silence(target))
 
     response = module.app.test_client().post(
         "/isolate?max_minutes=1",
@@ -611,7 +636,7 @@ def test_sidecar_answers_cancelled_when_the_child_was_killed(monkeypatch):
     monkeypatch.setattr(module, "_duration_s", lambda path: 10.0)
     monkeypatch.setattr(module, "_to_wav", lambda source, target: None)
 
-    def killed(source, target):
+    def killed(source, target, **kwargs):
         module._cancelled.set()
         raise RuntimeError("voice-isolate failed")
 
@@ -705,3 +730,34 @@ def test_a_dictated_turn_is_offered_the_whole_catalogue_without_cleaning():
 
     assert 'full = select_tool_definitions(None, lang) or []' in block
     assert '"isolate_voice"' in block
+
+
+class TestChunkBudget:
+    """The isolation peak is the render chunk, measured on a 20 s clip."""
+
+    def test_the_table_follows_the_chunk(self):
+        from app.vram_estimate import voice_isolation_vram_mb
+
+        assert [voice_isolation_vram_mb(chunk) for chunk in (0, 0.5, 1, 2, 4, 8)] == [
+            8500,
+            1200,
+            2200,
+            3200,
+            4800,
+            8500,
+        ]
+
+    def test_an_unmeasured_chunk_is_charged_at_the_next_larger_one(self):
+        from app.vram_estimate import voice_isolation_vram_mb
+
+        assert voice_isolation_vram_mb(3) == 4800
+        assert voice_isolation_vram_mb(20) == 8500
+
+    def test_the_sidecar_receives_the_chunk_only_when_one_is_set(self):
+        from modules.voice_isolation import _isolate_params
+
+        assert _isolate_params(5, "mp3") == {"max_minutes": 5, "format": "mp3"}
+        params = _isolate_params(5, "mp3", 1.0, 0.5)
+        assert params["chunk_seconds"] == 1.0
+        assert params["overlap_seconds"] == 0.5
+        assert "chunk_seconds" not in _isolate_params(5, "mp3", 0, 0)

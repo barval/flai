@@ -306,6 +306,7 @@ const STAGE_LABEL_KEYS = {
     calculating_date: 'stage_calculating_date',
     writing_document: 'stage_writing_document',
     voice_isolating: 'stage_voice_isolating',
+    separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
     editing_document: 'stage_editing_document',
     restoring_document: 'stage_restoring_document',
@@ -1110,6 +1111,12 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
             // Show error in streaming message if no response text
             contentDiv.innerHTML = DOMPurify.sanitize(result.error);
         }
+        // The live path renders markdown itself, so a drawing pasted into the
+        // answer (a ```svg block) needs the same viewer the reload path gets —
+        // without it the block showed as code until F5.
+        if (contentDiv && typeof window.enhanceSvgBlocks === 'function') {
+            window.enhanceSvgBlocks(contentDiv);
+        }
 
         // Display file attachments (image, video) from result if present
         if (result && (result.file_path || result.file_data)) {
@@ -1363,8 +1370,12 @@ function handleCompletedResult(result, expectedSessionId) {
 function handleTranscriptionResult(result, resultSessionId, expectedSessionId) {
     if (resultSessionId === currentSessionId
         && !(typeof isTaskViewActive === 'function' && isTaskViewActive())) {
-        if (!result.transcribed_message_id || !displayedMessageIds.has(result.transcribed_message_id)) {
-            const transcribedText = result.transcribed_text || '(empty transcription)';
+        // A file kept as a soundtrack is never transcribed, so there is no row to
+        // show; the placeholder used to surface as a real "transcribed" answer
+        // (measured 2026-12-02: "🎤 Распознано: (empty transcription)").
+        if (result.transcribed_text
+            && (!result.transcribed_message_id || !displayedMessageIds.has(result.transcribed_message_id))) {
+            const transcribedText = result.transcribed_text;
             var transcribedContent = JSON.stringify({prefix: '🎤 ' + t('transcribed') + ': ', text: transcribedText});
             window.displayMessage('assistant', transcribedContent, null, null, null, null,
                 result.assistant_timestamp || new Date().toISOString(), result.response_time, 'whisper',

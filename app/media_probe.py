@@ -1,0 +1,64 @@
+"""Decide whether an uploaded file really carries a picture track.
+
+A browser reports an `.mp4` as `audio/mp4` when another tool produced it, and
+Whisper can read the audio of any video container, so the MIME type and the
+extension cannot tell a clip from a soundtrack. ffprobe can: one request says
+whether the file has a video stream.
+
+Measured 2026-12-02: a clip and a song attached to one message were both treated
+as audio, so the clip was transcribed (a Whisper credit line over the music) and
+the request became a fresh generation instead of a mux.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import shutil
+import subprocess
+import tempfile
+
+# Containers that may hold either a picture or only sound.
+VIDEO_CONTAINERS = frozenset(
+    {".mp4", ".m4v", ".mov", ".avi", ".mkv", ".webm", ".ogv", ".3gp", ".mpeg", ".mpg", ".ts"}
+)
+
+
+def is_video_container(file_type: str | None, file_name: str | None) -> bool:
+    """True when the part is a container that may carry a picture."""
+    if file_type and file_type.startswith("video/"):
+        return True
+    return os.path.splitext(file_name or "")[1].lower() in VIDEO_CONTAINERS
+
+
+def has_video_stream(data: bytes, file_name: str | None = None, timeout_s: float = 20) -> bool | None:
+    """True when the bytes carry at least one video stream.
+
+    The bytes go to a temporary file rather than a pipe: ffprobe cannot seek on
+    a pipe, and an MP4 whose index sits at the end would be read as unreadable.
+    ``None`` means the question could not be answered (no ffprobe, unreadable
+    file) and the caller should fall back to the MIME type; it is never a crash.
+    """
+    if not data or not shutil.which("ffprobe"):
+        return None
+    suffix = os.path.splitext(file_name or "")[1] or ".bin"
+    path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as handle:
+            handle.write(data)
+            path = handle.name
+        probe = subprocess.run(
+            [
+                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=codec_type", "-of", "csv=p=0", path,
+            ],
+            capture_output=True,
+            timeout=timeout_s,
+        )
+        return b"video" in (probe.stdout or b"")
+    except Exception:  # noqa: BLE001 - a doubtful file falls back to its MIME type
+        return None
+    finally:
+        if path:
+            with contextlib.suppress(OSError):
+                os.unlink(path)

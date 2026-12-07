@@ -2,7 +2,7 @@
 
 Measured 2026-11-27: a requested ".doc" weather report was saved as ".md" when the
 name was the only statement of the format, and the Word file itself showed literal
-"**Дата:**" because the renderer only understood block markup.
+markdown emphasis because the renderer only understood block markup.
 """
 
 import io

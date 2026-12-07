@@ -3312,6 +3312,42 @@ def test_a_redo_adopts_the_reviewers_arguments(monkeypatch):
     assert extra["redos"] == 1, "the runtime counter survives the merge"
 
 
+def test_a_redo_restores_the_tool_from_the_plan_when_the_row_lost_it(monkeypatch):
+    """The plan is the authoritative copy of a step's arguments.
+
+    Measured 2026-12-07 (G09): a redo carried only runtime bookkeeping, asked
+    for ``tool ''`` and failed before running anything.
+    """
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(ex, "update_step", lambda step_id, **fields: captured.update({"id": step_id, **fields}))
+    monkeypatch.setattr(
+        ex,
+        "get_task",
+        lambda task_id: {
+            "step_plan": {
+                "steps": [
+                    {"seq": 1, "goal": "g", "tool": "llm"},
+                    {
+                        "seq": 3,
+                        "goal": "Проверить домен",
+                        "tool": "chat_tool",
+                        "extra": {"tool": "net_whois", "arguments": {"host": "example.org"}},
+                    },
+                ]
+            }
+        },
+    )
+    executor = ex.TaskExecutor()
+    row = {"id": "s3", "task_id": "t1", "seq": 3, "goal": "Проверить домен", "extra": {"redos": 0}}
+    candidate = {"goal": "Проверить домен ещё раз", "extra": {}}
+
+    assert executor._reopen_redo(row, candidate) == 2
+    extra = captured["extra"]
+    assert isinstance(extra, dict)
+    assert extra["tool"] == "net_whois"
+    assert extra["redos"] == 1
+
+
 def test_a_source_binding_is_dropped_when_it_points_at_itself():
     steps = [
         {"seq": 4, "source_step": 4},
@@ -4853,7 +4889,7 @@ def test_plan_phase_keeps_the_original_request(db_env, test_app, gate_open, monk
 
 def test_camera_subtask_asks_the_step_goal_not_the_whole_request(db_env, test_app, gate_open, monkeypatch):
     """2026-11-27: the camera step was handed the task title — the entire request,
-    including "save it to Гостиная.txt" — and the description came back with
+    including the file it was told to save — and the description came back with
     "I cannot create files" appended."""
     store = db_env
     goal = "Камера: сделай снимок гостиной и опиши всё, что видно в комнате"
@@ -4981,3 +5017,30 @@ def test_a_replan_tool_step_without_arguments_is_rejected():
         }
     )
     assert ex._parse_replan(raw, 1) is None
+
+def test_a_task_stops_asking_after_the_question_cap(monkeypatch):
+    """G07 asked a third question after two complete answers and never produced
+    an artifact; the cap continues with the best assumption instead."""
+    captured_task: dict[str, object] = {}
+    captured_step: dict[str, object] = {}
+    monkeypatch.setattr(
+        ex,
+        "get_task_steps",
+        lambda task_id: [
+            {"kind": "question", "status": "answered"},
+            {"kind": "question", "status": "answered"},
+            {"kind": "question", "status": "pending"},
+        ],
+    )
+    monkeypatch.setattr(ex, "update_step", lambda step_id, **fields: captured_step.update({"id": step_id, **fields}))
+    monkeypatch.setattr(ex, "update_task", lambda task_id, **fields: captured_task.update({"id": task_id, **fields}))
+    monkeypatch.setattr(ex.TaskExecutor, "_step_row_for", lambda self, *a: {"id": "s3"})
+    monkeypatch.setattr(ex.TaskExecutor, "_clear_running_step", lambda self, *a: None)
+    monkeypatch.setattr(ex.TaskExecutor, "_publish_task_update", lambda self, *a: None)
+    executor = ex.TaskExecutor()
+
+    executor._ask_user({"id": "t1", "lang": "en"}, 2, {"goal": "Which register?", "user_input_expected": True})
+
+    assert captured_step["status"] == "skipped"
+    assert captured_task["status"] == "active"
+    assert captured_task["next_step_index"] == 3

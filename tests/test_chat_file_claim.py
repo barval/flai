@@ -28,10 +28,12 @@ def test_one_successful_write_is_a_saved_file():
     assert _file_not_saved([("write_document", REFUSED), ("write_document", SAVED)]) is False
 
 
-def test_a_drawing_pasted_into_the_answer_counts_as_written():
+def test_a_drawing_pasted_into_the_answer_is_not_a_written_file():
+    """A pasted drawing is shown inline and stored nowhere (v13.8), so it can no
+    longer make a refused write look successful."""
     from app.queue import _file_not_saved
 
-    assert _file_not_saved([("write_document", REFUSED)], saved_drawing="Plan.svg") is False
+    assert _file_not_saved([("write_document", REFUSED)]) is True
 
 
 def test_no_write_attempt_is_not_a_false_claim():
@@ -68,7 +70,7 @@ def test_a_printed_file_tool_call_is_recognised():
 
 
 def test_an_invented_file_claim_is_recognised():
-    """Measured 2026-11-29 (E07): «Я создал файл таблица (4).xlsx» with no row."""
+    """Measured 2026-11-29 (E07): an answer claimed a saved file that had no row."""
     from app.queue import _answer_claims_file
 
     assert _answer_claims_file("Я создал файл **таблица (4).xlsx** с двумя листами.")

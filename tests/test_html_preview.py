@@ -339,3 +339,30 @@ class TestClassicScriptUrlsSurviveTheRescue:
         assert "from 'three'" in rescued
         assert "from 'three/addons/controls/OrbitControls.js'" in rescued
         assert 'type="importmap"' in rescued
+
+
+@pytest.mark.unit
+class TestCdnUrlsInsideStringLiteralsSurvive:
+    """Measured 2026-12-06: a classic page builds its loader at runtime and keeps
+    the CDN URL in a JS array. The rescue rewrote that string to ``three``, so
+    ``s.src='three'`` resolved to ``/api/html-preview/three`` (404 JSON) and the
+    preview said the CDN was unreachable while the saved file worked.
+    """
+
+    PAGE = (
+        "<html><head></head><body><script>\n"
+        "const THREE_URLS = [\n"
+        "  'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',\n"
+        "  'https://unpkg.com/three@0.128.0/build/three.min.js'\n"
+        "];\n"
+        "function load(){ const s = document.createElement('script'); s.src = THREE_URLS[0]; }\n"
+        "</script></body></html>"
+    )
+
+    def test_the_loader_urls_are_not_rewritten(self):
+        from app.routes.messages import _ensure_three_importmap
+
+        out = _ensure_three_importmap(self.PAGE)
+        assert "'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'" in out
+        assert "'https://unpkg.com/three@0.128.0/build/three.min.js'" in out
+        assert "s.src = 'three'" not in out

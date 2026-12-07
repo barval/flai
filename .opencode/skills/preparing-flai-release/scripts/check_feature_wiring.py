@@ -26,6 +26,73 @@ ROOT = Path(__file__).resolve().parents[4]
 
 # feature -> list of (file, marker)
 FEATURES: dict[str, list[tuple[str, str]]] = {
+    "kernel_eval_set": [
+        ("tests/data/kernel_eval.jsonl", '"expected_intent"'),
+        ("app/kernel_eval.py", "def _action("),
+        ("app/cli.py", "--matrix"),
+        ("docs/DEVELOPMENT.md", "kernel-eval --dataset"),
+        ("docs/DEVELOPMENT-ru.md", "kernel-eval --dataset"),
+    ],
+    "stem_separation": [
+        ("services/stem-separator/app.py", "def separate("),
+        ("modules/stems.py", "def separate("),
+        ("app/tools.py", "separate_stems"),
+        ("app/queue.py", "stem_separate"),
+        ("app/config.py", "STEM_SEPARATION_URL"),
+        ("docker-compose.gpu.base.yml", "stem-separator"),
+        ("deploy.sh", "with-stems"),
+        ("deploy-ru.sh", "with-stems"),
+        ("README.md", "with-stems"),
+        ("README-ru.md", "with-stems"),
+        ("docs/VOICE.md", "STEM_SEPARATION_URL"),
+        ("docs/VOICE-ru.md", "STEM_SEPARATION_URL"),
+    ],
+    "svg_allowlist": [
+        ("app/svg_safety.py", "ALLOWED_ELEMENTS"),
+        ("app/svg_safety.py", "ALLOWED_CSS_PROPERTIES"),
+        ("docs/DOCUMENTS.md", "allowlist"),
+        ("docs/DOCUMENTS-ru.md", "allowlist"),
+    ],
+    "music_takes": [
+        ("app/music_takes.py", "def lyric_recall("),
+        ("app/queue.py", "_music_take_recall"),
+        ("app/settings_registry.py", "MUSIC_TAKES"),
+        ("docs/MUSIC.md", "MUSIC_TAKES=2"),
+        ("docs/MUSIC-ru.md", "MUSIC_TAKES=2"),
+    ],
+    "gpu_budget": [
+        ("app/gpu_budget.py", "def check("),
+        ("app/queue.py", "_gpu_budget_refusal"),
+        ("app/settings_registry.py", "GPU_BUDGET_MINUTES_PER_DAY"),
+        ("docs/VRAM_MANAGEMENT.md", "GPU_BUDGET_MINUTES_PER_DAY"),
+        ("docs/VRAM_MANAGEMENT-ru.md", "GPU_BUDGET_MINUTES_PER_DAY"),
+    ],
+    "scheduler_webhook": [
+        ("app/scheduler_webhook.py", "def notify("),
+        ("app/scheduler.py", "scheduler_webhook"),
+        ("app/settings_registry.py", "SCHEDULER_WEBHOOK_URL"),
+        ("docs/SCHEDULER.md", "X-FLAI-Signature"),
+        ("docs/SCHEDULER-ru.md", "X-FLAI-Signature"),
+    ],
+    "document_versions": [
+        ("app/routes/documents.py", "/versions"),
+        ("app/documents_diff.py", "def text_diff"),
+        ("app/static/js/chat-documents.js", "openDocumentVersions"),
+        ("docs/DOCUMENTS.md", "🕘"),
+        ("docs/DOCUMENTS-ru.md", "🕘"),
+    ],
+    "music_seed": [
+        ("modules/music.py", "def generation_body("),
+        ("app/tools.py", '"seed"'),
+        ("docs/MUSIC.md", "Reproducing a take"),
+        ("docs/MUSIC-ru.md", "Воспроизведение дубля"),
+    ],
+    "voice_isolation_allowance": [
+        ("app/tools.py", "voice_isolation_allowance"),
+        ("app/settings_registry.py", "VOICE_ISOLATION_DAILY_MINUTES"),
+        ("docs/VOICE.md", "Daily allowance"),
+        ("docs/VOICE-ru.md", "Дневной лимит"),
+    ],
     "voice_isolation": [
         # the tool exists, the model is told to call it, routing keeps the request in chat
         ("app/tools.py", '"isolate_voice"'),
@@ -98,6 +165,47 @@ FEATURES: dict[str, list[tuple[str, str]]] = {
         ("docs/FAQ-ru.md", "with-music"),
         ("prompts/en/skills.txt", "compose music"),
         ("prompts/ru/skills.txt", "сочиняю музыку"),
+    ],
+    "video_soundtrack": [
+        # the queue owns the mux route, and the request decides which one applies
+        ("app/queue.py", "def _process_media_mux_task"),
+        ("app/queue.py", "_requeue_media_mux_task"),
+        ("app/queue.py", "def _text_asks_for_media"),
+        ("app/media_probe.py", "def has_video_stream"),
+        # limits are settings, not constants
+        ("app/config.py", "MAX_SOUNDTRACK_SIZE_MB"),
+        ("app/config.py", "MEDIA_STILL_MAX_SECONDS"),
+        ("app/settings_registry.py", "MEDIA_MUX_TIMEOUT_S"),
+        (".env.example", "MAX_SOUNDTRACK_SIZE_MB"),
+        ("docs/CONFIGURATION.md", "MAX_SOUNDTRACK_SIZE_MB"),
+        ("docs/CONFIGURATION-ru.md", "MAX_SOUNDTRACK_SIZE_MB"),
+        # its own documentation, both languages
+        ("docs/VIDEO.md", "An attached audio file"),
+        ("docs/VIDEO-ru.md", "Приложенный аудио-файл"),
+    ],
+    "deploy_down": [
+        ("deploy.sh", "--remove-orphans"),
+        ("deploy-ru.sh", "--remove-orphans"),
+        ("tests/test_deploy_down.py", "def test_"),
+        (".opencode/skills/deploying-flai/SKILL.md", "--down"),
+        ("README.md", "./deploy.sh --down"),
+        ("README-ru.md", "./deploy-ru.sh --down"),
+    ],
+    "svg_answer_inline": [
+        ("app/queue.py", "SvgBlockFilter"),
+        ("app/static/js/chat-svg.js", "function svgDataUri"),
+        ("app/templates/chat.html", "chat-svg.js"),
+        ("docs/DOCUMENTS.md", "shows it as a picture"),
+        ("docs/DOCUMENTS-ru.md", "показывает его картинкой"),
+        ("docs/SKILLS.md", "svg-graphics"),
+    ],
+    "read_upload": [
+        ("app/documents_write.py", "def _uploaded_text"),
+        ("app/tools.py", "def _exec_read_document"),
+        ("docs/DOCUMENTS.md", "of an upload from its indexed chunks"),
+        ("docs/DOCUMENTS-ru.md", "у загрузки — из проиндексированных фрагментов"),
+        ("prompts/en/skills.txt", "read its text so only the requested part changes"),
+        ("prompts/ru/skills.txt", "читаю его текст, чтобы изменить только нужную часть"),
     ],
 }
 

@@ -15,10 +15,32 @@ function apiKeysRequest(url, options = {}) {
     return fetch(url, { ...options, credentials: 'same-origin' });
 }
 
+async function gpuBudgetLoad() {
+    const section = document.getElementById('gpu-budget-section');
+    const text = document.getElementById('gpu-budget-text');
+    if (!section || !text) return;
+    try {
+        const response = await apiKeysRequest('/api-keys/gpu-budget');
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.enabled) {
+            section.hidden = true;
+            return;
+        }
+        section.hidden = false;
+        text.textContent = (section.dataset.remainingTemplate || '{remaining} / {limit}')
+            .replace('{remaining}', String(data.remaining_minutes))
+            .replace('{limit}', String(data.limit_minutes));
+    } catch (error) {
+        section.hidden = true;
+    }
+}
+
 async function apiKeysLoad() {
     const body = document.getElementById('api-keys-body');
     const panel = apiKeysPanel();
     if (!body || !panel) return;
+    gpuBudgetLoad();
 
     const response = await apiKeysRequest(API_KEYS_ENDPOINT);
     if (!response.ok) return;

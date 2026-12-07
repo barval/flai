@@ -427,6 +427,35 @@ def _runtime_size_mb(repo: str, file_path: str) -> float:
     return total
 
 
+def _is_qwen4_arch(arch: dict | None) -> bool:
+    """True when the repo's config declares a Qwen4 architecture."""
+    return any("qwen4" in str(a).lower() for a in ((arch or {}).get("arch") or []))
+
+
+def _vram_size_mb(repo: str, file_path: str, arch: dict | None = None) -> float:
+    """Runtime size that competes for VRAM rather than RAM.
+
+    For Qwen4 the last shard is the per-layer n-gram table, which llama.cpp
+    keeps in system memory; counting it as weights made a model that fits a
+    16 GB card look impossible in the Hub's fit verdict.
+    """
+    total = _runtime_size_mb(repo, file_path)
+    if not _is_qwen4_arch(arch):
+        return total
+    m = _MULTIPART_RE.match(os.path.basename(file_path))
+    if not m or int(m.group("num")) != 1:
+        return total
+    prefix, total_parts = m.group("prefix"), int(m.group("total"))
+    parts: list[tuple[int, float]] = []
+    for fi in _repo_files(repo, limit=None):
+        fm = _MULTIPART_RE.match(os.path.basename(fi["path"]))
+        if fm and fm.group("prefix") == prefix and int(fm.group("total")) == total_parts:
+            parts.append((int(fm.group("num")), float(fi["size_mb"])))
+    if len(parts) < 2:
+        return total
+    return total - max(parts)[1]
+
+
 def _select_companion_files(companions: list[dict], selected_paths: list[str] | None) -> list[dict]:
     """Resolve optional companion choices, defaulting each group to its marked option."""
     selected_paths = selected_paths or []
@@ -767,7 +796,7 @@ def estimate_fit(repo: str, file_path: str, module: str = "multimodal", context_
     fit = _classify_model_fit(
         model_name,
         context_length,
-        file_size_mb=_runtime_size_mb(repo, file_path),
+        file_size_mb=_vram_size_mb(repo, file_path, arch),
         block_count=int(arch["block_count"]),
         module=module,
         kv_heads=arch.get("n_kv_heads"),

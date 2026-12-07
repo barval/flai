@@ -37,6 +37,7 @@ python3 .opencode/skills/preparing-flai-release/scripts/check_behaviour_claims.p
 python3 .opencode/skills/preparing-flai-release/scripts/check_deploy_keys.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_mypy_ratchet.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_skills_coverage.py
+python3 .opencode/skills/preparing-flai-release/scripts/check_default_model.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_readme_features.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_skill_claims.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_compose_profiles.py
@@ -505,6 +506,13 @@ the server stored. Measured v13.7: a `.webm` picked from disk is `video/webm` to
 only a reload produced the player; three rounds of width rules were applied to an element that
 was never built. Compare the **element type**, not only its size.
 
+The same separation applies to an HTML preview: the saved bytes and the served page are different
+outputs. The preview passes through `_ensure_three_importmap()`, which rewrites module specifiers,
+and a test that asserts a source string does not prove the browser rendered. Load the
+`/api/html-preview/<id>` URL and read its network log; measured 2026-12-06 a CDN URL in a loader
+array was rewritten to `three`, the page requested `/api/html-preview/three` (404 JSON) and the
+preview failed while the saved file worked.
+
 ### API docs
 
 `tests/test_api_docs.py` is the path-level drift guard: every registered `/v1` route must appear in `docs/openapi-v1.yaml`, and every documented path must exist. It compares path templates only. It does not look at HTTP methods, request parameters, request or response bodies, or error codes, so a spec with the wrong verb and an outdated payload still passes.
@@ -720,6 +728,14 @@ release is a separate question, and no test answers it:
   `docker compose -f <file> ps --services` with the profiles that command names. A
   service missing from that list means `.env` advertises search, memory or voice that
   is not running — the install looks healthy while half of it is absent;
+- **`--down` stops the whole installation, not one compose project.** Measured
+  2026-12-01: `docker compose down` without `--profile` sees only the unprofiled
+  services and left eleven containers running, and it never touches the camera
+  sidecar (its own project under `services/room-snapshot-api`). Both scripts carry
+  `--down`; it passes `--profile "*" --remove-orphans`, stops the camera sidecar when
+  running, lists any `flai-*` container it did not start, never passes `-v` (it would
+  delete the database and uploads) and never rewrites `.env`.
+  `tests/test_deploy_down.py` pins all of it; the READMEs document the command.
 - **both operating modes must generate a valid llama-swap config.** The mode is a
   `model_configs` row (`module='universal'`): non-empty runs one model, empty runs the
   pair. `tests/test_llama_swap_config_mode.py` pins one entry against two, and
@@ -860,6 +876,10 @@ Check and record evidence:
 | Deploy scripts and compose entries | `docker compose -f … config`, key review | PASS / FAIL |
 | Baked-in services rebuilt and verified | `docker compose build <svc>`, then the change observed live | PASS / NOT VERIFIED |
 | Media task hands the card back | short video → an immediate chat question; no `TIMEOUT after 120s`, no `Force-restarting LTX-Video` | PASS / NOT VERIFIED |
+| Music sidecar answers its lifecycle contract | `docker exec flai-music curl -s localhost:8001/v1/vram_info` → `models_loaded`; `POST /v1/unload` then `nvidia-smi` shows the card returned | PASS / NOT VERIFIED |
+| The mux routes answer without a GPU | `tests/test_media_mux.py`, `tests/test_media_mux_video.py`, `tests/test_video_attached_audio.py`, `tests/test_audio_attachment_route.py` | PASS / NOT VERIFIED |
+| `--down` stops every profile and the camera | `tests/test_deploy_down.py`, plus one live run on the test host (it leaves `flai-*` outsiders named) | PASS / NOT VERIFIED |
+| Generated media and documents carry readable names | the chat name equals the download name and is not a UUID (video, song, mux, document) | PASS / NOT VERIFIED |
 | Demo pages current | `python -m demo.build --check`, `tests/test_demo_pages.py` | PASS / FAIL |
 | User-facing rendering seen in the running app | first paint vs reload, element type compared | PASS / NOT VERIFIED |
 | Roadmap reconciled | delivered items removed, next cycle listed | PASS / FAIL |
@@ -934,6 +954,8 @@ Commit and push only with approval. Commit messages are English. Push to `origin
 | "`init_db()` is just an `ALTER`; the tests will catch it." | The tests build their own schema from scratch. A `DROP COLUMN` in `init_db()` deletes real data on the first boot, and only a restored backup shows how much. Run `check_schema_changes.py`. |
 | "The gate runs five test files, so the changed code is covered." | That list was written when the project was smaller. Two tests were red for a whole release because no gate ran them. `list_release_tests.py` names the set from the diff. |
 | "The UI guard passed, so the element renders." | It asserts a string in a source file. v13.7 passed it three times while the live message built a `<video>`; only a reload showed the `<audio>` the CSS described. Watch the first paint and a reload. |
+| "The saved HTML file works, so the preview does." | The preview is served through `_ensure_three_importmap()`. Measured 2026-12-06 it rewrote a CDN URL in a classic loader's string array to the bare specifier `three`, so `s.src='three'` requested `/api/html-preview/three` (404 JSON) and the page reported the CDN unreachable while the saved file worked. Open the preview URL in a browser and read its network log. |
+| "The answer ended, so the context fitted." | A cut reply is visible in its counters: two cut turns read 17 050 + 11 192 and 23 140 + 5 205 against a 24 576 window (measured 2026-12-06), because the allocator reserved the reply but not the 7 348-token thinking cap. Check `prompt_tokens + completion_tokens` against the window. |
 | "The poll says completed, so the file is downloadable." | The content endpoint has its own lookup. v13.7 answered `202`, then `completed`, then `404` on the download, because the lookup filtered the message type out. A media feature is signed off by downloading the file. |
 | "It compiles locally, so the image will start." | The image is `python:3.11-slim` and the venv is newer. Compile with `python3.11`. |
 | "The profile is in the compose file, so it is documented." | The reverse check had no guard: `with-tts-kokoro` started a container and appeared in no document. Run `check_compose_profiles.py`. |

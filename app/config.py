@@ -11,7 +11,7 @@ from pytz.exceptions import UnknownTimeZoneError
 
 load_dotenv()
 
-APP_VERSION = "13.7"
+APP_VERSION = "13.8"
 
 
 def setting(name: str, default: Any = None) -> Any:
@@ -151,6 +151,11 @@ def load_config(app):
     # ACE-Step writes wav, mp3, flac, opus or aac. mp3 is the default (~1.4 MB
     # per minute); wav is lossless and larger (~11.5 MB per minute).
     app.config["MUSIC_FORMAT"] = os.getenv("MUSIC_FORMAT", "mp3").strip().lower()
+    # 2 renders two takes and keeps the one Whisper recalls better. Only a song
+    # with lyrics can be scored, and scoring needs the CPU Whisper: on a GPU
+    # Whisper the card is already held by the render, so the second take is not
+    # attempted. 1 (the default) keeps one render.
+    app.config["MUSIC_TAKES"] = int(os.getenv("MUSIC_TAKES", 1))
 
     # Voice isolation (Inworld Voice Isolator v1, Apache-2.0). A CPU-only sidecar
     # that starts with the voice profiles; an empty URL disables the client and every
@@ -168,11 +173,36 @@ def load_config(app):
     app.config["VOICE_ISOLATION_ACTION_MAX_SECONDS"] = int(
         os.getenv("VOICE_ISOLATION_ACTION_MAX_SECONDS", 300)
     )
-    # Measured: the CLI peaks at ~1.7 GB of PyTorch allocations and needs the
-    # CUDA context on top. 1800 MB was satisfied by 1984 MB free and then died
-    # with CUDA OOM, because the gate does not count the context.
-    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 2500))
+    # The isolation peak is the render chunk, not the recording: measured
+    # 2026-12-04 with a 20 s clip on a 16 GB card — 8 s -> 8 500 MB, 4 s -> 4 782,
+    # 2 s -> 3 159, 1 s -> 2 156, 0.5 s -> 1 203. 0 keeps the checkpoint default
+    # of 8 s; quality below 2 s has not been listened to, so 8 is what ships.
+    # The VRAM key at 0 means "derive from the chunk" (measured table in
+    # vram_estimate); an explicit number wins for a card that differs from the
+    # reference. The old 2500 MB came from the allocation named in a CUDA OOM.
+    # 2 s is the shipped chunk: on real recordings 2026-12-05 the 0.5 s and 1 s
+    # outputs were audibly worse, so 2 s is the floor. It costs 3 159 MB instead of
+    # 8 500 — the call still evicts the 14.5 GB Qwen4 default, just with less to
+    # reload. 0 means "the checkpoint's own 8 s".
+    app.config["VOICE_ISOLATION_CHUNK_SECONDS"] = float(os.getenv("VOICE_ISOLATION_CHUNK_SECONDS", 2) or 0)
+    app.config["VOICE_ISOLATION_OVERLAP_SECONDS"] = float(os.getenv("VOICE_ISOLATION_OVERLAP_SECONDS", 0) or 0)
+    app.config["VOICE_ISOLATION_VRAM_MB"] = int(os.getenv("VOICE_ISOLATION_VRAM_MB", 0))
     app.config["VOICE_ISOLATION_HEALTH_TTL_S"] = int(os.getenv("VOICE_ISOLATION_HEALTH_TTL_S", 60))
+    # Demucs sidecar: splits a recording into vocals and accompaniment. CPU-only
+    # in the first iteration — the CUDA build needs ~7 GB of a 16 GB card and a
+    # GPU gate this task does not take, so it would collide with the chat model.
+    app.config["STEM_SEPARATION_URL"] = os.getenv("STEM_SEPARATION_URL", "").strip()
+    app.config["STEM_SEPARATION_ENABLED"] = os.getenv("STEM_SEPARATION_ENABLED", "1").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    app.config["STEM_MAX_MINUTES"] = int(os.getenv("STEM_MAX_MINUTES", 15))
+    app.config["STEM_SEPARATION_TIMEOUT_S"] = int(os.getenv("STEM_SEPARATION_TIMEOUT_S", 3600))
+    # Five minutes of audio costs 75-100 minutes on the CPU and the sidecar serves
+    # one request at a time, so one account gets a daily ceiling in input seconds.
+    # 0 disables it.
+    app.config["VOICE_ISOLATION_DAILY_MINUTES"] = int(os.getenv("VOICE_ISOLATION_DAILY_MINUTES", 60))
     # mp3 keeps a delivered recording small; wav is lossless and larger.
     app.config["VOICE_ISOLATION_FORMAT"] = os.getenv("VOICE_ISOLATION_FORMAT", "mp3").strip().lower()
     app.config["WAN_VIDEO_CPU_TIME_BUDGET_S"] = int(os.getenv("WAN_VIDEO_CPU_TIME_BUDGET_S", "0"))
@@ -213,6 +243,11 @@ def load_config(app):
     app.config["MAX_DOCUMENT_SIZE_MB"] = int(os.getenv("MAX_DOCUMENT_SIZE_MB", 25))
     app.config["MAX_VOICE_SIZE_MB"] = int(os.getenv("MAX_VOICE_SIZE_MB", 5))
     app.config["MAX_AUDIO_SIZE_MB"] = int(os.getenv("MAX_AUDIO_SIZE_MB", 4))
+    # A soundtrack attached to a message is not a voice note: 300 s of mp3
+    # does not fit the 4 MB voice cap, and a still-image video is capped here.
+    app.config["MAX_SOUNDTRACK_SIZE_MB"] = int(os.getenv("MAX_SOUNDTRACK_SIZE_MB", 25))
+    app.config["MEDIA_STILL_MAX_SECONDS"] = int(os.getenv("MEDIA_STILL_MAX_SECONDS", 300))
+    app.config["MEDIA_MUX_TIMEOUT_S"] = int(os.getenv("MEDIA_MUX_TIMEOUT_S", 300))
 
     # Scanned-PDF OCR page budget (chat documents and Documents uploads share it):
     # after this many seconds the collected pages are indexed and the user is
@@ -320,6 +355,8 @@ def load_config(app):
     app.config["SCHEDULER_MISSED_REMINDER"] = os.getenv("SCHEDULER_MISSED_REMINDER", "last")
     app.config["SCHEDULER_MISSED_ACTION"] = os.getenv("SCHEDULER_MISSED_ACTION", "last")
     app.config["SCHEDULER_CATCHUP_MAX"] = int(os.getenv("SCHEDULER_CATCHUP_MAX", "20"))
+    app.config["SCHEDULER_WEBHOOK_URL"] = os.getenv("SCHEDULER_WEBHOOK_URL", "").strip()
+    app.config["SCHEDULER_WEBHOOK_SECRET"] = os.getenv("SCHEDULER_WEBHOOK_SECRET", "").strip()
     app.config["SCHEDULER_GRACE_MIN"] = int(os.getenv("SCHEDULER_GRACE_MIN", "2"))
     # A run takes seconds, so one minute of lead is enough to have the answer ready on time.
     app.config["SCHEDULER_ACTION_LEAD_MIN"] = int(os.getenv("SCHEDULER_ACTION_LEAD_MIN", "1"))
@@ -524,9 +561,11 @@ def load_config(app):
     # Allow sessions across different hostnames/IPs in local network
     app.config["SESSION_COOKIE_DOMAIN"] = None  # None = allow all domains, or set specific domain
 
-    # Session expiry - sessions expire after 8 hours of inactivity
+    # Session expiry - sessions expire after 8 hours of inactivity. The name is
+    # SESSION_REFRESH_EACH_REQUEST; the misspelled key did nothing, so the
+    # default (also True) was in force and an active user never expired.
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
-    app.config["SESSION_REFRESH_EACH_OTHER"] = timedelta(hours=1)
+    app.config["SESSION_REFRESH_EACH_REQUEST"] = True
 
     # CSRF configuration
     app.config["WTF_CSRF_ENABLED"] = True
@@ -542,6 +581,10 @@ def load_config(app):
     # Redis queue settings
     app.config["REDIS_RESULT_TTL"] = int(os.getenv("REDIS_RESULT_TTL", 3600))
     app.config["QUEUE_MAX_WAIT_TIME"] = int(os.getenv("QUEUE_MAX_WAIT_TIME", 300))
+    # A daily ceiling in GPU minutes per account, across every media task and the
+    # voice isolator. 0 is off: on a single-user installation there is nobody to
+    # share the card with.
+    app.config["GPU_BUDGET_MINUTES_PER_DAY"] = int(os.getenv("GPU_BUDGET_MINUTES_PER_DAY", 0))
 
     # RLM (deep analysis)
     app.config["RLM_ENABLED"] = os.getenv("RLM_ENABLED", "true").lower() in ("true", "1", "yes")

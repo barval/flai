@@ -70,6 +70,42 @@ def test_an_existing_name_gets_a_suffix_and_nothing_is_overwritten(writer_env):
     assert (writer_env / LOGIN / f"{first.id}.md").read_text(encoding="utf-8").strip() == "one"
 
 
+def test_a_task_overwrite_replaces_the_generated_file_and_keeps_a_version(writer_env):
+    """A task document step owns the name it was asked for.
+
+    Measured 2026-12-07 (G02): an existing generated file pushed every retry to
+    "note (2).md", "note (3).md"; the verifier rejected the renamed copy and the
+    task wrote six files without the requested one.
+    """
+    first = write_document_file(LOGIN, "note", "one", fmt="md")
+    second = write_document_file(LOGIN, "note", "two", fmt="md", overwrite=True)
+
+    assert second.filename == "note.md"
+    assert second.id == first.id
+    assert second.version == 2
+    body = (writer_env / LOGIN / f"{first.id}.md").read_text(encoding="utf-8")
+    assert body.strip() == "two"
+    versions = db.get_document_versions(first.id)
+    assert max(v["version"] for v in versions) == 2
+
+
+def test_a_task_overwrite_never_replaces_an_upload(writer_env):
+    """An upload's bytes are the user's file, whatever the task asked for."""
+    from app.database import get_db
+
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO documents (id, user_id, filename, file_size, file_ext, file_path, source) "
+            "VALUES (%s, %s, %s, %s, %s, %s, 'upload')",
+            ("upload-note", LOGIN, "note.md", 3, ".md", f"{LOGIN}/upload-note.md"),
+        )
+
+    with pytest.raises(DocumentWriteError) as exc:
+        write_document_file(LOGIN, "note", "two", fmt="md", overwrite=True)
+    assert exc.value.code == "name_taken"
+
+
 def test_xml_markup_in_the_arguments_is_refused(writer_env):
     """Measured: a model sent a name with a `<parameter>` tag glued into the value."""
     with pytest.raises(DocumentWriteError) as caught:
@@ -188,12 +224,37 @@ def test_empty_content_is_refused(writer_env):
     assert error.value.code == "empty"
 
 
-def test_the_usage_counter_grows_by_the_file_size(writer_env):
+def test_the_usage_counter_grows_by_the_file_and_its_version(writer_env):
+    """Since v13.8 the counter sums the file and the stored version bodies, so a
+    written document charges both."""
     before = db.get_user_storage_usage(LOGIN)
     doc = write_document_file(LOGIN, "n", "hello", fmt="txt")
     after = db.get_user_storage_usage(LOGIN)
 
-    assert after - before == doc.size
+    assert after - before == doc.size + len(b"hello")
+
+
+def test_an_html_page_name_is_refused(writer_env):
+    """Measured 2026-12-06 (E13): "create page.html" stored an .md stub with the
+    page inside. HTML is not a document format, whatever the name says."""
+    with pytest.raises(DocumentWriteError) as raised:
+        write_document_file(LOGIN, "page.html", "<!DOCTYPE html><html><body>x</body></html>", fmt="md")
+
+    assert raised.value.code == "html_page"
+
+
+def test_an_html_document_inside_markdown_is_refused(writer_env):
+    body = "# page\n\n```html\n<!DOCTYPE html>\n<html><body>x</body></html>\n```\n"
+    with pytest.raises(DocumentWriteError) as raised:
+        write_document_file(LOGIN, "page", body, fmt="md")
+
+    assert raised.value.code == "html_page"
+
+
+def test_markdown_that_merely_mentions_html_is_written(writer_env):
+    doc = write_document_file(LOGIN, "html-notes.md", "HTML is a markup language.")
+
+    assert doc.filename == "html-notes.md"
 
 
 def test_two_writers_of_the_same_name_do_not_collide(writer_env, test_app):
@@ -219,40 +280,3 @@ def test_two_writers_of_the_same_name_do_not_collide(writer_env, test_app):
 
     assert not errors
     assert sorted(names) == ["note (2).md", "note.md"]
-
-
-def test_a_pasted_svg_becomes_a_document(writer_env):
-    """Measured: a 13 000-character ```svg block reached the user as code, not as a file."""
-    import logging
-
-    from app.queue import RedisRequestQueue
-
-    class _Stub:
-        logger = logging.getLogger("test")
-
-    text = (
-        "Вот схема.\n```svg\n"
-        '<svg xmlns="http://www.w3.org/2000/svg"><title>Пеликан</title>'
-        '<circle cx="5" cy="5" r="4"/></svg>\n```'
-    )
-    cleaned, saved = RedisRequestQueue._document_from_svg_answer(_Stub(), text, LOGIN, "ru")
-
-    assert saved == "Пеликан.svg"
-    assert "```svg" not in cleaned
-    assert "Пеликан.svg" in cleaned
-    assert "Вот схема." in cleaned
-
-
-def test_an_unsafe_pasted_svg_stays_text(writer_env):
-    import logging
-
-    from app.queue import RedisRequestQueue
-
-    class _Stub:
-        logger = logging.getLogger("test")
-
-    text = '```svg\n<svg xmlns="http://www.w3.org/2000/svg"><script>x()</script></svg>\n```'
-    cleaned, saved = RedisRequestQueue._document_from_svg_answer(_Stub(), text, LOGIN, "ru")
-
-    assert saved is None
-    assert cleaned == text

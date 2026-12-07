@@ -34,6 +34,9 @@ FORBIDDEN_ELEMENTS = frozenset(
         "set",
         "discard",
         "mpath",
+        # A raster image is either remote (a fetch) or a data: URI whose content
+        # nothing here inspects; neither belongs in a stored drawing.
+        "image",
     }
 )
 # SMIL is refused for a reason a model can act on: CSS keyframes animate the same
@@ -42,6 +45,235 @@ FORBIDDEN_ELEMENTS = frozenset(
 SMIL_ELEMENTS = frozenset(
     {"animate", "animatecolor", "animatetransform", "animatemotion", "set", "discard", "mpath"}
 )
+
+# What a drawing may contain, instead of a list of what it may not. The list was
+# built from the 53 SVG documents this installation actually produced (2026-12-04:
+# 26 element names, 52 attributes, 30 CSS properties), so it refuses unknown
+# constructs without refusing a drawing that already exists. A new construct is
+# added here with a measurement, which is cheaper than discovering that the
+# blacklist missed something nobody thought of.
+ALLOWED_ELEMENTS = frozenset(
+    {
+        "svg",
+        "g",
+        "defs",
+        "style",
+        "title",
+        "desc",
+        "metadata",
+        "symbol",
+        "use",
+        "marker",
+        "pattern",
+        "clippath",
+        "mask",
+        "lineargradient",
+        "radialgradient",
+        "stop",
+        "filter",
+        "feblend",
+        "fecolormatrix",
+        "fecomponenttransfer",
+        "fecomposite",
+        "fefunca",
+        "fefuncb",
+        "fefuncg",
+        "fefuncr",
+        "fedropshadow",
+        "fegaussianblur",
+        "femerge",
+        "femergenode",
+        "feoffset",
+        "text",
+        "tspan",
+        "textpath",
+        "rect",
+        "circle",
+        "ellipse",
+        "line",
+        "polyline",
+        "polygon",
+        "path",
+    }
+)
+
+ALLOWED_ATTRIBUTES = frozenset(
+    {
+        # identity and layout
+        "id",
+        "class",
+        "style",
+        "transform",
+        "viewbox",
+        "preserveaspectratio",
+        "width",
+        "height",
+        "x",
+        "y",
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "dx",
+        "dy",
+        "cx",
+        "cy",
+        "r",
+        "rx",
+        "ry",
+        "d",
+        "points",
+        "offset",
+        "version",
+        "baseprofile",
+        "role",
+        "aria-label",
+        "aria-hidden",
+        "xmlns",
+        "xlink",
+        "href",
+        # paint
+        "fill",
+        "fill-opacity",
+        "fill-rule",
+        "stroke",
+        "stroke-width",
+        "stroke-opacity",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "stroke-dasharray",
+        "stroke-dashoffset",
+        "opacity",
+        "clip-path",
+        "mask",
+        "filter",
+        "marker-start",
+        "marker-mid",
+        "marker-end",
+        "markerwidth",
+        "markerheight",
+        "markerunits",
+        "refx",
+        "refy",
+        "orient",
+        "stop-color",
+        "stop-opacity",
+        "flood-color",
+        "flood-opacity",
+        "color",
+        "display",
+        "visibility",
+        "pointer-events",
+        # text
+        "font-family",
+        "font-size",
+        "font-size-adjust",
+        "font-weight",
+        "font-style",
+        "text-anchor",
+        "dominant-baseline",
+        "letter-spacing",
+        "word-spacing",
+        "textlength",
+        "lengthadjust",
+        # gradients and filters
+        "gradientunits",
+        "gradienttransform",
+        "spreadmethod",
+        "patternunits",
+        "patterncontentunits",
+        "patterntransform",
+        "stddeviation",
+        "in",
+        "in2",
+        "result",
+        "type",
+        "mode",
+        "values",
+        "slope",
+        "intercept",
+        "amplitude",
+        "exponent",
+        "tablevalues",
+        "startoffset",
+        "fx",
+        "fy",
+    }
+)
+
+# CSS keeps animation (the writer's drawings animate with keyframes) but nothing
+# that can fetch, execute or bind.
+ALLOWED_CSS_PROPERTIES = frozenset(
+    {
+        "animation",
+        "animation-delay",
+        "animation-direction",
+        "animation-duration",
+        "animation-fill-mode",
+        "animation-iteration-count",
+        "animation-name",
+        "animation-play-state",
+        "animation-timing-function",
+        "transition",
+        "transition-delay",
+        "transition-duration",
+        "transition-property",
+        "transition-timing-function",
+        "transform",
+        "transform-box",
+        "transform-origin",
+        "opacity",
+        "fill",
+        "fill-opacity",
+        "fill-rule",
+        "stroke",
+        "stroke-width",
+        "stroke-opacity",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "stroke-dasharray",
+        "stroke-dashoffset",
+        # The `font` shorthand is what a model writes for a heading
+        # (`font:700 15px sans-serif`); refusing it cost a whole round on
+        # 2026-12-05 — the model repeated the call instead of splitting it.
+        "font",
+        "font-family",
+        "font-size",
+        "font-style",
+        "font-weight",
+        "letter-spacing",
+        "text-anchor",
+        "dominant-baseline",
+        "marker-end",
+        "filter",
+        "cursor",
+        "pointer-events",
+        "user-select",
+        "display",
+        "visibility",
+        "mix-blend-mode",
+        # SVG 2 geometry properties: browsers honour these, and one measured
+        # document rounds a box with `rx: 8` in CSS.
+        "x",
+        "y",
+        "width",
+        "height",
+        "cx",
+        "cy",
+        "r",
+        "rx",
+        "ry",
+        "d",
+    }
+)
+
+ALLOWED_AT_RULES = frozenset({"keyframes", "-webkit-keyframes", "media", "supports"})
+
+_CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+_CSS_AT_RULE = re.compile(r"@([a-zA-Z-]+)")
+# A declaration always follows ``{`` or ``;``. A selector such as ``rect:hover``
+# does not, which is why the start of the text is given a virtual ``{``.
+_CSS_DECLARATION = re.compile(r"[{;]\s*([a-zA-Z-]+)\s*:")
 
 CSS_FORBIDDEN = re.compile(
     r"@import|@font-face|expression\s*\(|behavior\s*:|-moz-binding|javascript:|vbscript:|image-set\s*\(",
@@ -71,13 +303,36 @@ def _squash(value: str) -> str:
     return re.sub(r"[\x00-\x20]+", "", value).lower()
 
 
-def _check_css(css: str) -> None:
+def _check_css_properties(css: str, declarations_only: bool = False) -> None:
+    """Refuse a property or at-rule that is not on the allowlist.
+
+    The declarations are read after removing comments and at-rule names, so
+    ``@keyframes`` itself is checked but the properties inside it are checked
+    like any other.
+    """
+    text = _CSS_COMMENT.sub("", css or "")
+    for rule in _CSS_AT_RULE.finditer(text):
+        if rule.group(1).lower() not in ALLOWED_AT_RULES:
+            raise SvgValidationError("svg_unsafe", "CSS @" + rule.group(1))
+    body = _CSS_AT_RULE.sub("", text)
+    if declarations_only:
+        # A style attribute is a declaration list: its first property has no `{`
+        # before it, while a stylesheet's first token is a selector.
+        body = "{" + body
+    for match in _CSS_DECLARATION.finditer(body):
+        prop = match.group(1).lower()
+        if prop not in ALLOWED_CSS_PROPERTIES:
+            raise SvgValidationError("svg_css", prop)
+
+
+def _check_css(css: str, declarations_only: bool = False) -> None:
     text = css or ""
     if CSS_FORBIDDEN.search(text) or CSS_EXTERNAL.search(text):
         raise SvgValidationError("svg_unsafe", "CSS")
     for match in URL.finditer(text):
         if not match.group(2).strip().startswith("#"):
             raise SvgValidationError("svg_unsafe", "CSS url()")
+    _check_css_properties(text, declarations_only)
 
 
 def _check_value(attribute: str, value: str) -> None:
@@ -110,12 +365,21 @@ def validate_svg(text: str) -> None:
             raise SvgValidationError("svg_smil", name)
         if name in FORBIDDEN_ELEMENTS:
             raise SvgValidationError("svg_unsafe", name)
+        if name not in ALLOWED_ELEMENTS:
+            raise SvgValidationError("svg_element", name)
         for attribute, value in element.attrib.items():
             local = _local(attribute)
             if local.startswith("on"):
                 raise SvgValidationError("svg_unsafe", local)
+            # href is checked for its scheme before the allowlist: it is the one
+            # attribute whose value decides where the file points.
+            if local in ("href", "src"):
+                _check_value(local, value)
+                continue
+            if local not in ALLOWED_ATTRIBUTES:
+                raise SvgValidationError("svg_attribute", local)
             _check_value(local, value)
             if local == "style":
-                _check_css(str(value))
+                _check_css(str(value), declarations_only=True)
         if name == "style" and element.text:
             _check_css(element.text)

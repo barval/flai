@@ -54,6 +54,12 @@ to 5 seconds — shortened the video from 10 s to 5 s»).
 
 ## LTX-Video 2B
 
+- **PyTorch is pinned to the exact nightly `2.12.0.dev20260408+cu128`** (torchvision
+  `0.27.0.dev20260407`), not floated with `--pre`: an unpinned rebuild was a different
+  stack every time. Stable cu128 was measured and rejected — through the same harness
+  (pipeline unloaded, chat model evicted), one 768×512×240 clip took 105.4 s and 120.1 s
+  on this nightly and **166.5 s** on stable 2.11.0+cu128, and 2.10.0 could not be
+  measured because its scratch container stalled fetching model files.
 - 8-step distilled pipeline, T5-XXL text encoder (~8.9 GB in bf16) kept on the CPU.
 - Measured pipeline peak: **3057 MB** — the VRAM gate uses the measured value, not a constant.
 - The source image for image-to-video is resized to **768 px** on the longest side; the output
@@ -114,6 +120,62 @@ to 5 seconds — shortened the video from 10 s to 5 s»).
   sd.cpp).
 - **Notices.** A downgraded resolution, a shortened clip or a refused generation is written as
   a system message in the chat, so the user learns why the result differs from the request.
+
+## A clip with a soundtrack
+
+Ask for it in words — "a clip with music", "with a soundtrack", "set to a song". A plain clip
+request stays silent; nothing is added by default.
+
+The soundtrack is decided by a **second, independent call** on the multimodal model
+(`prompts/{ru,en}/create_video_music.template`). It never sees the visual prompt, and the
+visual prompt never sees it. One JSON carrying both halves bled in measurement: the visual
+half gained "music playing" (the video model cannot hear, so it draws artefacts) and the
+music half described the scene (ACE-Step then narrated the clip instead of scoring it). The
+video templates therefore forbid mentioning sound at all.
+
+The track is instrumental — no lyrics are passed — and at least 10 s, because the sidecar
+refuses anything shorter; the mux cuts it to the clip with `-shortest`. Video is copied,
+never re-encoded; audio is AAC 192 kbit/s and passes EBU R128 normalisation
+(`loudnorm=I=-16:TP=-1.5:LRA=11`). The answer is one mp4, and the silent clip and the raw
+track are deleted.
+
+Both halves run one after another on the same card: the video pipeline is released,
+`ensure_vram_for("music")` takes the card, and the music sidecar is unloaded after the mux.
+Budget roughly +12–15 s for a 30-second track. If the song fails, the answer is the silent
+clip plus a localized note — a soundtrack never costs the video.
+
+## An attached audio file
+
+A microphone recording is always transcribed and used as the text of the request.
+An attached audio file (mp3, wav, ...) depends on the message:
+
+| Message | Result |
+|---|---|
+| audio only | transcribed and answered as text |
+| audio + "clean the voice" | `isolate_voice` |
+| audio + a clip, no text | the clip as is with that audio, cut to the clip's length |
+| audio + a still image, no text | a video of the image for the audio's length, capped by `MEDIA_STILL_MAX_SECONDS` |
+| audio + a clip + text asking for a video | the attached clip with that audio — a supplied clip is never re-generated |
+| audio + text asking for a video (no clip) | the generated clip with that audio |
+
+Whether a part is a clip or an audio file is decided by its **streams**, not by its MIME
+type: a browser may label an `.mp4` as `audio/mp4`, and Whisper can read the sound of any
+container. `ffprobe` answers once at upload (`app/media_probe.py`); a container without a
+picture stream stays an audio file, and a video MIME the probe cannot read falls back to
+the MIME type. Measured 2026-12-02: a clip and a song were both treated as audio, so the
+clip was transcribed and the request became a fresh generation instead of a mux.
+
+When the message carries typed text, the router reads that text **before** Whisper reads
+the file: a request for a video or a song makes the file a soundtrack, and no transcript of
+it appears in the chat. Whisper is spent on the file only when the text was an ordinary
+question.
+
+The two mux routes are ffmpeg only: they run in the CPU lane with no model and no GPU
+lock, so a long picture does not wait behind a render. A short track is looped, a long
+one cut; the clip's length always wins. A clip recorded in a browser (VP9/VP8) is
+re-encoded to H.264, because mp4 cannot carry it otherwise. Audio is AAC 192 kbit/s
+through EBU R128 `loudnorm`. The soundtrack upload limit is `MAX_SOUNDTRACK_SIZE_MB`
+(25 MB), separate from the voice-note cap; `MEDIA_MUX_TIMEOUT_S` bounds one ffmpeg run.
 
 ## Configuration
 
@@ -183,3 +245,7 @@ served by `GET /v1/flai/tasks/{id}/content`.
 - **Clip looks lower-resolution than asked** — the VRAM chain picked the largest preset that
   fits. Check `docker logs flai-sd` (Wan) or `docker logs flai-ltxvideo` (LTX) for the chosen
   size.
+
+### One picture per soundtrack (v13.8)
+
+A soundtrack muxes under one still image or one clip. Several pictures plus an audio file are refused with a localized sentence instead of muxing the first one (F46); an audio file that is a soundtrack is not transcribed, and the message's display name is `clip-audio-<date>.mp4`.

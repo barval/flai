@@ -87,6 +87,42 @@ def fit_duration(lyrics: str, requested: int, default: int = 30, per_line: int =
     return max(int(requested or 0), needed)
 
 
+def generation_body(
+    prompt: str,
+    lyrics: str,
+    duration: int,
+    language: str,
+    model: str,
+    lm_model: str,
+    audio_format: str,
+    *,
+    seed: int | None = None,
+) -> dict[str, Any]:
+    """The sidecar's generation payload.
+
+    The sidecar picks a random seed unless one is sent, and it reports the seed it
+    used. Sending that number back reproduces the take, which is why a requested
+    seed turns the random one off instead of being ignored.
+    """
+    body: dict[str, Any] = {
+        "prompt": prompt or "russian pop ballad, warm female vocal",
+        "lyrics": lyrics,
+        "vocal_language": language,
+        "audio_duration": duration,
+        "audio_format": audio_format,
+        "thinking": True,
+        "batch_size": 1,
+        "inference_steps": 8,
+        "model": model,
+        "lm_model_path": lm_model,
+        "lm_backend": "pt",
+        "use_random_seed": seed is None,
+    }
+    if seed is not None:
+        body["seed"] = int(seed)
+    return body
+
+
 class MusicModule:
     """Thin HTTP client for the ACE-Step REST API."""
 
@@ -144,10 +180,25 @@ class MusicModule:
         self._checked_at = now
         return ok
 
+    def _weights_are_online(self) -> bool:
+        """Does the sidecar still hold its model?
+
+        ``_loaded`` is a local flag, and the card manager unloads the sidecar over
+        HTTP without asking us — measured 2026-12-03: a song started with
+        ``llm_initialized=False`` and failed "Model not fully initialized" while
+        this flag still said loaded. An image without the contract answers
+        ``None`` and the local flag stays authoritative.
+        """
+        info = self.vram_info()
+        if info is None:
+            return True
+        return bool(info.get("models_loaded") or info.get("lm_loaded"))
+
     def ensure_loaded(self) -> bool:
         """Load DiT + LM once. Loading takes ~20 s and is part of the task budget."""
-        if self._loaded:
+        if self._loaded and self._weights_are_online():
             return True
+        self._loaded = False
         with self._lock:
             if self._loaded:
                 return True
@@ -170,6 +221,31 @@ class MusicModule:
             self._loaded = True
             return True
 
+    def vram_info(self) -> dict[str, Any] | None:
+        """What the sidecar holds, or ``None`` when it does not answer the contract."""
+        try:
+            resp = requests.get(f"{self.base_url}/v1/vram_info", timeout=3)
+        except Exception:
+            return None
+        if resp.status_code != 200:
+            return None
+        payload = (resp.json() or {}).get("data")
+        return payload if isinstance(payload, dict) else None
+
+    def unload(self) -> bool:
+        """Ask the sidecar to drop its weights; the process and its CUDA context stay.
+
+        Measured 2026-12-01: about 2.2 GB of context remains, which is why a 16 GB
+        card still needs a container restart before a 13.5 GB chat model loads. The
+        next ``generate()`` reloads through ``/v1/init`` because ``_loaded`` is reset.
+        """
+        try:
+            resp = requests.post(f"{self.base_url}/v1/unload", timeout=60)
+        except Exception as exc:
+            raise MusicError("unavailable", str(exc)) from exc
+        self._loaded = False
+        return resp.status_code == 200
+
     # ── generation ───────────────────────────────────────────────
 
     def generate(
@@ -179,6 +255,7 @@ class MusicModule:
         duration_s: int | None = None,
         language: str = "ru",
         out_dir: Path | None = None,
+        seed: int | None = None,
     ) -> dict[str, Any]:
         """Render one song and download the audio file."""
         duration = int(duration_s or self.default_duration_s)
@@ -192,20 +269,16 @@ class MusicModule:
             raise MusicError("unavailable", self.base_url)
         self.ensure_loaded()
 
-        body = {
-            "prompt": prompt or "russian pop ballad, warm female vocal",
-            "lyrics": structured,
-            "vocal_language": language,
-            "audio_duration": duration,
-            "audio_format": self.audio_format,
-            "thinking": True,
-            "batch_size": 1,
-            "inference_steps": 8,
-            "model": self.model,
-            "lm_model_path": self.lm_model,
-            "lm_backend": "pt",
-            "use_random_seed": True,
-        }
+        body = generation_body(
+            prompt,
+            structured,
+            duration,
+            language,
+            self.model,
+            self.lm_model,
+            self.audio_format,
+            seed=seed,
+        )
 
         started = time.time()
         try:

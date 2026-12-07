@@ -46,9 +46,15 @@ _GPU_CTX_STEPS = (32768, 24576, 16384, 8192)
 # hardware can hold one (measured: 13 459 MB for Qwen3.6-35B at 24k, 12 369 MB
 # for gemma-4-26B on a 12 GB card, 11.3 GB RAM on CPU). Below that the pair
 # stays: on 8 GB the unified model is 2.3x slower than the 8B it replaces.
+# 16 GB tier: Qwen4 IQ2_XS keeps its 12.95 GiB transformer on the card and the
+# 11.5 GB n-gram table in RAM, and with its built-in MTP head it measured
+# 122.0 t/s generation against 117.4 for Qwen3.6 (docs/BENCHMARKS.md). The 24 GB
+# tier keeps Qwen3.6 at Q4: Qwen4 has no published quant that both fits and beats
+# it there, and the CPU tier keeps Qwen3.6 because Qwen4 is marginally slower on
+# CPU (2.8 vs 2.6 t/s) and needs 24 GB of RAM.
 _UNIVERSAL_SEED = {
     24000: "Qwen3.6-35B-A3B-UD-Q4_K_M",
-    14000: "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    14000: "Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002",
     11000: "gemma-4-26B-A4B-it-UD-Q2_K_XL",
 }
 _CPU_UNIVERSAL_SEED = "Qwen3.6-35B-A3B-UD-Q2_K_XL"
@@ -239,7 +245,8 @@ def _autofit_context(
         return candidates[0]
     file_mb = float(file_size_mb)
     moe_factor = 0.95 if meta.get("expert_count") else 1.0
-    mtp_factor = 1.15 if meta.get("supports_mtp") else 1.0
+    qwen4 = str(meta.get("architecture") or "").lower() == "qwen4exp"
+    mtp_factor = 1.15 if meta.get("supports_mtp") and not qwen4 else 1.0
     model_vram = file_mb * moe_factor * mtp_factor  # full GPU offload (ngl=all)
 
     mmproj_mb = 0

@@ -78,17 +78,21 @@ def answer_reserve(window: int) -> int:
     return max(MIN_ANSWER_TOKENS, min(MAX_ANSWER_TOKENS, int(window * ANSWER_SHARE)))
 
 
-def context_budget(window: int, fixed_tokens: int = 0, application=0) -> ContextBudget:
+def context_budget(window: int, fixed_tokens: int = 0, application=0, thinking_tokens: int = 0) -> ContextBudget:
     """Build the budget for one window.
 
     ``application`` is 0 when there is no app to ask for a manual cap; a positive
-    value pins the reply reserve instead of deriving it.
+    value pins the reply reserve instead of deriving it. ``thinking_tokens`` is
+    the reasoning cap the model may spend before the answer — measured 2026-12-06,
+    a prompt at 72.8 % of a 24k window left no room for it and the reply was cut
+    mid-code; the cap is part of the request's cost.
     """
     window = max(1, int(window))
     answer = int(application) if application and application > 0 else answer_reserve(window)
     answer = min(answer, max(1, window // 2))
     fixed = max(0, int(fixed_tokens))
-    available = max(0, window - fixed - answer)
+    thinking = max(0, int(thinking_tokens))
+    available = max(0, window - fixed - answer - thinking)
     return ContextBudget(window=window, fixed=fixed, answer=answer, available=available)
 
 

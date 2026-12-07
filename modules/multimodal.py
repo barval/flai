@@ -588,6 +588,50 @@ class MultimodalModule(TranslationMixin):
 
         return prompt_data, None
 
+    def generate_video_music(self, user_query: str, lang: str = "ru") -> dict[str, Any]:
+        """Decide whether the request asks for a soundtrack and describe it.
+
+        A separate call with its own template on purpose: the visual prompt never
+        reaches this model and the music prompt never reaches the video model.
+        One JSON answer carrying both fields was measured to bleed — the visual
+        half gained "music playing" and the music half described the scene, which
+        makes ACE-Step narrate the clip instead of scoring it.
+
+        Music is optional: any failure answers ``music: false`` so a clip is never
+        lost to the soundtrack.
+        """
+        empty = {"music": False, "music_prompt": ""}
+        if not self.check_availability():
+            return empty
+
+        prompt = format_prompt("create_video_music.template", {"video_query": user_query}, lang=lang)
+        if not prompt:
+            self.logger.warning("create_video_music.template is missing — no soundtrack")
+            return empty
+
+        messages = [
+            {
+                "role": "system",
+                "content": "You decide on a soundtrack. Always respond with valid JSON only, no explanations.",
+            },
+            {"role": "user", "content": prompt},
+        ]
+        response = self._call_multimodal(messages, lang=lang, temperature=0)
+        if self._is_vram_error(response):
+            self.logger.warning("Video music decision failed: VRAM error")
+            return empty
+        try:
+            data = self._parse_model_json(response, lang, "video music_prompt")
+        except ModelResponseError as exc:
+            self.logger.warning(f"Video music decision unparsable: {exc.user_message}")
+            return empty
+        if not isinstance(data, dict) or not data.get("music"):
+            return empty
+        music_prompt = str(data.get("music_prompt") or "").strip()
+        if not music_prompt:
+            return empty
+        return {"music": True, "music_prompt": music_prompt}
+
     def generate_video_params_from_image(
         self, user_query: str, image_base64: str, lang: str = "ru", response_style: str = "neutral"
     ) -> tuple[dict[str, Any] | None, str | None]:

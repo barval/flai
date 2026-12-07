@@ -400,7 +400,12 @@ class TestMultiAudioChatRoute:
         assert "image_data" not in payload, "audio bytes must never be presented as an image"
         assert [audio["name"] for audio in payload["audios"]] == ["voice.webm", "note.wav"]
 
-    def test_an_image_pairs_with_the_audio(self, client, test_app, monkeypatch):
+    def test_an_image_with_audio_makes_a_still_clip(self, client, test_app, monkeypatch):
+        """Image + audio and no text is a still clip, not a picture to describe.
+
+        The design of 2026-12-02 makes the picture the visual half of the clip and
+        the file its soundtrack; describing the image would drop the audio.
+        """
         self._login(client)
         queued = self._capture(monkeypatch, test_app)
 
@@ -408,6 +413,27 @@ class TestMultiAudioChatRoute:
             "/api/send_message",
             data={
                 "message": "",
+                "file": [self._audio_file("clip.wav"), (io.BytesIO(PNG), "shot.png", "image/png")],
+            },
+            content_type="multipart/form-data",
+        )
+
+        assert response.status_code == 200, response.get_json()
+        payload = queued[0]
+        assert payload["type"] == "media_mux"
+        assert payload["kind"] == "still"
+        assert payload["visual_path"]
+        assert payload["soundtrack_path"]
+
+    def test_an_image_pairs_with_the_audio_of_a_typed_question(self, client, test_app, monkeypatch):
+        """With typed text the image is still the visual context of the audio."""
+        self._login(client)
+        queued = self._capture(monkeypatch, test_app)
+
+        response = client.post(
+            "/api/send_message",
+            data={
+                "message": "что здесь нарисовано?",
                 "file": [self._audio_file("clip.wav"), (io.BytesIO(PNG), "shot.png", "image/png")],
             },
             content_type="multipart/form-data",
@@ -449,3 +475,20 @@ class TestTaskAudioCap:
         assert entries is None
         assert status == 400
         assert "4" in error, "the message must name the cap"
+
+
+class TestTranscriptionRow:
+    """A skipped transcription must not appear as an empty "recognized" row."""
+
+    def test_the_row_needs_actual_text(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        events = (root / "app" / "static" / "js" / "events.js").read_text(encoding="utf-8")
+        init = (root / "app" / "static" / "js" / "chat-init.js").read_text(encoding="utf-8")
+
+        # Measured 2026-12-02: the placeholder reached the chat as a real
+        # "recognized" row when the file was a soundtrack.
+        assert "|| '(empty transcription)'" not in events
+        assert "if (result.transcribed_text" in events
+        assert "targetSessionId === currentSessionId && data.transcribed_text" in init

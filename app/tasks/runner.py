@@ -112,7 +112,7 @@ def _reasoning_chat(
     temperature: float | None = None,
     status_callback: Callable[[str], None] | None = None,
     tools: list[dict[str, Any]] | None = None,
-    tool_choice: str | None = None,
+    tool_choice: str | dict[str, Any] | None = None,
 ) -> Generator[str | dict[str, Any], None, None]:
     """Yield reasoning-model chunks via the same client the workers use.
 
@@ -148,7 +148,7 @@ def _call_reasoning(
     status_callback: Callable[[str], None] | None = None,
     tools: list[dict[str, Any]] | None = None,
     messages: list[dict[str, Any]] | None = None,
-    tool_choice: str | None = None,
+    tool_choice: str | dict[str, Any] | None = None,
 ) -> tuple[str, dict[str, int]]:
     """Stream one reasoning-model call for a step; abort mid-stream on cancel.
 
@@ -884,17 +884,73 @@ BARE_FILE = re.compile(
 )
 
 
+# The planner writes "create a table named penalty.xlsx" without the words
+# "file"/"document"; the bare pattern below missed it, the whole goal became the
+# name and the writer defaulted to markdown (measured 2026-12-06).
+NAMED_FILE = re.compile(
+    r"\b(?:named|по имени)\s+[\"'«“„]?"
+    r"([^\s,;:()\"'«»]{1,80}?\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc))",
+    re.IGNORECASE,
+)
+
+# Any file-like token with a known suffix. The planner sometimes puts the whole
+# instruction in `extra.name` ("Save the penalty result into штраф.xlsx with
+# rows …"), and the writer used that sentence as the file name (measured
+# 2026-12-07, G03/G08). The goal is the instruction, so its token is the best
+# candidate; the explicit name and the request follow.
+FILE_TOKEN = re.compile(
+    r"([^\s,;:()\"'«»]{1,80}?\.(?:md|markdown|txt|csv|json|svg|docx|xlsx|pdf|doc))\b",
+    re.IGNORECASE,
+)
+
+
+def _document_file_name(extra_name: str, goal: str, request: str = "") -> str:
+    """The file name a document step writes: the first file-like token, else the raw name."""
+    for text in (goal, extra_name, request):
+        quoted = _quoted_file_name(str(text or ""))
+        if quoted:
+            return quoted
+        match = FILE_TOKEN.search(str(text or ""))
+        if match:
+            return match.group(1).strip()
+    return str(extra_name or "").strip()
+
+
 def _quoted_file_name(text: str) -> str:
-    """The first quoted file name in ``text``, or an empty string.
+    """The first quoted or named file name in ``text``, or an empty string.
 
     A planner that omits ``extra.name`` leaves the whole goal as the only name, and the
     goal is the instruction ("Write the forecast to \"weather.doc\""). Measured 2026-11-27:
     that became a file named after the instruction, with a second suffix, twice.
     """
-    match = QUOTED_FILE.search(str(text or ""))
-    if not match:
-        match = BARE_FILE.search(str(text or ""))
+    match = QUOTED_FILE.search(str(text or "")) or NAMED_FILE.search(str(text or "")) or BARE_FILE.search(
+        str(text or "")
+    )
     return match.group(1).strip() if match else ""
+
+
+def _rows_from_markdown_table(text: str) -> list[list[str]]:
+    """Parse the first markdown table in ``text`` into writer rows.
+
+    The planner and its replanner sometimes put a table in ``content`` and omit
+    ``rows`` even when the goal names a spreadsheet (measured 2026-12-06: the
+    document step failed with «A table needs rows» and the task produced no
+    file). A markdown table is the same data in the only shape the model writes
+    reliably, so the step accepts it instead of losing the spreadsheet.
+    """
+    rows: list[list[str]] = []
+    for line in str(text or "").splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if not cells:
+            continue
+        if all(re.fullmatch(r":?-{2,}:?", cell.replace(" ", "")) for cell in cells if cell):
+            continue
+        if any(cells):
+            rows.append(cells)
+    return rows
 
 
 def _run_document_step(context: DirectStepContext) -> Any:
@@ -910,11 +966,23 @@ def _run_document_step(context: DirectStepContext) -> Any:
     content = _document_content(context.step, context.context_digest)
     # The plan may omit the name (measured 2026-11-27: ``extra`` came empty), and the goal
     # is an instruction, not a file name. The request names the file the person wants.
-    name = str(extra.get("name") or "").strip()
-    if not name:
-        name = _quoted_file_name(str(context.step.get("goal") or "")) or _quoted_file_name(
-            context.task_request
-        )
+    name = _document_file_name(str(extra.get("name") or "").strip(), str(context.step.get("goal") or ""), context.task_request)
+    rows = extra.get("rows") if isinstance(extra.get("rows"), list) else None
+    sheets = extra.get("sheets") if isinstance(extra.get("sheets"), list) else None
+    fmt = str(extra.get("format") or "")
+    if not fmt and (rows or sheets):
+        # A table step with no format: keep csv only when the name says so; every
+        # other table is a spreadsheet. Without this the writer defaulted to
+        # markdown when the name could not be extracted (measured 2026-12-06).
+        fmt = "csv" if str(name).lower().endswith(".csv") else "xlsx"
+    if not rows and not sheets and str(name).lower().endswith((".csv", ".xlsx")):
+        # The table arrived as markdown in ``content``: turn it back into rows
+        # rather than refusing a spreadsheet the person asked for.
+        parsed = _rows_from_markdown_table(content)
+        if parsed:
+            rows = parsed
+            if not fmt:
+                fmt = "csv" if str(name).lower().endswith(".csv") else "xlsx"
     try:
         written = write_document_file(
             context.user_id,
@@ -922,9 +990,11 @@ def _run_document_step(context: DirectStepContext) -> Any:
             content=content,
             # Empty means "derive from the name": forcing markdown here turned a
             # requested ".txt" into ".md" (measured 2026-11-27).
-            fmt=str(extra.get("format") or ""),
-            rows=extra.get("rows") if isinstance(extra.get("rows"), list) else None,
+            fmt=fmt,
+            rows=rows,
+            sheets=sheets,
             append=bool(extra.get("append")),
+            overwrite=True,
         )
     except DocumentWriteError as exc:
         raise ValueError(_write_document_message(exc.code, exc.detail, context.lang)) from exc

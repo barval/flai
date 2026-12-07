@@ -27,7 +27,7 @@ RUN pip install --no-cache-dir --index-url ${TORCH_INDEX_URL} \
  && pip install --no-cache-dir flask inworld-voice-isolation
 
 WORKDIR /app
-COPY app.py entrypoint.sh ./
+COPY app.py lifecycle.py entrypoint.sh ./
 
 # No USER: the container starts as root only long enough for the entrypoint to
 # hand the bind-mounted weights directory to the service user, then drops to it.

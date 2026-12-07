@@ -285,6 +285,67 @@ class TestBuildCmd:
         cmd = gen.build_cmd("multimodal", "/models/test.gguf")
         assert "--flash-attn" not in cmd
 
+    @patch("app.vram_estimate.split_siblings", return_value=["/models/qwen4-00001-of-00002.gguf"])
+    @patch("app.vram_estimate.ple_table_mb", return_value=10986)
+    @patch("app.vram_estimate.is_qwen4_model", return_value=True)
+    @patch("app.resource_manager.get_resource_manager")
+    @patch("app.llama_swap_config.get_model_config")
+    def test_qwen4_pins_the_ngram_table_to_cpu(self, mock_get_config, mock_get_rm, *_patches):
+        """Qwen4's second shard is the n-gram table; it must not compete for VRAM."""
+        mock_get_config.return_value = {"context_length": 8192}
+        mock_rm = MagicMock()
+        mock_rm.compute_llamacpp_config.return_value = {"flash_attn": True, "n_gpu_layers": -1, "offload_kqv": False}
+        mock_get_rm.return_value = mock_rm
+        gen = LlamaSwapConfigGenerator()
+        cmd = gen.build_cmd("universal", "/models/qwen4-00001-of-00002.gguf")
+        assert "-ot per_layer_token_embd=CPU" in cmd
+        assert "--ple" not in cmd
+
+    @patch("app.vram_estimate.split_siblings", return_value=["/models/qwen4-00001-of-00002.gguf"])
+    @patch("app.vram_estimate.ple_table_mb", return_value=10986)
+    @patch("app.vram_estimate.is_qwen4_model", return_value=True)
+    @patch("app.resource_manager.get_resource_manager")
+    @patch("app.llama_swap_config.get_model_config")
+    def test_qwen4_keeps_the_builtin_draft_head(self, mock_get_config, mock_get_rm, *_patches):
+        """The MTP head is inside the file: +37 % generation for no VRAM."""
+        mock_get_config.return_value = {"context_length": 8192}
+        mock_rm = MagicMock()
+        mock_rm.compute_llamacpp_config.return_value = {"flash_attn": True, "n_gpu_layers": -1, "offload_kqv": False}
+        mock_get_rm.return_value = mock_rm
+        gen = LlamaSwapConfigGenerator()
+        with patch(
+            "app.utils.get_gguf_models_cached",
+            return_value={"qwen4-00001-of-00002": {"supports_mtp": True}},
+        ):
+            cmd = gen.build_cmd("universal", "/models/qwen4-00001-of-00002.gguf")
+        assert "--spec-type draft-mtp" in cmd
+
+    @patch("app.vram_estimate.split_siblings", return_value=["/models/qwen4-00001-of-00002.gguf"])
+    @patch("app.vram_estimate.ple_table_mb", return_value=10986)
+    @patch("app.vram_estimate.is_qwen4_model", return_value=True)
+    @patch("app.resource_manager.get_resource_manager")
+    @patch("app.llama_swap_config.get_model_config")
+    def test_qwen4_universal_keeps_vision_and_the_table_split(self, mock_get_config, mock_get_rm, *_patches):
+        mock_get_config.return_value = {"context_length": 8192}
+        mock_rm = MagicMock()
+        mock_rm.compute_llamacpp_config.return_value = {"flash_attn": True, "n_gpu_layers": -1, "offload_kqv": False}
+        mock_get_rm.return_value = mock_rm
+        gen = LlamaSwapConfigGenerator()
+        cmd = gen.build_cmd("universal", "/models/qwen4-00001-of-00002.gguf", mmproj="/models/mmproj-F16.gguf")
+        assert "--mmproj /models/mmproj-F16.gguf" in cmd
+        assert "-ot per_layer_token_embd=CPU" in cmd
+
+    @patch("app.vram_estimate.is_qwen4_model", return_value=False)
+    @patch("app.resource_manager.get_resource_manager")
+    @patch("app.llama_swap_config.get_model_config")
+    def test_other_models_keep_no_qwen4_override(self, mock_get_config, mock_get_rm, _qwen4):
+        mock_get_config.return_value = {"context_length": 8192}
+        mock_rm = MagicMock()
+        mock_rm.compute_llamacpp_config.return_value = {"flash_attn": True, "n_gpu_layers": -1, "offload_kqv": False}
+        mock_get_rm.return_value = mock_rm
+        gen = LlamaSwapConfigGenerator()
+        assert "per_layer_token_embd" not in gen.build_cmd("multimodal", "/models/test.gguf")
+
     @patch("app.resource_manager.get_resource_manager")
     @patch("app.llama_swap_config.get_model_config")
     def test_basic_cmd_partial_offload(self, mock_get_config, mock_get_rm):
@@ -395,6 +456,25 @@ class TestBuildCmd:
         # 8192 ctx: the prompt may take 64%, so the old ctx*0.4 (3276) left
         # less than the 1500-token answer reserve.
         assert f"--reasoning-budget {reasoning_budget_tokens(8192)}" in cmd
+
+    @patch("app.resource_manager.get_resource_manager")
+    @patch("app.llama_swap_config.get_model_config")
+    def test_universal_cmd_includes_reasoning_budget(self, mock_get_config, mock_get_rm):
+        """Measured 2026-12-06: one Rubik's-cube request spent 84 198 characters
+        of reasoning twice and never answered, because the universal entry (which
+        also serves the reasoning role) carried no budget."""
+        mock_get_config.return_value = {"context_length": 8192}
+        mock_rm = MagicMock()
+        mock_rm.compute_llamacpp_config.return_value = {
+            "flash_attn": True,
+            "n_gpu_layers": -1,
+            "offload_kqv": False,
+        }
+        mock_get_rm.return_value = mock_rm
+        gen = LlamaSwapConfigGenerator()
+        cmd = gen.build_cmd("universal", "/models/test.gguf", mmproj="/models/mmproj.gguf")
+        assert f"--reasoning-budget {reasoning_budget_tokens(8192)}" in cmd
+        assert "--reasoning-budget-message" in cmd
 
     @patch("app.resource_manager.get_resource_manager")
     @patch("app.llama_swap_config.get_model_config")

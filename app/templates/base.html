@@ -113,6 +113,11 @@
                             <p class="tavily-quota" id="tavily-quota" hidden></p>
                         </div>
                     </div>
+                    <div class="gpu-budget-section" id="gpu-budget-section" hidden
+                         data-remaining-template="{{ _('{remaining} of {limit} minutes left today') }}">
+                        <div class="api-keys-header"><span>{{ _('GPU today') }}</span></div>
+                        <p class="api-keys-hint" id="gpu-budget-text"></p>
+                    </div>
                     <div class="api-keys-header">
                         <span>{{ _('api_keys_title') }}</span>
                         <button class="api-keys-close" id="api-keys-close" title="{{ _('api_keys_close') }}">✕</button>

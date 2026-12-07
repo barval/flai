@@ -296,6 +296,7 @@ function renderDocItem(doc) {
     // outside the owner-only block.
     const documentActions = `<div class="document-actions">
                 ${graphAvailable ? `<button class="graph-document-button" data-graph-doc="${doc.id}" title="${t('documents_view_in_graph')}">🕸️</button>` : ''}
+                ${doc.source === 'generated' && !sharedBy ? `<button class="versions-document-button" title="${t('documents_versions')}">🕘</button>` : ''}
                 ${sharedBy ? '' : `<button class="share-document-button" title="${t('documents_share')}">👥</button>
                 <button class="move-document-button" title="${t('folder_move')}">➤ 📂</button>
                 <button class="delete-document-button" title="${t('delete_document')}">🗑️</button>`}
@@ -499,6 +500,13 @@ function attachDocumentEventHandlers() {
             e.stopPropagation();
             const docItem = this.closest('.document-item');
             openShareDialog(docItem.dataset.documentId, docItem.dataset.documentName || '');
+        });
+    });
+    document.querySelectorAll('.versions-document-button').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const item = this.closest('.document-item');
+            openDocumentVersions(item.dataset.documentId, item.dataset.documentName || '');
         });
     });
     document.querySelectorAll('.move-document-button').forEach(btn => {
@@ -1090,6 +1098,71 @@ function isDocumentPreviewActive() {
     return !!previewDocId;
 }
 window.isDocumentPreviewActive = isDocumentPreviewActive;
+
+// The library keeps the last ten states of a generated document. The dialog
+// lists them and shows what changed between two neighbours, because "restore"
+// without "what changed" is a guess.
+function openDocumentVersions(docId, docName) {
+    if (!docId) return;
+    const existing = document.getElementById('doc-versions-dialog');
+    if (existing) existing.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'doc-versions-dialog';
+    overlay.className = 'doc-versions-overlay';
+    overlay.innerHTML = `
+        <div class="doc-versions-panel" role="dialog" aria-modal="true">
+            <div class="doc-versions-head">
+                <span>🕘 ${escapeHtml(docName)}</span>
+                <button type="button" class="doc-versions-close" title="${escapeHtml(t('close'))}">✕</button>
+            </div>
+            <div class="doc-versions-body">…</div>
+        </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', ev => { if (ev.target === overlay) close(); });
+    overlay.querySelector('.doc-versions-close').addEventListener('click', close);
+    document.addEventListener('keydown', function onEsc(ev) {
+        if (ev.key === 'Escape') { close(); document.removeEventListener('keydown', onEsc); }
+    });
+
+    const body = overlay.querySelector('.doc-versions-body');
+    fetch('/api/documents/' + encodeURIComponent(docId) + '/versions')
+        .then(res => res.json().catch(() => ({})))
+        .then(data => {
+            const versions = data.versions || [];
+            if (!versions.length) {
+                body.textContent = t('documents_no_versions');
+                return;
+            }
+            body.innerHTML = versions.map((v, index) => `
+                <div class="doc-version-row" data-version="${v.version}">
+                    <span class="doc-version-number">v${v.version}</span>
+                    <span class="doc-version-note">${escapeHtml(v.note || '')}</span>
+                    <span class="doc-version-size">${formatFileSize(v.bytes || 0)}</span>
+                    ${index + 1 < versions.length
+                        ? `<button type="button" class="doc-version-diff" data-old="${versions[index + 1].version}" data-new="${v.version}">${escapeHtml(t('documents_version_compare'))}</button>`
+                        : ''}
+                </div>`).join('') + '<pre class="doc-diff" hidden></pre>';
+            body.querySelectorAll('.doc-version-diff').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const out = body.querySelector('.doc-diff');
+                    out.hidden = false;
+                    out.textContent = '…';
+                    const url = '/api/documents/' + encodeURIComponent(docId)
+                        + '/versions/' + encodeURIComponent(this.dataset.old)
+                        + '/diff/' + encodeURIComponent(this.dataset.new);
+                    fetch(url).then(res => res.json().catch(() => ({}))).then(diff => {
+                        if (!diff.supported) { out.textContent = t('documents_diff_unsupported'); return; }
+                        out.innerHTML = String(diff.diff || '').split('\n').map(line => {
+                            const cls = line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : '';
+                            return `<span class="${cls}">${escapeHtml(line)}</span>`;
+                        }).join('\n');
+                    }).catch(() => { out.textContent = t('documents_diff_unsupported'); });
+                });
+            });
+        })
+        .catch(() => { body.textContent = t('documents_no_versions'); });
+}
 
 function openDocumentPreview(docId, docName) {
     if (!docId) return;

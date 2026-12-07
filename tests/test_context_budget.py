@@ -30,6 +30,15 @@ def test_the_fixed_prompt_is_subtracted_before_anything_is_shared():
 
 
 @pytest.mark.unit
+def test_the_thinking_budget_is_taken_out_before_splitting():
+    """Measured 2026-12-06: a reasoning prompt at 72.8 % of a 24k window left no
+    room for the 7 348-token thinking cap plus an answer, and the reply was cut
+    mid-code twice. The thinking cap is part of the request's cost."""
+    budget = context_budget(24576, fixed_tokens=3000, thinking_tokens=7348)
+    assert budget.available == 24576 - 3000 - answer_reserve(24576) - 7348
+
+
+@pytest.mark.unit
 def test_a_small_corpus_gets_what_it_needs_and_no_more():
     # A CPU host with 8 192 tokens and one short session: the old 30 % share gave
     # documents 2 458 tokens whatever the corpus was; now the corpus asks for its

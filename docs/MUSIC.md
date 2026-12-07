@@ -23,8 +23,9 @@ speaks its REST API.
 | Speed, 30 s song | 12–15 s | 4–5 min (~8x real time) |
 | Enable | `./deploy.sh --with-music` | `./deploy.sh --cpu --with-music` (the script warns when the host is tight) |
 
-AMD and Intel hosts have no CUDA image: they run the CPU stack, where music is the opt-in
-CPU path described below. That combination is not measured.
+AMD and Intel hosts have no CUDA image: they run the CPU stack, where music runs only when
+the deploy script is asked for it with `--with-music` (the CPU path is described below).
+That combination is not measured.
 
 The 8–12 GB tiers run the 2B pair after the chat model is evicted from the card; the music
 container releases VRAM when the song is done, so chat reloads on its next message. The XL 4B
@@ -40,14 +41,47 @@ Measured on an RTX 5060 Ti (16 GB) with `nvidia-smi` sampled every 200 ms:
 | Peak, 30 s song | 6.9 GB |
 | 30 s song, wall clock | 12–15 s |
 | 45 s song | 14–17 s |
-| Model load | ~21 s (in-process); the first song after the container starts takes ~170 s because the tokenizer and the LM initialise too |
+| Model load | 18–26 s: DiT plus the 0.6B LM (19 s of it is the LM) |
+| Container start until `/health` | 9.2 s (3.2 s command + 6.0 s process) |
+| Cold path, restart to finished song | ~39 s (9.2 + 18 + 12) |
 
-The music module is a full GPU task: the queue unloads llama.cpp before it and the
-container is restarted afterwards, because its CUDA context is not released by the model
-itself. That is the same rule the video pipeline follows.
+The earlier figure of ~170 s for the first song after a container start did not
+reproduce on 2026-12-01 and is withdrawn: the container was up in 9.2 s, `/v1/init`
+took 26 s with the card free and 18–19 s when warm, and a 30 s song took 12.2 s.
+
+The music module is a full GPU task: the queue unloads llama.cpp before it, and the
+sidecar is restarted afterwards because only a new process can drop the CUDA context
+it accumulated. The restart no longer blocks the answer: it runs in the background
+preload that follows every task, so a finished song reaches the chat immediately and
+the card is reclaimed behind it.
+
+Since v13.8 the sidecar also answers a lifecycle contract — `GET /v1/vram_info` and
+`POST /v1/unload` (`services/music/flai_contract.py`, served on top of the upstream
+app, no upstream file patched). The resource manager asks what is held and unloads the
+weights first, then decides by fact whether a restart is still needed. Measured
+2026-12-01: the unload takes 4 s and leaves ~180 MB of process memory in a clean state
+(2.2 GB only after a failed init); the following `ensure_vram_for("multimodal")` found
+15 399 MB free against 14 178 MB needed and loaded the chat model **without restarting
+the sidecar**. A restart remains the fallback for a card where the remainder does not
+fit.
+
+Two rules keep a render from being evicted under itself. Measured 2026-12-03: a
+60-second song answered "Music generation failed", the sidecar log showed `POST
+/v1/unload` at the same second as the start and `llm_initialized=False`.
+
+- `MusicModule.ensure_loaded()` asks the sidecar (`GET /v1/vram_info`:
+  `models_loaded`/`lm_loaded`) instead of trusting its own `_loaded` flag, because
+  the card manager unloads over HTTP and never resets that flag. A build without the
+  contract answers nothing, and the local flag stays authoritative there.
+- The background chat preload holds `_gpu_lock` for the whole warm-up and skips when
+  the card is busy, so no task can start inside the window where it used to release
+  the music weights.
 
 Instrumental music is the same tool called with empty lyrics: the sidecar treats an
 empty lyric as an instrumental piece, and the default 30 s applies.
+
+A video clip can carry a soundtrack: the request, the two separate prompts and the
+mux are described in [VIDEO.md](VIDEO.md).
 
 ## What the model needs from the text
 
@@ -97,12 +131,27 @@ install ships the 2B pair for this reason.
 `wav` (lossless, ~11.5 MB per minute), `flac`, `opus` or `aac`. The message carries the matching MIME type, so the player and the download work
 for any of them.
 
+## Reproducing a take
+
+The sidecar reports the seed it used, and the message stores it. Passing that number
+back (`generate_music` → `seed`, or the same value in a direct call) renders the same
+take again instead of a new roll of the dice. The answer keeps both numbers in the
+message metadata: `seed` is what the render really used, `requested_seed` is what the
+caller asked for. A seed turns `use_random_seed` off; without one the take stays random.
+
 ## Quality is stochastic
 
 Two runs of the same configuration scored 0.04 and 0.50 recall on the long fixture. A
-single take proves nothing: a request that needs a reliable result should generate two
-candidates and keep the better one. This is recorded in the local design notes; the
-chat path does not do it yet.
+single take proves nothing, which is what `MUSIC_TAKES=2` answers: the task renders two
+takes, transcribes each with the CPU Whisper and keeps the one whose transcript contains
+more of the requested lyric (`app/music_takes.py`; the share of distinct lyric words
+heard, so punctuation, case and order do not matter). The message records `takes` and
+the winning `recall`; the losing file is deleted.
+
+Two limits are deliberate. Without lyrics there is nothing to score, so a second take is
+not rendered — an instrumental would be a coin flip dressed as a choice. And with
+`WHISPER_GPU` on, scoring is skipped too: the render already holds the card, and moving
+Whisper onto it mid-song is the OOM this project has spent releases avoiding.
 
 ## Verification
 

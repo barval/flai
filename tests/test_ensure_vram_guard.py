@@ -22,11 +22,16 @@ def rm():
     """ResourceManager with mocked VRAM detection so __init__ doesn't touch nvidia-smi."""
     with patch.object(ResourceManager, "detect_hardware"):
         manager = ResourceManager()
-        manager.hardware.platform = "cuda"
-        manager.hardware.total_vram_mb = 16311
-        manager.hardware.available_vram_mb = 15229
-        manager.hardware.cuda_detected = True
-        return manager
+    # Sidecar releases are a separate concern (and would consume the mocked
+    # /running responses used by the wait-loop assertions below). Instance
+    # attributes outlive the fixture, unlike a `with` block around construction.
+    manager.release_music_vram = MagicMock()
+    manager.release_voice_isolation_vram = MagicMock()
+    manager.hardware.platform = "cuda"
+    manager.hardware.total_vram_mb = 16311
+    manager.hardware.available_vram_mb = 15229
+    manager.hardware.cuda_detected = True
+    return manager
 
 
 def _resp(running):
@@ -124,7 +129,8 @@ class TestVramWaitSelfHealing:
             rm.unload_video_pipeline = MagicMock()
             rm._poll_vram = MagicMock()
             hw = MagicMock()
-            type(hw).available_vram_mb = PropertyMock(side_effect=[7000, 14000])
+            _free = iter([7000] + [14000] * 50)
+            type(hw).available_vram_mb = PropertyMock(side_effect=lambda: next(_free))
             hw.total_vram_mb = 16311
             hw.cuda_detected = True
             rm.hardware = hw

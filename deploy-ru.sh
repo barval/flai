@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v13.7 — Скрипт развёртывания на одном сервере
+# FLAI v13.8 — Скрипт развёртывания на одном сервере
 
 set -euo pipefail
 
@@ -216,6 +216,12 @@ enable_env_features() {
     # распознавать, она умеет и чистить. Пустое значение — запасной вариант.
     set_env_key_value VOICE_ISOLATION_URL http://flai-voice-isolator:8002
     info "Очистка речи включена (Inworld Voice Isolator, flai-voice-isolator)"
+    if [[ "$WITH_STEMS" == "true" ]]; then
+        set_env_key_value STEM_SEPARATION_URL http://flai-stem-separator:8003
+        info "Разделение дорожек включено (Demucs htdemucs, flai-stem-separator)"
+    else
+        set_env_key_value STEM_SEPARATION_URL ""
+    fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan
@@ -437,7 +443,7 @@ download_universal_model() {
     elif (( VRAM_MB >= 24000 )); then
         MODEL="Qwen3.6-35B-A3B-UD-Q4_K_M"
     elif (( VRAM_MB >= 14000 )); then
-        MODEL="Qwen3.6-35B-A3B-UD-Q2_K_XL"
+        MODEL="Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002"
     elif (( VRAM_MB >= 11000 )); then
         MODEL="gemma-4-26B-A4B-it-UD-Q2_K_XL"
     else
@@ -447,8 +453,26 @@ download_universal_model() {
 
     case "$MODEL" in
         *gemma*) REPO="unsloth/gemma-4-26B-A4B-it-GGUF" ;;
+        Qwen4-*) REPO="unsloth/Qwen4-35B-A3B-GGUF" ;;
         *)       REPO="unsloth/Qwen3.6-35B-A3B-GGUF" ;;
     esac
+
+    # Qwen4 is a two-file model: the second shard is the per-layer n-gram table,
+    # which the app keeps in RAM. Both shards and the projector live in the
+    # model's own directory, the layout llama.cpp and the app both expect.
+    if [[ "$MODEL" == Qwen4-* ]]; then
+        local QDIR="$MODEL_DIR/Qwen4-35B-A3B-UD-IQ2_XS"
+        local QPREFIX="Qwen4-35B-A3B-UD-IQ2_XS"
+        if [[ -f "$QDIR/$QPREFIX-00001-of-00002.gguf" && -f "$QDIR/$QPREFIX-00002-of-00002.gguf" && -f "$QDIR/mmproj-$QPREFIX-F16.gguf" ]]; then
+            warn "$QPREFIX (universal) already exists — skipping."
+            return 0
+        fi
+        mkdir -p "$QDIR"
+        HF_DOWNLOAD "$REPO" "UD-IQ2_XS/$QPREFIX-00001-of-00002.gguf" "$QDIR/$QPREFIX-00001-of-00002.gguf"
+        HF_DOWNLOAD "$REPO" "UD-IQ2_XS/$QPREFIX-00002-of-00002.gguf" "$QDIR/$QPREFIX-00002-of-00002.gguf"
+        HF_DOWNLOAD "$REPO" "mmproj-F16.gguf" "$QDIR/mmproj-$QPREFIX-F16.gguf"
+        return 0
+    fi
 
     if [[ -f "$MODEL_DIR/$MODEL.gguf" && -f "$MODEL_DIR/mmproj-$MODEL-F16.gguf" ]]; then
         warn "$MODEL (универсальная) уже есть — пропускаю."
@@ -778,6 +802,7 @@ resolve_stack() {
     [[ "$WITH_CRAWLER" == "true" ]] && PROFILES="$PROFILES --profile with-crawler"
     [[ "$WITH_NET_TOOLS" == "true" ]] && PROFILES="$PROFILES --profile with-net-tools"
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
+    [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
 
     # Платформа: --platform/--gpu-*, иначе FLAI_PLATFORM из окружения, иначе автоопределение.
     local platform="${FLAI_PLATFORM:-auto}"
@@ -868,8 +893,58 @@ show_start_hints() {
     echo "  Полезные команды:"
     echo "  Запуск:     docker compose -f $COMPOSE_FILE$PROFILES up -d"
     echo "  Логи:       docker compose -f $COMPOSE_FILE logs -f"
-    echo "  Остановка:  docker compose -f $COMPOSE_FILE down --remove-orphans"
+    echo "  Остановка:  ./deploy-ru.sh --down   (и сайдкар камеры)"
     echo "============================================"
+}
+
+# ── Остановка всего стека ──
+# `docker compose down` покрывает только один compose-проект, поэтому сайдкар камеры
+# (свой проект в services/room-snapshot-api) и всё запущенное вручную переживают его.
+# Эта пара функций останавливает и то, и другое и сообщает, что осталось.
+resolve_compose_file_for_down() {
+    local platform="${FLAI_PLATFORM:-}"
+    if [[ -z "$platform" ]]; then
+        platform=$(grep -E '^FLAI_PLATFORM=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"' ')
+    fi
+    if [[ -z "$platform" ]]; then
+        if command -v nvidia-smi &>/dev/null; then
+            platform="nvidia"
+        elif [[ -d /sys/module/amdgpu ]] || command -v rocm-smi &>/dev/null; then
+            platform="amd"
+        elif command -v vulkaninfo &>/dev/null; then
+            platform="intel"
+        else
+            platform="cpu"
+        fi
+    fi
+    case "$platform" in
+        cpu)   COMPOSE_FILE="docker-compose.cpu.yml" ;;
+        amd)   COMPOSE_FILE="docker-compose.gpu-amd.yml" ;;
+        intel) COMPOSE_FILE="docker-compose.gpu-intel.yml" ;;
+        *)     COMPOSE_FILE="docker-compose.gpu.yml" ;;
+    esac
+}
+
+stop_stack() {
+    info "Остановка стека FLAI ($COMPOSE_FILE)..."
+    docker compose -f "$COMPOSE_FILE" --profile "*" down --remove-orphans 2>/dev/null \
+        || warn "Основной стек остановился не полностью — проверьте 'docker ps'."
+
+    local cam_file="services/room-snapshot-api/docker-compose-local.yml"
+    if [[ -f "$cam_file" ]] && [[ -n "$(docker compose -f "$cam_file" ps -q 2>/dev/null)" ]]; then
+        info "Остановка сайдкара камеры (это отдельный compose-проект)..."
+        docker compose -f "$cam_file" down --remove-orphans 2>/dev/null || true
+    fi
+
+    local left
+    left=$(docker ps -a --format '{{.Names}}' | grep -E '^flai-' || true)
+    if [[ -n "$left" ]]; then
+        warn "Эти контейнеры flai-* не принадлежат ни одному проекту, запущенному отсюда, и оставлены как есть:"
+        echo "$left" | sed 's/^/    /'
+        warn "Остановить один: docker stop <имя>"
+    else
+        info "FLAI остановлен — ни одного контейнера flai-* не осталось."
+    fi
 }
 
 # ── Сборка и запуск ──
@@ -969,7 +1044,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "недоступен")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v13.7 запущен! Откройте http://localhost:5000 в браузере."
+        info "FLAI v13.8 запущен! Откройте http://localhost:5000 в браузере."
     else
         warn "Проверка здоровья: $STATUS — проверьте 'docker compose logs' для деталей."
     fi
@@ -985,7 +1060,7 @@ run_tests() {
 # ── Справка ──
 usage() {
     cat <<'USAGE'
-FLAI v13.7 — Скрипт развёртывания
+FLAI v13.8 — Скрипт развёртывания
 
 Использование: ./deploy-ru.sh [ОПЦИИ]
 
@@ -1006,6 +1081,7 @@ FLAI v13.7 — Скрипт развёртывания
   --with-crawler      Развернуть Crawl4AI для глубокого чтения сайтов (по умолчанию: выключено)
   --with-music        Развернуть генерацию музыки ACE-Step 1.5 (песни по тексту)
                       (контейнер flai-music; ~11 ГБ весов при первом запуске)
+  --with-stems        Развернуть разделение дорожек Demucs (вокал / аккомпанемент)
   --with-slm          Развернуть SuperLocalMemory для долговременной памяти
                       (по умолчанию: выключено, используйте флаг для включения)
   --cpu               Принудительный режим только CPU (GPU не требуется)
@@ -1020,6 +1096,8 @@ FLAI v13.7 — Скрипт развёртывания
 ./deploy-ru.sh --cpu (CPU) для переключения.
   --download-models   Скачать GGUF/safetensors модели из HuggingFace
   --run-tests         Запустить тесты после развёртывания
+  --down              Остановить стек и выйти (основной compose-проект и сайдкар
+                      камеры); сообщает о контейнерах flai-*, запущенных не отсюда
   --two-models        Оставить две модели (мультимодальная + рассуждающая) вместо
                       одной универсальной, даже там, где одна помещается
   --strict-stack      При существующем .env выключить необязательные сервисы, которых
@@ -1052,12 +1130,14 @@ WITH_RAG=false
 WITH_IMAGE_GEN=false
 WITH_VIDEO=false
 WITH_MUSIC=false
+WITH_STEMS=false
 WITH_SLM=false
 WITH_SEARCH=false
 WITH_CRAWLER=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
 RUN_TESTS=false
+DOWN=false
 TWO_MODELS=false
 STRICT_STACK=false
 ENV_EXISTED=false
@@ -1073,6 +1153,7 @@ for arg in "$@"; do
         --with-video)                    WITH_VIDEO=true; VIDEO_USE_LTX=true ;;
         --with-video-wan)                WITH_VIDEO=true; VIDEO_USE_WAN=true ;;
         --with-music)                    WITH_MUSIC=true ;;
+        --with-stems)                    WITH_STEMS=true ;;
         --with-slm)                      WITH_SLM=true ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;
@@ -1084,6 +1165,7 @@ for arg in "$@"; do
         --platform=*)                    FLAI_PLATFORM="${arg#*=}" ;;
         --download-models)               DOWNLOAD_MODELS=true ;;
         --run-tests)                     RUN_TESTS=true ;;
+        --down)                          DOWN=true ;;
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
         --help|-h)                       usage; exit 0 ;;
@@ -1110,11 +1192,18 @@ VOICE_BACKEND=""
 # ── Основной запуск ──
 main() {
     echo "============================================"
-    echo "  FLAI v13.7 — Скрипт развёртывания"
+    echo "  FLAI v13.8 — Скрипт развёртывания"
     echo "============================================"
     echo ""
 
     check_prereqs
+
+    if [[ "$DOWN" == "true" ]]; then
+        resolve_compose_file_for_down
+        stop_stack
+        exit 0
+    fi
+
     setup_dirs
     setup_env
     validate_env
@@ -1164,7 +1253,7 @@ main() {
     echo "  Полезные команды:"
     echo "  Запуск:     docker compose -f $COMPOSE_FILE$PROFILES up -d"
     echo "  Логи:       docker compose -f $COMPOSE_FILE logs -f"
-    echo "  Остановка:  docker compose -f $COMPOSE_FILE down --remove-orphans"
+    echo "  Остановка:  ./deploy-ru.sh --down   (и сайдкар камеры)"
     echo "============================================"
 }
 

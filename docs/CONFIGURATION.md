@@ -44,6 +44,9 @@ MAX_CHAT_AUDIO=4                # Max audio items per message (1 voice + 3 files
 MAX_IMAGE_SIZE_MB=5             # Max upload size of an attached image
 MAX_DOCUMENT_SIZE_MB=25         # Max upload size of a document
 MAX_VOICE_SIZE_MB=5             # Max upload size of a voice note
+MAX_SOUNDTRACK_SIZE_MB=25       # Max upload size of an audio file used as a soundtrack
+MEDIA_STILL_MAX_SECONDS=300     # Cap for a still image shown with an attached audio file
+MEDIA_MUX_TIMEOUT_S=300         # ffmpeg budget for muxing one attached clip
 LTX_VIDEO_TIMEOUT=10800         # Max video generation time (seconds)
 OCR_TIME_BUDGET_S=1800          # Scanned-PDF OCR budget per document task (0 = unlimited)
 ```
@@ -84,9 +87,15 @@ VOICE_ISOLATION_TIMEOUT_S=7200    # one file, sidecar side; CPU work is 12-20x t
 VOICE_ISOLATION_MAX_MB=100        # largest upload
 VOICE_ISOLATION_MAX_MINUTES=30    # hard ceiling of the sidecar
 VOICE_ISOLATION_ACTION_MAX_SECONDS=300  # longest recording the action accepts
-VOICE_ISOLATION_VRAM_MB=2500      # reserved on a card before the call
+VOICE_ISOLATION_VRAM_MB=0         # 0 = derive from the render chunk (measured table)
+VOICE_ISOLATION_CHUNK_SECONDS=2   # shipped 2 s (3200 MB) — below 2 s is worse; 0 = checkpoint's 8 s (8500 MB)
+VOICE_ISOLATION_OVERLAP_SECONDS=0 # 0 = checkpoint's 2 s
 VOICE_ISOLATION_FORMAT=mp3        # delivered file: mp3 or wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # how long an availability answer is trusted
+STEM_SEPARATION_URL=               # Demucs sidecar; empty disables separate_stems (--with-stems starts it)
+STEM_SEPARATION_ENABLED=1          # master switch
+STEM_MAX_MINUTES=15                # longest recording the separator accepts
+STEM_SEPARATION_TIMEOUT_S=3600     # one separation, sidecar side; CPU is ~1.5x the recording
 ```
 The container peaks at about 7 GB of RSS (one 8-second render chunk) and is limited to 2 CPUs and
 8 GB in compose. On the NVIDIA stack it is built with CUDA and the task evicts the chat model
@@ -226,6 +235,7 @@ ROUTER_SLM_FACTS=2           # Long-term-memory facts added to the router contex
 ```bash
 REDIS_RESULT_TTL=3600
 QUEUE_MAX_WAIT_TIME=300
+GPU_BUDGET_MINUTES_PER_DAY=0    # daily GPU minutes per account, media and isolation (0 disables)
 ```
 
 **Debug:**

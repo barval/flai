@@ -92,12 +92,22 @@ _DOCUMENT_LEAKED_CALL_NOTICE = (
 _INSTRUCTION_SHINGLE = 8
 _INSTRUCTION_LEAK_MIN = 12
 
+# Models whose work must be serialized on the card. A task that needs one of
+# them runs inside the worker's `_gpu_lock`; a task that does not must take the
+# lock itself when it calls a model. Measured 2026-12-02: a transcription task
+# was classified as "multimodal" through its audio `file_type`, the worker took
+# the lock, and the pre-transcription router call took the same non-reentrant
+# lock inside the task — the request sat at "waiting for GPU" forever.
+_GPU_LOCK_MODELS = ("multimodal", "reasoning", "embedding")
+
 
 def _is_instructions_result(text: str) -> bool:
-    """Did a tool result carry a skill body rather than work product?"""
+    """Did a result carry a skill body rather than work product?"""
     from app.tools import INSTRUCTIONS_PREFIX
 
-    return str(text or "").strip().startswith(INSTRUCTIONS_PREFIX)
+    # The marker can follow a one-line preamble the model wrote before copying the
+    # body, so match it anywhere, not only at the start.
+    return INSTRUCTIONS_PREFIX in str(text or "")
 
 
 def _repeats_instructions(text: str, bodies: list[str]) -> bool:
@@ -145,15 +155,16 @@ def _needs_file_round(
     return _file_not_saved(executed_calls)
 
 
-def _file_not_saved(executed_calls: list[tuple[str, str]], saved_drawing: str | None = "") -> bool:
+def _file_not_saved(executed_calls: list[tuple[str, str]]) -> bool:
     """Did this turn try to write a file and fail every single time?
 
-    A refused write followed by a successful retry is not a failure, and a
-    drawing pasted into the answer counts as written. Only a turn where nothing
-    reached the library is one the answer must not call "saved".
+    A refused write followed by a successful retry is not a failure. Only a turn
+    where nothing reached the library is one the answer must not call "saved".
+    A drawing pasted into the answer is no longer a substitute for a file: it is
+    shown, not stored, so it cannot make a failed write look successful.
     """
     file_calls = [(name, result) for name, result in executed_calls if name in _FILE_WRITING_TOOLS]
-    if not file_calls or saved_drawing:
+    if not file_calls:
         return False
     return not any(not str(result).startswith("⚠️ ") for _, result in file_calls)
 
@@ -188,14 +199,20 @@ _FILE_CLAIM_RE = re.compile(
 
 # A promise of an action that has not happened: "Now I'll ping the first one".
 # Measured 2026-11-29 (D02): the loop accepted that sentence as the answer and
-# ended the turn after the search, with no ping and no report. The verb list is
+# ended the turn after the search, with no ping and no report. Measured again
+# 2026-12-03: "Теперь создам PDF-документ с штрафом:" — "Теперь" was missing from
+# the verb markers, so the corrective round never fired. The verb list is
 # deliberately small and paired with a first-person future marker, so an answer
 # that merely says "I'll explain" does not trigger a round.
 _PROMISE_ACTION_RE = re.compile(
     r"(?i)(?:\b(?:i'?ll|i will|let me|i'?m going to)\b.{0,80}?"
     r"\b(?:ping|search|find|check|save|create|write|read|run|look)\b|"
-    r"\b(?:сейчас|далее|затем|следом)\b.{0,80}?"
-    r"\b(?:провер|найд|сохран|созда|запиш|посмотр|запущ|выполн)\w*\b)"
+    r"\b(?:сейчас|теперь|далее|затем|следом)\b.{0,80}?"
+    r"\b(?:провер|найд|сохран|созда|запиш|посмотр|запущ|выполн)\w*\b|"
+    # A bare first-person future at the start of the answer: measured
+    # 2026-12-03, "Проверю план:" opened the reply and nothing was performed.
+    r"(?:^|[.!?]\s*)(?:проверю|найду|сохраню|создам|запишу|посмотрю|запущу|"
+    r"выполню|оформлю|сгенерирую|переведу|сделаю)\b)"
 )
 
 
@@ -362,6 +379,7 @@ TOOL_STAGES: dict[str, str] = {
     "write_document": "writing_document",
     "edit_document": "editing_document",
     "restore_document_version": "restoring_document",
+    "separate_stems": "separating_stems",
 }
 
 
@@ -925,6 +943,8 @@ class RedisRequestQueue:
             return "crawl"  # Dedicated crawl executor — CPU-only, no GPU lock
         if req_type == "voice_isolate":
             return "crawl"  # CPU sidecar, no GPU lock — same lane as the crawler
+        if req_type == "stem_separate":
+            return "crawl"  # Demucs sidecar on the CPU lane, no GPU lock
         if req_type in ("index_document", "reindex_all_embeddings", "describe_document_image", "describe_document_pdf"):
             return "slow"  # Indexing can be slow
         if req_type == "doc_chat":
@@ -967,8 +987,15 @@ class RedisRequestQueue:
         # A song is one GPU task, like a video clip.
         if req_type == "music_gen":
             return "slow"
-        # Transcription is medium — use fast queue
-        if task_type == "transcribe_audio":
+        # Muxing an attached audio file is ffmpeg: no GPU, so it must not wait
+        # behind a render or evict the chat model.
+        if req_type == "media_mux":
+            return "fast"
+        # Transcription is medium — use fast queue. Match the request type as
+        # well: an audio file sent as application/octet-stream has no audio/*
+        # file_type, fell through to the slow lane and blocked it for hours
+        # (measured 2026-12-07, F31).
+        if task_type == "transcribe_audio" or req_type == "transcribe_audio":
             return "fast"
         # The API variant is the same Whisper call without a chat session.
         if req_type == "api_transcribe":
@@ -1128,7 +1155,10 @@ class RedisRequestQueue:
         action_type = data.get("action_type", "")
 
         if task_type in ("index_document", "reindex_all_embeddings"):
-            return "none"
+            # Embedding runs on the GPU. Without the lock a concurrent chat task
+            # unloaded the embedding model between chunks (measured 2026-12-06:
+            # "group: model unloaded", index_document failed after three retries).
+            return "embedding"
         if task_type == "crawl_task" or req_type == "crawl_task":
             return "none"  # Crawler is CPU-only; the reasoning answer is re-queued separately
         if task_type in ("memory_extract_task", "session_summary_task", "graph_extract_task"):
@@ -1145,7 +1175,11 @@ class RedisRequestQueue:
             return "multimodal"
         if req_type == "api_image_edit" or task_type == "api_image_edit":
             return "multimodal"
-        if task_type == "transcribe_audio":
+        if task_type == "media_mux" or req_type == "media_mux":
+            return "none"
+        # Transcription is Whisper, never the chat model: the audio `file_type`
+        # rule below must not claim it (that sent the task under the GPU lock).
+        if task_type == "transcribe_audio" or req_type == "transcribe_audio":
             return "whisper" if getattr(self.app, "config", {}).get("WHISPER_GPU") else "none"
         if req_type == "api_transcribe":
             return "whisper" if getattr(self.app, "config", {}).get("WHISPER_GPU") else "none"
@@ -1227,13 +1261,15 @@ class RedisRequestQueue:
         def _run() -> None:
             from app.warmup import warm_up_chat_model
 
+            # Hold the lock for the whole warm-up, without waiting: a task that
+            # starts in this window would otherwise be evicted mid-run — measured
+            # 2026-12-03, the preload released the music sidecar while a song was
+            # generating and the answer was "Music generation failed". A busy card
+            # means "skip"; the next request loads through the gate anyway.
+            if not self._gpu_lock.acquire(blocking=False):
+                self.logger.debug("Skipping background preload: a GPU task holds the lock")
+                return
             try:
-                # A task dequeued in the meantime owns the GPU: loading here would
-                # evict what it just asked for. The next request loads through the
-                # gate anyway — it only loses the warm start.
-                if self.is_gpu_task_active():
-                    self.logger.debug("Skipping background preload: a GPU task is running")
-                    return
                 with self.app.app_context():
                     # The model has ttl 0 and is usually still resident: an
                     # unconditional warm-up would send a completion request after
@@ -1250,6 +1286,8 @@ class RedisRequestQueue:
                         self.logger.debug("Background multimodal preload did not reach the running state")
             except Exception as e:
                 self.logger.debug(f"Background multimodal preload failed: {e}")
+            finally:
+                self._gpu_lock.release()
 
         thread = threading.Thread(target=_run, daemon=True)
         thread.start()
@@ -1389,8 +1427,10 @@ class RedisRequestQueue:
             return
 
         final_result = None
+        started_at: float | None = None
         try:
             with self.app.app_context():
+                started_at = time.time()
                 result_data = self._process_request(task)
                 final_result = result_data
                 if "session_id" not in result_data and task.get("session_id"):
@@ -1406,12 +1446,8 @@ class RedisRequestQueue:
                     self._publish_result_event(task, "completed", result_data)
         except Exception as e:
             self.app.logger.error(f"Error processing task {task_id}: {e}", exc_info=True)
-            is_api_transcribe = task.get("data", {}).get("type") == "api_transcribe"
-            if is_api_transcribe:
-                lang = task.get("lang", "ru")
-                error_text = "⚠️ " + self.app.modules["base"]._("Failed to recognize speech", lang=lang)
-            else:
-                error_text = str(e)
+            is_api_transcribe = (task.get("data") or {}).get("type") == "api_transcribe"
+            error_text = self._task_failure_text(task)
             self.redis.hset(
                 self.results_key,
                 task_id,
@@ -1441,6 +1477,8 @@ class RedisRequestQueue:
                     pipe.hincrby(f"{self.queue_key}:user_counts", user_id, -1)
                     pipe.hincrby(f"{self.queue_key}:user_counts", "__total__", -1)
             pipe.execute()
+            if started_at is not None:
+                self._charge_gpu_budget(task, time.time() - started_at)
 
         # Skip VRAM cleanup if task was requeued — next worker needs current GPU state.
         # E.g.: image_chat → [-VIDEO-] → requeue → slow worker uses same multimodal model.
@@ -1472,7 +1510,7 @@ class RedisRequestQueue:
 
                 # GPU tasks must serialize with slow worker
                 model = self._get_model_for_task(task)
-                if model in ("multimodal", "reasoning", "embedding"):
+                if model in _GPU_LOCK_MODELS:
                     # Announce the wait before taking the lock: the lock can be
                     # held for minutes by a video or image task, and without this
                     # event the chat shows nothing until the work actually starts
@@ -1636,6 +1674,44 @@ class RedisRequestQueue:
         too_long = str(base._("Request too long, please simplify your request", lang))
         return 400 if too_long and too_long in str(error or "") else None
 
+    def _charge_gpu_budget(self, task: dict[str, Any], seconds: float) -> None:
+        """Add the time a task really held the card to the account's daily total."""
+        from app.config import setting
+        from app.gpu_budget import BUDGETED_TYPES, budget_type, charge
+
+        task_type = budget_type(task)
+        if task_type not in BUDGETED_TYPES:
+            return
+        if int(setting("GPU_BUDGET_MINUTES_PER_DAY", 0) or 0) <= 0:
+            return
+        day = str(get_current_time_in_timezone_for_db(self.app) or "")[:10]
+        charge(self.redis, str(task.get("user_id") or ""), task_type, seconds, day)
+
+    def _gpu_budget_refusal(self, task: dict[str, Any], task_type: str) -> dict[str, Any] | None:
+        """Refuse a media task when the account's daily GPU allowance cannot pay for it.
+
+        The check runs before any work: a task that would only be billed after it
+        finished is not a budget, it is a report. ``0`` minutes disables it.
+        """
+        from app.config import setting
+        from app.gpu_budget import check
+
+        limit = int(setting("GPU_BUDGET_MINUTES_PER_DAY", 0) or 0)
+        if limit <= 0:
+            return None
+        login = str(task.get("user_id") or "")
+        day = str(get_current_time_in_timezone_for_db(self.app) or "")[:10]
+        allowed, used = check(self.redis, login, task_type, limit, day)
+        if allowed:
+            return None
+        lang = str(task.get("lang") or "ru")
+        template = self.app.modules["base"]._(
+            "Daily GPU budget is used up: {used} of {limit} minutes today. It resets tomorrow.", lang=lang
+        )
+        text = template.format(used=used // 60, limit=limit)
+        self.app.logger.info(f"GPU budget refused task {task.get('id')} ({task_type}) for {login}: {used}s of {limit}m")
+        return self._build_error_response(str(task.get("session_id") or ""), text, 0, lang)
+
     def _build_error_response(
         self,
         session_id: str,
@@ -1677,6 +1753,11 @@ class RedisRequestQueue:
             )
         return {
             "error": prefix + error,
+            # The same text as an answer: the API layer treats a persisted chat
+            # error as an answer (200 with the localized warning), and a result
+            # without this key was answered with HTTP 500 (measured 2026-12-06,
+            # a model that could not form a tool call after two retries).
+            "response": prefix + error,
             # A subsystem that already knows the right status (camera: 404 for an
             # unknown room, 403 for a denied one, 503 when the service is down)
             # passes it on, so the OpenAI-compatible API can answer 4xx instead of
@@ -2791,6 +2872,7 @@ class RedisRequestQueue:
         file_type: str | None = None,
         file_name: str | None = None,
         user_class: int = 2,
+        soundtrack_path: str | None = None,
     ) -> dict[str, Any]:
         """Re-queue a video generation task to the slow queue.
         Called when router detects [-VIDEO-] marker in text/image+text response.
@@ -2805,6 +2887,9 @@ class RedisRequestQueue:
             request_data["file_data"] = file_data
             request_data["file_type"] = file_type
             request_data["file_name"] = file_name
+        if soundtrack_path:
+            # A video request that carried an audio file keeps it as its score.
+            request_data["soundtrack_path"] = soundtrack_path
 
         # Carry the router/multimodal-phase usage into the re-queued task so
         # tokens spent before the video generation merge into the same bill.
@@ -2823,6 +2908,53 @@ class RedisRequestQueue:
             f"Re-queued video task {new_request_id} for session {session_id} (position {position_info['position']})"
         )
 
+        return {
+            "status": "queued",
+            "request_id": new_request_id,
+            "position": position_info["position"],
+            "estimated_wait": position_info["estimated_seconds"],
+        }
+
+    def _requeue_media_mux_task(
+        self,
+        visual_path: str,
+        soundtrack_path: str,
+        session_id: str,
+        user_id: str,
+        lang: str,
+        response_style: str = "neutral",
+        user_class: int = 2,
+    ) -> dict[str, Any]:
+        """Combine an attached clip with an attached audio file — no generation.
+
+        The router named video for a request that already carries its picture, so
+        rendering a new clip would throw both attachments away. ffmpeg only: the
+        task takes no GPU lock and touches no model.
+        """
+        request_data: dict[str, Any] = {
+            "type": "media_mux",
+            "kind": "video",
+            "visual_path": visual_path,
+            "soundtrack_path": soundtrack_path,
+            "text": "",
+            "preview": self.app.modules["base"]._("Video with the attached audio", lang=lang),
+            "response_style": response_style,
+            "stream": True,
+        }
+        account_id = current_usage_account_id()
+        usage = finish_usage_account()
+        if account_id:
+            request_data["request_id"] = account_id
+            request_data["submitted_at"] = (usage or {}).get("submitted_at") or time.time()
+            request_data["usage_accum"] = {
+                "prompt_tokens": (usage or {}).get("prompt_tokens", 0),
+                "completion_tokens": (usage or {}).get("completion_tokens", 0),
+            }
+        new_request_id, position_info = self.add_request(user_id, session_id, request_data, user_class, lang=lang)
+        self.app.logger.info(
+            f"Re-queued media mux task {new_request_id} for session {session_id} "
+            f"(position {position_info['position']})"
+        )
         return {
             "status": "queued",
             "request_id": new_request_id,
@@ -3640,6 +3772,88 @@ class RedisRequestQueue:
             generation_options=request_data,
         )
 
+    def _process_media_mux_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Combine an attached clip or still image with an attached audio file.
+
+        Pure ffmpeg: no GPU lock, no model, so the task is answered in seconds and
+        never waits behind a render.
+        """
+        from pathlib import Path
+
+        from app.config import setting
+        from app.media_mux import MediaMuxError, mux_still, mux_video_audio
+
+        data = task.get("data") or {}
+        session_id = task["session_id"]
+        lang = task.get("lang", "ru")
+        base = self.app.modules["base"]
+        upload_root = Path(self.app.config["UPLOAD_FOLDER"])
+        visual = Path(str(data.get("visual_path") or ""))
+        audio = Path(str(data.get("soundtrack_path") or ""))
+        visual = visual if visual.is_absolute() else upload_root / visual
+        audio = audio if audio.is_absolute() else upload_root / audio
+        kind = str(data.get("kind") or "still")
+
+        if not visual or not audio:
+            return self._build_error_response(
+                session_id, base._("The attached files could not be read", lang=lang), 0, lang
+            )
+
+        out_dir = Path(self.app.config["UPLOAD_FOLDER"]) / session_id
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_path = out_dir / f"mux_{uuid.uuid4().hex}.mp4"
+        self._publish_stream_event(task, "task_progress", {"stage": "generating_video"})
+
+        timeout_s = int(setting("MEDIA_MUX_TIMEOUT_S", 300))
+        try:
+            if kind == "still":
+                result = mux_still(
+                    str(visual),
+                    str(audio),
+                    out_path,
+                    max_seconds=int(setting("MEDIA_STILL_MAX_SECONDS", 300)),
+                    timeout_s=timeout_s,
+                )
+            else:
+                result = mux_video_audio(str(visual), str(audio), out_path, timeout_s=timeout_s)
+        except MediaMuxError as exc:
+            self.logger.warning(f"Media mux failed ({exc.code}): {exc.detail}")
+            return self._build_error_response(
+                session_id, base._("Could not combine the video and the audio", lang=lang), 0, lang
+            )
+
+        prefix = "🎬 " + base._("Video with the attached audio", lang=lang)
+        if result.get("truncated"):
+            prefix += " " + base._(
+                "The audio is longer than {seconds} seconds; the video is cut to that length.",
+                lang=lang,
+            ).format(seconds=int(setting("MEDIA_STILL_MAX_SECONDS", 300)))
+        message_text = json.dumps({"prefix": prefix + " ", "text": ""}, ensure_ascii=False)
+        file_path = os.path.relpath(str(out_path), self.app.config["UPLOAD_FOLDER"])
+        # The display name is what the person sees and downloads; the stored file
+        # keeps its UUID so two messages cannot collide.
+        from datetime import datetime
+
+        display_name = f"clip-audio-{datetime.now():%Y-%m-%d_%H-%M-%S}.mp4"
+        return self._save_and_respond(
+            session_id,
+            message_text,
+            "ffmpeg",
+            {"mm_time": 0, "gen_time": result.get("seconds", 0)},
+            file_data=None,
+            file_type="video/mp4",
+            file_name=display_name,
+            file_path=file_path,
+            extra={
+                "model_type": "video",
+                "file_path": file_path,
+                "file_name": display_name,
+                "file_size": os.path.getsize(out_path),
+                "file_type": "video/mp4",
+                "metadata": {"kind": kind, "seconds": result.get("seconds"), "reencoded": result.get("reencoded")},
+            },
+        )
+
     def _process_music_request(self, task: dict[str, Any]) -> dict[str, Any]:
         """Handle a music task from the slow queue."""
         data = task.get("data", {})
@@ -3654,6 +3868,35 @@ class RedisRequestQueue:
             task=task,
             style=data.get("prompt") or "",
         )
+
+    def _music_take_recall(self, take: dict[str, Any], lyrics: str, lang: str) -> float:
+        """How much of the requested lyric Whisper hears in one rendered take.
+
+        The absolute number is low even for a good take — transcription of singing
+        is weak — but two takes are scored the same way, so the comparison holds.
+        Any failure scores zero instead of dropping the take.
+        """
+        import base64
+        import mimetypes
+        from pathlib import Path
+
+        from app.music_takes import lyric_recall
+
+        audio = self.app.modules.get("audio")
+        if audio is None:
+            return 0.0
+        path = str(take.get("path") or "")
+        try:
+            raw = Path(path).read_bytes()
+        except OSError:
+            return 0.0
+        mime = mimetypes.guess_type(path)[0] or "audio/wav"
+        try:
+            text = audio.transcribe(base64.b64encode(raw).decode("ascii"), mime, Path(path).name, lang=lang)
+        except Exception as exc:  # noqa: BLE001 - a scoring failure must not lose the song
+            self.app.logger.warning(f"music: cannot score a take: {exc}")
+            return 0.0
+        return lyric_recall(lyrics, str(text or ""))
 
     def _process_music_gen_task(
         self,
@@ -3682,42 +3925,95 @@ class RedisRequestQueue:
         self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})
         from app.vram_estimate import music_vram_mb
 
-        self._unload_llamacpp_models()
-        from app.resource_manager import get_resource_manager
-
         needed = music_vram_mb(duration or module.default_duration_s)
-        if not get_resource_manager().ensure_vram_for("music", needed_mb=needed, timeout=180):
+        # Not `ensure_vram_for`: it returns as soon as the free-VRAM number looks
+        # big enough, and a background chat preload can take the card in that
+        # window. `_wait_for_vram` also waits for llama-swap `/running` to be
+        # empty, so /v1/init cannot race a returning 13 GB chat model.
+        # Measured 2026-12-02: init OOMed with 34 MiB free and the answer was
+        # "Music generation failed".
+        if not self._wait_for_vram(needed, timeout=180):
             return self._build_error_response(
                 session_id, base._("GPU memory unavailable. Try again in a moment.", lang=lang), 0, lang
             )
 
+        seed: int | None = None
+        raw_seed = (task.get("data") or {}).get("seed") if task else None
+        if raw_seed is not None and str(raw_seed).strip() != "":
+            try:
+                seed = int(str(raw_seed))
+            except ValueError:
+                seed = None
+
+        from app.config import setting
+        from app.music_takes import pick_better
+
         started = time.time()
-        try:
-            self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
-            result = module.generate(
+
+        def _render(take_seed: int | None) -> dict[str, Any]:
+            # Attachments live in <upload>/<session>/<file>: the /api/files
+            # route resolves ownership from exactly two path parts. A
+            # music/<user>/<file> path made the player and the download fail.
+            rendered: dict[str, Any] = module.generate(
                 style or query,
                 lyrics,
+                seed=take_seed,
                 duration_s=duration or None,
                 language="en" if lang == "en" else "ru",
-                # Attachments live in <upload>/<session>/<file>: the /api/files
-                # route resolves ownership from exactly two path parts. A
-                # music/<user>/<file> path made the player and the download fail.
                 out_dir=Path(self.app.config["UPLOAD_FOLDER"]) / session_id,
             )
+            return rendered
+
+        take_extra: dict[str, Any] = {}
+        # Two takes and a choice need something to choose by: lyrics to score and
+        # a CPU Whisper to score them with. Without either, one take is rendered.
+        takes = int(setting("MUSIC_TAKES", 1) or 1)
+        choose = takes >= 2 and bool(lyrics.strip()) and not self.app.config.get("WHISPER_GPU")
+        try:
+            self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
+            result = _render(seed)
+            if choose:
+                second = None
+                try:
+                    second_seed = seed if seed is not None else result.get("seed")
+                    second_seed = int(second_seed) + 1 if second_seed is not None else None
+                    second = _render(second_seed)
+                except (MusicError, TypeError, ValueError):
+                    second = None
+                if second is not None:
+                    self._publish_stream_event(task, "task_progress", {"stage": "checking_takes"})
+                    first_recall = self._music_take_recall(result, lyrics, lang)
+                    second_recall = self._music_take_recall(second, lyrics, lang)
+                    keep_second = pick_better(first_recall, second_recall) == 1
+                    if keep_second:
+                        result = second
+                    with contextlib.suppress(OSError):
+                        os.remove((result if keep_second else second)["path"])
+                    take_extra = {"takes": 2, "recall": max(first_recall, second_recall)}
+                    self.app.logger.info(
+                        f"music: two takes scored {first_recall} and {second_recall}, kept "
+                        f"{'second' if keep_second else 'first'}"
+                    )
         except MusicError:
             return self._build_error_response(
                 session_id, base._("Music generation failed", lang=lang), time.time() - started, lang
             )
-        finally:
-            # The sidecar keeps ~5.5 GB resident and has no unload endpoint; a
-            # restart is the only way to give the card back before chat returns.
-            try:
-                get_resource_manager().restart_music_container()
-            except Exception as exc:  # noqa: BLE001 - never fail the answer
-                self.logger.warning(f"Music VRAM release failed: {exc}")
+        # The sidecar keeps ~5.5 GB and has no unload endpoint, so the card is
+        # reclaimed by restarting it. That used to happen here, in a finally,
+        # and made the answer wait 9.2 s (measured 2026-12-01: 3.2 s command +
+        # 6.0 s process). `_cleanup_vram_after_task()` runs right after this
+        # task — `_get_model_for_task("music_gen")` is "multimodal" — and its
+        # background preload calls `ensure_vram_for()`, which restarts the
+        # sidecar in its full-unload branch (resource_manager.py). The song
+        # therefore returns immediately and the card is reclaimed behind it.
 
         file_path = os.path.relpath(result["path"], self.app.config["UPLOAD_FOLDER"])
-        file_name = os.path.basename(result["path"])
+        # The row file keeps its UUID; the name in the chat and the download link
+        # must not show it (measured 2026-12-02: the player offered <uuid>.mp3).
+        from datetime import datetime as _datetime
+
+        extension = os.path.splitext(result["path"])[1].lstrip(".") or module.audio_format
+        file_name = f"music-{_datetime.now():%Y-%m-%d_%H-%M-%S}.{extension}"
         import mimetypes as _mimetypes
 
         music_type = _mimetypes.guess_type(file_name)[0] or "audio/wav"
@@ -3747,7 +4043,9 @@ class RedisRequestQueue:
                 "file_type": music_type,
                 "gen_model": result.get("model"),
                 "seed": result.get("seed"),
+                "requested_seed": seed,
                 "model_type": "music",
+                **take_extra,
             },
             response_style=response_style,
         )
@@ -3807,6 +4105,12 @@ class RedisRequestQueue:
         extension = ".mp3" if output_format == "mp3" else ".wav"
         mime_out = "audio/mpeg" if output_format == "mp3" else "audio/wav"
 
+        # The render chunk decides both the peak and the quality. 0 keeps the
+        # checkpoint's own 8 s; a smaller chunk trades quality we have not
+        # listened to for card space, so it is an explicit setting.
+        chunk_seconds = float(setting("VOICE_ISOLATION_CHUNK_SECONDS", 0) or 0)
+        overlap_seconds = float(setting("VOICE_ISOLATION_OVERLAP_SECONDS", 0) or 0)
+
         def _isolate() -> bytes:
             return voice_isolation.isolate(
                 raw,
@@ -3814,6 +4118,8 @@ class RedisRequestQueue:
                 str(data.get("file_name") or "audio"),
                 max_minutes=max_minutes,
                 output_format=output_format,
+                chunk_seconds=chunk_seconds,
+                overlap_seconds=overlap_seconds,
             )
 
         def _isolate_cancellable() -> bytes | None:
@@ -3851,8 +4157,16 @@ class RedisRequestQueue:
                 # and let the post-task warm-up bring the model back.
                 with self._gpu_lock:
                     from app.resource_manager import get_resource_manager
+                    from app.vram_estimate import voice_isolation_vram_mb
 
-                    needed = int(setting("VOICE_ISOLATION_VRAM_MB", 1800) or 1800)
+                    configured = int(setting("VOICE_ISOLATION_VRAM_MB", 0) or 0)
+                    # The measured table follows the chunk; an explicit panel value
+                    # still wins, for a card whose peak differs from the reference.
+                    needed = configured or voice_isolation_vram_mb(chunk_seconds)
+                    # A previous isolation may still hold the card; ask the
+                    # sidecar and end its child before the gate decides anything
+                    # (measured 2026-12-04: the child was invisible to the gate).
+                    get_resource_manager().release_voice_isolation_vram(needed)
                     if not get_resource_manager().ensure_vram_for(
                         "voice_isolation", needed_mb=needed, timeout=180
                     ):
@@ -3886,6 +4200,14 @@ class RedisRequestQueue:
                 time.time() - started,
                 lang,
             )
+
+        finally:
+            # The isolated child can leave its CUDA context behind; on a 16 GB
+            # card the 14.5 GB default model cannot load until it is gone.
+            try:
+                get_resource_manager().release_voice_isolation_vram()
+            except Exception as exc:  # noqa: BLE001 - cleanup must not fail the task
+                self.logger.debug(f"voice_isolate: VRAM release failed: {exc}")
 
         elapsed = round(time.time() - started, 1)
         file_name = f"{uuid.uuid4().hex}{extension}"
@@ -3928,6 +4250,97 @@ class RedisRequestQueue:
                 "file_size": len(cleaned),
                 "file_type": mime_out,
                 "model_type": "whisper",
+            },
+        )
+
+    def _process_stem_separate_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Split an attached recording into vocals and accompaniment with Demucs.
+
+        The sidecar runs on the crawler's lane: CPU separation takes about 1.5x the
+        recording, and a GPU build is a property of the sidecar rather than of this
+        queue, so no GPU lock is taken here.
+        """
+        import base64
+        from pathlib import Path
+
+        from app.config import setting
+        from modules import stems
+
+        data = task.get("data", {})
+        session_id = task["session_id"]
+        lang = task.get("lang", "ru")
+        base = self.app.modules["base"]
+        started = time.time()
+
+        self._publish_stream_event(task, "task_progress", {"stage": "separating_stems"})
+        if self._is_task_cancelled(str(task.get("id"))):
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+
+        raw: bytes | None = None
+        relative = str(data.get("file_path") or "")
+        if relative:
+            try:
+                raw = (Path(self.app.config["UPLOAD_FOLDER"]) / relative).read_bytes()
+            except OSError as exc:
+                self.logger.warning(f"stem_separate: cannot read the attachment: {exc}")
+        if not raw and data.get("file_data"):
+            try:
+                raw = base64.b64decode(data["file_data"])
+            except (TypeError, ValueError):
+                raw = None
+        if not raw:
+            return self._build_error_response(
+                session_id, base._("The attached recording could not be read.", lang=lang), 0, lang
+            )
+
+        try:
+            bundle = stems.separate(
+                raw,
+                str(data.get("file_type") or "application/octet-stream"),
+                str(data.get("file_name") or "audio"),
+                max_minutes=int(setting("STEM_MAX_MINUTES", 15) or 15),
+            )
+        except stems.StemError as exc:
+            self.logger.warning(f"stem_separate: {exc}")
+            return self._build_error_response(
+                session_id, base._("Stem separation failed", lang=lang), time.time() - started, lang
+            )
+
+        from datetime import datetime as _datetime
+
+        file_name = f"stems-{_datetime.now():%Y-%m-%d_%H-%M-%S}.zip"
+        relative_out = os.path.join(session_id, file_name)
+        try:
+            (Path(self.app.config["UPLOAD_FOLDER"]) / relative_out).write_bytes(bundle)
+        except OSError as exc:
+            self.logger.error(f"stem_separate: cannot write the archive: {exc}")
+            return self._build_error_response(
+                session_id, base._("Stem separation failed", lang=lang), time.time() - started, lang
+            )
+
+        message_text = json.dumps(
+            {
+                "prefix": "🎚️ " + base._("Stems separated on request (vocals and accompaniment)", lang=lang) + ": ",
+                "text": str(data.get("display_text") or data.get("text") or ""),
+            },
+            ensure_ascii=False,
+        )
+        return self._save_and_respond(
+            session_id,
+            message_text,
+            "stem-separator",
+            {"gen_time": round(time.time() - started, 1)},
+            file_type="application/zip",
+            file_name=file_name,
+            file_path=relative_out,
+            response_style="",
+            extra={
+                "task_id": task.get("id"),
+                "file_path": relative_out,
+                "file_name": file_name,
+                "file_size": len(bundle),
+                "file_type": "application/zip",
+                "model_type": "stem-separator",
             },
         )
 
@@ -3990,6 +4403,14 @@ class RedisRequestQueue:
             mm_time = round(time.time() - mm_start, 1)
             if error:
                 return self._build_error_response(session_id, error, mm_time, lang)
+            # A second, independent call on the same loaded model: it sees only the
+            # user's request, never the visual prompt, and its answer never reaches
+            # the video model. Measured: one JSON carrying both halves bled, the
+            # visual prompt gained "music playing" and the music prompt described
+            # the scene, which makes ACE-Step narrate the clip.
+            music_request: dict[str, Any] = {"music": False, "music_prompt": ""}
+            if self.app.modules.get("music") is not None:
+                music_request = self.app.modules["multimodal"].generate_video_music(video_prompt, lang=lang)
             for option in ("width", "height", "num_frames", "frame_rate", "seed"):
                 if generation_options and option in generation_options:
                     prompt_data[option] = generation_options[option]
@@ -4083,12 +4504,53 @@ class RedisRequestQueue:
                     user_id=user_id,
                 )
 
+            # A soundtrack is added only when the request named one: the video
+            # template sets `music` for "with music" / "with a soundtrack" and
+            # leaves it false otherwise.
+            file_name = video_result["file_name"]
+            file_size = video_result["file_size"]
+            attached_soundtrack = str(data.get("soundtrack_path") or "") or None
+            if (music_request.get("music") or attached_soundtrack) and file_path:
+                music_start = time.time()
+                mixed_path, music_error = self._add_music_to_clip(
+                    file_path,
+                    session_id,
+                    music_request,
+                    lang,
+                    task,
+                    audio_path=attached_soundtrack,
+                )
+                if mixed_path:
+                    # `_add_music_to_clip` answers an absolute path; the row keeps
+                    # the relative one and a readable name (measured 2026-12-02:
+                    # a relative path reached os.path.getsize and the answer was a
+                    # raw FileNotFoundError).
+                    from datetime import datetime as _datetime
+
+                    file_path = os.path.relpath(mixed_path, self.app.config["UPLOAD_FOLDER"])
+                    file_name = f"clip-audio-{_datetime.now():%Y-%m-%d_%H-%M-%S}.mp4"
+                    file_size = os.path.getsize(mixed_path)
+                    gen_time = round(gen_time + (time.time() - music_start), 1)
+                elif music_error == "cancelled":
+                    self._publish_stream_event(task, "stream_cancelled")
+                    return self._build_error_response(
+                        session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time + gen_time, lang
+                    )
+                else:
+                    self.logger.warning(f"Clip answered without music ({music_error})")
+                    note = self.app.modules["base"]._(
+                        "The music could not be generated; the clip has no sound.", lang=lang
+                    )
+                    payload = json.loads(message_text)
+                    payload["prefix"] = payload["prefix"] + note + " "
+                    message_text = json.dumps(payload, ensure_ascii=False)
+
             mm_model = self._get_model_name("multimodal") or "unknown"
             extra = {
                 "task_id": task.get("id") if task else None,
                 "file_path": file_path,
-                "file_name": video_result["file_name"],
-                "file_size": video_result["file_size"],
+                "file_name": file_name,
+                "file_size": file_size,
                 "file_type": video_result["file_type"],
                 "mm_time": mm_time,
                 "gen_time": gen_time,
@@ -4119,7 +4581,7 @@ class RedisRequestQueue:
                 {"mm_time": mm_time, "gen_time": gen_time},
                 file_data=None,
                 file_type=video_result["file_type"],
-                file_name=video_result["file_name"],
+                file_name=file_name,
                 file_path=file_path,
                 extra={**extra, "model_type": "video"},
                 response_style=response_style,
@@ -4143,6 +4605,128 @@ class RedisRequestQueue:
                 get_resource_manager()._force_restart_ltx_video()
             # Reload multimodal model for next interaction
             self._preload_multimodal_sync()
+
+    def _add_music_to_clip(
+        self,
+        clip_path: str,
+        session_id: str,
+        music_request: dict[str, Any],
+        lang: str,
+        task: dict[str, Any] | None = None,
+        audio_path: str | None = None,
+    ) -> tuple[str | None, str | None]:
+        """Mux a soundtrack under a generated clip.
+
+        Two sources: an audio file attached to the message (`audio_path`) is used
+        as is, and no music model or music VRAM is touched; otherwise ACE-Step
+        composes a track from `music_request`. The clip keeps its length and the
+        soundtrack is looped or cut to it. On any failure the clip is left
+        untouched and the answer is the silent clip, never a lost video.
+        """
+        from pathlib import Path
+
+        from modules.music import MusicError
+
+        upload_root = Path(str(self.app.config["UPLOAD_FOLDER"]))
+        clip = Path(clip_path)
+        if not clip.is_absolute():
+            clip = upload_root / clip
+        if not clip.exists():
+            return None, "missing"
+
+        clip_seconds = 0.0
+        try:
+            probe = subprocess.run(
+                [
+                    "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1", str(clip),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            clip_seconds = float((probe.stdout or "").strip() or 0)
+        except Exception as exc:  # noqa: BLE001 - a missing duration only sizes the mux
+            self.logger.debug(f"Clip duration probe failed: {exc}")
+
+        if clip_seconds <= 0:
+            # A zero-length clip would make `-t 0` produce an empty file and the
+            # original would be deleted; answer the clip as it is.
+            self.logger.warning("Clip duration is unknown — skipping the soundtrack")
+            return None, "duration"
+
+        if task and self._is_task_cancelled(task["id"]):
+            return None, "cancelled"
+
+        song_path: str | None = None
+        if audio_path:
+            attached = Path(audio_path)
+            if not attached.is_absolute():
+                attached = upload_root / attached
+            song_path = str(attached)
+        else:
+            module = self.app.modules.get("music")
+            if module is None:
+                return None, "unavailable"
+            # The sidecar refuses anything shorter than 10 s; the mux loops or
+            # cuts the result to the clip.
+            seconds = max(10, int(clip_seconds) + 1)
+            from app.resource_manager import get_resource_manager
+            from app.vram_estimate import music_vram_mb
+
+            rm = get_resource_manager()
+            self._unload_video_pipeline()
+            if not rm.ensure_vram_for("music", needed_mb=music_vram_mb(seconds), timeout=180):
+                return None, "vram"
+            if task:
+                self._publish_stream_event(task, "task_progress", {"stage": "generating_music"})
+            try:
+                song = module.generate(
+                    str(music_request.get("music_prompt") or "cinematic ambient instrumental"),
+                    "",
+                    duration_s=seconds,
+                    language="en",
+                    out_dir=clip.parent,
+                )
+            except MusicError as exc:
+                self.logger.warning(f"Clip music failed: {exc}")
+                return None, "music"
+            song_path = song["path"]
+
+        from app.media_mux import build_clip_music_command
+
+        mixed = clip.with_name(f"{clip.stem}_music.mp4")
+        command = build_clip_music_command(clip, song_path, mixed, seconds=clip_seconds)
+        try:
+            mux = subprocess.run(command, capture_output=True, text=True, timeout=300)
+        except Exception as exc:  # noqa: BLE001
+            self.logger.warning(f"Clip mux failed: {exc}")
+            mux = None
+        finally:
+            # The attached file belongs to the message; only a generated track is
+            # ours to delete.
+            if not audio_path:
+                with contextlib.suppress(Exception):
+                    Path(str(song_path)).unlink(missing_ok=True)
+
+        if mux is None or mux.returncode != 0 or not mixed.exists():
+            detail = (mux.stderr or "").strip()[:300] if mux is not None else ""
+            self.logger.warning(f"Clip mux failed (rc={getattr(mux, 'returncode', None)}): {detail}")
+            mixed.unlink(missing_ok=True)
+            return None, "mux"
+
+        with contextlib.suppress(Exception):
+            clip.unlink(missing_ok=True)
+        # The card goes back now, not on the next chat request. An attached file
+        # used no music VRAM in the first place.
+        if not audio_path:
+            try:
+                get_resource_manager().release_music_vram()
+            except Exception as exc:  # noqa: BLE001 - never fail an answered clip
+                self.logger.debug(f"Music release after mux failed: {exc}")
+        # Absolute: the caller opens the file to size it and stores the relative
+        # path itself. A relative return tripped os.path.getsize on 2026-12-02.
+        return str(mixed), None
 
     def _process_video_gen_task_from_image(
         self,
@@ -4713,6 +5297,11 @@ class RedisRequestQueue:
                 self.app.modules["base"]._("No cameras are available", lang=lang),
                 camera_time,
                 lang,
+                # A user with no permitted room asked for a camera: that is a
+                # refusal, not a server failure (measured 2026-12-03: the English
+                # request answered 500 task_failed while the Russian one named
+                # the unknown room and answered 404).
+                http_status=403,
             )
 
         messages = [
@@ -5299,10 +5888,14 @@ class RedisRequestQueue:
         reasoning model — the user's original wording, so the amount survives.
         """
 
-        def _no_search(error: str, elapsed: float) -> dict[str, Any]:
+        def _no_search(error: str, elapsed: float, http_status: int = 503) -> dict[str, Any]:
             if graceful:
                 return {"status": "no_search"}
-            return self._build_error_response(session_id, error, elapsed, lang)
+            # The search provider is the failing component, not the request:
+            # 503 (with the localized "try again" text) is the honest status, and
+            # a retry of the same query usually succeeds (measured 2026-12-03:
+            # three searches answered 500 while the SearXNG engines timed out).
+            return self._build_error_response(session_id, error, elapsed, lang, http_status=http_status)
 
         self.app.logger.info(
             f"Process web search task: query='{query[:120]}' lang={lang} user={user_id} session={session_id}"
@@ -6069,7 +6662,30 @@ class RedisRequestQueue:
                 query, session_id, user_id, lang, response_style, user_class=user_class, images=task_images
             )
         if action_type == "video":
-            return self._requeue_video_task(query, session_id, user_id, lang, response_style, user_class=user_class)
+            task_data = (task or effective_task).get("data", {})
+            video_path = str(task_data.get("video_path") or "")
+            soundtrack_path = str(task_data.get("soundtrack_path") or "")
+            if video_path and soundtrack_path:
+                # The message already carries the clip and its score: combine
+                # them instead of rendering a different clip.
+                return self._requeue_media_mux_task(
+                    video_path,
+                    soundtrack_path,
+                    session_id,
+                    user_id,
+                    lang,
+                    response_style=response_style,
+                    user_class=user_class,
+                )
+            return self._requeue_video_task(
+                query,
+                session_id,
+                user_id,
+                lang,
+                response_style,
+                user_class=user_class,
+                soundtrack_path=soundtrack_path or None,
+            )
         if action_type == "camera":
             if stream:
                 return self._process_camera_task_stream(
@@ -6322,47 +6938,6 @@ class RedisRequestQueue:
                 f"tool loop: the prompt is still ~{total} tokens against a {budget}-token budget"
             )
 
-    def _document_from_svg_answer(self, text: str, user_id: str, lang: str) -> tuple[str, str | None]:
-        """Store a drawing the model pasted as ```svg and name it in the answer.
-
-        Measured: a 13 000-character block reached the user as code, with no way to
-        open it and nothing in the library. The markup is validated and written by
-        the same writer `write_document` uses; a drawing that fails is left as text
-        rather than silently dropped.
-        """
-        from app import documents_write
-        from app.svg_answer import extract_svg_block, suggested_name
-
-        found = extract_svg_block(text)
-        if not found:
-            return text, None
-        start, end, markup = found
-        with force_locale(lang):
-            from flask_babel import gettext
-
-            # `gettext` spelled out, not aliased: the extractor reads that name.
-            fallback = str(gettext("Drawing"))
-        try:
-            written = documents_write.write_document_file(
-                user_id,
-                suggested_name(markup, fallback),
-                content=markup,
-                fmt="svg",
-            )
-        except Exception as exc:  # noqa: BLE001 - an invalid drawing stays text
-            self.logger.warning(f"svg answer: the pasted drawing was not stored: {exc}")
-            return text, None
-        size_kb = max(1, round(written.size / 1024))
-        with force_locale(lang):
-            from flask_babel import gettext as _
-
-            sentence = str(
-                _("Saved as {name} ({size} KB) in your documents. SVG documents are not indexed.").format(
-                    name=written.filename, size=size_kb
-                )
-            )
-        return text[:start] + sentence + text[end:], written.filename
-
     def _run_tool_calls(
         self,
         task: dict[str, Any],
@@ -6415,8 +6990,8 @@ class RedisRequestQueue:
                 # An unparsable call used to run with {} — a search with an empty
                 # query, which teaches the model nothing about what went wrong.
                 self.logger.warning(f"{log_label}: {tool_name} arguments are not valid JSON, rejecting the call")
-                session.append_tool(tc_id, invalid_arguments_message(lang))
-                session.report_tool_result(tool_name, invalid_arguments_message(lang))
+                session.append_tool(tc_id, invalid_arguments_message(lang, tool_name))
+                session.report_tool_result(tool_name, invalid_arguments_message(lang, tool_name))
                 continue
             if loop_guard is not None and not loop_guard.check(tool_name, arguments, schemas.get(tool_name)):
                 self.logger.warning(f"{log_label}: {tool_name} repeated with the same arguments, refusing the call")
@@ -6597,7 +7172,7 @@ class RedisRequestQueue:
                 return bool(_FORMAT_IN_STREAM.search(arguments or ""))
             return True
 
-        def generate(round_tool_choice: str | None) -> Turn:
+        def generate(round_tool_choice: str | dict[str, Any] | None) -> Turn:
             self._bound_tool_context(messages, lang)
             if not stream:
                 response = llamacpp.chat(
@@ -6729,6 +7304,10 @@ class RedisRequestQueue:
             self.logger.warning("Tool calls returned on the final round despite tool_choice=none")
             session.report_tool_result("", cap_reached_message(lang))
 
+        # The kernel may narrow the catalogue to a single tool; the model still
+        # sometimes answers in prose instead of calling it (measured 2026-12-02:
+        # "Музыка создаётся" with no generate_music call and no task queued).
+        force_tool = tools[0]["function"]["name"] if tools and len(tools) == 1 else None
         loop_result = run_tool_loop(
             max_iterations=MAX_TOOL_ITERATIONS,
             generate=generate,
@@ -6736,6 +7315,7 @@ class RedisRequestQueue:
             is_cancelled=lambda: self._is_task_cancelled(task["id"]),
             on_final_round=refuse_tool_calls,
             on_cancelled=lambda: session.publish("stream_cancelled", {}),
+            force_tool=force_tool,
         )
         if loop_result.error:
             return self._build_error_response(
@@ -6752,7 +7332,10 @@ class RedisRequestQueue:
         # ``chat_query`` is what the person typed; ``data["text"]`` is empty for
         # a request whose text travelled in another field (measured: the camera
         # case never reached the corrective round because of it).
-        file_named = _file_asked(str(query or ""))
+        # The router's query is shortened ("IP addresses in register" lost "save a
+        # report"), so the check also reads the text the person typed.
+        request_text = str(query or "") or str((task.get("data") or {}).get("text") or "")
+        file_named = _file_asked(request_text)
         # A refused write is not a dead end: the turn gets ONE round to either fix
         # the call or say plainly that the file was not created. Measured
         # 2026-11-28: after a refusal the model answered "I will simplify the SVG…"
@@ -6812,7 +7395,14 @@ class RedisRequestQueue:
                     "Never claim a file exists in this turn."
                 )
             session.messages.append({"role": "system", "content": instruction})
-            correction = generate(None)
+            # A file was asked for and the turn ended without one: force the
+            # writer instead of hoping the model chooses it. Measured 2026-12-03:
+            # the corrective round ran three times for "оформи штраф.pdf" and
+            # only one of the three actually wrote the file.
+            force_file = file_named and not write_refused
+            correction = generate(
+                {"type": "function", "function": {"name": "write_document"}} if force_file else None
+            )
             if correction.tool_calls and not correction.error:
                 names = tuple(
                     str((call.get("function") or {}).get("name") or "")
@@ -6833,16 +7423,13 @@ class RedisRequestQueue:
                     rounds=loop_result.rounds + 1,
                     tools_used=loop_result.tools_used,
                 )
-        full_response = strip_repetition_loop(loop_result.text)
+        full_response = _strip_generic_reasoning(strip_repetition_loop(loop_result.text))
         if len(full_response) < len(loop_result.text):
             self.logger.warning("Chat answer cut at a repetition loop after the stream")
-        full_response, saved_drawing = self._document_from_svg_answer(full_response, user_id, lang)
-        if saved_drawing:
-            self.logger.info(f"svg answer: the pasted drawing was stored as {saved_drawing!r}")
         file_calls = [c for c in executed_calls if c[0] in _FILE_WRITING_TOOLS]
         saved_any = any(not str(result).startswith("⚠️ ") for _, result in file_calls)
-        leaked_call = _leaked_file_call(full_response) and not saved_drawing and not saved_any
-        if not loop_result.error and (_file_not_saved(executed_calls, saved_drawing) or leaked_call):
+        leaked_call = _leaked_file_call(full_response) and not saved_any
+        if not loop_result.error and (_file_not_saved(executed_calls) or leaked_call):
             # Measured 2026-11-28: every write_document call was refused by the SVG
             # validator, and the answer still said "your diagram is saved as …".
             # The library has no such file, so the turn says so — appended, because
@@ -6893,8 +7480,10 @@ class RedisRequestQueue:
         if (
             not loop_result.error
             and not loop_result.cancelled
-            and loaded_skills
-            and _repeats_instructions(full_response, loaded_skills)
+            and (
+                (loaded_skills and _repeats_instructions(full_response, loaded_skills))
+                or _is_instructions_result(full_response)
+            )
         ):
             # One regeneration, with the draft hidden from the stream: the client
             # repaints the message from the saved answer at the end of the turn,
@@ -6916,7 +7505,9 @@ class RedisRequestQueue:
                 session.on_token = original_on_token  # type: ignore[assignment]
             if retry.text and not retry.error:
                 full_response = retry.text
-                if loaded_skills and _repeats_instructions(full_response, loaded_skills):
+                if (loaded_skills and _repeats_instructions(full_response, loaded_skills)) or _is_instructions_result(
+                full_response
+            ):
                     base = self.app.modules.get("base")
                     full_response = "⚠️ " + (
                         str(base._("Could not form an answer. Please rephrase the request.", lang))
@@ -7557,6 +8148,19 @@ class RedisRequestQueue:
         return {"status": "completed", "text": text}
 
     # Modified: removed hardcoded is_image_edit block; all image+text now go through _process_image_chat_task
+    def _task_failure_text(self, task: dict[str, Any]) -> str:
+        """What the person sees when a task dies on an unexpected exception.
+
+        ``str(exc)`` used to be returned here and reached the chat as a raw
+        "[Errno 2] No such file or directory" message naming an internal path
+        (measured 2026-12-02). The exception stays in the log; the person gets a
+        localized sentence.
+        """
+        lang = task.get("lang", "ru")
+        if (task.get("data") or {}).get("type") == "api_transcribe":
+            return "⚠️ " + str(self.app.modules["base"]._("Failed to recognize speech", lang=lang))
+        return "⚠️ " + str(self.app.modules["base"]._("Internal server error", lang=lang))
+
     def _process_request(self, task: dict[str, Any]) -> dict[str, Any]:
         """Main entry point — delegates to specialized task handlers."""
         self.app.logger.info(f"RedisRequestQueue._process_request: processing task {task['id']}")
@@ -7564,6 +8168,15 @@ class RedisRequestQueue:
 
         task_type = task.get("type") or task.get("data", {}).get("type")
         self.app.logger.info(f"_process_request: task_type={task_type}, task_id={task.get('id')}")
+
+        # A media task that the account's daily allowance cannot pay for is
+        # refused before it takes the card, not billed after it finished.
+        from app.gpu_budget import BUDGETED_TYPES
+
+        if task_type in BUDGETED_TYPES:
+            refusal = self._gpu_budget_refusal(task, str(task_type))
+            if refusal is not None:
+                return refusal
 
         # One per-request usage account for EVERY task type: the router call,
         # RAG, generation and any re-queued continuation all accumulate against
@@ -7612,8 +8225,12 @@ class RedisRequestQueue:
             return self._process_image_gen_request(task)
         if task_type == "music_gen":
             return self._process_music_request(task)
+        if task_type == "media_mux":
+            return self._process_media_mux_task(task)
         if task_type == "voice_isolate":
             return self._process_voice_isolate_task(task)
+        if task_type == "stem_separate":
+            return self._process_stem_separate_task(task)
         if task_type == "reasoning_task":
             return self._process_reasoning_request(task)
         if task_type == "rlm_analysis":
@@ -7716,6 +8333,7 @@ class RedisRequestQueue:
                 user_id,
                 response_style,
                 user_class=task.get("user_class", 2),
+                soundtrack_path=task.get("data", {}).get("soundtrack_path"),
             )
 
         # Unknown request type
@@ -7767,6 +8385,7 @@ class RedisRequestQueue:
         user_id: str,
         response_style: str = "neutral",
         user_class: int = 2,
+        soundtrack_path: str | None = None,
     ) -> dict[str, Any]:
         """Handle image + text chat (user uploads one or several images and asks
         a question or requests an edit). The multimodal model decides: analysis
@@ -7775,6 +8394,9 @@ class RedisRequestQueue:
         process_start = time.time()
         is_error = False
         images = [file_data] if isinstance(file_data, str) else list(file_data)
+        from app.utils import convert_to_supported_format_if_needed
+
+        images = [convert_to_supported_format_if_needed(img, file_type, file_name)[0] for img in images if img]
         first_image = images[0] if images else ""
 
         if "multimodal" not in self.app.modules or not self.app.modules["multimodal"].available:
@@ -7841,6 +8463,7 @@ class RedisRequestQueue:
                                 file_type=file_type,
                                 file_name=file_name,
                                 user_class=user_class,
+                                soundtrack_path=soundtrack_path,
                             )
                         else:
                             bot_reply = "⚠️ " + self.app.modules["base"]._("Video request was empty", lang)
@@ -7908,6 +8531,9 @@ class RedisRequestQueue:
         image_marker = "[-IMAGE-]"
         process_start = time.time()
         images = [file_data] if isinstance(file_data, str) else list(file_data)
+        from app.utils import convert_to_supported_format_if_needed
+
+        images = [convert_to_supported_format_if_needed(img, file_type, file_name)[0] for img in images if img]
         first_image = images[0] if images else ""
 
         # Status until the first stream_token arrives (auto-removed by the
@@ -7927,6 +8553,9 @@ class RedisRequestQueue:
                 response_style=response_style,
             )
 
+        from app.utils import convert_to_supported_format_if_needed
+
+        first_image = convert_to_supported_format_if_needed(first_image, file_type, file_name)[0]
         file_size = int((len(first_image) * 3) / 4) if first_image else 0
         is_valid, error = self.app.modules["multimodal"].validate_image(first_image, file_type, file_name, file_size)
         if not is_valid:
@@ -8054,6 +8683,7 @@ class RedisRequestQueue:
                             file_type=file_type,
                             file_name=file_name,
                             user_class=task.get("user_class", 2),
+                            soundtrack_path=task.get("data", {}).get("soundtrack_path"),
                         )
                     bot_reply = "⚠️ " + self.app.modules["base"]._("Video request was empty", lang)
                     process_time = round(time.time() - process_start, 1)
@@ -8248,6 +8878,49 @@ class RedisRequestQueue:
                 "response_time": process_time,
             }
 
+    def _text_asks_for_media(
+        self,
+        text: str,
+        session_id: str,
+        user_id: str,
+        lang: str,
+        request_data: dict[str, Any],
+        task: dict[str, Any] | None,
+    ) -> bool:
+        """Does the typed text ask for a video or a song?
+
+        Used before transcribing an attached audio file: those two intents make
+        the file a soundtrack, not a question, so Whisper has nothing to do with
+        it. A router failure answers ``False`` — transcription is the safe side.
+        """
+        base = self.app.modules["base"]
+        try:
+            recent_context = base.build_router_context(
+                session_id,
+                user_id,
+                text,
+                lang,
+                exclude_message_id=(task or {}).get("data", {}).get("current_message_id"),
+                marker_hints=not base.KERNEL_ENABLED,
+            )
+            result = base.process_message(
+                text,
+                get_current_time_in_timezone(self.app),
+                lang=lang,
+                session_id=session_id,
+                response_style=request_data.get("response_style", "neutral"),
+                user_id=user_id,
+                recent_context=recent_context,
+            )
+        except Exception as exc:  # noqa: BLE001 - transcription is the safe fallback
+            self.logger.warning(f"Pre-transcription route failed: {exc}")
+            return False
+        if not isinstance(result, dict) or result.get("error"):
+            return False
+        if result.get("action") == "video":
+            return True
+        return "generate_music" in (result.get("tools") or [])
+
     def _process_transcribe_task(self, task: dict[str, Any]) -> dict[str, Any]:
         """Process audio transcription task asynchronously.
 
@@ -8313,10 +8986,37 @@ class RedisRequestQueue:
 
         from flask_babel import force_locale
 
+        # A soundtrack is not speech. With typed text and no voice recording the
+        # router decides the role of the file (design 2026-12-02): when the text
+        # asks for a video or a song, Whisper is not spent on the file and no
+        # transcript of it appears as the question. Measured 2026-12-02: a song
+        # attached to "сделай видео со звуком" was transcribed into a Whisper
+        # credit line while the clip was never muxed.
+        typed_text = str(request_data.get("text") or "").strip()
+        has_voice_item = any(str(item.get("role") or "") == "voice" for item in audios)
+        asks_for_media = False
+        if typed_text and not has_voice_item and request_data.get("soundtrack_path"):
+            # The router call loads the chat model, so it waits its turn like any
+            # other GPU task. A worker that already holds the lock for this task
+            # must not be asked for it again — `_gpu_lock` is not reentrant.
+            if self._get_model_for_task(task) in _GPU_LOCK_MODELS:
+                asks_for_media = self._text_asks_for_media(
+                    typed_text, session_id, user_id, lang, request_data, task
+                )
+            else:
+                self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
+                with self._gpu_lock:
+                    asks_for_media = self._text_asks_for_media(
+                        typed_text, session_id, user_id, lang, request_data, task
+                    )
+        file_is_soundtrack = bool(asks_for_media)
+
         transcribed: list[str] = []
         process_time = 0.0
         transcribed_message_id = None
         for audio in audios:
+            if file_is_soundtrack and str(audio.get("role") or "") != "voice":
+                continue
             started = time.time()
             text = audio_module.transcribe(audio.get("data"), audio.get("type"), audio.get("name"), lang=lang)
             process_time += time.time() - started
@@ -8338,7 +9038,10 @@ class RedisRequestQueue:
                 response_time=str(round(process_time, 1)),
             )
 
-        if not transcribed:
+        # A typed question about an attached image or clip must still be answered
+        # when the audio has no speech: the visual is the subject (measured
+        # 2026-12-07, F41/F49 — the turn ended with "Failed to recognize speech").
+        if not transcribed and not file_is_soundtrack and not str(request_data.get("text") or "").strip():
             error_msg = self.app.modules["base"]._("Failed to recognize speech", lang)
             save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
             return {"error": error_msg, "session_id": session_id, "is_error": True}
@@ -8357,7 +9060,13 @@ class RedisRequestQueue:
         with force_locale(lang):
             transcript_label = self.app.modules["base"]._("Transcribed from the voice message", lang)
         labelled = f"{transcript_label}: {transcribed_text}"
-        answer_text = f"{typed}\n\n{labelled}" if typed else labelled
+        if not transcribed_text:
+            # The file is a soundtrack: the typed text is the whole request.
+            answer_text = typed
+        elif typed:
+            answer_text = f"{typed}\n\n{labelled}"
+        else:
+            answer_text = labelled
         # The chat model sees text only: without a name it reads the transcript
         # and answers that no recording is attached (observed live: an "isolate
         # the voice" request plus an mp3 came back as "the message carries no
@@ -8372,11 +9081,12 @@ class RedisRequestQueue:
             with force_locale(lang):
                 attached = self.app.modules["base"]._("The message carries an attached audio file", lang)
             audio_note = f"{attached}: {', '.join(names)}"
-        preview = (
-            (transcribed_text[:50] + "...")
-            if transcribed_text
-            else self.app.modules["base"]._("Voice request", lang=lang)
-        )
+        if transcribed_text:
+            preview = transcribed_text[:50] + "..."
+        elif typed:
+            preview = typed[:50] + "..."
+        else:
+            preview = self.app.modules["base"]._("Voice request", lang=lang)
         response_style = request_data.get("response_style", "neutral")
         images = [img for img in (request_data.get("images") or []) if img]
         image_data = request_data.get("image_data")
@@ -8434,6 +9144,13 @@ class RedisRequestQueue:
             requeue_request_data["voice_context"] = answer_text
         if audio_note:
             requeue_request_data["audio_note"] = audio_note
+        # The video task reads the file when the router names a video intent.
+        if request_data.get("soundtrack_path"):
+            requeue_request_data["soundtrack_path"] = request_data["soundtrack_path"]
+        # A clip attached to the message is the visual half of a mux; the text
+        # task hands it to the router's video branch.
+        if request_data.get("video_path"):
+            requeue_request_data["video_path"] = request_data["video_path"]
         requeue_request_data.setdefault(
             "current_message_id", (task.get("data") or {}).get("current_message_id")
         )

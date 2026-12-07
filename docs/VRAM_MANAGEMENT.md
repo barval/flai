@@ -1,4 +1,4 @@
-# VRAM Management — FLAI v13.7
+# VRAM Management — FLAI v13.8
 
 This document describes the VRAM management system, GPU queue rules, and model protection mechanisms. Read it when modifying `resource_manager.py`, `queue.py`, video/multimodal pipelines, or admin model configuration.
 
@@ -176,6 +176,8 @@ Tier classification (`_classify_model_fit(..., module="multimodal")`) subtracts 
 ### Real VRAM Measurement
 
 `measure_model_vram()` captures actual VRAM consumption after each successful model load and stores it in `model_vram_estimates` table with measurement count and context-length metadata.
+
+Since 2026-12-06 the stored number is the card usage **minus the idle baseline** — card usage with no llama model resident (the desktop and drivers). `ensure_vram_for()` records that baseline before the load. The earlier card-wide number counted the desktop twice: a 16 311 MB card recorded 15 432 MB for Qwen4 at 24 576, and the gate then required 15 432 MB *free*, which cannot exist on that card; the next request failed with `TIMEOUT after 120s` and HTTP 500. A stored row that leaves less than `VRAM_HEADROOM_MB` is ignored by `measured_total_mb()` and the analytical estimate is used instead.
 
 **Admin panel displays**:
 - `"✓ VRAM: X MB / Y MB — measured (N measurements)"`
@@ -412,6 +414,26 @@ In CPU-only mode (`docker-compose.cpu.yml`, no GPU) the video container (`ltxvid
 - Text-to-video and image-to-video paths share the same planner; image sources are pre-resized to ≤768 px before planning (`resize_video_source_image()`), so the resize notice is emitted before the degradation notice.
 - `LTX_VIDEO_CPU_TIME_BUDGET_S` optionally limits planner wall-clock estimates as well as RAM: `0` (default) derives the budget as 85% of `LTX_VIDEO_TIMEOUT`; the planner selects the largest format satisfying both constraints.
 
+## A Daily GPU Budget Per Account (v13.8)
+
+One card serves three media subsystems and the voice isolator, and the queue is
+strictly sequential: without a ceiling one active person occupies the card while
+everybody else waits, and the queue cannot say why. `GPU_BUDGET_MINUTES_PER_DAY`
+is that ceiling, per login and per day, `0` (the default) disables it.
+
+- It counts **GPU seconds actually spent**, measured around the task in
+  `_process_single_task`, not the file size and not the wait in the queue.
+- It is checked **before** the task starts (`app/gpu_budget.py:check`), with a
+  per-type reserve so a ten-minute video is refused on the last ten seconds
+  rather than after it has already run.
+- Types in the budget: image generation and editing, video, music, deep analysis,
+  media muxing and voice isolation. Chat and reasoning are deliberately outside
+  it — a budget that can block a question would make the installation unusable
+  instead of fair.
+- The counter lives in Redis for two days (`gpu_budget:seconds:<login>:<day>`),
+  so yesterday's number cannot reappear. A refusal names the used and limit
+  minutes and says that it resets tomorrow.
+
 ## Monitoring Commands
 ```bash
 watch -n 1 nvidia-smi          # Real-time VRAM tracking
@@ -424,3 +446,37 @@ curl -s "http://localhost:5000/admin/api/model-estimate?model=Qwen3VL-8B-Instruc
 ## Configuration
 
 When adding or changing environment variables in `app/config.py`, both `.env` and `.env.example` MUST be updated. `.env` contains real values; `.env.example` has placeholders and comments. Section order must match.
+
+## Qwen4: the n-gram table belongs in RAM
+
+Qwen4-35B-A3B is the first model FLAI supports whose GGUF set is not a plain
+split: its **second shard is a 20.5-billion-value per-layer n-gram table**
+(`per_layer_token_embd`), 11.5 GB at IQ4_NL. llama.cpp reads it as an embedding
+lookup, so it can live in system memory while the transformer stays on the card:
+
+```
+-ngl 999 -ot per_layer_token_embd=CPU
+```
+
+Measured on the 16 GB reference card: the transformer takes **13 123 MB** and
+the table **11.5 GB of RAM**; the same model runs at 1 935 t/s prompt and 122.0 t/s
+generation with its built-in MTP head (`--spec-type draft-mtp`; without it 89.1 t/s). Two rules follow from that shape:
+
+- **The table is not weights.** Counting it in the VRAM estimate would make the
+  fitter offload transformer layers, which is measurably slower; counting it as
+  nothing hides 11.5 GB of RAM. `app/vram_estimate.py` tells them apart
+  (`is_qwen4_model`, `ple_table_mb`) and `estimate_cpu_ram_mb()` charges the
+  table even when every layer is on the GPU.
+- **The table must not be offered as a model.** `available_models()` lists only
+  the first shard of a multi-part set, and the Model Hub subtracts the table
+  from the VRAM figure it classifies.
+
+Hosts with 16 GB of RAM should either use a smaller table (`--ple` with IQ4_NL,
+Q5_1, Q8_0 or BF16) or read it on demand with `--lazy-mode`.
+
+The sidecars now give the card back **before** the fit decision, not only when a
+full unload is chosen: `ensure_vram_for()` calls `release_music_vram()` and
+`release_voice_isolation_vram()` on every path, and the voice-isolate task
+releases the sidecar in its `finally`. Measured 2026-12-05: the music sidecar
+held 5 GB while `ensure_vram_for()` reported "13167MB fits next to []", and
+llama.cpp then failed to allocate the Qwen4 buffer.

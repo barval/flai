@@ -11,6 +11,8 @@ Verifies that:
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from app.llamacpp_client import (
     _extract_error_message,
     _format_user_error,
@@ -152,6 +154,40 @@ class TestStripGenericReasoningStructured:
         out = _strip_generic_reasoning(cot)
         assert "Let me review" not in out
         assert "here is the corrected page" in out
+
+
+class TestEnglishMetaPreamble:
+    """Measured 2026-12-06: the universal model sometimes opens an answer with
+    narration about the request instead of the answer itself. The first sentence
+    is removed; the real answer stays."""
+
+    def test_the_user_is_asking_preamble_is_stripped(self):
+        from app.llamacpp_client import _strip_generic_reasoning
+
+        text = (
+            "The user is asking about a place name that doesn't exactly match any known city. "
+            "There is no city called Mglinov; the closest real place is Muglinov in Ostrava."
+        )
+        out = _strip_generic_reasoning(text)
+        assert not out.startswith("The user")
+        assert "Mglinov" in out and "Muglinov" in out
+
+    def test_the_users_request_preamble_is_stripped(self):
+        from app.llamacpp_client import _strip_generic_reasoning
+
+        text = (
+            "The user's request is ambiguous — they asked me to create a JSON file with project "
+            "settings, but the content of those settings isn't specified. I created a minimal structure."
+        )
+        out = _strip_generic_reasoning(text)
+        assert not out.startswith("The user")
+        assert "minimal structure" in out
+
+    def test_an_answer_that_mentions_the_user_is_kept(self):
+        from app.llamacpp_client import _strip_generic_reasoning
+
+        text = "The user guide explains how to reset the device. Follow its steps in order."
+        assert _strip_generic_reasoning(text) == text
 
 
 class TestExtractErrorMessage:
@@ -649,3 +685,13 @@ class TestErrorSizeAndToolCallFallback:
         assert mock_post.call_count == 3
         assert "tools" in mock_post.call_args_list[1].kwargs["json"]
         assert "tools" not in mock_post.call_args_list[2].kwargs["json"]
+
+
+@pytest.mark.unit
+def test_an_oversized_tool_call_names_the_document_limit():
+    """A 400 KB document call is rejected by the request parser before the
+    writer's 256 KB check; the message must still name the limit (M9)."""
+    from app.llamacpp_client import _translate_llama_swap_error
+
+    message = _translate_llama_swap_error("Failed to parse tool call arguments", "en")
+    assert "256 KB" in message

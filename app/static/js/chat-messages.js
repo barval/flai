@@ -442,7 +442,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         
         let downloadUrl = '';
         if (filePath) {
-            downloadUrl = '/api/files/' + filePath;
+            downloadUrl = downloadFileUrl(filePath, fileName);
         } else if (fileData) {
             downloadUrl = 'data:' + fileType + ';base64,' + fileData;
         }
@@ -474,7 +474,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         
         let downloadUrl = '';
         if (filePath) {
-            downloadUrl = '/api/files/' + filePath;
+            downloadUrl = downloadFileUrl(filePath, fileName);
         } else if (fileData) {
             downloadUrl = 'data:' + fileType + ';base64,' + fileData;
         }
@@ -670,6 +670,11 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     contentDiv.className = 'message-content';
     contentDiv.innerHTML = DOMPurify.sanitize(contentHTML.replace('<div class="message-content">', '').replace('</div>', ''));
     msgDiv.appendChild(contentDiv);
+    // After the append: the viewer looks up the message header to put the
+    // drawing's download link beside the attachment ones, and a detached
+    // element has no parent to search from (measured 2026-11-30: the link
+    // stayed under the picture).
+    if (typeof window.enhanceSvgBlocks === 'function') window.enhanceSvgBlocks(contentDiv);
 
     // File display
     if (fileData || filePath) {

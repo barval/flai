@@ -3,7 +3,6 @@
 
 import hashlib
 import hmac
-import inspect
 import json
 import time
 from unittest.mock import MagicMock, Mock, patch
@@ -45,10 +44,22 @@ class TestRedisRequestQueue:
 
     @pytest.fixture
     def mock_app(self):
-        """Create mock Flask app."""
+        """Create mock Flask app.
+
+        ``_process_single_task`` runs the request inside ``with app.app_context()``
+        and its error path reads ``app.modules["base"]`` for the localized text, so
+        a bare Mock is not enough: the task would die on the context manager before
+        the test could observe anything.
+        """
+        from contextlib import nullcontext
+
         app = Mock()
         app.config = {"REDIS_URL": "redis://localhost:6379/0", "SECRET_KEY": "test-secret-key"}
         app.logger = Mock()
+        app.app_context.return_value = nullcontext()
+        base = Mock()
+        base._ = Mock(side_effect=lambda msg, lang="ru": msg)
+        app.modules = {"base": base}
         return app
 
     @pytest.fixture
@@ -871,13 +882,28 @@ class TestApiEmbeddingTask:
         assert q._classify_task({"data": {"type": "api_embedding"}}) == "fast"
 
     def test_api_embedding_model_is_held_by_the_gpu_lock(self):
-        from app.queue import RedisRequestQueue
+        from app.queue import _GPU_LOCK_MODELS, RedisRequestQueue
 
         q = RedisRequestQueue.__new__(RedisRequestQueue)
         model = q._get_model_for_task({"data": {"type": "api_embedding"}})
-        source = inspect.getsource(RedisRequestQueue._worker_loop_fast)
-        assert model in ("multimodal", "reasoning", "embedding")
-        assert '"embedding"' in source
+        # The worker takes the lock by asking this constant, so membership is the
+        # property that matters; asserting on the loop's source text broke the
+        # moment the tuple was factored out.
+        assert model in _GPU_LOCK_MODELS
+        assert "embedding" in _GPU_LOCK_MODELS
+
+    def test_document_indexing_is_held_by_the_gpu_lock(self):
+        """Indexing embeds every chunk; a concurrent chat must not unload it."""
+        from app.queue import _GPU_LOCK_MODELS, RedisRequestQueue
+
+        q = RedisRequestQueue.__new__(RedisRequestQueue)
+        for task in (
+            {"type": "index_document", "data": {"type": "index_document"}},
+            {"type": "reindex_all_embeddings", "data": {"type": "reindex_all_embeddings"}},
+        ):
+            model = q._get_model_for_task(task)
+            assert model == "embedding"
+            assert model in _GPU_LOCK_MODELS
 
     def test_api_embedding_processor_returns_one_vector_per_input(self):
         rag = Mock()
@@ -1291,3 +1317,18 @@ class TestTaskStepErrorMessageNotPersistedGuards:
 
         save.assert_called_once()
         assert result["message_id"] == 3
+
+
+@pytest.mark.unit
+def test_a_file_transcription_is_fast_even_with_an_unknown_mime():
+    """An audio upload sent as octet-stream must not reach the slow lane.
+
+    Measured 2026-12-07 (F31): the task had no ``audio/*`` file_type, fell
+    through to the slow default and blocked that lane for more than three hours
+    while the GPU sat idle and Whisper was never called.
+    """
+    from app.queue import RedisRequestQueue
+
+    queue = RedisRequestQueue.__new__(RedisRequestQueue)
+    task = {"data": {"type": "transcribe_audio", "file_type": "application/octet-stream"}}
+    assert queue._classify_task(task) == "fast"

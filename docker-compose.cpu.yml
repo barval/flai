@@ -82,7 +82,7 @@ services:
   # REDIS (Required - Request Queue)
   # ============================================================
   redis:
-    image: redis:8.4.8-alpine
+    image: redis:8.10.3-alpine
     container_name: flai-redis
     volumes:
       - redis_data:/data
@@ -114,7 +114,7 @@ services:
   # LLAMA-SWAP (Required - LLM Proxy, CPU mode)
   # ============================================================
   llama-swap:
-    image: ghcr.io/mostlygeek/llama-swap:v273-cpu-b12407
+    image: ghcr.io/mostlygeek/llama-swap:v279-cpu-b12973
     container_name: flai-llamaswap
     volumes:
       - ./services/llamacpp/models:/models:ro
@@ -334,6 +334,38 @@ services:
       - with-whisper-cpu
       - with-whisper-gpu
 
+  stem-separator:
+    build: ./services/stem-separator
+    container_name: flai-stem-separator
+    environment:
+      - STEM_MAX_MB=100
+      - STEM_MAX_MINUTES=15
+    volumes:
+      # The Demucs checkpoints are downloaded here on the first run.
+      - ./data/stem-separator:/models
+    networks:
+      - flai_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          # Demucs holds 2-4 GB of RSS for the duration of one run; the
+          # checkpoints themselves are ~80 MB. A ceiling, not a reservation.
+          memory: 6G
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - with-stems
   whisper:
     image: onerahmet/openai-whisper-asr-webservice:v1.10.0
     container_name: flai-whisper

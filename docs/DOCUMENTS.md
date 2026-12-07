@@ -110,16 +110,25 @@ the column read `upload`; nothing can tell them apart retroactively.
 An SVG is stored as text but behaves as a picture: the panel previews it as an image and
 CSS animation inside it plays. It is **never indexed** — a drawing's markup is not a text
 corpus, and the index switch is absent from its card. The writer validates the SVG before
-storing it: scripts, event handlers, external references, `foreignObject`, a doctype and
-SMIL animation are refused, and `url(...)` may only point at a local `#id`. The preview is
+storing it, and the check is an **allowlist**: only the 40 element names, 95 attribute
+names and 53 CSS properties a drawing may contain are accepted, with a separate sentence
+for a forbidden construct (`svg_element`, `svg_attribute`, `svg_css`) so the model can
+correct it. Scripts, event handlers, external references, `foreignObject`, a doctype and
+SMIL animation are refused explicitly, and `url(...)` may only point at a local `#id`.
+The list was built from the 53 SVG documents this installation had produced by
+2026-12-04, so a construct nobody has thought of is refused rather than trusted. The preview is
 served with a sandbox CSP, so a stored drawing is safe both in the panel and when opened
 on its own.
 
-A drawing that arrives as text is still a drawing: when the model writes the markup into the
-answer instead of calling the tool, the first fenced ```svg block is validated the same way and
-stored as a document, and the answer keeps the sentence that names the file in place of the block.
-The block is **not streamed** — the status changes to "Creating an SVG document…" and the markup
-never reaches the chat. A block that fails validation stays text.
+A drawing that arrives as text stays in the answer. When the model writes the markup into the
+answer as a ```svg block instead of calling the tool, the block is **not streamed** — the status
+changes to "Creating an SVG document…" and the raw markup never reaches the chat — and the message
+then shows it as a picture: inline, click to enlarge, with download, replay and a source toggle. Nothing is
+stored; the library gets a drawing only from `write_document` or from an explicit request to save
+it as a document. Animation plays in the message (CSS and SMIL alike, because an image context runs
+no script); a **stored** drawing accepts CSS animation only, since the validator refuses SMIL.
+A block that cannot become an image — broken markup, or more than 300 000 characters — stays
+visible as code.
 
 An HTML page is never a document: there is no `html` format, so a request for one is answered as
 a ```html block in the chat, which the ▶ button opens in the browser under a sandboxed CSP.
@@ -141,19 +150,27 @@ The format is fixed by the existing document, so an edit cannot turn a `.md` int
 A container is re-rendered from the body it was drawn from, and that is also how a PDF comes
 back: a PDF is a drawing, not text, so it is never patched byte by byte. History is
 append-only — a restore writes a new version with the old body, so undoing a restore is
-another restore — and the last 10 states are kept. Versions are metadata and are not charged
-to the document quota.
+another restore — and the last 10 states are kept. A version's stored body **is** counted
+against the storage quota: the admin's number is what the volume holds, and ten bodies of a
+large document are real bytes.
+
+The card carries a 🕘 button that lists those states with their size and shows a unified
+diff between two neighbours, so "restore" is not a guess. The diff compares the stored body,
+which is what a container is re-rendered from; a container version still opens the list, and
+the diff says there is no text to compare instead of pretending.
 
 An edit marks an indexed document `stale`: search must not keep serving the old body until
 the person ticks the index switch again.
 
 The library is also reachable by name without the panel: `list_documents` returns the exact
-display names (newest first, with an optional filter), `read_document` returns the stored body,
-and the writer resolves a short name — "the report" or "the journal" — by the base of the file
-when exactly one document matches it. Several matches are named back instead of guessed, and an
-upload stays out of both edit and read: its content is answered from by document search.
-`write_document` with `append` grows an existing text document, so a log does not become
-another copy; two uploads with one file name are reported as an upload, not as an ambiguity.
+display names (newest first, with an optional filter), `read_document` returns the text — of a
+generated document from its newest version, of an upload from its indexed chunks or by extracting
+it on demand, bounded, with no OCR inside the call, so a scanned PDF is reported instead of
+rendered — and the writer resolves a short name — "the report" or "the journal" — by the base of
+the file when exactly one document matches it. Several matches are named back instead of guessed.
+Reading an upload is allowed; **editing** one is not: its bytes may be shared, so the answer is a
+new document built from it. `write_document` with `append` grows an existing text document, so a
+log does not become another copy; two same-named uploads are named back, not guessed.
 
 ## 1. Configure RAG in Admin Panel
 
@@ -344,3 +361,7 @@ Click a document card in the Documents tab to open it in the main window (the ch
 - A format without a preview gets a localized «Preview is not available for this format» note. Text previews are capped at 200 000 characters with a «Preview is truncated» note.
 
 All preview endpoints are owner-scoped and use the same `realpath` containment check as the download route; only PDF/images are served inline (never HTML).
+
+### RTF, EPUB and task-created files (v13.8)
+
+RTF is read through `striprtf`'s `parse_rtf`/`rtf_to_text` when the installed build exposes one, with the pure control-word fallback otherwise; the build on the image exposes neither, so the fallback is the working path (F14). EPUB is read with the standard library (`zipfile` plus HTML stripping of the XHTML chapters): the old code imported a module that does not exist and indexed the zip bytes as text, and `ebooklib` is AGPL and is not added (F17). A document step in a task replaces its own generated file when the requested name already exists, keeping a version; chat writes never overwrite, and an upload with that name is refused. A request to read one named file is routed to `read_document`, not to document search; when several documents share the display name, the tool names them all and the answer does not pick one.

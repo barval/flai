@@ -27,7 +27,7 @@
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v13.7](#-whats-new-in-v137)
+- [🆕 What's New in v13.8](#-whats-new-in-v138)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -78,36 +78,53 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v13.7
+## 🆕 What's New in v13.8
 
-- **Isolate a voice from a recording.** Attach an audio or video file and ask to isolate the voice:
-  music, traffic and other voices go while the speaker's timbre, breaths and laughter stay. The answer
-  is a new mp3 message (a panel setting; wav is available) with a player and a download, and the original file is never touched. It runs on
-  the sidecar that every voice profile starts, is capped at five minutes per request, and tells you how
-  long it will take — seconds on a card, about fifteen times the recording on the CPU. A running clean
-  can be stopped from the chat header, the limit is a panel setting in seconds, and the same job is
-  available as `POST /v1/audio/isolations`. It is deliberately not applied before recognition:
-  measured with `large-v3-turbo`, cleaning did not improve the transcript. → [VOICE.md](docs/VOICE.md)
+- **Qwen4 is the default model on a 16 GB card.** The 16 GB tier now seeds
+  `Qwen4-35B-A3B UD-IQ2_XS` with its built-in MTP head: the 12.95 GiB transformer
+  stays on the card, the 11.5 GB per-layer n-gram table lives in RAM
+  (`-ot per_layer_token_embd=CPU`), and generation measures **122 t/s** against 117
+  for Qwen3.6. A fresh install downloads the model and its projector from the deploy
+  script; 24 GB keeps Qwen3.6 Q4 and 8 GB keeps the pair. → [MODELS.md](docs/MODELS.md)
 
-- **Ask for a document by the name you use.** "Fix section 2 in the report" now works even when
-  the report was written in an earlier session: the assistant lists its own documents, resolves a
-  short name when it is unique, reads the body before editing, and appends to an existing log
-  instead of creating another copy. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **A video can carry the sound you attach.** Send a clip together with an audio file and the clip
+  becomes the video's soundtrack: `ffmpeg` muxes the two, so nothing is re-rendered and the file is
+  never transcribed. A short track is looped to the clip's length, a long one is cut to it, and an
+  audio file sent with a still picture becomes a video of that picture. The attachment is classified
+  by its streams, so a browser clip stored as `.mp4` is not mistaken for a recording. Attachment
+  processing is decided by what the message says: a microphone recording is always transcribed, an
+  audio file alone is transcribed, and "make a video with sound" is a mux rather than a generation.
+  → [VIDEO.md](docs/VIDEO.md)
 
-- **A multi-step request finishes its steps.** A turn that asks for several things performs them
-  before answering — no more "I'll ping the first one now" — and a requested file is actually
-  written; a failed task step names what refused it, and a file the task wrote is not denied in
-  the summary. → [TASKS.md](docs/TASKS.md)
+- **A generated clip can be scored.** Ask for "a clip with music" or "set it to a song" and the music
+  sidecar writes a track of the clip's length, muxed into a single mp4 with normalised loudness; a
+  plain clip request stays silent. The soundtrack is planned by its own model call, so it never
+  bleeds into the visual prompt, and a failed song still leaves the clip with a localized note.
+  → [VIDEO.md](docs/VIDEO.md)
 
-- **API refusals carry the right status.** An unknown camera room or an over-long prompt answers
-  4xx with `invalid_request` instead of 500 `task_failed`, and the error body keeps the localized
-  warning. → [API.md](docs/API.md)
+- **`./deploy.sh --down` stops the whole installation.** `docker compose down` without a profile sees
+  only the services that have none: on the reference stack it left eleven `flai-*` containers running
+  and never touched the camera sidecar, which is its own compose project. The script stops the main
+  project with all profiles, stops the sidecar, and lists any container it did not start. It never
+  passes `-v`, so the database and the uploads survive. → [Quick Start](#-quick-start)
 
-- **A video no longer holds up the chat.** The video sidecar used to keep its CUDA context after
-  the clip was ready, so the next question waited about two minutes for memory nothing would
-  release. It is released before the chat model reloads, and a request that waits for the card
-  now says so — "Waiting for the GPU…" — while a song shows "Generating music…".
-  → [VRAM_MANAGEMENT.md](docs/VRAM_MANAGEMENT.md)
+- **A drawing stays in the answer.** A fenced ```svg block is now rendered in the message as a
+  picture — enlarge, download, replay, source — instead of being saved to the library the moment it
+  appears, so a diagram made in passing no longer becomes a document. Animation plays inline; the
+  markup is sanitised and a drawing is never indexed. A file exists only when the assistant is asked
+  to save one. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+
+- **The assistant reads the files you uploaded.** `read_document` resolves an uploaded document from
+  its indexed chunks, or extracts it on demand when it was never indexed, so "read the contract and
+  fix clause 3" finishes both steps in one turn. Editing an upload is still refused — the answer is a
+  new document built from it, and a scanned PDF without a text layer is reported rather than OCRed
+  inside a tool call. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+
+- **A song can be split into its parts.** Ask to separate the vocals from the music and the
+  `separate_stems` tool returns one archive with `vocals.mp3` and `accompaniment.mp3`. It runs on a
+  CPU sidecar (`with-stems`, Demucs `htdemucs`, MIT, ~80 MB of checkpoints on first use), takes no
+  GPU slot, refuses a recording over `STEM_MAX_MINUTES`, and is offered only while the sidecar
+  answers. → [VOICE.md](docs/VOICE.md)
 
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
@@ -139,7 +156,8 @@ on; every button answers with a notice instead of doing anything. → [DEMO.md](
 - **Image editing** — upload an image and ask for changes: colors, removed objects, new styles.
 - **Video generation — two backends.** LTX-Video 2B (fast, up to 10 s) or Wan 2.2 TI2V 5B (slower, 5 s, better motion; **recommended from 24 GB VRAM**), both from a text or image+text prompt. → [VIDEO.md](docs/VIDEO.md)
 - **Music and songs** — ACE-Step 1.5 (MIT) in its own `with-music` container: ask for a song and it writes the lyrics, or hand it your own text; ask for music without words and it renders an instrumental piece. Songs arrive as mp3 with the lyrics under the player, the format and every model parameter are panel settings, and the GPU queue evicts the chat model for the duration. On a CPU host the same `--with-music` flag runs it, with a warning when RAM or disk is tight. → [MUSIC.md](docs/MUSIC.md)
-- **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is a WAV with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. On a song or a dense music mix it can remove part of the voice along with the music. → [VOICE.md](docs/VOICE.md)
+- **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is an mp3 by default (a panel setting; wav is available) with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. On a song or a dense music mix it can remove part of the voice along with the music. → [VOICE.md](docs/VOICE.md)
+- **Stem separation** — attach a song and ask to split it: Demucs returns one archive with `vocals` and `accompaniment`, each an mp3. It is its own optional `with-stems` CPU sidecar (MIT, ~80 MB of checkpoints), takes no GPU lock, and refuses a recording over `STEM_MAX_MINUTES`. → [VOICE.md](docs/VOICE.md)
 
 ### 🧩 Background tasks
 - **Agentic tasks** — a request is planned as steps and executed with checkpoints: web search, document and history search, camera snapshots, image analysis, site study, deep analysis, image/video generation. The planner records its plan as a `write_plan` tool call, a `research` step can search, open pages and refine its own query before answering, and chat always preempts a task. → [TASKS.md](docs/TASKS.md)
@@ -321,7 +339,7 @@ that model (the projector included):
 | Hardware | Default mode | Model | Measured |
 |---|---|---|---|
 | 24+ GB VRAM | one model | Qwen3.6-35B-A3B UD-Q4_K_M + mmproj | ~21 GB weights, fits with ~1 GB spare |
-| 16 GB VRAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 13 459 MiB, 105–119 t/s |
+| 16 GB VRAM | one model | Qwen4-35B-A3B UD-IQ2_XS + mmproj | 13 521 MB VRAM + 11.5 GB RAM, **122 t/s** with MTP |
 | 12 GB VRAM | one model | gemma-4-26B-A4B-it UD-Q2_K_XL + mmproj | 11 124 MiB at 4k ctx, 108–120 t/s |
 | 8 GB VRAM | two models | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | small model alone: 72.6 t/s; unified 31 t/s |
 | CPU, 16+ GB RAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 17.6 t/s, 11.3 GB RAM |
@@ -356,6 +374,7 @@ behind the planner in `resource_manager.py`. Add them to the base tier you run.
 | **Network diagnostics** (`with-net-tools`) | **~11 MiB** | — | the sidecar measured idle; no published port, no route to PostgreSQL or Redis |
 | **Reranker** (optional, off by default) | ~0.9 GB | — | `bge-reranker-v2-m3`, `cpu_only` group, never takes a GPU slot |
 | **Music** (`with-music`) | GPU: ~6 GB resident (offloaded weights) / CPU: **15 GB** | **6.9 GB peak** (5.5 GB idle) | ACE-Step 1.5 2B turbo + 0.6B LM; 30 s Russian song in 12–15 s on a 16 GB card, 4–5 min on CPU (~8x real time). Image 20.8 GB (GPU) or 11.8 GB (CPU), weights 11 GB |
+| **Stem separation** (`with-stems`) | ~1 GB | — | Demucs `htdemucs` on the crawler's CPU lane; measured 951 MB peak RSS and a 6.2 s song in 6.2 s warm |
 
 The TTS profiles are mutually exclusive (Piper is the default, Kokoro the quality option), and so
 are the video profiles (LTX is the default, Wan the quality option). Both TTS backends run on the
@@ -398,7 +417,7 @@ Measured throughput for the default stack and every candidate model: [BENCHMARKS
 
 | CUDA version (driver branch) | Images | Notes |
 |------------------------------|--------|-------|
-| ≥ 13.0 | CUDA 13.0.1 + `llama-swap:v273-cuda13-b12407` | Standard |
+| ≥ 13.0 | CUDA 13.0.1 + `llama-swap:v279-cuda13-b12973` | Standard |
 | 12.8 – 12.9 | CUDA 12.8.1 (Ubuntu 24.04) | Standard |
 | 12.6 – 12.7 | CUDA 12.6.3 (Ubuntu 24.04) | NVIDIA image requirements disabled (`NVIDIA_DISABLE_REQUIRE=1`) |
 | 12.4 – 12.5 | CUDA 12.4.1 (Ubuntu 22.04) | NVIDIA image requirements disabled (`NVIDIA_DISABLE_REQUIRE=1`) |
@@ -461,6 +480,24 @@ cd flai
 
 No NVIDIA GPU? Add `--cpu`; `docker-compose.cpu.yml` is then selected automatically. Music on CPU is
 slow — 4–5 minutes per song and 15 GB of RAM; the script warns when the host is close to that limit. Switching between GPU and CPU needs no rebuild — the images are tagged per backend and coexist locally.
+
+### Stopping the stack
+
+`docker compose -f docker-compose.gpu.yml down` only stops its **own** compose project.
+Two things survive it: the camera sidecar (a separate project under
+`services/room-snapshot-api`) and any container started by hand. Use the script:
+
+```bash
+./deploy.sh --down
+```
+
+It stops the main project with `--remove-orphans`, stops the camera sidecar when it is
+running, and lists any `flai-*` container it did not start, with the `docker stop`
+command for it. `--cpu` and `--platform=` select the compose file the same way a
+deployment does; without them the platform comes from `.env`.
+
+Do not add `-v`: `down -v` deletes the volumes, which is the database and every uploaded
+document.
 
 ### Updating an installation
 

@@ -7,6 +7,10 @@ All numbers are **synthetic measurements** on an RTX 5060 Ti 16 GB (Blackwell, 4
 | Model | Type | Quant | File | Prompt (pp512) | Generation (tg128) | Notes |
 |-------|------|-------|------|----------------|--------------------|-------|
 | **Qwen3.6-35B-A3B** | Reasoning | UD Q2_K_XL (MoE) | 11.44 GiB | 1594 t/s | **107.5 t/s** | **Current reasoning model** — MoE 35B (3B active) |
+| **Qwen4-35B-A3B** | Reasoning | UD IQ2_XS (MoE) | 24.08 GiB | 1 990 t/s* | 89.1 t/s* | MTP **off**; 13 521 MB VRAM + 11.5 GB n-gram table in RAM |
+| **Qwen4-35B-A3B + MTP** | Reasoning | UD IQ2_XS (MoE) | 24.08 GiB | 1 935 t/s* | **122.0 t/s*** | MTP **on** (built-in draft head): +37 % generation, −3 % prefill; 13 521 MB |
+| Qwen4-35B-A3B | Reasoning | UD IQ3_XXS (MoE) | 28.70 GiB | 920 t/s* | 41.7 t/s* | MTP **off**; 4 layers on CPU (`-ngl 34`, 17.2 GiB transformer does not fit) |
+| Qwen4-35B-A3B + MTP | Reasoning | UD IQ3_XXS (MoE) | 28.70 GiB | 931 t/s* | 46.8 t/s* | MTP **on**: +12 % generation, 14 670 MB |
 | gpt-oss-20b | Reasoning | MXFP4 (MoE) | 11.27 GiB | 2052 t/s | 120.1 t/s | Fast but outdated — MoE 3B active |
 | gemma-4-26B-A4B-it | Reasoning | UD Q2_K_XL (MoE) | 9.81 GiB | 2749 t/s | 104.5 t/s | MoE 26B (4B active) |
 | Qwen3-4B-Instruct-2507 | Reasoning | Q4_K_M | 2.32 GiB | 5520 t/s | 119.0 t/s | Dense 4B — SD text encoder |
@@ -23,6 +27,12 @@ All numbers are **synthetic measurements** on an RTX 5060 Ti 16 GB (Blackwell, 4
 | bge-m3-Q8_0 | Embedding | Q8_0 | 0.60 GiB | 31500 t/s | 550 t/s | Embedding (RAG) only |
 
 > **\* Bonsai rows — server timings, not `llama-bench`.** Measured on the same RTX 5060 Ti 16 GB through `llama-server` chat completions (≈573-token prompt, 128 generated tokens), `q4_0` KV, Flash Attention on, all layers on GPU. `Q2_0` ran on upstream b12407; `PTQ1_0` and the MTP head on the PrismML fork b12220. The same method on the current Qwen3.6-35B-A3B gives **2 145 t/s prompt / 117.4 t/s generation**. The MTP row uses the built-in draft head (`--spec-type draft-mtp`, n-max 3, p-min 0.1); the prefill drop is its documented cost.
+
+> **\* Qwen4 rows — server timings on llama.cpp b12973 (llama-swap v279), MTP on and off.** The pinned b12407 refuses the file with `unknown pre-tokenizer type: 'qwen4'`; the architecture `qwen4exp` is present there, the tokenizer is not. Every row keeps the n-gram table in RAM (`-ot per_layer_token_embd=CPU`). Protocol: 777-token prompt, 128 generated, prompt cache off, three runs, `q4_0` KV, Flash Attention on. MTP is Qwen4's **built-in** draft head (`nextn_predict_layers` in the main file, no extra download): llama.cpp reports `creating MTP draft context against the target model`, it costs no measurable VRAM and it changes the balance — 89.1 → **122.0** t/s on `IQ2_XS` (the incumbent is 117.4), 41.7 → 46.8 on `IQ3_XXS`.
+
+> **Qwen4 on CPU (no GPU, 12 threads, 8 192 ctx).** Same protocol: `Qwen3.6-35B-A3B Q2_K_XL` 50.1 t/s prompt / 2.6 t/s generation; `Qwen4 IQ2_XS` MTP off 47.2 / 2.3; with MTP 41.8 / **2.8**. So on the CPU tier the MTP head pays the same way it does on a card (+22 % generation for −11 % prefill), and Qwen4 lands within 10 % of the incumbent's prompt speed.
+
+> **Qwen4 verdict (2026-12-05).** The second GGUF file is the **per-layer n-gram table (Engram)**, not more transformer layers, so the model runs on a 16 GB card in the layout it was built for: the 12.95 GiB transformer on the GPU and the 11.5 GB table in RAM (`-ngl 999 -ot per_layer_token_embd=CPU`). With its built-in MTP head `IQ2_XS` reaches **122.0 t/s generation** — above the incumbent's 117.4 — and 1 935 t/s prompt against 2 145, measured through the app's own llama-swap path at 1 892 / 120.2 with the projector loaded (14 889 MB VRAM). On CPU the same file gives 2.8 against 2.6 t/s. Quality spot checks passed (`17*23` → 391, "Four." from a fact question), `flask kernel-eval` scores 0.949/0.943 intent on the 276-case set, vision works through `mmproj` (14 084 MB with the projector), the model thinks by default (`enable_thinking: false` answers in 3 tokens), and `--lazy-mode` reads the table on demand for SSD offload. The remaining cost is the 11.5 GB of RAM, and `IQ3_XXS` is not worth it on this card: the transformer alone does not fit.
 
 > **Current stack: CPU vs GPU (the three models FLAI uses by default).**
 
@@ -51,6 +61,62 @@ The CPU column in the table below was measured **live on the previous 12-core CP
 > **MXFP4 on Blackwell:** RTX 5060 Ti (Blackwell GB206) has 5th-gen Tensor cores with native FP4 hardware support. MXFP4 models achieve near-Q4_K_M quality at similar file sizes while benefiting from Blackwell's optimized FP4 pathways.
 
 > **Bonsai 2 / 2.5 in FLAI.** Only `Q2_0` runs on upstream llama.cpp (b11556 or newer); `PTQ1_0`/`PQ2_0` and the built-in MTP head need the PrismML fork. The vision projector ships as `...-mmproj-Q8_0.gguf` and must be **renamed to start with `mmproj`** (FLAI accepts `mmproj*<model>*` or a lone `mmproj*.gguf` in the model's own directory; the shipped name matches neither). With that, both `Q2_0` (upstream) and `PTQ1_0` + MTP (fork) load as universal models with vision; the MTP+fork path crashed once mid-sweep and should be watched before it is offered by default.
+
+## Choosing a model for a small card
+
+A throughput table is a record; a decision needs a rule. A candidate enters the
+seed list of a tier only when all four hold:
+
+1. It fits that tier's card together with the KV cache at that tier's window and
+   the `VRAM_HEADROOM_MB` margin — a fit at a smaller window is not a fit.
+2. It reaches the incumbent's measured generation rate on the same hardware;
+   prefill may be slower (the MTP head costs ~17 % and still wins).
+3. It runs on an upstream llama.cpp build, or the fork it needs is maintained
+   and its failure mode is understood.
+4. It has what its role needs — a vision projector for `universal`, an embedding
+   head for `embedding`.
+
+Failing one rule is a no-go for that tier, not for the model: the same
+checkpoint may be the right answer where the default does not fit at all.
+
+### Bonsai 2.5 — no-go on 16 GB today, unresolved on 8–12 GB
+
+Measured on the RTX 5060 Ti 16 GB: `Q2_0` decodes 44.6 t/s and `PTQ1_0` with the
+built-in MTP head 89.8 t/s, against 117.4 t/s for the current
+Qwen3.6-35B-A3B measured the same way. Rule 2 fails on this tier, and the MTP
+path needs the PrismML fork, which crashed once mid-sweep (rule 3). The tier that
+matters is 8 GB, where the universal Qwen does not fit: `Q2_0` at 7.15 GiB with
+the renamed projector is a plausible candidate there, but 44.6 t/s comes from a
+16 GB card and the deciding measurement — the same file on an 8–12 GB card with
+vision — has not been made. Verdict: not adopted; adoptable after that one
+measurement, and only if it beats the pair on that tier.
+
+### SenseNova Loop 9B — no-go until llama.cpp merges the architecture
+
+The checkpoint is attractive on paper: 9B parameters, a middle block executed
+twice (32 physical layers, 56 executions), text and images, 512K context, Apache
+2.0, and a 5.8 GB `Q4_K_M` file that fits an 8 GB card. It fails rule 3 today and
+would fail rule 2 even if it passed.
+
+Measured 2026-12-04 on this installation:
+
+- The published GGUF declares `general.architecture = sensenova_loop` (read
+  directly from the file header).
+- The llama.cpp build FLAI pins — **b12407, commit `e574a17b0`, 2026-11-15** — has
+  no `sensenova` string in its binary at all, so it cannot dispatch the
+  architecture. `llama-server` on the file stops in the loader.
+- Upstream support is an **unmerged** pull request (ggml-org/llama.cpp #32588,
+  open on 2026-12-03); the model card itself says a fork build is required. The PR
+  adds no backend-specific kernels, and the maintainers split it up for review.
+- The best published number from a fork build is 18.1 t/s without the MTP head and
+  21.0 t/s with it on an **RTX 4060 8 GB** (`Q4_K_M`, c=8192, 400 tokens). The
+  incumbent on that tier, Qwen3VL-8B, was measured at 72.6 t/s here.
+
+Verdict: **not adopted**. Rule 3 (upstream or an understood, maintained fork) and
+rule 2 (reaches the incumbent) both fail. On a 16 GB card it is irrelevant anyway —
+the universal Qwen3.6-35B-A3B decodes at 105–119 t/s there. Revisit when the
+architecture is merged and a CUDA kernel path lands; the same file and a fresh
+`llama-bench` run would then settle it in an hour.
 
 ## Media generation (measured)
 

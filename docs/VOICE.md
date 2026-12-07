@@ -91,9 +91,18 @@ transcription waits for it.
 reference CPU host, a recording costs 12–20× its own length (5 s → 27–38 s,
 10.8 s → 130–220 s). The same file on a 16 GB card took 3 s of model time — 6 s
 end to end. The NVIDIA stack therefore builds the sidecar with CUDA and gives it
-the card: the model needs about 1.7 GB and does not fit beside a 13 GB chat
-model, so the task takes the global GPU lock, evicts the chat model through
-`ensure_vram_for()`, and the next answer reloads it (about 15 s). CPU-only and
+the card — and the buffer is the **render chunk**, not the recording. Measured
+2026-12-04 with a 20 s clip on a 16 GB card, `--precision fp32`: 8 s chunks (the
+checkpoint default) peak at **8 500 MB**, 4 s at 4 782, 2 s at 3 159, 1 s at
+2 156 and 0.5 s at 1 203, with the same 8 s wall time on this clip. **The shipped
+chunk is 2 s**: listened to on 2026-12-05 on real recordings, the 0.5 s and 1 s
+outputs were audibly worse, so 2 s is the floor. At 3 159 MB it does not fit
+beside the 14.5 GB Qwen4 default (14 884 + 3 159 + 1 200 above 16 311), so the
+task still takes the global GPU lock and evicts the chat model through
+`ensure_vram_for()`; the next answer reloads it in about 15 s. The old 8 s default
+paid the same eviction with 5 GB more to move.
+The reservation with `VOICE_ISOLATION_VRAM_MB=0` comes from the measured table in
+`app/vram_estimate.py:voice_isolation_vram_mb`; an explicit number still wins. CPU-only and
 AMD/Intel installations keep the CPU image and the same code path. Before
 queueing, the tool asks the sidecar for the length and states the estimate for
 the active device: a third of the recording plus ten seconds on a card, fifteen
@@ -121,7 +130,9 @@ needs no network.
 | `VOICE_ISOLATION_MAX_MINUTES` | `30` | Hard ceiling of the sidecar |
 | `VOICE_ISOLATION_ACTION_MAX_SECONDS` | `300` | Longest recording the action accepts |
 | `VOICE_ISOLATION_HEALTH_TTL_S` | `60` | How long an availability answer is trusted |
-| `VOICE_ISOLATION_VRAM_MB` | `2500` | VRAM reserved on a card before the call |
+| `VOICE_ISOLATION_VRAM_MB` | `0` | VRAM reserved on a card; `0` derives it from the chunk (measured table) |
+| `VOICE_ISOLATION_CHUNK_SECONDS` | `2` | Render chunk; shipped 2 s (3 159 MB) — 0.5 s and 1 s were audibly worse on real recordings. `0` = the checkpoint's 8 s |
+| `VOICE_ISOLATION_OVERLAP_SECONDS` | `0` | Crossfade between chunks; `0` is the checkpoint's 2 s |
 | `VOICE_ISOLATION_FORMAT` | `mp3` | Format of the delivered file: `mp3` or `wav` |
 
 The container starts with every voice profile (`with-voice-piper`,
@@ -141,6 +152,66 @@ three quarters of the timeline came out near-silent — the model removes the vo
 together with the music. The streaming variant behaves the same way, so this is
 the model, not the pipeline; v1 is a denoiser, not a source separator. When the
 person says the result sounds incomplete, that is the reason.
+
+### Lifecycle contract
+
+The isolator answers the same two routes as the music sidecar, so the resource
+manager decides by what the service reports instead of by its container type:
+
+- `GET /v1/vram_info` returns `models_loaded`, `busy` and the CUDA numbers. Between
+  requests the model does not exist — it lives in the child process — so an idle
+  sidecar reports `models_loaded: false` and zero allocated memory, on CPU and on
+  a card alike.
+- `POST /v1/unload` ends the running child and reports `cancelled`. It is the same
+  action as `/cancel`: there is nothing else to release, and no restart step.
+
+Before an isolation takes the card, `release_voice_isolation_vram()` asks these
+routes and ends a still-running child; the container is never restarted for it.
+
+**Whisper is the one exception, and the code says so.** The ASR image is
+third-party and has no unload route, so its CUDA context is released by
+restarting `flai-whisper`. That is reported as a restart — the call returns
+whether the container came back, not "unloaded".
+
+### Daily allowance and the queue
+
+The sidecar serves one request at a time, so a second one waits. Two facts the
+answer now states instead of hiding: the queue position at enqueue time, and the
+daily ceiling.
+
+- `VOICE_ISOLATION_DAILY_MINUTES` (panel, default 60, `0` disables) is charged in
+  **input seconds per account per day**, in Redis with a two-day TTL. A recording
+  that does not fit the remaining allowance is refused before it is promised,
+  with the limit in the message. Five minutes of audio costs 75–100 minutes on the
+  CPU, which is why the ceiling exists at all.
+- The answer adds "there are N requests ahead of it" when the enqueue position is
+  above one, and the stated wait includes their estimated time.
+
+## Stem separation
+
+A second optional sidecar answers the question the isolator cannot. Measured on a
+song, `isolate_voice` kept 11-19 % of the level and lost the voice as well; the
+job "separate the vocals from the music" is Demucs, not a denoiser.
+
+- The tool is `separate_stems`, offered only while the sidecar answers `/health`
+  (the same rule the camera follows). It reads the recording attached to the
+  message, asks the sidecar for its length first and refuses over
+  `STEM_MAX_MINUTES` (15) before promising anything.
+- The sidecar runs Demucs v4 `htdemucs` (MIT, ~80 MB of checkpoints on first use)
+  and returns one zip with `vocals.mp3` and `accompaniment.mp3`; the answer is a
+  file in the chat with a player and a download.
+- It runs on the crawler's CPU lane, takes no GPU lock, and is **CPU-only in this
+  image**: the CUDA build needs about 7 GB of a 16 GB card, which is more than the
+  chat model can spare, and without a gate it would collide with it. Measured
+  2026-12-04 on the reference host: a 6.2 s song took **6.2 s warm** (1.0x) and
+  14.7 s on the first run, which also downloads the checkpoints; peak RSS was
+  951 MB and the card did not move.
+- Unlike isolation there is no daily allowance: this is one deliberate action like
+  a video, and the GPU budget (see `VRAM_MANAGEMENT.md`) does not count a CPU lane.
+
+Configuration: `STEM_SEPARATION_URL`, `STEM_SEPARATION_ENABLED`,
+`STEM_MAX_MINUTES`, `STEM_SEPARATION_TIMEOUT_S`. Deploy with
+`deploy.sh --with-stems` (profile `with-stems`).
 
 ## Piper TTS
 

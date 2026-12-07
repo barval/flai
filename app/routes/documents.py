@@ -882,3 +882,74 @@ def check_upload_name():
         ),
         409,
     )
+
+@bp.route("/documents/<doc_id>/versions", methods=["GET"])
+def api_document_versions(doc_id):
+    """The stored states of a generated document, newest first."""
+    from flask_babel import gettext as _
+
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    doc = db.get_readable_document(doc_id, session["login"])
+    if not doc:
+        return jsonify({"error": _("Document not found")}), 404
+    versions = db.get_document_versions(doc_id)
+    return jsonify(
+        {
+            "versions": [
+                {
+                    "version": row["version"],
+                    "format": row["format"],
+                    "note": row["note"],
+                    "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+                    "bytes": int(row.get("bytes") or 0),
+                }
+                for row in versions
+            ]
+        }
+    )
+
+
+@bp.route("/documents/<doc_id>/versions/<int:version>", methods=["GET"])
+def api_document_version_content(doc_id, version):
+    """One stored body, for a preview or a comparison."""
+    from flask_babel import gettext as _
+
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    doc = db.get_readable_document(doc_id, session["login"])
+    if not doc:
+        return jsonify({"error": _("Document not found")}), 404
+    row = db.get_document_version(doc_id, version)
+    if not row:
+        return jsonify({"error": _("Version not found")}), 404
+    return jsonify(
+        {
+            "version": row["version"],
+            "format": row["format"],
+            "content": row.get("content") or "",
+            "rows": row.get("rows"),
+            "sheets": row.get("sheets"),
+        }
+    )
+
+
+@bp.route("/documents/<doc_id>/versions/<int:old_version>/diff/<int:new_version>", methods=["GET"])
+def api_document_version_diff(doc_id, old_version, new_version):
+    """A unified diff of two bodies, or ``supported: false`` for a container."""
+    from flask_babel import gettext as _
+
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    doc = db.get_readable_document(doc_id, session["login"])
+    if not doc:
+        return jsonify({"error": _("Document not found")}), 404
+    old = db.get_document_version(doc_id, old_version)
+    new = db.get_document_version(doc_id, new_version)
+    if not old or not new:
+        return jsonify({"error": _("Version not found")}), 404
+    from app.documents_diff import text_diff
+
+    fmt = str(new.get("format") or doc.get("file_ext") or "md")
+    diff = text_diff(old.get("content") or "", new.get("content") or "", fmt=fmt)
+    return jsonify({"diff": diff, "supported": bool(diff) or fmt in {"md", "txt", "csv", "json", "svg"}, "format": fmt})

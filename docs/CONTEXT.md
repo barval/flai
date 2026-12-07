@@ -6,7 +6,10 @@ The window is split **by measured need**, not by fixed percentages (`app/context
 Three things are decided before anything is shared:
 
 - a reply reserve proportional to the window — 10 % of it, clamped to 512–4 096 tokens, because a
-  4 000-token answer in an 8 192-token window is as wrong as 200 tokens in a 32 768-token one;
+  4 000-token answer in an 8 192-token window is as wrong as 200 tokens in a 32 768-token one; a
+  reasoning request also reserves the thinking cap the server may spend
+  (`reasoning_budget_tokens(window)`) — measured 2026-12-06, a prompt at 72.8 % of a 24k window
+  left no room for it and the reply was cut mid-code;
 - the fixed prompt, measured for the request itself (800 tokens is the estimate used where the prompt
   does not exist yet);
 - nothing else: there is no second safety multiplier.

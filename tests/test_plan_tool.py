@@ -22,6 +22,17 @@ def test_the_schema_offers_exactly_the_capabilities_a_plan_may_use():
 
 
 @pytest.mark.unit
+def test_the_plan_schema_tells_the_document_step_to_pass_rows():
+    """Measured 2026-12-06: a task's document step sent a markdown table in
+    content, the writer refused it with «A table needs rows», and the task
+    completed without the requested .xlsx. The planner schema now names the
+    field."""
+    extra = ex.write_plan_tool()["function"]["parameters"]["properties"]["steps"]["items"]["properties"]["extra"]
+    assert "rows" in extra["description"]
+    assert "sheets" in extra["description"]
+
+
+@pytest.mark.unit
 def test_a_tool_call_becomes_the_plan_json(monkeypatch):
     seen: list[dict] = []
 

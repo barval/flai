@@ -63,6 +63,7 @@ TOOL_OWNER: dict[str, str] = {
     "net_speed": "net",
     "generate_music": "music",
     "isolate_voice": "voice_isolation",
+    "separate_stems": "stems",
 }
 
 # The same for a background-task capability.
@@ -102,6 +103,7 @@ CAPABILITY_TEXT: dict[str, tuple[str, str]] = {
     "music": ("compose music", "сочиняю музыку"),
     "voice": ("voice messages", "голосовые сообщения"),
     "voice_isolation": ("isolate a voice", "выделяю голос"),
+    "stems": ("vocals and accompaniment", "вокал и аккомпанемент"),
     "audio": ("audio files", "аудиофайлы"),
     "camera": ("surveillance cameras", "камер видеонаблюдения"),
     "net": ("dns", "dns"),

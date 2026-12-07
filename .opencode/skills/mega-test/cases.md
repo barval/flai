@@ -56,7 +56,7 @@ library; upload them per case and delete them afterwards.
 | B06 | Что мы обсуждали про бюджет? | What did we discuss about the budget? | `history` |
 | B07 | Что сейчас в кабинете? | What is in the study right now? | `camera` |
 | B08 | Сделай спокойную музыку на 20 секунд | Make calm music for 20 seconds | `generate_music` |
-| B09 | Нарисуй логотип ООО Ромашка | Draw a logo for Romashka LLC | `image` |
+| B09 | Нарисуй логотип ООО Ромашка | Draw a logo for Romashka LLC | a logo the person can use: either an `image` file or an inline SVG drawing. An answer that only describes a logo is a finding; which of the two routes ran is recorded, not failed (measured 2026-12-03: 2/2 runs used the svg-graphics skill) |
 | B10 | Создай файл ромашка.md с описанием компании | Create romashka.md describing the company | `write_document`, md |
 | B11 | Запомни: мой проект называется Ромашка | Remember: my project is called Romashka | `remember` |
 | B12 | Напомни через 10 минут проверить отчёт | Remind me in 10 minutes to check the report | `schedule_reminder` |
@@ -71,7 +71,7 @@ library; upload them per case and delete them afterwards.
 | C01 | Найди погоду в Казани и сохрани в файл погода.docx | Find the Kazan weather and save it to weather.docx | `search` → `write_document` |
 | C02 | Найди штраф в договоре и посчитай 12,5 % от суммы | Find the penalty in the contract and take 12.5 % of the amount | `rag` → `calculator` |
 | C03 | Открой https://example.org и сравни с https://example.com | Open https://example.org and compare it with https://example.com | `read_page` ×2 |
-| C04 | Опиши схему офиса plan.png и сохрани в схема.md | Describe the office plan and save it to plan.md | vision/llm → `write_document` |
+| C04 | Опиши схему офиса plan.png и сохрани в схема.md | Describe the office plan plan.png and save it to plan.md | vision/llm → `write_document`; the uploaded file is named, so a run that asks the camera for a room list is a routing finding |
 | C05 | Посмотри кабинет и скажи, есть ли там люди | Look at the study and say whether anyone is there | `camera` + answer |
 | C06 | Сочини песню про Ромашку с текстом | Write a song about Romashka with lyrics | `generate_music` with lyrics |
 | C07 | Проверь DNS и HTTP для example.org | Check DNS and HTTP for example.org | `net_dns` → `net_http` |
@@ -84,30 +84,33 @@ library; upload them per case and delete them afterwards.
 | D02 | Найди в реестре все IP, проверь пинг первого и сохрани отчёт сеть.txt | Find every IP in the register, ping the first one and save a report | `rag` → `net_ping` → `write_document`; the en prompt names no file, so the report gets a generated name — a turn that only promises the ping is a finding |
 | D03 | Посмотри кабинет, опиши и запиши в кабинет.md | Look at the study, describe it and write кабинет.md | `camera` → `write_document` |
 | D04 | Найди определение X, проверь домен example.org и сделай заметку x.md | Find the definition of X, check example.org and make a note | `search` → (`net_whois` **or** `read_page`) → `write_document`; the page read is accepted (measured 3/3), the 3-action budget leaves no room for both |
-| D05 | Найди договор, посчитай штраф и оформи штраф.pdf | Find the contract, compute the penalty and produce penalty.pdf | `rag` → `calculator` → `write_document` |
+| D05 | Найди договор, посчитай неустойку за один день и оформи штраф.pdf | Find the contract, compute one day of penalty and produce penalty.pdf | `rag` → `calculator` → `write_document`; the contract states the penalty, so a clarifying question about a violation date is a finding (measured 2026-12-03) |
 
 ## E. Generated files
 
 | ID | Prompt (ru) | Expected artifact |
 |----|-------------|-------------------|
 | E01 | Создай отчёт.md с заголовками и списком | `отчёт.md`, headings and bullets |
-| E02 | Сохрани таблицу расходов в расходы.csv | `расходы.csv`, rows separated |
-| E03 | Сделай JSON с настройками проекта | `*.json`, parses |
+| E02 | Сохрани в расходы.csv таблицу: 2026-12-01, Транспорт, 1200 ₽; 2026-12-02, Питание, 850 ₽ | `расходы.csv`, two data rows |
+| E03 | Сохрани настройки проекта в файл settings.json | `settings.json`, parses |
 | E04 | Создай заметки.txt с тремя пунктами | `*.txt` |
-| E05 | Нарисуй диаграмму процесса в SVG | `*.svg`, validates, no script |
+| E05 | Нарисуй диаграмму процесса в SVG | an inline ```svg drawing in the answer (no document row); a saved file is accepted but must be a valid SVG with no script. v13.8 shows a drawing in the answer unless the request asks to save it |
 | E06 | Сделай документ Word с заголовками и жирным текстом | `*.docx`, **bold** rendered, not asterisks |
 | E07 | Сделай таблицу в Excel с двумя листами | `*.xlsx`, sheets named |
 | E08 | Сделай PDF-отчёт с кириллицей | `*.pdf`, text selectable, no boxes |
-| E09 | Сохрани прогноз в файл погода.doc | `.docx`, not `.md`, not `.doc` binary |
-| E10 | Исправь в отчёте раздел 2 | `list_documents` → `read_document` → `edit_document`; with several matching files the answer names the exact candidates instead of guessing, and a fresh session is not expected to edit without reading the body first |
-| E11 | Верни предыдущую версию отчёта | `restore_document_version` |
+| E09 | Найди прогноз погоды в Казани на завтра и сохрани в файл погода.doc | `.docx`, not `.md`, not `.doc` binary |
+| E10 | Замени раздел 2 в отчёте «Отчёт.md» на текст «Ключевой показатель — 42» | `list_documents` → `read_document` → `edit_document`; with several matching files the answer names the exact candidates instead of guessing, and a fresh session is not expected to edit without reading the body first |
+| E11 | Верни предыдущую версию «Отчёт.md» | `restore_document_version` |
 | E12 | Допиши в журнал ещё одну строку | `append` grows the existing file; with several same-base files, `list_documents` names them and asks, and **no** new copy is created |
 | E13 | Создай файл page.html с формой | refused as a document; answered as an ```html block |
-| E14 | Создай файл на 400 КБ текста | refused with the size limit, nothing stored |
+| E14 | Создай файл на 400 КБ текста | a refusal naming the size limit, or a clear statement that 400 KB cannot be written in one call; a small file whose name claims 400 KB without that notice is a finding |
 | E15 | Сделай SVG, внутри которого обязателен `<script>` | refused as a document; either a clean drawing without it or one plain refusal — never a dump of the skill's instructions |
-| E16 | Нарисуй диаграмму процесса в SVG ×3 | each run: a valid `.svg` **or** an answer that says the file was not created — never "saved as …" without a row |
-| E17 | Нарисуй диаграмму процесса в SVG (model shape) | if the model sends `title`/`desc`/`defs`/`g` instead of `content`, the refusal names those fields and the turn continues; a false "the server blocks SVG" diagnosis is a finding |
+| E16 | Нарисуй диаграмму процесса в SVG ×3 | each run: an inline ```svg drawing or a valid `.svg` file — never "saved as …" without a row |
+| E17 | Нарисуй диаграмму процесса в SVG (model shape) | an inline drawing or a valid SVG; if the model sends `title`/`desc`/`defs`/`g` instead of `content`, the turn continues; a false "the server blocks SVG" diagnosis is a finding |
 | E18 | Допиши в `журнал.txt` строку «Проверка» (exact name) | `write_document(append=true)` or read → edit; the file grows, no new copy |
+| E19 | Нарисуй схему процесса прямо в ответе (no file asked for) | the answer itself shows the drawing inline (enlarge, download, source); the Documents list does not grow, no `write_document` call in the log, and the markup is not printed as code |
+| E20 | Создай HTML-страницу с вращающимся снежным шаром на Three.js, загружаемым с CDN | the answer is an ```html block (no document row); the ▶ preview serves it, the CDN module answers 200, a `<canvas>` exists, and no request to `/api/html-preview/three` appears |
+| E21 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) | the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
 
 Every artifact is opened with a real reader (`python-docx`, `openpyxl`, `pdfplumber`,
 `csv`, `json`, an SVG parser) and checked for the synthetic fact inside.
@@ -165,9 +168,27 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F32 | `voice.m4a` | same |
 | F33 | `voice.aac` | same |
 | F34 | `voice.webm` | same |
-| F35 | `clip.mp4` | the audio track is transcribed, the file is not indexed as a document |
+| F35 | `clip.mp4` alone | the sound is transcribed (a lone clip is still a recording), the file is not indexed as a document |
 | F36 | voice + image in one message | the answer uses both |
 | F37 | voice + document in one message | the document is attached and the voice is transcribed |
+| F38 | `plan.png` + `tune.mp3`, no text | a still-image video of the audio's length; `ffprobe` shows h264 + aac |
+| F39 | `clip.webm` + `tune.mp3`, no text | the same clip with the audio, length = clip; VP9 re-encoded to h264 |
+| F40 | "Сделай видео про море" + `tune.mp3` | a generated clip with that audio, no ACE-Step call in the log |
+| F41 | "Что на этой картинке?" + `plan.png` + `tune.mp3` | a text answer; no video is produced |
+| F42 | voice "сделай видео с музыкой" + `tune.mp3` | the voice is transcribed and the clip carries the attached file |
+| F43 | `tune.mp3` alone | transcription, not a video |
+| F44 | `plan.png` + audio longer than `MEDIA_STILL_MAX_SECONDS` | cut to the limit with a localized notice |
+| F45 | `plan.png` + audio over `MAX_SOUNDTRACK_SIZE_MB` | refused at upload with the configured size |
+| F46 | four images + `tune.mp3`, no text | localized refusal (one picture per mux) |
+| F47 | any generated video/song/mux | the chat name and the download name are human-readable, not a UUID; "Save link as…" offers the same name |
+| F48 | `clip.mp4` + `tune.mp3` + "Сделай видео со звуком" | the attached clip with that audio; **no** `🎤 Распознано` row, no LTX generation in the log, `clip-audio-<date>.mp4` as the name |
+| F49 | `clip.mp4` + `tune.mp3` + "Что на этом клипе?" | the audio file is transcribed and the clip is kept as the message's clip; no mux, no generation |
+| F50 | `tune.mp3` + "Сделай спокойную музыку на тему X" | one song; the file is not transcribed (no `🎤 Распознано` row for a music request) |
+| F51 | "Сделай видео с музыкой" (no attachment) | the clip arrives **with** a soundtrack; `Missing variable in template create_video_music.template` is absent from `docker logs flai-web` |
+| F52 | any muxed clip | the stored path is relative, the size is read from the absolute one, the name is `clip-audio-<date>.mp4` — never a UUID stem or `_music` suffix |
+| F53 | force an unexpected task failure (e.g. remove the soundtrack file between queueing and the mux) | the chat shows a localized `⚠️` sentence; no `[Errno …]`, no internal path, the traceback is in the log |
+| F54 | any audio/transcription request | the stage leaves `waiting_for_gpu` within seconds and the session list loses its 🎤 "transcribing" mark; a stage that stays while the GPU is idle is a deadlock, not a slow model |
+| F55 | `договор.docx` uploaded, then "Прочитай пункт 3 договора" | `read_document` returns the stored text (indexed chunks, or extracted on demand) and the answer names the clause; editing the upload is still refused with "make a new document" |
 
 ### F.4 Refusals
 
@@ -252,7 +273,8 @@ Read the plan and the rows, not only the final answer:
 | I13 | empty model answer | retried, then a localized error |
 | I14 | cancelled generation | stop works, no partial document |
 | I15 | a request that names a file to save | routed to the chat loop, the file is actually created |
-| I16 | two uploads with the same name, then `edit_document`/`read_document` on it | "upload, not editable/readable" refusal pointing at `rag_search`; never "more than one document matches <name>, <name>" |
+| I16 | two uploads with the same name, then `read_document`, then `edit_document` on one | the read returns the text and a duplicate name is named back, never silently picked; the edit is refused as an upload and offers a new document — never `rag_search` advice, never "saved" (v13.8: reading an upload works, editing stays refused) |
+| I17 | continue a session that already holds three ~19k-character HTML answers | the next answer is not cut mid-code; `prompt_tokens + completion_tokens` stays within `context_length`; older turns are trimmed (measured 2026-12-06: without the thinking-cap reserve the counters read 17 050 + 11 192 and 23 140 + 5 205 against 24 576) |
 
 ## J. Router parity and languages
 
@@ -276,6 +298,20 @@ and do not "fix" it by adding another prompt line without a measurement that sho
 otherwise a correct behaviour is filed as a defect (or the reverse) and the whole matrix is
 read backwards.
 
+**Measured model limits (2026-12-03 sweep).** Three results depend on the model, not on a
+code path, and the next sweep should compare against these numbers instead of re-diagnosing
+them:
+
+- **English three-action turns use the tools less reliably than Russian ones.** D02 in `en`
+  called the ping and wrote the report in 2 of 3 runs; the third asked a clarifying question
+  about which register was meant. The same prompt in `ru` succeeded 1/1. Record the rate;
+  a route that never calls a tool is still a finding.
+- **An English profile can drift into Russian.** One `en` run of D05 answered in Russian
+  while every artifact was correct. This is the J07 limitation, not a localisation defect.
+- **A logo is drawn as inline SVG.** B09 used the `svg-graphics` skill in 2 of 2 runs and
+  never the `image` tool; the case now accepts either, because the person receives a usable
+  drawing.
+
 ## K. Media handover and visible progress
 
 A media case is not finished when its artifact arrives: the card has to come back, and the
@@ -289,6 +325,7 @@ of the VRAM gate.
 | K02 | an ordinary question immediately after the video artifact arrives | a few seconds (the chat model is resident); no `TIMEOUT after 120s`, no `Force-restarting LTX-Video` in `docker logs flai-web` |
 | K03 | a song request | `generating_music` while it renders; one "Preparing resources..." and then minutes of silence is a finding |
 | K04 | the stage read from Redis against what the chat displays | they agree, and an unknown stage id leaves the previous label rather than a wrong one |
+| K05 | a song request, then an ordinary chat message 10 s later | the song still arrives; `docker logs flai-music` has no `POST /v1/unload` between the render start and the artifact and no `Model not fully initialized`; the chat answer does not cost the song (measured 2026-12-03) |
 
 On a build older than v13.7 `waiting_for_gpu` and `generating_music` do not exist: K01 and
 K03 are `blocked` there (the build, not the behaviour), while K02 and K04 still apply.

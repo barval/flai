@@ -41,7 +41,7 @@ def test_an_empty_body_is_named_empty_not_malformed():
 
 
 def test_a_sheet_title_excel_rejects_is_made_acceptable():
-    """Measured 2026-11-28: "Курс евро / RUB" made openpyxl raise and the write failed."""
+    """Measured 2026-11-28: a sheet title with a slash made openpyxl raise and the write failed."""
     from app.documents_render import _sheet_name
 
     assert _sheet_name("Курс евро / RUB", "Sheet1") == "Курс евро RUB"
@@ -66,7 +66,7 @@ def _fake_doc(name: str, source: str = "generated", **kw):
 
 
 def test_a_short_document_name_resolves_one_generated_file(monkeypatch):
-    """Measured 2026-11-29 (E10): "the report" must find "отчёт (2).md"."""
+    """Measured 2026-11-29 (E10): "the report" must resolve a generated copy by its base name."""
     from app import documents_write
 
     monkeypatch.setattr(
@@ -118,7 +118,7 @@ def test_a_short_name_matching_an_upload_is_refused(monkeypatch):
 
 
 def test_append_finds_a_copy_by_base_name(monkeypatch):
-    """Measured 2026-11-29 (E12): "the journal" must grow журнал.txt, not make a new file."""
+    """Measured 2026-11-29 (E12): "the journal" must grow the existing file, not make a new one."""
     from app import documents_write
 
     monkeypatch.setattr(

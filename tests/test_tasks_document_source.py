@@ -1,7 +1,7 @@
 """A document step can save what an earlier step produced.
 
 Measured 2026-11-27: "look at the living room, describe it and save the
-description to Гостиная.txt" planned step 3 as `document` with
+description to a file" planned step 3 as `document` with
 `source_step: 2` and no content — the planner cannot paste text it has not
 produced yet — and the writer refused with "nothing to write", leaving the task
 with a failed third step.
@@ -42,7 +42,7 @@ def _context(app, step: dict) -> runner.DirectStepContext:
 def capture(monkeypatch):
     calls: dict = {}
 
-    def fake_write(user_id, name, content, fmt, rows=None, append=False):
+    def fake_write(user_id, name, content, fmt, rows=None, append=False, **kwargs):
         calls.update(name=name, content=content, fmt=fmt)
         if not str(content).strip():
             from app.documents_write import DocumentWriteError

@@ -17,8 +17,13 @@ wget -O services/llamacpp/models/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf \
   "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf"
 
 # Reasoning model (complex tasks)
-wget -O services/llamacpp/models/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf \
-  "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf"
+mkdir -p services/llamacpp/models/Qwen4-35B-A3B-UD-IQ2_XS
+for f in Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf; do
+  wget -O "services/llamacpp/models/Qwen4-35B-A3B-UD-IQ2_XS/$f" \
+    "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ2_XS/$f"
+done
+wget -O services/llamacpp/models/Qwen4-35B-A3B-UD-IQ2_XS/mmproj-Qwen4-35B-A3B-UD-IQ2_XS-F16.gguf \
+  "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-F16.gguf"
 
 # Embedding model (RAG)
 wget -O services/llamacpp/models/bge-m3-Q8_0.gguf \
@@ -117,7 +122,7 @@ plus the projector:
 | Hardware | Mode | Model | Projector file | Measured |
 |---|---|---|---|---|
 | 24+ GB VRAM | single | Qwen3.6-35B-A3B-UD-Q4_K_M | `mmproj-Qwen3.6-35B-A3B-UD-Q4_K_M-F16.gguf` | ~21 GB weights |
-| 16 GB VRAM | single | Qwen3.6-35B-A3B-UD-Q2_K_XL | `mmproj-Qwen3.6-35B-A3B-UD-Q2_K_XL-F16.gguf` | 13 459 MiB VRAM, 105–119 t/s |
+| 16 GB VRAM | single | Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002 | `mmproj-Qwen4-35B-A3B-UD-IQ2_XS-F16.gguf` | 13 521 MB VRAM + 11.5 GB RAM, 122 t/s with MTP |
 | 12 GB VRAM | single | gemma-4-26B-A4B-it-UD-Q2_K_XL | `mmproj-gemma-4-26B-A4B-it-UD-Q2_K_XL-F16.gguf` | 11 124 MiB at ctx 4k, 108–120 t/s |
 | 8 GB VRAM | pair | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | — | 72.6 t/s (small) / 31 t/s (unified) |
 | CPU, 16+ GB RAM | single | Qwen3.6-35B-A3B-UD-Q2_K_XL | `mmproj-Qwen3.6-35B-A3B-UD-Q2_K_XL-F16.gguf` | 17.6 t/s, 11.3 GB RAM |
@@ -147,6 +152,32 @@ installation keeps whatever mode it already had; the universal row is created em
 | **Qwen3VL-8B-Instruct-Q4_K_M** | Multimodal — chat/router/vision | [Qwen License](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF) | ~5.5 GB + mmproj ~1.1 GB |
 | **bge-reranker-v2-m3-Q4_K_M.gguf** | Reranker (optional, CPU) | [MIT License](https://huggingface.co/BAAI/bge-reranker-v2-m3) | ~0.42 GB |
 | **bge-m3-Q8_0** | Embedding (RAG) | [MIT License](https://huggingface.co/gpustack/bge-m3-GGUF) | ~0.6 GB |
+
+
+### Qwen4 and its Engram table
+
+Qwen4-35B-A3B carries a **per-layer n-gram table** (`per_layer_token_embd.weight`,
+128 × 160,003,584 values) that is the model's second GGUF file — 11.5 GB at IQ4_NL,
+i.e. almost as large as the transformer weights themselves. It is an embedding
+lookup, not more layers, and it belongs in RAM: keep the main file on the card and
+move only the table to the CPU.
+
+```bash
+llama-server -m Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf \
+    -ngl 999 -fa on --jinja -c 24576 -ctk q4_0 -ctv q4_0 \
+    -ot per_layer_token_embd=CPU
+```
+
+Measured on the RTX 5060 Ti 16 GB: **13 123 MB of VRAM** (the transformer) and the
+11.5 GB table in RAM, **1 935 t/s prompt and 122.0 t/s generation** — the last figure needs Qwen4's built-in MTP head, which llama.cpp enables with `--spec-type draft-mtp` and which costs no measurable VRAM. Without the
+override both files compete for the card and llama.cpp offloads transformer layers
+instead, which is the slower split.
+
+`--ple <table.gguf>` loads a table from any path and lets the precision be swapped
+independently of the quant (BF16 for lossless, Q8_0, Q5_1, IQ4_NL); the quant's own
+second file may then be absent. It needs a llama.cpp build with Qwen4 support —
+`qwen4exp` exists in b12407 but its tokenizer does not, so b12977 or newer is
+required. `--lazy-mode` reads a table on demand for SSD offload.
 
 The reranker is optional: ~0.42 GB on disk, and a resident CPU llama-server holds about **0.9 GB of RAM**
 (measured RSS). It is never offloaded to GPU memory and does not reserve a GPU queue slot.

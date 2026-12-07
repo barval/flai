@@ -272,6 +272,18 @@ def _render(format_key: str, content: str, rows, sheets) -> bytes:
     return data
 
 
+_HTML_DOCUMENT_IN_MARKDOWN_RE = re.compile(
+    r"```(?:html)?\s*\n\s*(?:<!doctype html|<html\b)", re.IGNORECASE
+)
+_HTML_BARE_RE = re.compile(r"^\s*(?:<!doctype html|<html\b)", re.IGNORECASE)
+
+
+def _contains_html_document(content: str) -> bool:
+    """Whether a markdown/text body is really an HTML page."""
+    body = str(content or "")
+    return bool(_HTML_DOCUMENT_IN_MARKDOWN_RE.search(body) or _HTML_BARE_RE.match(body))
+
+
 def write_document_file(
     user_id: str,
     name: str,
@@ -280,6 +292,7 @@ def write_document_file(
     rows: list[list[str]] | None = None,
     append: bool = False,
     sheets: list | None = None,
+    overwrite: bool = False,
 ) -> WrittenDocument:
     """Store one document, or extend one this tool wrote. Refuses before writing."""
     # Measured: a model mixed the XML pseudo-call into the JSON values —
@@ -289,6 +302,11 @@ def write_document_file(
     raw_format = str(fmt or "")
     if any(marker in raw_name or marker in raw_format for marker in ("<parameter=", "</parameter>", "<function=")):
         raise DocumentWriteError("argument_markup")
+    # Measured 2026-12-06 (E13): "create page.html" reached the writer as
+    # format="md", and the page was stored as a markdown stub. HTML is not a
+    # document format, whatever the name says.
+    if raw_name.strip().lower().endswith((".html", ".htm")):
+        raise DocumentWriteError("html_page")
     format_key = _resolve_format(raw_name, raw_format)
     if format_key not in FORMAT_EXTENSIONS:
         raise DocumentWriteError("format", format_key)
@@ -302,6 +320,10 @@ def write_document_file(
     if append and format_key == "svg":
         # One SVG is one XML document: a second root would make it unparseable.
         raise DocumentWriteError("append_svg", format_key)
+    if format_key in ("md", "txt") and _contains_html_document(content):
+        # The same request can arrive under a harmless name; a fenced HTML page
+        # inside markdown is still a page, not a document.
+        raise DocumentWriteError("html_page")
 
     data = _render(format_key, content, rows, sheets)
     # Appending writes text; a container never reaches it (refused above).
@@ -355,6 +377,66 @@ def write_document_file(
             raise DocumentWriteError("quota")
 
         wanted = _display_name(name, extension)
+        if overwrite and not append:
+            # A task document step is asked to produce this exact file. When an
+            # earlier attempt (or an earlier request) created a generated file
+            # with this name, replace it and keep a version instead of writing
+            # "name (2)", "name (3)" on every retry (measured 2026-12-07, G02:
+            # six copies and no requested file). An upload keeps its name.
+            target = next(
+                (
+                    doc
+                    for doc in db.get_user_documents(user_id)
+                    if doc.get("filename") == wanted and doc.get("source") == "generated"
+                ),
+                None,
+            )
+            if target is not None:
+                absolute = os.path.join(root, target["file_path"])
+                if not os.path.realpath(absolute).startswith(root + os.sep) or not os.path.isfile(absolute):
+                    raise DocumentWriteError("name", wanted)
+                old_size = os.path.getsize(absolute)
+                delta = len(data) - old_size
+                if delta > 0 and _storage_full(user_id, delta):
+                    raise DocumentWriteError("quota")
+                temp = absolute + ".tmp"
+                try:
+                    if binary:
+                        with open(temp, "wb") as handle:
+                            handle.write(data)
+                    else:
+                        with open(temp, "w", encoding="utf-8", newline="") as handle:
+                            handle.write(payload)
+                    os.replace(temp, absolute)
+                    db.update_document_size(target["id"], len(data))
+                    if delta:
+                        db.update_user_storage(user_id, delta)
+                    if target.get("index_status") in (db.INDEX_STATUS_INDEXED, db.INDEX_STATUS_INDEXING):
+                        db.update_document_index_status(target["id"], db.INDEX_STATUS_STALE)
+                    version = db.next_document_version(target["id"])
+                    db.add_document_version(
+                        target["id"],
+                        version,
+                        format_key,
+                        content=content,
+                        rows=rows,
+                        sheets=sheets,
+                        note="replaced by a task",
+                    )
+                except Exception:
+                    with contextlib.suppress(OSError):
+                        os.remove(temp)
+                    raise
+                logger.info(f"document replaced by a task: {wanted} ({len(data)} bytes) for {user_id!r}")
+                return WrittenDocument(
+                    id=target["id"],
+                    filename=wanted,
+                    size=len(data),
+                    file_path=target["file_path"],
+                    absolute_path=absolute,
+                    version=version,
+                    requested_name=wanted,
+                )
         _refuse_uploaded_name(user_id, wanted)
         filename = _free_name(user_id, wanted)
         doc_id = uuid.uuid4().hex
@@ -470,26 +552,56 @@ class ReadDocument:
     truncated: bool
 
 
-def read_document_text(user_id: str, target: str, limit: int = 20000) -> ReadDocument:
-    """The text a document currently holds, so it can be edited without guessing.
+def _readable_target(user_id: str, target: str) -> dict:
+    """A document the caller may read: their own, or one shared with them.
 
-    ``edit_document`` replaces the whole body, so the model has to know what is
-    there. Measured 2026-11-29 (E10): with only the file name the assistant
-    refused to edit because it could not see the body.
-
-    Only a document this assistant wrote is readable: an upload's content is
-    answered from by RAG, and its bytes may be shared.
+    Reading is not editing. An upload's bytes may be shared with every viewer and
+    are never modified here, so ``_generated_target()`` (which guards every write)
+    keeps refusing uploads while this resolver accepts them.
     """
-    doc = _generated_target(user_id, target)
-    fmt = _format_of(doc)
-    try:
-        wanted = max(1000, min(int(limit or 20000), 50000))
-    except (TypeError, ValueError):
-        wanted = 20000
+    wanted = str(target or "").strip()
+    if not wanted:
+        raise DocumentWriteError("target_missing")
+    doc: dict[str, Any] | None = None
+    if len(wanted) == 32 and all(ch in "0123456789abcdef" for ch in wanted.lower()):
+        doc = db.get_readable_document(wanted, user_id)
+    if doc is None:
+        # A display name that happens to look like an id still resolves as a name.
+        # Own documents are searched first; shared ones are appended only when the
+        # name is not found there, so a shared copy never shadows the caller's own
+        # document of the same name.
+        def _matches(documents: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            found = [item for item in documents if str(item.get("filename") or "") == wanted]
+            if not found:
+                folded = wanted.casefold()
+                found = [item for item in documents if str(item.get("filename") or "").casefold() == folded]
+            if not found:
+                # The same short-name rule the writer uses: one match resolves,
+                # several are named back instead of one being read for another.
+                key = _stem_key(wanted)
+                if key:
+                    found = [item for item in documents if _stem_key(str(item.get("filename") or "")) == key]
+            return found
+
+        matches = _matches(db.get_user_documents(user_id))
+        if not matches:
+            matches = _matches(db.get_user_documents(user_id, include_shared=True))
+        if len(matches) > 1:
+            names = ", ".join(sorted(str(item.get("filename") or "") for item in matches)[:8])
+            raise DocumentWriteError("ambiguous", names or wanted)
+        if matches:
+            doc = matches[0]
+    if doc is None:
+        raise DocumentWriteError("not_found", wanted)
+    return doc
+
+
+def _generated_text(doc: dict, wanted: int) -> tuple[str, int]:
+    """The newest stored version of a generated document, or its file body."""
+    version = 0
+    text = ""
     versions = db.get_document_versions(doc["id"])
     row = db.get_document_version(doc["id"], int(versions[0]["version"])) if versions else None
-    text = ""
-    version = 0
     if row is not None:
         version = int(row.get("version") or 0)
         text = str(row.get("content") or "")
@@ -500,20 +612,99 @@ def read_document_text(user_id: str, target: str, limit: int = 20000) -> ReadDoc
                 text = json.dumps(rows, ensure_ascii=False, indent=2)
             elif sheets:
                 text = json.dumps(sheets, ensure_ascii=False, indent=2)
-    if not text.strip():
-        # A document written before version history existed: only a text file
-        # can be read back; a rendered container has no plain-text body.
-        if fmt in BINARY_FORMATS:
-            raise DocumentWriteError("read_unavailable", str(doc.get("filename") or target))
+    if text.strip():
+        return text, version
+    # A document written before version history existed: only a text file
+    # can be read back; a rendered container has no plain-text body.
+    if _format_of(doc) in BINARY_FORMATS:
+        raise DocumentWriteError("read_unavailable", str(doc.get("filename") or ""))
+    return _text_from_stored_file(doc, wanted), version
+
+
+def _text_from_stored_file(doc: dict, wanted: int) -> str:
+    """Plain text of a document file, contained under the documents root."""
+    name = str(doc.get("filename") or "")
+    relative = str(doc.get("file_path") or "")
+    if not relative:
+        raise DocumentWriteError("read_unavailable", name)
+    root = os.path.realpath(_documents_root())
+    absolute = os.path.join(root, relative)
+    if not os.path.realpath(absolute).startswith(root + os.sep):
+        raise DocumentWriteError("read_unavailable", name)
+    try:
+        with open(absolute, encoding="utf-8", errors="replace") as handle:
+            return handle.read(wanted + 1)
+    except OSError as exc:
+        raise DocumentWriteError("read_unavailable", name) from exc
+
+
+def _uploaded_text(doc: dict, viewer: str) -> str:
+    """Text of an uploaded document: indexed chunks first, extraction second.
+
+    Chunks are what retrieval already built and cost one query. A document that
+    was never indexed (or whose index is stale) is extracted on demand through the
+    same converter the upload path uses. No OCR: a scanned PDF has no text layer,
+    and starting a page-render job inside a tool call is not this tool's job.
+    """
+    name = str(doc.get("filename") or "")
+    doc_id = str(doc.get("id") or "")
+    owner = str(doc.get("shared_by") or viewer)
+    if doc_id:
         try:
-            root = os.path.realpath(_documents_root())
-            absolute = os.path.join(root, str(doc.get("file_path") or ""))
-            if not str(doc.get("file_path") or "") or not os.path.realpath(absolute).startswith(root + os.sep):
-                raise DocumentWriteError("read_unavailable", str(doc.get("filename") or target))
-            with open(absolute, encoding="utf-8", errors="replace") as handle:
-                text = handle.read(wanted + 1)
-        except OSError as exc:
-            raise DocumentWriteError("read_unavailable", str(doc.get("filename") or target)) from exc
+            count = db.count_rag_chunks(owner, doc_id)
+        except Exception:  # noqa: BLE001 — a missing index is not a failed read
+            count = 0
+        if count:
+            rows = db.get_rag_chunks(owner, [(doc_id, index) for index in range(count)])
+            text = "\n\n".join(
+                str(rows[(doc_id, index)][0] or "")
+                for index in range(count)
+                if (doc_id, index) in rows
+            )
+            if text.strip():
+                return text
+    relative = str(doc.get("file_path") or "")
+    if not relative:
+        raise DocumentWriteError("read_unavailable", name)
+    root = os.path.realpath(_documents_root())
+    absolute = os.path.join(root, relative)
+    if not os.path.realpath(absolute).startswith(root + os.sep) or not os.path.isfile(absolute):
+        raise DocumentWriteError("read_unavailable", name)
+    from app.utils import extract_text_from_file
+
+    try:
+        text = extract_text_from_file(absolute) or ""
+    except Exception as exc:  # noqa: BLE001 — a broken file is a sentence, not a crash
+        raise DocumentWriteError("read_unavailable", name) from exc
+    if not text.strip():
+        raise DocumentWriteError("read_unavailable", name)
+    return text
+
+
+def read_document_text(user_id: str, target: str, limit: int = 20000) -> ReadDocument:
+    """The text a document holds, so it can be answered from or edited.
+
+    ``edit_document`` replaces the whole body, so the model has to know what is
+    there. Measured 2026-11-29 (E10): with only the file name the assistant
+    refused to edit because it could not see the body.
+
+    A generated document is read from its newest version. An upload — the caller's
+    own or one shared with them — is read from the text retrieval already indexed,
+    or extracted on demand; its bytes are never modified (that stays refused).
+    """
+    doc = _readable_target(user_id, target)
+    if str(doc.get("source") or "upload") == "generated":
+        fmt = _format_of(doc)
+    else:
+        fmt = str(doc.get("file_ext") or "").strip().lower().lstrip(".") or "file"
+    try:
+        wanted = max(1000, min(int(limit or 20000), 50000))
+    except (TypeError, ValueError):
+        wanted = 20000
+    if str(doc.get("source") or "upload") == "generated":
+        text, version = _generated_text(doc, wanted)
+    else:
+        text, version = _uploaded_text(doc, user_id), 0
     if not text.strip():
         raise DocumentWriteError("read_empty", str(doc.get("filename") or target))
     truncated = len(text) > wanted

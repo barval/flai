@@ -82,6 +82,7 @@ OPTIONAL_TOOLS = frozenset(
         "net_ports",
         "net_http",
         "net_speed",
+        "separate_stems",
     }
 )
 

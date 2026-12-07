@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v13.7 — Single-Server Deployment Script
+# FLAI v13.8 — Single-Server Deployment Script
 
 set -euo pipefail
 
@@ -213,6 +213,12 @@ enable_env_features() {
     # can also clean. An empty value is the fallback for a stack without it.
     set_env_key_value VOICE_ISOLATION_URL http://flai-voice-isolator:8002
     info "Voice isolation enabled (Inworld Voice Isolator, flai-voice-isolator)"
+    if [[ "$WITH_STEMS" == "true" ]]; then
+        set_env_key_value STEM_SEPARATION_URL http://flai-stem-separator:8003
+        info "Stem separation enabled (Demucs htdemucs, flai-stem-separator)"
+    else
+        set_env_key_value STEM_SEPARATION_URL ""
+    fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan
@@ -452,7 +458,7 @@ download_universal_model() {
     elif (( VRAM_MB >= 24000 )); then
         MODEL="Qwen3.6-35B-A3B-UD-Q4_K_M"
     elif (( VRAM_MB >= 14000 )); then
-        MODEL="Qwen3.6-35B-A3B-UD-Q2_K_XL"
+        MODEL="Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002"
     elif (( VRAM_MB >= 11000 )); then
         MODEL="gemma-4-26B-A4B-it-UD-Q2_K_XL"
     else
@@ -462,8 +468,26 @@ download_universal_model() {
 
     case "$MODEL" in
         *gemma*) REPO="unsloth/gemma-4-26B-A4B-it-GGUF" ;;
+        Qwen4-*) REPO="unsloth/Qwen4-35B-A3B-GGUF" ;;
         *)       REPO="unsloth/Qwen3.6-35B-A3B-GGUF" ;;
     esac
+
+    # Qwen4 is a two-file model: the second shard is the per-layer n-gram table,
+    # which the app keeps in RAM. Both shards and the projector live in the
+    # model's own directory, the layout llama.cpp and the app both expect.
+    if [[ "$MODEL" == Qwen4-* ]]; then
+        local QDIR="$MODEL_DIR/Qwen4-35B-A3B-UD-IQ2_XS"
+        local QPREFIX="Qwen4-35B-A3B-UD-IQ2_XS"
+        if [[ -f "$QDIR/$QPREFIX-00001-of-00002.gguf" && -f "$QDIR/$QPREFIX-00002-of-00002.gguf" && -f "$QDIR/mmproj-$QPREFIX-F16.gguf" ]]; then
+            warn "$QPREFIX (universal) already exists — skipping."
+            return 0
+        fi
+        mkdir -p "$QDIR"
+        HF_DOWNLOAD "$REPO" "UD-IQ2_XS/$QPREFIX-00001-of-00002.gguf" "$QDIR/$QPREFIX-00001-of-00002.gguf"
+        HF_DOWNLOAD "$REPO" "UD-IQ2_XS/$QPREFIX-00002-of-00002.gguf" "$QDIR/$QPREFIX-00002-of-00002.gguf"
+        HF_DOWNLOAD "$REPO" "mmproj-F16.gguf" "$QDIR/mmproj-$QPREFIX-F16.gguf"
+        return 0
+    fi
 
     if [[ -f "$MODEL_DIR/$MODEL.gguf" && -f "$MODEL_DIR/mmproj-$MODEL-F16.gguf" ]]; then
         warn "$MODEL (universal) already exists — skipping."
@@ -794,6 +818,7 @@ resolve_stack() {
     [[ "$WITH_CRAWLER" == "true" ]] && PROFILES="$PROFILES --profile with-crawler"
     [[ "$WITH_NET_TOOLS" == "true" ]] && PROFILES="$PROFILES --profile with-net-tools"
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
+    [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
 
     # Platform: --platform/--gpu-*, else FLAI_PLATFORM from the environment, else
     # what the host reports.
@@ -885,8 +910,58 @@ show_start_hints() {
     echo "  Useful commands:"
     echo "  Start:      docker compose -f $COMPOSE_FILE$PROFILES up -d"
     echo "  Logs:       docker compose -f $COMPOSE_FILE logs -f"
-    echo "  Stop:       docker compose -f $COMPOSE_FILE down --remove-orphans"
+    echo "  Stop:       ./deploy.sh --down   (the camera sidecar too)"
     echo "============================================"
+}
+
+# ── Stop the whole stack ──
+# `docker compose down` only covers one compose project, so the camera sidecar
+# (its own project under services/room-snapshot-api) and anything started by hand
+# survive it. This stops both and reports what is left.
+resolve_compose_file_for_down() {
+    local platform="${FLAI_PLATFORM:-}"
+    if [[ -z "$platform" ]]; then
+        platform=$(grep -E '^FLAI_PLATFORM=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"' ')
+    fi
+    if [[ -z "$platform" ]]; then
+        if command -v nvidia-smi &>/dev/null; then
+            platform="nvidia"
+        elif [[ -d /sys/module/amdgpu ]] || command -v rocm-smi &>/dev/null; then
+            platform="amd"
+        elif command -v vulkaninfo &>/dev/null; then
+            platform="intel"
+        else
+            platform="cpu"
+        fi
+    fi
+    case "$platform" in
+        cpu)   COMPOSE_FILE="docker-compose.cpu.yml" ;;
+        amd)   COMPOSE_FILE="docker-compose.gpu-amd.yml" ;;
+        intel) COMPOSE_FILE="docker-compose.gpu-intel.yml" ;;
+        *)     COMPOSE_FILE="docker-compose.gpu.yml" ;;
+    esac
+}
+
+stop_stack() {
+    info "Stopping FLAI stack ($COMPOSE_FILE)..."
+    docker compose -f "$COMPOSE_FILE" --profile "*" down --remove-orphans 2>/dev/null \
+        || warn "The main stack did not stop cleanly — check 'docker ps'."
+
+    local cam_file="services/room-snapshot-api/docker-compose-local.yml"
+    if [[ -f "$cam_file" ]] && [[ -n "$(docker compose -f "$cam_file" ps -q 2>/dev/null)" ]]; then
+        info "Stopping the camera sidecar (its own compose project)..."
+        docker compose -f "$cam_file" down --remove-orphans 2>/dev/null || true
+    fi
+
+    local left
+    left=$(docker ps -a --format '{{.Names}}' | grep -E '^flai-' || true)
+    if [[ -n "$left" ]]; then
+        warn "These flai-* containers belong to no compose project started here and were left alone:"
+        echo "$left" | sed 's/^/    /'
+        warn "Stop one with: docker stop <name>"
+    else
+        info "FLAI is stopped — no flai-* container remains."
+    fi
 }
 
 # ── Build & Launch ──
@@ -976,7 +1051,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "unreachable")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v13.7 is running! Open http://localhost:5000 in your browser."
+        info "FLAI v13.8 is running! Open http://localhost:5000 in your browser."
     else
         warn "Health check returned: $STATUS — check 'docker compose logs' for details."
     fi
@@ -992,13 +1067,14 @@ run_tests() {
 # ── Usage ──
 usage() {
     cat <<'USAGE'
-FLAI v13.7 — Deployment Script
+FLAI v13.8 — Deployment Script
 
 Usage: ./deploy.sh [OPTIONS]
 
 Options:
   --with-voice        Deploy Whisper ASR + TTS (Piper backend, default TTS choice)
   --with-voice-piper  Deploy Whisper ASR + Piper TTS (same as --with-voice)
+  --with-stems        Deploy Demucs stem separation (vocals / accompaniment)
   --with-voice-kokoro Deploy Whisper ASR + Kokoro TTS (higher quality, ~6 GB RAM)
                       (mutually exclusive with --with-voice-piper)
   --with-rag          Deploy Qdrant for RAG (document search)
@@ -1026,6 +1102,8 @@ backend (flai-sd_cpp:cuda/cpu, flai-ltxvideo:cuda/cpu) and coexist locally.
 Simply re-run ./deploy.sh (GPU) or ./deploy.sh --cpu (CPU) to switch.
   --download-models   Download GGUF/safetensors models from HuggingFace
   --run-tests         Run unit tests after deployment
+  --down              Stop the stack and exit (the main compose project and the
+                      camera sidecar); reports any flai-* container it did not start
   --two-models        Keep the two-model stack (multimodal + reasoning) instead
                       of the single universal model, even where one would fit
   --strict-stack      On an existing .env, switch off the optional services this
@@ -1066,9 +1144,11 @@ WITH_MUSIC=false
 WITH_SLM=false
 WITH_SEARCH=false
 WITH_CRAWLER=false
+WITH_STEMS=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
 RUN_TESTS=false
+DOWN=false
 TWO_MODELS=false
 STRICT_STACK=false
 ENV_EXISTED=false
@@ -1087,6 +1167,7 @@ for arg in "$@"; do
         --with-slm)                      WITH_SLM=true ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;
+        --with-stems)                    WITH_STEMS=true ;;
         --with-net-tools)                 WITH_NET_TOOLS=true ;;
         --cpu)                           FLAI_PLATFORM=cpu ;;
         --gpu-nvidia)                    FLAI_PLATFORM=nvidia ;;
@@ -1095,6 +1176,7 @@ for arg in "$@"; do
         --platform=*)                    FLAI_PLATFORM="${arg#*=}" ;;
         --download-models)               DOWNLOAD_MODELS=true ;;
         --run-tests)                     RUN_TESTS=true ;;
+        --down)                          DOWN=true ;;
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
         --help|-h)                       usage; exit 0 ;;
@@ -1121,11 +1203,18 @@ VOICE_BACKEND=""
 # ── Main ──
 main() {
     echo "============================================"
-    echo "  FLAI v13.7 — Deployment Script"
+    echo "  FLAI v13.8 — Deployment Script"
     echo "============================================"
     echo ""
 
     check_prereqs
+
+    if [[ "$DOWN" == "true" ]]; then
+        resolve_compose_file_for_down
+        stop_stack
+        exit 0
+    fi
+
     setup_dirs
     setup_env
     validate_env
@@ -1175,7 +1264,7 @@ main() {
     echo "  Useful commands:"
     echo "  Start:    docker compose -f $COMPOSE_FILE$PROFILES up -d"
     echo "  Logs:     docker compose -f $COMPOSE_FILE logs -f"
-    echo "  Stop:     docker compose -f $COMPOSE_FILE down --remove-orphans"
+    echo "  Stop:     ./deploy.sh --down   (the camera sidecar too)"
     echo "============================================"
 }
 

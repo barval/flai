@@ -40,6 +40,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 WORKDIR /app
 EXPOSE 8001
 
+# FLAI's lifecycle contract (`/v1/unload`, `/v1/vram_info`), served on top of the
+# upstream app. Copied after the clone so a change here does not re-run `uv sync`.
+COPY flai_contract.py /app/flai_contract.py
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

@@ -52,6 +52,38 @@ def _serialize_token(record: dict) -> dict:
     }
 
 
+@bp.route("/gpu-budget", methods=["GET"])
+def gpu_budget_status():
+    """What is left of the account's daily GPU allowance, for the profile popup.
+
+    The ceiling is only discoverable by being refused otherwise: a media task that
+    runs out answers with the number, but nobody sees it coming.
+    """
+    login = session.get("login")
+    if not login:
+        return jsonify({"error": "⚠️ " + _("Not authorized")}), 401
+    from app.config import setting
+    from app.gpu_budget import remaining_seconds, used_seconds
+    from app.utils import get_current_time_in_timezone_for_db
+
+    limit = int(setting("GPU_BUDGET_MINUTES_PER_DAY", 0) or 0)
+    if limit <= 0:
+        return jsonify({"enabled": False})
+    queue = getattr(current_app, "request_queue", None)
+    if queue is None or not getattr(queue, "redis", None):
+        return jsonify({"enabled": False})
+    day = str(get_current_time_in_timezone_for_db(current_app) or "")[:10]
+    used = used_seconds(queue.redis, login, day)
+    return jsonify(
+        {
+            "enabled": True,
+            "limit_minutes": limit,
+            "used_minutes": used // 60,
+            "remaining_minutes": int(remaining_seconds(queue.redis, login, limit, day) or 0) // 60,
+        }
+    )
+
+
 @bp.route("/tokens", methods=["GET"])
 def get_tokens():
     """List the authenticated user's API keys without secret hashes."""

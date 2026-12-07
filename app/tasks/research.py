@@ -76,7 +76,7 @@ def run_research(context: DirectStepContext) -> str:
     usage_total: dict[str, int] = {}
     rounds = {"n": 0}
 
-    def generate(tool_choice: str | None) -> Turn:
+    def generate(tool_choice: str | dict[str, Any] | None) -> Turn:
         rounds["n"] += 1
         text, usage = runner._call_reasoning(
             app,

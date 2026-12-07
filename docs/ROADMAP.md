@@ -6,14 +6,48 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-Nothing is in progress: v13.7 shipped the last item, and the next cycle is chosen before the next
-release.
+Nothing is in progress: v13.8 is open, and the candidates recorded from its review are the subsection below; a candidate moves here when it is picked.
 
 ## 📅 Planned
 
-- **Type the module registry as `dict[str, BaseModule]`** — `app/app_types.py` declares
-  `FlaiApp.modules` as `dict[str, Any]` deliberately: a stricter type opens findings in files
-  that are clean today, so the change needs those call sites typed in the same pass.
+- **A second serving engine: BigMoeOnEdge and the alternatives (research)** — one
+  item for every engine that could serve FLAI beside llama.cpp + llama-swap, with
+  BigMoeOnEdge as the concrete candidate. It is Apache-2.0, built on llama.cpp's
+  public API (the serial streamer needs no fork; only the optional `--overlap` carries
+  a ~25-line hook), keeps the weights every token reads and the hottest experts in
+  VRAM/RAM and streams the rest from flash, so a MoE model larger than the machine
+  still runs; it ships `bmoe-server`, an OpenAI-compatible endpoint with tool calls,
+  reasoning, `mmproj` vision and the llama-server routes its clients read (`/health`,
+  `/props`, `/tokenize`, `/detokenize`). The same review covers Strata, PolyStrata and
+  the rest (OpenAI-compatible serving in containers, the low-VRAM throughput they claim
+  on 8 GB cards, multimodal and embedding support, model formats, licensing and
+  maintenance risk).
+
+  **Checked 2026-12-06, against v0.52.0 (released 2026-12-04):**
+  - Published same-card numbers: Qwen3.6-35B-A3B Q4 at 99–102 t/s on 12 GB + 61 GB
+    RAM, Qwen3.8-Flash-Next 125B Q2 (66 GB) at 19–21 t/s on 16 GB + 32 GB RAM, and
+    156 t/s with the model whole on a 24 GB card; `--mtp` adds about 25 % on the
+    12 GB runs.
+  - One model and one turn at a time; no embeddings or reranking, `/infill`, LoRA or
+    slot save/restore, so RAG embeddings would stay on llama.cpp.
+  - `--auto` plans VRAM/RAM/flash itself, which competes with `ResourceManager` and
+    `ensure_vram_for`; the server exposes `/api/session/load|unload` but no `/running`,
+    which the current gate reads.
+  - Its pinned llama.cpp is from 2026-11-05, before `qwen4` (b12973, 2026-12-03), so
+    the shipped binary cannot load the default model; FLAI's previous b12407 refused
+    it with `unknown pre-tokenizer type: 'qwen4'`.
+  - Its own limitations page names the Qwen4 `per_layer_token_embd` table: it is not
+    an expert tensor, stays mmap'd and costs page faults on kilobyte reads — not
+    measured on a device, while FLAI already offloads that table to RAM (`-ot`) and
+    measures 122 t/s on the reference card.
+  - Streaming does not help a model that fits, and on 16 GB most of FLAI's models fit.
+
+  **Verdict:** no-go as the main backend now. A bounded experiment is worth one spike
+  only after the pinned llama.cpp passes b12973, and only for a >RAM model (125B Q2 at
+  19–21 t/s — background tasks, not chat), with an adapter for the VRAM gate and a
+  `/running` shim. What would change the verdict: a release built past b12973, one
+  measured run of the default Qwen4 on this card, and evidence that the mmap'd PLE
+  table is not the bottleneck.
 
 - **Targeted edits inside a document** — replacing a whole document shipped in v13.6
   (`edit_document`, `restore_document_version`, versions and rollback). Changing **one
@@ -21,12 +55,6 @@ release.
   replacement already answers "rewrite the summary", while a targeted edit needs a locator the
   model can trust (a heading, a row number) and a way to show what changed. An upload stays out
   of scope by the same rule: never edit in place, build a new document from it.
-
-- **Alternative LLM inference engines (research)** — evaluate Strata, PolyStrata and other local
-  engines as a possible complement to llama.cpp + llama-swap: OpenAI-compatible serving on Linux and
-  in containers, the low-VRAM throughput they claim (8 GB cards), multimodal and embedding support,
-  model formats, MIT licensing and maintenance risk. Deliverable: a short report with measurements
-  on the reference hardware and a go/no-go for the serving layer.
 
 - **Long-term memory with facts in it** — v13.4 found and fixed the reason typed facts never
   appeared: the parser required a `confidence` field the rules never asked for, so a correct fact
@@ -55,29 +83,36 @@ release.
   - **GPU video and speech recognition on AMD/Intel** — LTX-Video needs a ROCm/SYCL PyTorch base and the
     Whisper `-gpu` image is CUDA-only.
   - **Real-hardware verification** of the AMD and Intel files; this project has NVIDIA and CPU only.
-- **Redis line jump (8.8 / 8.10 / 8.12)** — the 8.4 patch line is current (8.4.8) and `-alpine` images
-  now exist for every newer line. Moving means a queue test, not a tag edit: the queue is built on
-  sorted sets, processing hashes and leases (the scheduler tick, worker liveness, task cancellation),
-  so a line jump must be validated live with an enqueue/dequeue, a chat preemption, a cancel and one
-  scheduler firing before it ships.
-- **LTX-Video on a stable PyTorch** — the container force-installs a nightly (`2.12.0.dev+cu128`) for
-  sm_120 support. Stable `cu128` wheels reach 2.11.0, so moving means a downgrade in exchange for
-  reproducible builds; needs a rebuild and one measured clip on the reference card. **The CUDA floor does
-  not move:** both builds are `cu128`, so an RTX 3060 on a CUDA 12.2+ driver keeps working exactly as it
-  does today (minor-version compatibility plus `NVIDIA_DISABLE_REQUIRE`, the same mechanism the rest of the
-  stack already relies on).
 - **Video understanding with WeMM-Video** — FLAI generates video but cannot watch it. Tencent's
   WeMM-Video family (Apache 2.0) reads frames and the original soundtrack together and answers in
   text; the 2B and 4B checkpoints ship as GGUF Q4_K_M and run on CPU or a 6–8 GB card. The work is
   a new slow-worker task type, a video attachment in chat, and a two-step answer: the model describes
   in English, the chat model answers in the user's language.
 
-- **SenseNova Loop 9B as a compact universal model** — a 9B checkpoint that executes its middle block
-  twice (32 physical layers, 56 executions), accepts text and images, holds 512K tokens and is
-  released under Apache 2.0; the 4-bit weights are 4.9 GB. It is a candidate for the `universal` role
-  on 8–12 GB cards, where Qwen3.6-35B does not fit. Three things must be answered before integration:
-  llama.cpp support for the looped block, the missing `mmproj` artefact, and a measured token rate on
-  our cards — an independent probe reported 2.25–3.0 tok/s on an unoptimised loader.
+- **SenseNova Loop 9B — parked until upstream llama.cpp merges it** — measured 2026-12-04 (see
+  `BENCHMARKS.md`): the file declares `sensenova_loop`, the pinned build b12407 has no such
+  architecture, support is an unmerged pull request, and the best published fork number is 18–21 t/s
+  on an 8 GB card against 72.6 t/s for the incumbent there. What would unpark it: the architecture
+  merged with a CUDA kernel path, plus one `llama-bench` run on this card.
+
+### Candidates from the v13.8 review
+
+Recorded from the backlog review that opened v13.8. Each entry is a candidate, not a commitment; the measurements quoted are the ones already in this repository, and a number that is not here has to be measured before it is written down.
+
+- **Scheduler: an e-mail or bot channel, when there is somewhere to test it** — decided 2026-12-04: the signed webhook is the only external channel in v13.8 and the other two are not half-built. Both need what this machine cannot supply — an SMTP account with a mailbox, or a bot token with a chat — and an untested channel fails silently the first time somebody relies on it. The seam is `app/scheduler_webhook.py:notify()`; picking the work up needs that destination, not just a decision.
+- **A kernel evaluation set grown from traffic** — v13.8 replaced the 47-case seed with 276 cases (≥10 per intent in both languages, confusion matrix via `--matrix`, misses via `--misses`; measured intent 0.953, 0 false tools). What is missing is provenance: every case is authored, and one captured conversation is worth ten invented ones. Next: label a week of real requests, especially the boundary between an analysis and a search, and between a drawing that is a document and one that is a picture.
+- **One measurement on an 8–12 GB card** — the rule and the Bonsai 2.5 verdict are now written in `BENCHMARKS.md` and the candidate stays unadopted: 44.6 t/s (`Q2_0`) and 89.8 t/s (MTP) were measured on a 16 GB card against 117.4 t/s for Qwen3.6-35B-A3B, while the only tier where the default does not fit is 8–12 GB and no card of that class exists here. What would settle it is the same file with vision, at the tier window, on such a card.
+
+### Integration candidates to investigate (v13.9+)
+
+Recorded 2026-12-06 from the user's list. Each is a research candidate, not a commitment; none has been measured on this hardware, so nothing is described as supported until a benchmark and a live run exist.
+
+- **OmniEVIE-4B (Tencent, Apache-2.0, late November 2026)** — an open multimodal embedding and semantic-retrieval model (Evidence-Vector-Informed Embedding) from the IMA Product Center and Youtu Lab. What to check: whether it can replace or augment the current `bge-m3` embedding half of RAG; its vector dimension and multilingual (Russian) quality; its VRAM at the production window; whether it ships a usable inference path (GGUF, ONNX, or a sidecar) because FLAI's embedding entry is llama.cpp; and how it scores on the existing retrieval set (`docs/RAG_EVAL.md`). Integration point: `modules/rag.py` / `app/llama_swap_config.py` or a new sidecar, keeping the per-user collection layout unchanged.
+- **Ming-Image-0.2-Design (InclusionAI / Ant Group, MIT)** — an open image model for graphic design and text inside the image. What to check: Cyrillic and mixed-language text quality, the VRAM footprint against the current SD backend (`z_image_turbo`), output resolution, and whether it runs offline on the reference card. Integration point: `modules/sd_cpp.py` or a sibling sidecar behind the same image task contract; the chat and `/v1/images/generations` surfaces must not change.
+- **AlphaAnything (ByteDance and Tsinghua University researchers)** — a framework that adds an alpha channel (transparent background) to existing RGB image models. What to check: how it attaches to the current SD pipeline, whether the alpha is clean enough for logos and icons, its cost, and its license (not stated in the source). Integration point: a post-processing step for `sd_cpp` images or a sidecar; the output should be a PNG with alpha, and the generated-file flow must keep the name/format contract.
+- **Unlimited-SVG (Baidu)** — a multimodal model that converts raster images (drawings, diagrams, photographs) into editable SVG. What to check: license and weights availability, CPU/GPU cost, the quality of text and repeated shapes, and whether it can turn an uploaded or generated image into an editable document without breaking the current `svg-graphics`/`write_document` policy (a drawing printed in the answer is shown, not stored; a file exists only when asked). Integration point: a new document conversion path or a tool beside `write_document`, with the SVG safety validator (`app/svg_safety.py`) applied to the result.
+
+Before any of these becomes a plan item: verify the license, measure VRAM and latency on the reference card, run one real request with the real output format, and record the result in `BENCHMARKS.md`/`ROADMAP.md`.
 
 ## Documented behaviour worth knowing
 

@@ -19,6 +19,23 @@ from app.utils import (
 bp = Blueprint("messages", __name__, url_prefix="/api")
 
 
+def _is_video_attachment(file_type: str, file_name: str, data: bytes) -> bool:
+    """Is this part a clip rather than an audio file?
+
+    A browser may label an `.mp4` as `audio/mp4`, and Whisper can read the sound
+    of any container, so the MIME type is not enough. The probe decides; when it
+    cannot (no ffprobe, unreadable file) the MIME type is the fallback.
+    """
+    from app.media_probe import has_video_stream, is_video_container
+
+    if not is_video_container(file_type, file_name):
+        return False
+    probed = has_video_stream(data, file_name)
+    if probed is None:
+        return file_type.startswith("video/")
+    return probed
+
+
 def _corpus_doc_ids(raw, user_id: str) -> list[str]:
     """The Documents-panel snapshot sent with a chat message.
 
@@ -67,6 +84,21 @@ def api_get_messages(session_id):
 
     messages = db.get_session_messages(session_id, since=since, limit=limit, offset=offset)
     return jsonify({"messages": messages, "limit": limit, "offset": offset, "has_more": len(messages) >= limit})
+
+
+@bp.route("/session", methods=["GET"])
+def session_state():
+    """Is this browser still signed in?
+
+    The chat polls this while the page is open, so an expiry is discovered the
+    moment it happens instead of when the user presses Send: the typed message
+    is then saved and the browser leaves for the login page. The answer matches
+    every other /api route — 401 with ``session_expired`` — so one handler works
+    for the poll and for a send that loses the race.
+    """
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized"), "session_expired": True}), 401
+    return jsonify({"login": session["login"], "session_expired": False})
 
 
 @bp.route("/send_message", methods=["POST"])
@@ -168,23 +200,37 @@ def send_message():
                         error_text = _("max_images_reached").format(max=max_chat_images)
                     return jsonify({"error": error_text}), 400
                 extra_images.append({"data": part_data, "type": part_type, "name": part_name, "size": part_size})
+            elif _is_video_attachment(part_type, part_name, file_bytes):
+                # A clip is not an audio file, even though Whisper can read its
+                # sound and a browser may call an .mp4 `audio/mp4`. Measured
+                # 2026-12-02: a clip attached with a song was transcribed as
+                # audio, so the request became a generation instead of a mux.
+                limit_mb = current_app.config["MAX_DOCUMENT_SIZE_MB"]
+                if part_size > limit_mb * 1024 * 1024:
+                    return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
+                if video_part is not None:
+                    lang_hdr = session.get("language", "ru")
+                    with force_locale(lang_hdr):
+                        error_text = _("Multiple documents are not supported in one message")
+                    return jsonify({"error": error_text}), 400
+                video_part = {"data": part_data, "type": part_type, "name": part_name, "size": part_size}
             elif current_app.modules["audio"].is_audio_file(part_type, part_name):
                 # Per-part size check: an oversized audio file must not slip
                 # through because another attachment of the message is small.
-                limit_mb = current_app.config["MAX_AUDIO_SIZE_MB"]
+                limit_mb = current_app.config["MAX_SOUNDTRACK_SIZE_MB"]
                 if part_size > limit_mb * 1024 * 1024:
                     return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
                 if part_type.startswith("video/") and current_app.modules["audio"].is_audio_file(part_type, part_name):
                     part_type = "audio/" + part_type.split("/", 1)[1]
-                audio_parts.append({"data": part_data, "type": part_type, "name": part_name, "size": part_size})
+                audio_parts.append({"data": part_data, "type": part_type, "name": part_name, "size": part_size, "role": "file"})
                 # The first audio keeps the legacy single-slot semantics
                 if file_data is None:
                     file_data = part_data
                     file_type = part_type
                     file_name = part_name
             elif part_type.startswith("video/"):
-                # A video is an attachment for the voice action, never a
-                # document: nothing indexes it and doc_chat would refuse it.
+                # A video MIME the probe could not decide about: nothing indexes
+                # it, so it is kept as the message's clip, never as a document.
                 limit_mb = current_app.config["MAX_DOCUMENT_SIZE_MB"]
                 if part_size > limit_mb * 1024 * 1024:
                     return jsonify({"error": _("Maximum file size {max_size} MB").format(max_size=limit_mb)}), 400
@@ -236,6 +282,23 @@ def send_message():
                     voice_file_type = "audio/" + voice_file_type.split("/", 1)[1]
                 voice_file_name = vfile.filename
 
+        # A clip that comes alone is a recording: its sound is what the message
+        # asks about ("what does the person say?"). Only a clip that accompanies
+        # an audio file is the visual half of a mux, so a lone one keeps the
+        # historical transcription route.
+        lone_clip = video_part is not None and not audio_parts and not voice_file_data
+        if lone_clip and current_app.modules["audio"].is_audio_file(video_part["type"], video_part["name"]):
+            demoted = dict(video_part)
+            demoted["role"] = "file"
+            if str(demoted["type"]).startswith("video/"):
+                demoted["type"] = "audio/" + str(demoted["type"]).split("/", 1)[1]
+            audio_parts.append(demoted)
+            if file_data is None:
+                file_data = demoted["data"]
+                file_type = demoted["type"]
+                file_name = demoted["name"]
+            video_part = None
+
         # One voice message plus audio files, this many audio items in total:
         # beyond the cap the message is refused instead of silently dropping a
         # file, and every transcript would be attributed to the wrong audio.
@@ -281,7 +344,22 @@ def send_message():
     corpus_ids = _corpus_doc_ids(form_payload.get("doc_ids"), user_id)
 
     request_type = "text"
-    if audio_parts or voice_file_data:
+    # A microphone recording is always transcribed. An attached audio file is a
+    # soundtrack when the message is a video request (a clip or a still image with
+    # no text of its own); with typed text the router decides, so the file is
+    # transcribed and its path travels along for a video intent.
+    from app.media_route import choose_audio_route
+
+    audio_route = choose_audio_route(
+        has_voice=bool(voice_file_data),
+        audio_files=len(audio_parts),
+        has_image=bool(extra_images) or bool(file_data and file_type and file_type.startswith("image/")),
+        has_video=video_part is not None,
+        text=message_text,
+    )
+    if audio_route == "media_mux":
+        request_type = "media_mux"
+    elif audio_parts or voice_file_data:
         # Audio first: every audio item is transcribed in order and the
         # transcripts become the question. A document or an image attached to
         # the same message is carried along and answered in the same chain.
@@ -484,8 +562,9 @@ def send_message():
         if is_first_message:
             db.update_session_title(session_id, message_text, file_name)
 
-    # Audio files are processed asynchronously: queue transcription task
-    if request_type == "audio":
+    # Audio files are processed asynchronously: queue transcription task. A
+    # soundtrack mux shares this block because it needs the same parsed parts.
+    if request_type in ("audio", "media_mux"):
         current_app.logger.info("send_message: audio detected, queueing transcription task")
 
         # Every audio item, the voice recording first (it is the spoken
@@ -493,8 +572,10 @@ def send_message():
         # fields carry the first item so an older payload shape keeps working.
         audios: list[dict[str, str]] = []
         if voice_file_data:
-            audios.append({"data": voice_file_data, "type": voice_file_type, "name": voice_file_name})
-        audios.extend({"data": p["data"], "type": p["type"], "name": p["name"]} for p in audio_parts)
+            audios.append({"data": voice_file_data, "type": voice_file_type, "name": voice_file_name, "role": "voice"})
+        audios.extend(
+            {"data": p["data"], "type": p["type"], "name": p["name"], "role": "file"} for p in audio_parts
+        )
         first_audio = audios[0] if audios else {}
 
         # An image attached to a spoken question is its visual context. The
@@ -517,6 +598,46 @@ def send_message():
             img_name = first_img["name"]
             extra_img_parts = extra_images[1:]
 
+        # An audio file that is a soundtrack, not speech: mux it under the clip
+        # (or under a still image) without touching the transcription lane.
+        media_request_data: dict | None = None
+        if request_type == "media_mux":
+            visual_count = (1 if (file_data and file_type and file_type.startswith("image/")) else 0) + len(
+                extra_images
+            )
+            if video_part is None and visual_count > 1:
+                # One picture per soundtrack: four pictures + audio used to
+                # produce a mux of the first one (measured 2026-12-07, F46).
+                return jsonify({"status": "error", "error": "⚠️ " + _("One picture per video with sound")}), 400
+            # The audio file is already saved as the row attachment; reuse it
+            # instead of charging the quota twice.
+            soundtrack_path = file_path
+            if video_part is not None:
+                kind = "video"
+                visual_path = video_part["path"]
+            else:
+                kind = "still"
+                if file_data and file_type and file_type.startswith("image/"):
+                    image_b64, image_name = file_data, file_name
+                else:
+                    image_b64, image_name = extra_images[0]["data"], extra_images[0]["name"]
+                visual_path = save_uploaded_file(
+                    file_data=image_b64,
+                    filename=str(image_name or "image.png"),
+                    session_id=session_id,
+                    upload_folder=current_app.config["UPLOAD_FOLDER"],
+                    user_id=user_id,
+                )
+            media_request_data = {
+                "type": "media_mux",
+                "kind": kind,
+                "visual_path": visual_path,
+                "soundtrack_path": soundtrack_path,
+                "text": "",
+                "preview": _("Video with the attached audio"),
+                "stream": True,
+            }
+
         request_data = {
             "type": "transcribe_audio",
             # The chat task that answers the transcript must know which message
@@ -527,6 +648,9 @@ def send_message():
             "file_data": first_audio.get("data"),
             "file_type": first_audio.get("type"),
             "file_name": first_audio.get("name"),
+            # A clip attached next to the audio file is the visual half of a
+            # mux: the requeued text task takes it when the router names video.
+            "video_path": (video_part or {}).get("path"),
             "voice_record": voice_record,
             "preview": (message_text[:50] + "...") if message_text else (first_audio.get("name") or _("Voice request")),
             "response_style": response_style,
@@ -545,6 +669,12 @@ def send_message():
             all_images = [img_data] + [p["data"] for p in extra_img_parts]
             if len(all_images) > 1:
                 request_data["images"] = all_images
+        if media_request_data is not None:
+            request_data = media_request_data
+        elif file_path and audio_parts and not voice_file_data:
+            # An audio file next to typed text may still become a soundtrack:
+            # the video task reads this path when the router names a video intent.
+            request_data["soundtrack_path"] = file_path
         request_id, position_info = current_app.request_queue.add_request(
             user_id, session_id, request_data, user_class, lang=session.get("language", "ru")
         )
@@ -708,8 +838,22 @@ def _rewrite_three_imports(match: re.Match[str]) -> str:
     closing: str = match.group(3)
     if re.search(r"\bsrc\s*=", opening, re.IGNORECASE):
         return opening + body + closing
-    body = _THREE_BUILD_URL_RE.sub("three", body)
-    body = _THREE_ADDONS_URL_RE.sub("three/addons/", body)
+    # Only a module specifier is aliased. A bare URL in a string literal is not
+    # an import: a classic loader keeps its CDN URLs in an array, and rewriting
+    # them made `s.src='three'` request /api/html-preview/three (404, measured
+    # 2026-12-06 — the preview said the CDN was unreachable while the saved file
+    # worked).
+    specifier = r"(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)"
+    body = re.sub(
+        rf"({specifier})(['\"]){_THREE_BUILD_URL_RE.pattern}\2",
+        lambda m: f"{m.group(1)}{m.group(2)}three{m.group(2)}",
+        body,
+    )
+    body = re.sub(
+        rf"({specifier})(['\"]){_THREE_ADDONS_URL_RE.pattern}([^'\"]*)(['\"])",
+        lambda m: f"{m.group(1)}{m.group(2)}three/addons/{m.group(3)}{m.group(4)}",
+        body,
+    )
     return opening + body + closing
 
 

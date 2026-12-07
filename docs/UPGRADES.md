@@ -35,16 +35,16 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 | Python in the image | 3.11.16 (`python:3.11-slim`, digest-pinned) | 3.11.18 | The published image still ships 3.11.16, so there is nothing to pull; 3.11 is in security-only support until 2027-10-31 |
 | Python in the dev virtualenv | 3.13.5 | 3.13.18 | 3.14.10 and 3.15.2 are also released |
 | PostgreSQL | 18.6 | 18.6 | Up to date |
-| Redis | 8.4.8 | 8.4.8 | Up to date in the 8.4 line. The patch fixes the 4 GB `PUBLISH`/`SPUBLISH` cluster-bus overflow, unreachable for a standalone instance. `-alpine` images now exist for every line (8.6.8, 8.8.4, 8.10.3, 8.12.0); a line jump needs a queue test |
+| Redis | 8.10.3 | 8.12.0 | Moved from 8.4.8 on 2026-12-04: 8.10 was chosen over 8.12.0 because it has three patch releases behind it, and over 8.8.4 because it is newer. The jump was validated live, not by a tag edit — the AOF loaded all 51 keys, sorted-set ordering, `BZPOPMIN`, the `SET NX EX` lease, the result pipeline, a cancelled task, the chat-activity step flag, one real task through the worker and one reminder firing through the scheduler tick all answered as on 8.4 |
 | Qdrant | 1.20.0 | 1.20.0 | Up to date, client included |
-| llama-swap | v273 | v273 | Up to date. v268–v272 did publish per-backend images (`v270-cuda13-b12124`, `v272-cuda13-b12375`, …); the note this table carried before read `v270-cuda`, a tag that never exists without a build suffix. v273 is the first release audited since v267 |
-| llama.cpp | b12407 | v1.0.0 (2026-11-13) | The v1.0.0 tag itself is b12359 and no llama-swap image carries it; b12407 is the build the v273 image bundles, the closest published one. Moves only with that image |
+| llama-swap | v279 (`v279-cuda-b12973`, `v279-cuda13-b12973`, `v279-cpu-b12973`) | v279 | Moved on 2026-12-05 for Qwen4: v279 bundles llama.cpp **b12973**, the first build in a llama-swap image that carries the `qwen4` pre-tokenizer |
+| llama.cpp | b12407 | v1.0.0 (2026-11-13) | The v1.0.0 tag itself is b12359 and no llama-swap image carries it; b12407 is the build the v273 image bundles, the closest published one. Moves only with that image. **Qwen4 needs newer:** b12407 knows the `qwen4exp` architecture but rejects the GGUF with `unknown pre-tokenizer type: 'qwen4'`; b12977 loads it, so any Qwen4 work moves this pin first |
 | Whisper ASR | v1.10.0 | v1.10.0 | Up to date; the deploy now prefetches `large-v3-turbo`, the model the container actually loads |
 | Crawl4AI | 0.9.5 | 0.9.5 | Up to date |
 | Voice isolator | `inworld-voice-isolation` 1.0.0 (Apache-2.0) on the torch CPU or CUDA wheel | 1.0.0 | New in v13.7; 245 MB of weights from the Hub, cached in `data/voice-isolator` |
 | SearXNG | `2026.11.6-ac11e14c5` + digest | 2026.11.6 | Pinned by dated tag and digest since 2026-11-07 (was a three-month-old digest) |
 | stable-diffusion.cpp | `be48649` | — | Pinned on purpose; moves only with a measured reason |
-| LTX-Video base | `pytorch/pytorch:2.5.0-cuda12.4` base, but the image force-installs nightly `2.12.0.dev+cu128` (sm_120) | stable `2.11.0+cu128` | Stable cu128 wheels stop at 2.11.0, so moving off the nightly is a downgrade in exchange for reproducible builds; needs a rebuild and one measured clip |
+| LTX-Video base | `pytorch/pytorch:2.5.0-cuda12.4` base, with PyTorch pinned to the exact nightly `2.12.0.dev20260408+cu128` (sm_120) | stable `2.11.0+cu128` | Reproducible now: the version is pinned instead of floated with `--pre`. Stable was measured on 2026-12-04 and is slower here — 166.5 s for a 768×512×240 clip against 105.4/120.1 s on two builds of the nightly, same harness — so the pin is the nightly, and the item reopens when a stable line matches |
 | Kubernetes-side services | — | — | Not applicable; the project is Compose-only |
 
 ## Security findings
@@ -281,7 +281,7 @@ Gate on the new build:
 
 | Change | Detail |
 |---|---|
-| llama-swap | v267 → **v273** (`v273-cuda-b12407` and `v273-cuda13-b12407`; the CPU line moves to `v273-cpu-b12407`) |
+| llama-swap | v267 → **v279** (`v279-cuda-b12973` and `v279-cuda13-b12973`; the CPU line moves to `v279-cpu-b12973`) |
 | llama.cpp | b11889 → **b12407** |
 
 llama.cpp published `v1.0.0` on 2026-11-13 — the first semantic release, where a major bump now

@@ -108,6 +108,52 @@ def available(force: bool = False) -> bool:
     return ok
 
 
+def vram_info() -> dict[str, Any] | None:
+    """What the sidecar holds, or ``None`` when it does not answer the contract.
+
+    An older image answers 404 here; the caller then keeps its previous
+    behaviour instead of treating "no answer" as "nothing loaded".
+    """
+    url = _url()
+    if not url:
+        return None
+    try:
+        resp = _get(f"{url}/v1/vram_info", timeout=_PROBE_TIMEOUT_S)
+        if resp.status_code != 200:
+            return None
+        payload = (resp.json() or {}).get("data")
+        return payload if isinstance(payload, dict) else None
+    except Exception:  # noqa: BLE001 - a missing route or a dead sidecar
+        return None
+
+
+def unload() -> bool:
+    """End the running child, if any; the sidecar holds nothing between requests."""
+    url = _url()
+    if not url:
+        return False
+    try:
+        resp = _post(f"{url}/v1/unload", timeout=30)
+        return resp.status_code == 200
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _isolate_params(
+    max_minutes: int,
+    output_format: str,
+    chunk_seconds: float = 0.0,
+    overlap_seconds: float = 0.0,
+) -> dict[str, Any]:
+    """Query parameters for /isolate; a zero chunk means the checkpoint default."""
+    params: dict[str, Any] = {"max_minutes": int(max_minutes), "format": str(output_format or "wav")}
+    if chunk_seconds and chunk_seconds > 0:
+        params["chunk_seconds"] = float(chunk_seconds)
+    if overlap_seconds and overlap_seconds > 0:
+        params["overlap_seconds"] = float(overlap_seconds)
+    return params
+
+
 def isolate(
     audio_bytes: bytes,
     mime: str,
@@ -116,6 +162,8 @@ def isolate(
     max_minutes: int,
     timeout: float | None = None,
     output_format: str = "wav",
+    chunk_seconds: float = 0.0,
+    overlap_seconds: float = 0.0,
 ) -> bytes:
     """Return a cleaned WAV for ``audio_bytes``; raise ``IsolationError`` otherwise."""
     base = _url()
@@ -127,7 +175,7 @@ def isolate(
         response = _post(
             f"{base}/isolate",
             files={"file": (filename or "audio", audio_bytes, mime or "application/octet-stream")},
-            params={"max_minutes": int(max_minutes), "format": str(output_format or "wav")},
+            params=_isolate_params(max_minutes, output_format, chunk_seconds, overlap_seconds),
             timeout=wait,
         )
     except (requests.RequestException, OSError) as exc:

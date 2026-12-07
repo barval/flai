@@ -154,7 +154,15 @@ class TestWhisperHallucinations:
 
     @pytest.mark.parametrize(
         "text",
-        ["Субтитры сделал DimaTorzok", "Продолжение следует...", "Спасибо за просмотр!", "Thanks for watching"],
+        [
+            "Субтитры сделал DimaTorzok",
+            # Measured 2026-12-02 over a generated song: the verb was missing
+            # from the list, so the credit line became the "transcript".
+            "Субтитры подогнал «Симон»",
+            "Продолжение следует...",
+            "Спасибо за просмотр!",
+            "Thanks for watching",
+        ],
     )
     def test_a_transcript_of_only_a_credit_becomes_empty(self, text):
         from modules.audio import strip_whisper_hallucinations

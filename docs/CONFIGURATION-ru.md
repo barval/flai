@@ -43,7 +43,10 @@ MAX_CHAT_IMAGES=4               # Max images per chat message (also for deep ana
 MAX_CHAT_AUDIO=4                # Max audio items per message (1 voice + 3 files, or 4 files)
 MAX_IMAGE_SIZE_MB=5             # Max upload size of an attached image
 MAX_DOCUMENT_SIZE_MB=25         # Max upload size of a document
-MAX_VOICE_SIZE_MB=5             # Max upload size of a voice note
+MAX_VOICE_SIZE_MB=5             # Максимальный размер голосового сообщения
+MAX_SOUNDTRACK_SIZE_MB=25       # Максимальный размер аудио-файла как саундтрека
+MEDIA_STILL_MAX_SECONDS=300     # Предел для статичной картинки со звуком
+MEDIA_MUX_TIMEOUT_S=300         # Бюджет ffmpeg на склейку одного клипа
 LTX_VIDEO_TIMEOUT=10800         # Максимальное время генерации видео (сек)
 OCR_TIME_BUDGET_S=1800          # Scanned-PDF OCR budget per document task (0 = unlimited)
 ```
@@ -84,9 +87,15 @@ VOICE_ISOLATION_TIMEOUT_S=7200    # один файл на стороне сай
 VOICE_ISOLATION_MAX_MB=100        # наибольший загружаемый файл
 VOICE_ISOLATION_MAX_MINUTES=30    # жёсткий потолок сайдкара
 VOICE_ISOLATION_ACTION_MAX_SECONDS=300  # наибольшая длительность для действия
-VOICE_ISOLATION_VRAM_MB=2500      # резервируется на карте перед вызовом
+VOICE_ISOLATION_VRAM_MB=0         # 0 — вывести из чанка рендера (измеренная таблица)
+VOICE_ISOLATION_CHUNK_SECONDS=2   # поставляется 2 с (3200 МБ) — ниже 2 с хуже; 0 — 8 с чекпойнта (8500 МБ)
+VOICE_ISOLATION_OVERLAP_SECONDS=0 # 0 — 2 с чекпойнта
 VOICE_ISOLATION_FORMAT=mp3        # готовый файл: mp3 или wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # сколько доверять ответу о доступности
+STEM_SEPARATION_URL=              # сайдкар Demucs; пусто — separate_stems выключен (--with-stems поднимает его)
+STEM_SEPARATION_ENABLED=1         # главный переключатель
+STEM_MAX_MINUTES=15               # самая длинная запись, которую принимает разделитель
+STEM_SEPARATION_TIMEOUT_S=3600    # одно разделение на стороне сайдкара; на CPU ~1,5x длительности
 ```
 Контейнер занимает около 7 ГБ RSS в пике (один восьмисекундный блок рендера), в compose ограничен
 2 ядрами и 8 ГБ. В NVIDIA-стеке он собирается с CUDA, и задача выгружает модель чата перед
@@ -228,6 +237,7 @@ ROUTER_SLM_FACTS=2           # Long-term-memory facts added to the router contex
 ```bash
 REDIS_RESULT_TTL=3600
 QUEUE_MAX_WAIT_TIME=300
+GPU_BUDGET_MINUTES_PER_DAY=0    # daily GPU minutes per account, media and isolation (0 disables)
 ```
 
 **Отладка:**

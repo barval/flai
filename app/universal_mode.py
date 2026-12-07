@@ -25,6 +25,7 @@ import glob
 import logging
 import mmap
 import os
+import re
 import struct
 import time
 from typing import Any
@@ -288,6 +289,12 @@ def available_models() -> list[dict[str, Any]]:
         for path in sorted(glob.glob(pattern)):
             base = os.path.basename(path)
             if base.startswith("mmproj") or "mmproj" in base.lower():
+                continue
+            # A multi-part set lists one file per shard. Only the first one is the
+            # model: Qwen4's second shard is the per-layer n-gram table, and
+            # offering it as a universal candidate is meaningless.
+            split = re.match(r"^.+-(?P<num>\d{4,5})-of-(?P<total>\d{4,5})\.gguf$", base, re.IGNORECASE)
+            if split and int(split.group("num")) != 1:
                 continue
             name = base[: -len(".gguf")]
             projector = find_mmproj(path, name)

@@ -23,6 +23,15 @@
     box-shadow: 0 0 30px rgba(0,0,0,0.5);
 }
 
+/* A raster image is already bigger than the chat column, so the max-width above
+   enlarges it. A vector keeps its intrinsic size and would open at exactly the
+   size it had in the message; this scales it instead. The modal scrolls. */
+.image-modal-content.is-vector {
+    width: min(90vw, 1600px);
+    height: auto;
+    max-height: none;
+}
+
 .image-modal-close {
     position: absolute;
     top: 15px;

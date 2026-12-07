@@ -235,6 +235,26 @@ docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlo
 docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({'profile':'<login>'}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
 ```
 
+### Scoring the request kernel
+
+`flask kernel-eval --dataset tests/data/kernel_eval.jsonl --mode kernel --matrix`
+answers how well the request kernel classifies requests. The dataset carries at
+least ten cases for every intent in both languages (276 cases over 12 intents);
+`--matrix` prints the full expected-by-predicted grid, `--misses` names each wrong
+decision with its message, and `--out` writes the JSON report.
+
+Two scoring rules are deliberate. `schedule` counts as satisfied by `none`, because
+the scheduler tools live in the chat loop and the kernel maps the intent to the
+same action — the label exists only to keep search and reasoning away. And only
+`none` cases score tools, because every other intent is answered by a subsystem
+with its own tools.
+
+Baseline measured 2026-12-04 on the reference host: intent 0.953, tool exact 1.000,
+0 false tools, skills 0.975. The remaining misses are boundary cases (a drawing
+that could be an SVG document, a request that reads like the user's own files). The
+set is **authored**, not captured from real traffic: it is a regression net, and a
+case learned from a real conversation is worth more than ten invented ones.
+
 ## Dev server
 
 ```bash

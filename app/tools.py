@@ -219,6 +219,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                         "type": "integer",
                         "description": "Song length in seconds, 10-600. Match it to the lyrics: about 6 s per line.",
                     },
+                    "seed": {
+                        "type": "integer",
+                        "description": "Reproduce a previous take: pass the seed number from its answer. Omit for a new random take.",
+                    },
                 },
                 "required": ["prompt"],
             },
@@ -341,17 +345,16 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "function": {
             "name": "time_calc",
             "description": (
-                "Date and time calculations. Use for ANY question about dates, days, weekdays.\n"
-                "OPERATIONS:\n"
-                "- days_until_weekday: days until next weekday. Examples: 'сколько дней до понедельника' → days_until_weekday(weekday='понедельник'). 'сколько дней до ближайшей пятницы' → days_until_weekday(weekday='пятница'). 'когда следующая среда' → days_until_weekday(weekday='среда')\n"
-                "- days_until_date: days from today until a specific date. Example: 'сколько дней до 30 июня' → days_until_date(date='2026-06-30')\n"
-                "- days_until_end_of: days from today until the end of a named period. Examples: 'сколько дней до конца года' → days_until_end_of(period='year'). 'сколько дней до конца квартала' → days_until_end_of(period='quarter'). 'сколько дней до конца лета' → days_until_end_of(period='summer'). 'сколько дней до конца зимы' → days_until_end_of(period='winter')\n"
-                "- days_since_end_of: days since the end of a named period (past direction). Examples: 'сколько дней назад закончилась весна' → days_since_end_of(period='spring'). 'сколько дней назад закончилось лето' → days_since_end_of(period='summer')\n"
-                "- find_next_weekday_on_day: find the next date that is both a specific weekday AND a specific day of month. Example: 'какой ближайший четверг на 30 число' → find_next_weekday_on_day(weekday='четверг', day=30)\n"
-                "- day_of_week: what day of week is a date. Example: 'какой день недели 12 июня' → day_of_week(date='2026-06-12')\n"
-                "- days_between: days between two dates. Example: 'сколько дней между 11 и 15 июня' → days_between(from_date='2026-06-11', to_date='2026-06-15')\n"
-                "- add_days: add days to date. Example: 'какая дата через 5 дней' → add_days(date='today', days=5)\n"
-                "- format_date: format a date. Example: 'какое сегодня число' → format_date(date='today')"
+                "Date and time calculations; use it for ANY question about dates, weekdays or periods.\n"
+                "days_until_weekday(weekday) — days to the next such weekday: 'сколько дней до понедельника'\n"
+                "days_until_date(date) — days until a date: 'сколько дней до 30 июня' → date='2026-06-30'\n"
+                "days_until_end_of(period) — days until a period ends: 'до конца года', 'до конца лета'\n"
+                "days_since_end_of(period) — days since it ended: 'сколько дней назад закончилась весна'\n"
+                "find_next_weekday_on_day(weekday, day) — 'ближайший четверг на 30 число'\n"
+                "day_of_week(date) — 'какой день недели 12 июня'\n"
+                "days_between(from_date, to_date) — 'сколько дней между 11 и 15 июня'\n"
+                "add_days(date, days) — 'какая дата через 5 дней'\n"
+                "format_date(date) — 'какое сегодня число'"
             ),
             "parameters": {
                 "type": "object",
@@ -398,13 +401,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "period": {
                         "type": "string",
                         "description": (
-                            "Named period: 'year'/'год', 'half'/'полугодие', 'quarter'/'квартал', "
-                            "'month'/'месяц', 'spring'/'весна', 'summer'/'лето', 'autumn'/'осень', 'winter'/'зима'. "
-                            "Seasons use meteorological dates: spring ends May 31, summer ends Aug 31, "
-                            "autumn ends Nov 30, winter ends Feb 28/29. "
-                            "Quarters: Q1 (Jan-Mar), Q2 (Apr-Jun), Q3 (Jul-Sep), Q4 (Oct-Dec). "
-                            "Half-years: H1/H1 (Jan-Jun), H2/2H (Jul-Dec). "
-                            "Weeks: W1-W52 (week of year)"
+                            "year/год, half/полугодие, quarter/квартал, month/месяц, "
+                            "spring/весна, summer/лето, autumn/осень, winter/зима, "
+                            "Q1-Q4, H1/H2, W1-W52 (week of year). Seasons are meteorological."
                         ),
                     },
                     "format": {
@@ -427,19 +426,17 @@ SCHEDULER_TOOLS = ("schedule_reminder", "schedule_action")
 _WHEN_SCHEMA = {
     "type": "string",
     "description": (
-        "The moment as the user's local wall clock. A full moment 'YYYY-MM-DD HH:MM' when "
-        "the user named a date; just 'HH:MM' when only a time was named, which is the usual "
-        "case — the server fills the date and cannot get it wrong. Never invent a date: a "
-        "guessed one lands in the past or in the wrong month."
+        "The moment as the user's local wall clock: 'YYYY-MM-DD HH:MM' when a date was named, "
+        "just 'HH:MM' when only a time was — the server fills the date. Never invent a date: a "
+        "guessed one lands in the past or the wrong month."
     ),
 }
 
 _IN_MINUTES_SCHEMA = {
     "type": "integer",
     "description": (
-        "For a relative request ('in two minutes', 'in half an hour'): how many minutes "
-        "from now. Use this INSTEAD of when — it needs no date arithmetic, and a date you "
-        "calculate yourself is the mistake this field exists to prevent."
+        "For a relative request ('in two minutes'): minutes from now. Use it instead of `when` — "
+        "a date you compute yourself is the mistake this field prevents."
     ),
 }
 
@@ -447,8 +444,8 @@ _REPEAT_SCHEMA = {
     "type": "string",
     "enum": ["once", "minutes", "daily", "weekly", "monthly"],
     "description": (
-        "Default once. daily/weekly/monthly repeat at the same local time; weekly repeats "
-        "on the weekdays named in `weekdays`, or on the day of `when` when none are given."
+        "Once by default. daily/weekly/monthly repeat at the same local time; weekly repeats on "
+        "`weekdays`, or on the day of `when` when none are given."
     ),
 }
 
@@ -456,10 +453,9 @@ _WEEKDAYS_SCHEMA = {
     "type": "array",
     "items": {"type": "integer", "minimum": 1, "maximum": 7},
     "description": (
-        "For repeat=weekly when several days were named: the days as ISO numbers, "
-        "1 = Monday … 7 = Sunday. One item covers the whole set — 'every Tuesday and "
-        "Thursday at 19:45' is weekdays [2, 4], not two reminders. Omit it when the "
-        "request names a single day: the day of `when` is used."
+        "For repeat=weekly with several days: ISO numbers, 1 = Monday … 7 = Sunday. One item "
+        "covers the set — 'every Tuesday and Thursday at 19:45' is [2, 4], not two reminders. "
+        "Omit it for a single day: the day of `when` is used."
     ),
 }
 
@@ -469,9 +465,9 @@ _SCHEDULER_DEFINITIONS: list[dict[str, Any]] = [
         "function": {
             "name": "schedule_reminder",
             "description": (
-                "Schedule a reminder: a sentence the assistant sends at that moment without "
-                "thinking about it. Use it when the user asks to be reminded of something. "
-                "The text is written now, so it may contain {when} for the time it fires."
+                "Schedule a reminder: a sentence sent at that moment, without thinking. Use it "
+                "when the user asks to be reminded of something. The text is written now and may "
+                "contain {when} for the time it fires."
             ),
             "parameters": {
                 "type": "object",
@@ -496,12 +492,11 @@ _SCHEDULER_DEFINITIONS: list[dict[str, Any]] = [
         "function": {
             "name": "schedule_action",
             "description": (
-                "Schedule real work at a moment: the task plans and runs by itself, with the "
-                "user's tools and skills, and its result arrives in the actions chat. Use it "
-                "when the user asks to have something DONE later ('every morning at eight send "
-                "me the news'), not just to be reminded of it. The goal is the user's request "
-                "and nothing else: do not add steps they did not ask for (a file, a copy, an "
-                "extra check)."
+                "Schedule real work at a moment: it plans and runs by itself, with the user's "
+                "tools and skills, and its result arrives in the actions chat. Use it when "
+                "something must be DONE later ('every morning at eight send me the news'), not "
+                "just remembered. The goal is the user's request and nothing else — no steps "
+                "they did not ask for."
             ),
             "parameters": {
                 "type": "object",
@@ -556,6 +551,23 @@ def scheduler_run_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
     return definitions + [dict(_START_TASK_DEFINITION)]
 
 
+SEPARATE_STEMS_TOOL = "separate_stems"
+
+_SEPARATE_STEMS_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": SEPARATE_STEMS_TOOL,
+        "description": (
+            "Split an attached recording into the voice and everything else: two files, vocals "
+            "and accompaniment, delivered as one zip. Use it when the person asks to separate "
+            "the vocals from the music, to remove the voice for karaoke, or to get the "
+            "instrumental. This is not cleaning: for noise, traffic or other voices around a "
+            "speaker, use isolate_voice instead."
+        ),
+        "parameters": {"type": "object", "properties": {}, "required": []},
+    },
+}
+
 WRITE_DOCUMENT_TOOL = "write_document"
 
 _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
@@ -563,22 +575,19 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
     "function": {
         "name": WRITE_DOCUMENT_TOOL,
         "description": (
-            "Save a document for the user: a report, a summary, a letter, a table. The file "
-            "appears in the user's own document library and is not searched until the user ticks "
-            "its index switch. "
-            "Use it whenever the answer is meant to be a FILE the user keeps. Give a display "
-            "name without a path; the extension follows the format. For a table use format csv "
-            "or xlsx with rows (a list of rows, each a list of cells), never a hand-built string. "
-            "Use docx for a document someone will edit in Word, pdf for one that must look the "
-            "same everywhere; headings are written as '# ', '## ', '### ' and bullets as '- ', "
-            "and **bold** or *italic* inside a line is kept. A legacy '.doc' request is saved "
-            "as .docx, the Word format that opens everywhere. "
-            "Use svg for vector graphics — diagrams, charts, icons — with the SVG markup as content. "
-            "The whole document is ONE content string: for an SVG the markup is that string, never "
-            "separate title, desc, defs or g fields. "
-            "An HTML page is not a document: answer it as a ```html block in the chat, never as a file. "
-            "When the user says 'допиши/append to X', pass append=true with only the new line — "
-            "writing the whole text under the same name makes a second file."
+            "Save a document the user keeps: a report, a summary, a letter, a table. It joins the "
+            "user's library and is not searched until its index switch is ticked. Use it whenever "
+            "the answer is meant to be a file. The name is a display name without a path; the "
+            "extension follows the format.\n"
+            "csv/xlsx take rows (a list of rows, each a list of cells), never a hand-built string. "
+            "docx is for a Word document; pdf for a fixed look; "
+            "'# ' headings, '- ' bullets and **bold**/*italic* are kept. A '.doc' request is saved "
+            "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
+            "never separate title/desc/defs fields. A drawing to view is a ```svg block, not a "
+            "document; call this only to save or edit one. An HTML "
+            "page is answered as a ```html block. 'допиши/append to X' means "
+            "append=true with only the new "
+            "line; the whole text under the same name makes a second file. One call holds 256 KB of text (5 MB for containers); refuse or split more."
         ),
         "parameters": {
             "type": "object",
@@ -665,10 +674,12 @@ _READ_DOCUMENT_DEFINITION: dict[str, Any] = {
     "function": {
         "name": READ_DOCUMENT_TOOL,
         "description": (
-            "Read the text of a document this assistant wrote (its newest version). "
+            "Read the text of a document from the library — a file this assistant wrote or a "
+            "file the user uploaded. A generated document is read from its newest version; an "
+            "upload is read from its indexed text or extracted on demand, and is never edited. "
             "Call it before edit_document, which replaces the whole body: without the current "
             "text the edit cannot preserve the parts the user did not ask to change. "
-            "Call list_documents first when the name is short or not exact."
+            "Call list_documents first when the name is short or not exact. A request to create or save a file is write_document, not this tool: never read a file only because its name appears in the request."
         ),
         "parameters": {
             "type": "object",
@@ -700,7 +711,7 @@ _EDIT_DOCUMENT_DEFINITION: dict[str, Any] = {
             "not at a URL, so never try to open it with read_page. Only a generated "
             "document can be changed: an uploaded file is never modified in place, because "
             "its bytes may be shared — write a NEW document from it with write_document "
-            "instead. The format stays what it was and the whole new body is passed, not a "
+            "instead — and say so at once, without asking what to change. The format stays what it was and the whole new body is passed, not a "
             "diff. The previous state is kept as a version, so the change can be undone."
         ),
         "parameters": {
@@ -898,15 +909,22 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
         # A tool that can only answer "the service is unavailable" is noise in
         # the catalogue; the camera module is optional.
         definitions = [d for d in definitions if d["function"]["name"] != "list_rooms"]
+    from modules import stems as _stems
+
+    extras = [
+        _WRITE_DOCUMENT_DEFINITION,
+        _EDIT_DOCUMENT_DEFINITION,
+        _RESTORE_DOCUMENT_VERSION_DEFINITION,
+        _LIST_DOCUMENTS_DEFINITION,
+        _READ_DOCUMENT_DEFINITION,
+    ]
+    if _stems.available():
+        # Without the sidecar the tool can do nothing but apologise, so it is
+        # not offered at all — the same rule the camera follows.
+        extras.insert(1, _SEPARATE_STEMS_DEFINITION)
     return (
         list(definitions)
-        + [
-            _WRITE_DOCUMENT_DEFINITION,
-            _EDIT_DOCUMENT_DEFINITION,
-            _RESTORE_DOCUMENT_VERSION_DEFINITION,
-            _LIST_DOCUMENTS_DEFINITION,
-            _READ_DOCUMENT_DEFINITION,
-        ]
+        + extras
         + _scheduler_definitions()
         + skill_tool_definitions()
         + mcp_tool_definitions()
@@ -1844,6 +1862,32 @@ def _message_audio_attachment(session_id: str, message_id: Any) -> dict[str, Any
     }
 
 
+def voice_isolation_allowance(
+    redis: Any, login: str, seconds: float, limit_minutes: int
+) -> tuple[bool, int | None]:
+    """May this user clean a recording of ``seconds`` today?
+
+    Measured 2026-12-04: five minutes of audio costs 75-100 minutes on the CPU and
+    the sidecar serves one request at a time, so a day needs a ceiling. The counter
+    is per login and per day in Redis (two-day TTL), charged in input seconds: the
+    real cost, not the file size. ``0`` disables the ceiling.
+
+    Returns ``(allowed, remaining_seconds)``; ``remaining`` is ``None`` when the
+    ceiling is off.
+    """
+    if limit_minutes <= 0:
+        return True, None
+    limit_seconds = int(limit_minutes) * 60
+    key = f"voice_iso:seconds:{login}"
+    used = int(redis.get(key) or 0)
+    remaining = max(0, limit_seconds - used)
+    if float(seconds) > remaining:
+        return False, remaining
+    redis.incrby(key, int(round(seconds)))
+    redis.expire(key, 2 * 24 * 3600)
+    return True, remaining - int(round(seconds))
+
+
 def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
     """Queue speech cleaning for the audio attached to this message."""
     language = str(ctx.get("lang") or "ru")
@@ -1900,12 +1944,24 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
                 )
             )
 
+    limit_minutes = int(setting("VOICE_ISOLATION_DAILY_MINUTES", 60) or 0)
+    allowed, _remaining = voice_isolation_allowance(
+        app.request_queue.redis, login, seconds or 0, limit_minutes
+    )
+    if not allowed:
+        with force_locale(language):
+            return _refusal(
+                str(_("The daily voice-isolation limit is used up ({minutes} minutes). Try again tomorrow.")).format(
+                    minutes=limit_minutes
+                )
+            )
+
     display = (
         str(ctx.get("display_text") or "").strip()
         or str(ctx.get("message_text") or "").strip()
         or str(attachment.get("file_name") or "")
     )
-    app.request_queue.add_request(
+    _task_id, queue_info = app.request_queue.add_request(
         login,
         session_id,
         {
@@ -1930,8 +1986,14 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
         wait_seconds = (
             int(round(seconds * 0.3 + 10)) if on_gpu else int(round(seconds * _CPU_COST_FACTOR))
         )
+    # The sidecar serves one request at a time; a position above one is the wait
+    # the person actually has, and it is known exactly at enqueue time.
+    position = int((queue_info or {}).get("position") or 0)
+    ahead = max(0, position - 1)
 
     with force_locale(language):
+        if ahead:
+            wait_seconds += int((queue_info or {}).get("estimated_seconds") or 0)
         if 0 < wait_seconds < 60:
             return str(
                 _(
@@ -1940,15 +2002,19 @@ def _exec_isolate_voice(ctx: dict[str, Any]) -> str:
                 )
             ).format(seconds=max(5, wait_seconds))
         if wait_seconds:
-            return str(
+            answer = str(
                 _(
                     "The recording is being cleaned and will arrive as a separate message. "
                     "On this machine it takes about {minutes} minutes."
                 )
             ).format(minutes=max(1, round(wait_seconds / 60)))
-        return str(
-            _("The recording is being cleaned and will arrive as a separate message.")
-        )
+            if ahead:
+                answer += " " + str(_("There are {count} requests ahead of it in the queue.")).format(count=ahead)
+            return answer
+        answer = str(_("The recording is being cleaned and will arrive as a separate message."))
+        if ahead:
+            answer += " " + str(_("There are {count} requests ahead of it in the queue.")).format(count=ahead)
+        return answer
 
 
 def _exec_generate_music(ctx: dict[str, Any], **kw: Any) -> str:
@@ -1991,11 +2057,23 @@ def _exec_generate_music(ctx: dict[str, Any], **kw: Any) -> str:
 
     # The message must quote the person, not the English style prompt the model wrote.
     display = str(ctx.get("message_text") or "").strip() or prompt
+    seed: int | None = None
+    raw_seed = kw.get("seed")
+    if raw_seed is not None and str(raw_seed).strip() != "":
+        try:
+            seed = int(str(raw_seed))
+        except ValueError:
+            seed = None
+    payload: dict[str, Any] = {
+        "type": "music_gen", "text": display, "prompt": prompt, "lyrics": lyrics,
+        "duration": duration, "preview": (display[:50] + "...") if display else "Music",
+    }
+    if seed is not None:
+        payload["seed"] = seed
     app.request_queue.add_request(
         login,
         session_id,
-        {"type": "music_gen", "text": display, "prompt": prompt, "lyrics": lyrics,
-         "duration": duration, "preview": (display[:50] + "...") if display else "Music"},
+        payload,
         int(ctx.get("user_class") or 2),
         language,
         task_type="music_gen",
@@ -2004,11 +2082,90 @@ def _exec_generate_music(ctx: dict[str, Any], **kw: Any) -> str:
         return str(_("The song is still being created and will arrive as a separate message. Do not say it is ready."))
 
 
+def _exec_separate_stems(ctx: dict[str, Any]) -> str:
+    """Queue Demucs separation for the audio attached to this message."""
+    from flask_babel import force_locale
+
+    from app.config import setting
+    from modules import stems
+
+    language = str(ctx.get("lang") or "ru")
+    app = ctx.get("app") or current_flai_app()
+    login = str(ctx.get("user_id") or "")
+    session_id = str(ctx.get("current_session_id") or "")
+
+    if not stems.available():
+        with force_locale(language):
+            return "⚠️ " + str(_("Stem separation is not available right now."))
+
+    attachment = _message_audio_attachment(session_id, ctx.get("current_message_id"))
+    if not attachment:
+        with force_locale(language):
+            return "⚠️ " + str(_("There is no audio attached to this message. Attach the recording and ask again."))
+
+    audio_bytes = _attachment_bytes(app, attachment)
+    if not audio_bytes:
+        with force_locale(language):
+            return "⚠️ " + str(_("The attached recording could not be read."))
+
+    cap_seconds = int(setting("STEM_MAX_MINUTES", 15) or 15) * 60
+    seconds = 0.0
+    try:
+        seconds = stems.duration(
+            audio_bytes,
+            str(attachment.get("file_type") or "application/octet-stream"),
+            str(attachment.get("file_name") or "audio"),
+        )
+    except stems.StemError as exc:
+        logger.info("Stem separation duration unknown: %s", exc)
+    if seconds > cap_seconds:
+        with force_locale(language):
+            return "⚠️ " + str(
+                _("The recording is {seconds} seconds long; the limit is {limit} seconds.")
+            ).format(seconds=round(seconds), limit=cap_seconds)
+
+    display = (
+        str(ctx.get("display_text") or "").strip()
+        or str(ctx.get("message_text") or "").strip()
+        or str(attachment.get("file_name") or "")
+    )
+    app.request_queue.add_request(
+        login,
+        session_id,
+        {
+            "type": "stem_separate",
+            "text": display,
+            "display_text": display,
+            "file_path": attachment.get("file_path"),
+            "file_data": attachment.get("file_data"),
+            "file_name": attachment.get("file_name"),
+            "file_type": attachment.get("file_type"),
+            "preview": (display[:50] + "...") if display else "Stems",
+        },
+        int(ctx.get("user_class") or 2),
+        language,
+        task_type="stem_separate",
+    )
+    # Measured 2026-12-04 on the reference CPU host: a 6.2 s song took 6.2 s warm
+    # (1.0x) and 14.7 s on the first run, which also downloads the checkpoints.
+    # The announced estimate adds ten seconds for the process and the archive.
+    estimate = int(round((seconds * 1.0 if stems.device() != "cuda" else seconds * 0.15) + 10))
+    with force_locale(language):
+        if 0 < estimate < 60:
+            return str(
+                _("The recording is being separated and will arrive as a separate message. On this machine it takes about {seconds} seconds.")
+            ).format(seconds=max(5, estimate))
+        return str(
+            _("The recording is being separated and will arrive as a separate message. On this machine it takes about {minutes} minutes.")
+        ).format(minutes=max(1, round(estimate / 60)))
+
+
 _EXECUTOR_MAP: dict[str, Any] = {
     "get_current_time": lambda ctx, **kw: _exec_get_current_time(ctx),
     "calculator": lambda ctx, **kw: _exec_calculator(ctx, kw.get("expression", "")),
     "generate_music": lambda ctx, **kw: _exec_generate_music(ctx, **kw),
     "isolate_voice": lambda ctx, **kw: _exec_isolate_voice(ctx),
+    "separate_stems": lambda ctx, **kw: _exec_separate_stems(ctx),
     "web_search": lambda ctx, **kw: _exec_web_search(ctx, kw.get("query", ""), kw.get("lang", "ru")),
     "read_page": lambda ctx, **kw: _exec_read_page(ctx, kw.get("url", "")),
     "rag_search": lambda ctx, **kw: _exec_rag_search(ctx, kw.get("query", ""), kw.get("top_k", 5)),
@@ -2052,6 +2209,9 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
         messages = {
             "empty": _("There is nothing to write: the content is empty"),
             "format": _("Unsupported document format: {detail}. Use md, csv, json, txt, svg, docx, xlsx or pdf"),
+            "html_page": _(
+                "An HTML page is answered in the chat as a ```html block, not saved as a document"
+            ),
             "argument_markup": _(
                 "The arguments carry XML markup instead of plain values. Send the call again with JSON values only."
             ),
@@ -2067,6 +2227,10 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
             "append_svg": _("An SVG cannot be appended to: write a new file or edit the existing one"),
             "svg_invalid": _("The SVG is not well-formed XML: {detail}"),
             "svg_unsafe": _("The SVG contains something unsafe: {detail}"),
+            "svg_css": _(
+                "The SVG style uses a CSS property a document may not carry: {detail}. "
+                "Use the plain properties instead (font-size, font-weight, font-family, fill, stroke)."
+            ),
             "svg_smil": _(
                 "SMIL animation ({detail}) is refused in a document SVG. Animate with CSS instead: "
                 "a <style> block with @keyframes and a class that uses animation — it plays the same "
@@ -2218,7 +2382,7 @@ def _exec_list_documents(ctx: dict[str, Any], query: str = "", limit: Any = 20) 
 
 
 def _exec_read_document(ctx: dict[str, Any], document: str = "", limit: Any = 20000) -> str:
-    """The stored text of a generated document, so an edit can keep the rest."""
+    """The stored text of a document, so an answer or an edit can keep the rest."""
     from app import documents_write
 
     lang = ctx.get("lang", "ru")
@@ -2229,17 +2393,6 @@ def _exec_read_document(ctx: dict[str, Any], document: str = "", limit: Any = 20
     try:
         read = documents_write.read_document_text(login, str(document or ""), limit=limit)
     except documents_write.DocumentWriteError as exc:
-        if exc.code == "not_generated":
-            # The writer's sentence talks about editing; a reader has to say what
-            # to do instead (measured 2026-11-29: the model tried to read an
-            # uploaded spreadsheet and ended the turn on the tool error).
-            with force_locale(lang):
-                return "⚠️ " + str(
-                    _(
-                        "Only a document this assistant wrote can be read back: {detail} is an upload. "
-                        "Search its content with rag_search instead."
-                    )
-                ).format(detail=exc.detail)
         return _write_document_message(exc.code, exc.detail, lang)
     except Exception:  # noqa: BLE001 — a failed read is a sentence, not a crash
         logger.exception("read_document failed")
@@ -2247,11 +2400,16 @@ def _exec_read_document(ctx: dict[str, Any], document: str = "", limit: Any = 20
             return "⚠️ " + str(_("The tool could not complete the request."))
 
     with force_locale(lang):
-        header = str(
-            _("Document: {name} (version {version}, {format})").format(
-                name=read.filename, version=read.version, format=read.format.upper()
+        if read.version:
+            header = str(
+                _("Document: {name} (version {version}, {format})").format(
+                    name=read.filename, version=read.version, format=read.format.upper()
+                )
             )
-        )
+        else:
+            header = str(
+                _("Document: {name} ({format})").format(name=read.filename, format=read.format.upper())
+            )
         tail = ""
         if read.truncated:
             tail = "\n\n" + str(_("… (truncated: the document is longer than the returned text)"))
@@ -2608,9 +2766,23 @@ def repeated_call_message(lang: str = "ru") -> str:
         return str(_("The tool call was refused: it repeats a call made with the same arguments, whose result is above."))
 
 
-def invalid_arguments_message(lang: str = "ru") -> str:
-    """What the model is told when its tool call could not be parsed."""
+def invalid_arguments_message(lang: str = "ru", tool_name: str = "") -> str:
+    """What the model is told when its tool call could not be parsed.
+
+    A document call is the one case with a known cause: its content is larger
+    than the request parser accepts, so the JSON arrives truncated. Name the
+    writer's limit and the need to split, instead of a generic syntax error
+    (measured 2026-12-07, E14: the model then called the calculator).
+    """
     with force_locale(lang):
+        if tool_name in ("write_document", "edit_document"):
+            return str(
+                _(
+                    "The document call was rejected: its arguments were too large or not valid JSON. "
+                    "One call holds at most 256 KB of text (5 MB for docx/xlsx/pdf), and the model "
+                    "context limits a single call to much less — ask for a smaller file or split it."
+                )
+            )
         return str(_("The tool call was rejected: its arguments were not valid JSON."))
 
 

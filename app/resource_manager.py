@@ -532,6 +532,7 @@ class ResourceManager:
         from app.model_config import get_model_config
 
         model_name = None
+        config = None
         try:
             config = get_model_config(model_type)
             if config:
@@ -549,6 +550,7 @@ class ResourceManager:
         block_count = None
         expert_count = 0
         supports_mtp = False
+        model_info: dict = {}
         if model_name:
             try:
                 gguf_cache = get_gguf_models_cached("/models")

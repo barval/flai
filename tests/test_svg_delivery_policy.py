@@ -30,5 +30,5 @@ def test_the_catalogue_says_a_drawing_is_shown_in_the_answer(path):
 def test_the_tool_description_sends_a_viewing_drawing_back_to_the_chat():
     text = (REPO / "app" / "tools.py").read_text(encoding="utf-8")
 
-    assert "A drawing the user only wants to see is not a" in text
+    assert "A drawing to view is a ```svg block, not a" in text
     assert "```svg block" in text

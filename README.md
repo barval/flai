@@ -326,6 +326,8 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | **CPU** | 4+ cores | 6+ cores | 6+ cores | 8+ cores (12 recommended) |
 | **Storage** | 60 GB | 80+ GB SSD | 100+ GB SSD NVMe | 100+ GB SSD NVMe |
 
+> **Qwen4 and RAM.** The 16 GB tier's default Qwen4 keeps its **11.5 GB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd=CPU`), which is why that tier asks for 24 GB of RAM rather than the card alone. A host with 16 GB of RAM should keep the 8 GB pair or use the CPU profile.
+
 ### Operating modes: one model or two
 
 FLAI runs either the historical pair — a small multimodal model plus a large reasoning model — or a

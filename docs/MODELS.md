@@ -171,12 +171,14 @@ llama-server -m Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf \
 Measured on the RTX 5060 Ti 16 GB: **13 123 MB of VRAM** (the transformer) and the
 11.5 GB table in RAM, **1 935 t/s prompt and 122.0 t/s generation** — the last figure needs Qwen4's built-in MTP head, which llama.cpp enables with `--spec-type draft-mtp` and which costs no measurable VRAM. Without the
 override both files compete for the card and llama.cpp offloads transformer layers
-instead, which is the slower split.
+instead, which is the slower split. The table is why the 16 GB tier asks for
+**24 GB of system RAM**: the card holds the transformer, the table lives beside
+the OS and the other services.
 
 `--ple <table.gguf>` loads a table from any path and lets the precision be swapped
 independently of the quant (BF16 for lossless, Q8_0, Q5_1, IQ4_NL); the quant's own
 second file may then be absent. It needs a llama.cpp build with Qwen4 support —
-`qwen4exp` exists in b12407 but its tokenizer does not, so b12977 or newer is
+`qwen4exp` exists in b12407 but its tokenizer does not, so b12973 or newer is
 required. `--lazy-mode` reads a table on demand for SSD offload.
 
 The reranker is optional: ~0.42 GB on disk, and a resident CPU llama-server holds about **0.9 GB of RAM**

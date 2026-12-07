@@ -70,6 +70,8 @@ jobs:
         run: python .opencode/skills/preparing-flai-release/scripts/check_dead_paths.py
       - name: Check skill claims
         run: python .opencode/skills/preparing-flai-release/scripts/check_skill_claims.py
+      - name: Check model requirements
+        run: python .opencode/skills/preparing-flai-release/scripts/check_model_requirements.py
 
   test:
     name: Tests (pytest)

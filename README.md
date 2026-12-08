@@ -336,6 +336,8 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 > **Qwen4 and RAM.** The 16 GB tier's default Qwen4 keeps its **11.5 GB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd=CPU`), which is why that tier asks for 24 GB of RAM rather than the card alone. A host with 16 GB of RAM should keep the 8 GB pair or use the CPU profile.
 
+> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** On a 16 GB card 64K is tight and 128K needs part of the layers (or the KV cache) offloaded to RAM; from 24 GB VRAM 128K is comfortable.
+
 ### Operating modes: one model or two
 
 FLAI runs either the historical pair — a small multimodal model plus a large reasoning model — or a

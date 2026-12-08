@@ -712,6 +712,16 @@
   use a context window of at least 64K, 128K and above recommended. The 32K defaults
   stay a footprint choice, and the fit check decides what the card can hold.
 
+- **The 16 GB seed is Qwen3.6 Q2_K_XL, not Qwen4.** Qwen3.6 puts its 11.7 GB
+  transformer on the card and reaches a 65 535-token window (117 t/s); Qwen4 IQ2_XS
+  is faster (122 t/s with MTP) but its 11.5 GB n-gram table lives in RAM and caps
+  the 16 GB window near 32K. The seed, both deploy scripts and the deployment skill
+  now download Qwen3.6 Q2_K_XL; Qwen4 remains selectable in the panel.
+
+- **Quantization guidance sits beside the context guidance.** Both READMEs,
+  `docs/CONTEXT*.md` and `docs/MODELS*.md` now say: for coding and complex tasks use
+  a model quant no lower than Q2_K_XL, Q4_K_M and above recommended.
+
 
 ## [v13.7] — 2026-11-30
 

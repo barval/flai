@@ -103,11 +103,11 @@ def test_hub_vram_size_excludes_the_ngram_table():
     assert other == pytest.approx(23360.0)
 
 
-def test_the_16gb_universal_seed_is_qwen4():
-    """The tier that ships on the reference card must be the measured model."""
+def test_the_16gb_universal_seed_is_qwen36_q2():
+    """The default on the reference card is the quant that reaches 65 535 tokens."""
     from app.database import _UNIVERSAL_SEED
 
-    assert _UNIVERSAL_SEED[14000] == "Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002"
+    assert _UNIVERSAL_SEED[14000] == "Qwen3.6-35B-A3B-UD-Q2_K_XL"
 
 
 def test_ensure_vram_releases_sidecars_before_the_fit_decision():

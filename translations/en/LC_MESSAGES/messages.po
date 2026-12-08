@@ -4959,7 +4959,7 @@ msgstr "Used VRAM: 100%, RAM: 0% - optimal"
 
 #: app/templates/admin.html:1037
 msgid "vram_optimal_dynamic"
-msgstr "VRAM in use: %1% (model is loaded)"
+msgstr "VRAM in use: %1%% (model is loaded)"
 
 #: app/templates/admin.html:1038
 msgid "vram_estimated"

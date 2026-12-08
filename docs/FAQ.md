@@ -31,7 +31,7 @@ No, but it is strongly recommended. FLAI has two deployment modes with the same 
 - **GPU mode (NVIDIA, CUDA 12.2+)** — full speed. Recommended.
 - **CPU-only** — everything works, 4–6× slower for media generation. Image and video generation automatically downscale to stay within a wall-clock budget.
 
-On an NVIDIA GPU, 8 GB is the minimum. On a 16 GB card the default Qwen4 also needs 24 GB of system RAM for its 11.5 GB table; a host with 16 GB of RAM should keep the 8 GB pair or use CPU mode. See [System Requirements](../README.md#-system-requirements) and [BENCHMARKS.md](BENCHMARKS.md).
+On an NVIDIA GPU, 8 GB is the minimum. The 16 GB default is Qwen3.6 Q2_K_XL, which keeps its 11.7 GB transformer on the card and runs on 16–24 GB of system RAM. If you choose Qwen4 IQ2_XS instead, it also needs 24 GB of system RAM for its 11.5 GB table; a host with 16 GB of RAM should keep the 8 GB pair or use CPU mode. See [System Requirements](../README.md#-system-requirements) and [BENCHMARKS.md](BENCHMARKS.md).
 
 ### What can I do with 8 GB of VRAM?
 

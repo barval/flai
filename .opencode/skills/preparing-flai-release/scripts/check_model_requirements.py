@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The pinned inference build and the default model's requirements are one claim.
 
-A release moved llama-swap to v279 / llama.cpp b12973 and seeded Qwen4 on the
-16 GB tier. The documentation still said b12977 in MODELS and UPGRADES, and the
-README's system-requirements table gave the tier 24 GB of RAM without saying
-that Qwen4's 11.5 GB n-gram table is why. Both are invisible to ruff and mypy:
+A release moved llama-swap to v279 / llama.cpp b12973, and the 16 GB seed moved
+from Qwen4 to Qwen3.6 Q2_K_XL. Qwen4 stays a documented option whose 11.5 GB
+n-gram table needs 24 GB of system RAM. Both facts are invisible to ruff and mypy:
 the code is right, the prose is stale.
 
 This check reads the pinned image tag and requires the requirement claims to
-name the same build, and the Qwen4 system-RAM facts to exist in both languages.
+name the same build, the 16 GB seed to be Qwen3.6 Q2_K_XL, and the optional
+Qwen4 system-RAM facts to exist in both languages.
 Read-only. Exit 0 when they agree, 1 on findings, 2 on a usage error.
 """
 
@@ -60,21 +60,24 @@ def main() -> int:
     require("docs/UPGRADES.md", f"b{build} loads it", "the Qwen4 build requirement")
     require("docs/UPGRADES-ru.md", f"b{build} грузит его", "the Qwen4 build requirement")
 
-    # The 16 GB tier's RAM requirement is Qwen4's 11.5 GB table, not a choice.
-    require("README.md", "Qwen4-35B-A3B", "the 16 GB Qwen4 seed")
+    # The 16 GB seed is Qwen3.6 Q2_K_XL; Qwen4 remains the documented option
+    # whose 11.5 GB table costs 24 GB of system RAM.
+    require("README.md", "Qwen3.6-35B-A3B UD-Q2_K_XL", "the 16 GB Qwen3.6 seed")
+    require("README-ru.md", "Qwen3.6-35B-A3B UD-Q2_K_XL", "the 16 GB Qwen3.6 seed")
+    require("README.md", "Qwen4 IQ2_XS", "the optional Qwen4 model")
+    require("README-ru.md", "Qwen4 IQ2_XS", "the optional Qwen4 model")
     require("README.md", "11.5 GB per-layer n-gram table", "the Qwen4 RAM explanation")
     require("README.md", "system RAM", "the Qwen4 RAM explanation")
-    require("README-ru.md", "Qwen4-35B-A3B", "the 16 GB Qwen4 seed")
     require("README-ru.md", "таблицу n-gram объёмом 11,5 ГБ", "the Qwen4 RAM explanation")
     require("README-ru.md", "системной RAM", "the Qwen4 RAM explanation")
     require("docs/MODELS.md", "Qwen4-35B-A3B", "the Qwen4 model")
     require("docs/MODELS.md", "11.5 GB", "the Qwen4 table size")
     require("docs/MODELS.md", "per_layer_token_embd=CPU", "the Qwen4 placement flag")
-    require("docs/MODELS.md", "24 GB of system RAM", "the 16 GB tier RAM requirement")
+    require("docs/MODELS.md", "24 GB of system RAM", "the Qwen4 RAM requirement")
     require("docs/MODELS-ru.md", "Qwen4-35B-A3B", "the Qwen4 model")
     require("docs/MODELS-ru.md", "11,5 ГБ", "the Qwen4 table size")
     require("docs/MODELS-ru.md", "per_layer_token_embd=CPU", "the Qwen4 placement flag")
-    require("docs/MODELS-ru.md", "24 ГБ системной RAM", "the 16 GB tier RAM requirement")
+    require("docs/MODELS-ru.md", "24 ГБ системной RAM", "the Qwen4 RAM requirement")
     require("docs/FAQ.md", "Qwen4", "the Qwen4 system-RAM note")
     require("docs/FAQ.md", "24 GB", "the Qwen4 system-RAM note")
     require("docs/FAQ-ru.md", "Qwen4", "the Qwen4 system-RAM note")
@@ -85,7 +88,7 @@ def main() -> int:
             print(f"FAIL: {finding}")
         print(f"{len(findings)} finding(s)")
         return 1
-    print(f"0 finding(s); pinned llama.cpp b{build}, Qwen4 RAM/VRAM claims agree")
+    print(f"0 finding(s); pinned llama.cpp b{build}, 16 GB seed and Qwen4 claims agree")
     return 0
 
 

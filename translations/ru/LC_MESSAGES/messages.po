@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FLAI 13.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 22:13+0300\n"
+"POT-Creation-Date: 2026-12-08 09:35+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
 "Last-Translator: Valeriy Barsukov\n"
 "Language: ru\n"
@@ -31,10 +31,10 @@ msgstr "Сессия истекла. Обновите страницу."
 msgid "Authentication required."
 msgstr "Требуется авторизация."
 
-#: app/__init__.py:684 app/queue.py:8170 app/routes/admin.py:404
-#: app/routes/admin.py:688 app/routes/admin.py:731 app/routes/admin.py:747
-#: app/routes/admin.py:759 app/routes/admin.py:784 app/routes/admin.py:832
-#: app/routes/admin.py:2263 app/routes/admin.py:2280 app/routes/admin.py:2315
+#: app/__init__.py:684 app/queue.py:8218 app/routes/admin.py:407
+#: app/routes/admin.py:691 app/routes/admin.py:734 app/routes/admin.py:750
+#: app/routes/admin.py:762 app/routes/admin.py:787 app/routes/admin.py:835
+#: app/routes/admin.py:2310 app/routes/admin.py:2327 app/routes/admin.py:2362
 #: app/templates/admin.html:644 modules/video.py:820
 msgid "Internal server error"
 msgstr "Внутренняя ошибка сервера"
@@ -144,9 +144,9 @@ msgid ""
 "— ask for a smaller file or split it."
 msgstr ""
 "Модель не смогла сформировать корректный вызов инструмента (аргументы не "
-"были корректным JSON). Файл не создан. Повторите попытку; если запрос был "
-"на большой документ, один вызов вмещает не более 256 КБ текста (5 МБ для "
-"docx/xlsx/pdf) — попросите файл меньше или разделите его."
+"были корректным JSON). Файл не создан. Повторите попытку; если запрос был"
+" на большой документ, один вызов вмещает не более 256 КБ текста (5 МБ для"
+" docx/xlsx/pdf) — попросите файл меньше или разделите его."
 
 #: app/llamacpp_client.py:184
 msgid "Server is busy. All slots are occupied. Please try again shortly."
@@ -180,14 +180,14 @@ msgstr ""
 "Сервер моделей перезагружается из-за изменения конфигурации. Подождите "
 "несколько секунд и повторите запрос."
 
-#: app/llamacpp_client.py:228 app/routes/admin.py:1244 modules/sd_cpp.py:350
+#: app/llamacpp_client.py:228 app/routes/admin.py:1291 modules/sd_cpp.py:350
 #: modules/sd_cpp.py:549
 #, python-brace-format
 msgid "HTTP error {status}"
 msgstr "Ошибка HTTP {status}"
 
 #: app/llamacpp_client.py:755 app/llamacpp_client.py:855
-#: app/llamacpp_client.py:1204 app/llamacpp_client.py:1367
+#: app/llamacpp_client.py:1206 app/llamacpp_client.py:1371
 msgid ""
 "Service temporarily unavailable. Circuit breaker is open after repeated "
 "failures."
@@ -195,13 +195,13 @@ msgstr ""
 "Сервис временно недоступен. Открыт автоматический выключатель после "
 "повторных сбоев."
 
-#: app/llamacpp_client.py:764 app/llamacpp_client.py:1214 modules/base.py:1102
+#: app/llamacpp_client.py:764 app/llamacpp_client.py:1216 modules/base.py:1102
 #: modules/base.py:1188
 msgid "Model returned empty response"
 msgstr "Модель вернула пустой ответ"
 
 #: app/llamacpp_client.py:803 app/llamacpp_client.py:1022
-#: app/llamacpp_client.py:1272 app/llamacpp_client.py:1599
+#: app/llamacpp_client.py:1276 app/llamacpp_client.py:1605
 #, python-brace-format
 msgid ""
 "Timeout ({timeout}s) when calling the model. Try increasing timeout in "
@@ -215,23 +215,23 @@ msgid "Could not connect to llama-server"
 msgstr "Не удалось подключиться к llama-server"
 
 #: app/llamacpp_client.py:812 app/llamacpp_client.py:1031
-#: app/llamacpp_client.py:1289 app/llamacpp_client.py:1617
-#: app/routes/admin.py:659 app/routes/admin.py:1339 app/routes/admin.py:1782
-#: app/routes/admin.py:1855 app/routes/admin.py:2109
+#: app/llamacpp_client.py:1293 app/llamacpp_client.py:1623
+#: app/routes/admin.py:662 app/routes/admin.py:1386 app/routes/admin.py:1829
+#: app/routes/admin.py:1902 app/routes/admin.py:2156
 #: app/templates/admin.html:643 app/templates/chat.html:270 modules/cam.py:529
 #: modules/sd_cpp.py:360 modules/sd_cpp.py:561 modules/video.py:832
 msgid "Error"
 msgstr "Ошибка"
 
-#: app/llamacpp_client.py:1282 app/llamacpp_client.py:1609
+#: app/llamacpp_client.py:1286 app/llamacpp_client.py:1615
 msgid "Could not connect to llama-swap"
 msgstr "Не удалось подключиться к llama-swap"
 
-#: app/llamacpp_client.py:1294
+#: app/llamacpp_client.py:1298
 msgid "Internal error: no response from model"
 msgstr "Внутренняя ошибка: модель не ответила"
 
-#: app/llamacpp_client.py:1849 app/llamacpp_client.py:1893
+#: app/llamacpp_client.py:1855 app/llamacpp_client.py:1899
 #: modules/multimodal.py:278 modules/multimodal.py:306
 #: modules/multimodal.py:469 modules/multimodal.py:563
 #: modules/multimodal.py:667 modules/multimodal.py:783
@@ -254,24 +254,24 @@ msgstr ""
 "Файл не создан: ответ напечатал вызов инструмента текстом. Текст выше не "
 "является сохранённым документом."
 
-#: app/queue.py:340 app/queue.py:9553 app/routes/admin.py:2141
+#: app/queue.py:368 app/queue.py:9601 app/routes/admin.py:2188
 msgid "RAG module unavailable"
 msgstr "RAG модуль недоступен"
 
-#: app/queue.py:1399
+#: app/queue.py:1427
 #, python-brace-format
 msgid "Request cancelled - too long in queue ({queue_time:.1f}s)"
 msgstr "Запрос отменён - слишком долго в очереди ({queue_time:.1f}с)"
 
-#: app/queue.py:1677
+#: app/queue.py:1705
 msgid "Request too long, please shorten the request"
 msgstr "Запрос слишком длинный, пожалуйста, сократите его"
 
-#: app/queue.py:1678
+#: app/queue.py:1706
 msgid "Session history is too long — start a new chat"
 msgstr "История сессии слишком длинна — начните новый чат"
 
-#: app/queue.py:1715
+#: app/queue.py:1743
 #, python-brace-format
 msgid ""
 "Daily GPU budget is used up: {used} of {limit} minutes today. It resets "
@@ -280,7 +280,7 @@ msgstr ""
 "Дневной лимит GPU израсходован: {used} из {limit} минут сегодня. Завтра "
 "он обнулится."
 
-#: app/queue.py:2240
+#: app/queue.py:2268
 #, python-brace-format
 msgid ""
 "Not enough RAM for the model layers left on the CPU: {needed} MB needed, "
@@ -290,28 +290,28 @@ msgstr ""
 "доступно {available} МБ."
 
 # GPU memory error messages
-#: app/queue.py:2245 app/queue.py:2448 app/queue.py:2697 app/queue.py:3945
-#: app/queue.py:4183 app/queue.py:4381 app/queue.py:4765
+#: app/queue.py:2273 app/queue.py:2476 app/queue.py:2725 app/queue.py:3973
+#: app/queue.py:4211 app/queue.py:4409 app/queue.py:4793
 #: modules/multimodal.py:351
 msgid "GPU memory unavailable. Try again in a moment."
 msgstr "Память GPU недоступна. Попробуйте снова."
 
-#: app/queue.py:2443 app/queue.py:2510 app/queue.py:2692 app/queue.py:2763
-#: app/queue.py:4084 app/queue.py:4192 app/queue.py:4285 app/queue.py:4429
-#: app/queue.py:4470 app/queue.py:4545 app/queue.py:4806 app/queue.py:4885
-#: app/queue.py:6232 app/queue.py:9962
+#: app/queue.py:2471 app/queue.py:2538 app/queue.py:2720 app/queue.py:2791
+#: app/queue.py:4112 app/queue.py:4220 app/queue.py:4313 app/queue.py:4457
+#: app/queue.py:4498 app/queue.py:4573 app/queue.py:4834 app/queue.py:4913
+#: app/queue.py:6260 app/queue.py:10010
 msgid "Task cancelled"
 msgstr "Задача отменена"
 
-#: app/queue.py:2466 app/queue.py:2729 app/queue.py:4403 app/queue.py:4787
+#: app/queue.py:2494 app/queue.py:2757 app/queue.py:4431 app/queue.py:4815
 msgid "Fix the stated problem and redo this step."
 msgstr "Исправь указанную проблему и выполни этот шаг заново."
 
-#: app/queue.py:2535
+#: app/queue.py:2563
 msgid "Image editing failed"
 msgstr "Редактирование изображения не удалось"
 
-#: app/queue.py:2552 app/queue.py:2800
+#: app/queue.py:2580 app/queue.py:2828
 #, python-brace-format
 msgid ""
 "CPU mode: reduced resolution {new_w}×{new_h} (requested "
@@ -320,7 +320,7 @@ msgstr ""
 "Режим CPU: сниженное разрешение {new_w}×{new_h} (запрошено "
 "{orig_w}×{orig_h})."
 
-#: app/queue.py:2570
+#: app/queue.py:2598
 #, python-brace-format
 msgid ""
 "Maximum resolution for editing is {max_w}×{max_h}. The image has been "
@@ -329,77 +329,77 @@ msgstr ""
 "Максимальное разрешение для редактирования — {max_w}×{max_h}. Изображение"
 " уменьшено с {orig_w}×{orig_h} до {new_w}×{new_h}."
 
-#: app/queue.py:2585
+#: app/queue.py:2613
 #, python-brace-format
 msgid "Image edited from request: {query}"
 msgstr "Изображение отредактировано по запросу: {query}"
 
-#: app/queue.py:2667 app/routes/api_v1.py:645 app/routes/api_v1.py:648
+#: app/queue.py:2695 app/routes/api_v1.py:645 app/routes/api_v1.py:648
 msgid "Image generation module unavailable"
 msgstr "Модуль генерации изображений недоступен"
 
-#: app/queue.py:2701 app/queue.py:4386 app/queue.py:4769
+#: app/queue.py:2729 app/queue.py:4414 app/queue.py:4797
 msgid "GPU memory check failed. Please try again."
 msgstr "Проверка памяти GPU не удалась. Попробуйте снова."
 
-#: app/queue.py:2718
+#: app/queue.py:2746
 msgid "Reference examples (draw something similar):"
 msgstr "Примеры для подражания (нарисуй что-то похожее):"
 
-#: app/queue.py:2817 app/templates/chat.html:208
+#: app/queue.py:2845 app/templates/chat.html:208
 #, python-brace-format
 msgid "Image generated from request: {query}"
 msgstr "Изображение сгенерировано по запросу: {query}"
 
-#: app/queue.py:2891
+#: app/queue.py:2919
 msgid "Video request"
 msgstr "Запрос видео"
 
-#: app/queue.py:2948 app/queue.py:3833 app/routes/messages.py:637
+#: app/queue.py:2976 app/queue.py:3861 app/routes/messages.py:637
 msgid "Video with the attached audio"
 msgstr "Видео с приложенным звуком"
 
-#: app/queue.py:2991
+#: app/queue.py:3019
 msgid "Image request"
 msgstr "Запрос изображения"
 
-#: app/queue.py:3040
+#: app/queue.py:3068
 msgid "Reasoning request"
 msgstr "Запрос рассуждений"
 
 # stage label: the crawler is studying the site
-#: app/queue.py:3094
+#: app/queue.py:3122
 msgid "Studying the site…"
 msgstr "Изучаю сайт…"
 
-#: app/queue.py:3146 app/templates/admin.html:720 app/templates/chat.html:153
+#: app/queue.py:3174 app/templates/admin.html:720 app/templates/chat.html:153
 #: app/tool_registry.py:184 app/tool_registry.py:185
 msgid "Deep analysis"
 msgstr "Глубокий анализ"
 
-#: app/queue.py:3185
+#: app/queue.py:3213
 msgid "No documents selected for analysis"
 msgstr "Для анализа не выбрано ни одного документа"
 
-#: app/queue.py:3316
+#: app/queue.py:3344
 msgid "Reasoning model unavailable: GPU memory check failed. Try again."
 msgstr ""
 "Модель рассуждения недоступна: проверка памяти GPU не удалась. Попробуйте"
 " снова."
 
-#: app/queue.py:3348 app/queue.py:3357
+#: app/queue.py:3376 app/queue.py:3385
 msgid "Unable to recognize the image for deep analysis"
 msgstr "Не удалось распознать изображение для глубокого анализа"
 
-#: app/queue.py:3360 app/queue.py:5588 app/routes/messages.py:714
+#: app/queue.py:3388 app/queue.py:5616 app/routes/messages.py:714
 msgid "Image"
 msgstr "Изображение"
 
-#: app/queue.py:3365
+#: app/queue.py:3393
 msgid "Selected documents contain no extractable text"
 msgstr "В выбранных документах нет извлекаемого текста"
 
-#: app/queue.py:3374
+#: app/queue.py:3402
 #, python-brace-format
 msgid ""
 "The selected documents are too large for deep analysis (limit: {limit} "
@@ -408,7 +408,7 @@ msgstr ""
 "Выбранные документы слишком велики для глубокого анализа (лимит: {limit} "
 "символов). Выберите меньше документов или файлы поменьше."
 
-#: app/queue.py:3429
+#: app/queue.py:3457
 msgid ""
 "Deep analysis: the model did not reach a final answer within the step "
 "limit."
@@ -416,11 +416,11 @@ msgstr ""
 "Глубокий анализ: модель не дошла до окончательного ответа за отведённое "
 "число шагов."
 
-#: app/queue.py:3432
+#: app/queue.py:3460
 msgid "Deep analysis: the model produced an empty answer."
 msgstr "Глубокий анализ: модель выдала пустой ответ."
 
-#: app/queue.py:3435
+#: app/queue.py:3463
 msgid ""
 "Deep analysis: the task exceeded the time limit. A partial trace has been"
 " saved."
@@ -428,117 +428,117 @@ msgstr ""
 "Глубокий анализ: превышен лимит времени задачи. Частичная сводка шагов "
 "сохранена."
 
-#: app/queue.py:3446 app/queue.py:3728
+#: app/queue.py:3474 app/queue.py:3756
 msgid "No response from reasoning model"
 msgstr "Не удалось получить ответ от модели рассуждений"
 
-#: app/queue.py:3514
+#: app/queue.py:3542
 msgid "horizontal"
 msgstr "горизонтальный"
 
-#: app/queue.py:3516
+#: app/queue.py:3544
 msgid "vertical"
 msgstr "вертикальный"
 
-#: app/queue.py:3518
+#: app/queue.py:3546
 msgid "square"
 msgstr "квадратный"
 
-#: app/queue.py:3519
+#: app/queue.py:3547
 #, python-brace-format
 msgid "Aspect ratio: {width}×{height} ({orientation})"
 msgstr "Формат: {width}×{height} ({orientation})"
 
-#: app/queue.py:3620 app/queue.py:5821 app/queue.py:6455
+#: app/queue.py:3648 app/queue.py:5849 app/queue.py:6483
 #: app/tasks/runner.py:602 app/templates/admin.html:415
 #: app/templates/admin.html:712 modules/rag.py:1157 modules/rag.py:1247
 msgid "Source"
 msgstr "Источник"
 
-#: app/queue.py:3807
+#: app/queue.py:3835
 msgid "The attached files could not be read"
 msgstr "Не удалось прочитать приложенные файлы"
 
-#: app/queue.py:3830
+#: app/queue.py:3858
 msgid "Could not combine the video and the audio"
 msgstr "Не удалось соединить видео и звук"
 
-#: app/queue.py:3836
+#: app/queue.py:3864
 #, python-brace-format
 msgid ""
 "The audio is longer than {seconds} seconds; the video is cut to that "
 "length."
 msgstr "Аудио длиннее {seconds} секунд — видео обрезано до этой длины."
 
-#: app/queue.py:3930 app/tools.py:2029 app/tools.py:2034
+#: app/queue.py:3958 app/tools.py:2029 app/tools.py:2034
 msgid "Music generation module unavailable"
 msgstr "Модуль генерации музыки недоступен"
 
-#: app/queue.py:4007
+#: app/queue.py:4035
 msgid "Music generation failed"
 msgstr "Не удалось создать музыку"
 
-#: app/queue.py:4029
+#: app/queue.py:4057
 #, python-brace-format
 msgid "Music generated from request: {query}"
 msgstr "Музыка создана по запросу: {query}"
 
-#: app/queue.py:4101 app/tools.py:1904 app/tools.py:1915 app/tools.py:2104
+#: app/queue.py:4129 app/tools.py:1904 app/tools.py:1915 app/tools.py:2104
 msgid ""
 "There is no audio attached to this message. Attach the recording and ask "
 "again."
 msgstr "К сообщению не приложено аудио. Приложите запись и повторите просьбу."
 
-#: app/queue.py:4198
+#: app/queue.py:4226
 #, python-brace-format
 msgid "The recording is longer than {minutes} minutes; attach a shorter one."
 msgstr "Запись длиннее {minutes} минут; приложите более короткую."
 
-#: app/queue.py:4207 app/queue.py:4230
+#: app/queue.py:4235 app/queue.py:4258
 msgid "The voice could not be isolated from this recording."
 msgstr "Не удалось выделить голос из этой записи."
 
-#: app/queue.py:4238
+#: app/queue.py:4266
 msgid "Voice isolated from the recording on request"
 msgstr "Голос выделен из записи по запросу"
 
-#: app/queue.py:4301 app/tools.py:2109
+#: app/queue.py:4329 app/tools.py:2109
 msgid "The attached recording could not be read."
 msgstr "Приложенную запись не удалось прочитать."
 
-#: app/queue.py:4314 app/queue.py:4326
+#: app/queue.py:4342 app/queue.py:4354
 msgid "Stem separation failed"
 msgstr "Не удалось разделить запись на дорожки"
 
-#: app/queue.py:4331
+#: app/queue.py:4359
 msgid "Stems separated on request (vocals and accompaniment)"
 msgstr "Дорожки разделены по запросу (вокал и аккомпанемент)"
 
-#: app/queue.py:4368 app/queue.py:4752 app/routes/api_v1.py:830
+#: app/queue.py:4396 app/queue.py:4780 app/routes/api_v1.py:830
 #: app/routes/api_v1.py:847
 msgid "Video generation module unavailable"
 msgstr "Модуль генерации видео недоступен"
 
-#: app/queue.py:4442 app/queue.py:4816
+#: app/queue.py:4470 app/queue.py:4844
 msgid "GPU memory unavailable after unloading LLM. Try again."
 msgstr "Память GPU недоступна после выгрузки LLM. Попробуйте снова."
 
-#: app/queue.py:4477 app/queue.py:4892
+#: app/queue.py:4505 app/queue.py:4920
 msgid ""
 "Video generation failed: GPU memory exhausted. Please simplify your "
 "request."
 msgstr "Генерация видео не удалась: память GPU исчерпана. Упростите запрос."
 
-#: app/queue.py:4502 app/queue.py:4940
+#: app/queue.py:4530 app/queue.py:4968
 #, python-brace-format
 msgid "Video generated from request: {query}"
 msgstr "Видео сгенерировано по запросу: {query}"
 
-#: app/queue.py:4550
+#: app/queue.py:4578
 msgid "The music could not be generated; the clip has no sound."
 msgstr "Музыку создать не удалось — клип без звука."
 
-#: app/queue.py:4797 app/queue.py:5562 app/queue.py:8411 app/queue.py:8552
+#: app/queue.py:4825 app/queue.py:5590 app/queue.py:8459 app/queue.py:8600
 #: modules/multimodal.py:256 modules/multimodal.py:296
 #: modules/multimodal.py:333 modules/multimodal.py:372
 #: modules/multimodal.py:398 modules/multimodal.py:436
@@ -547,7 +547,7 @@ msgstr "Музыку создать не удалось — клип без зв
 msgid "Multimodal model unavailable"
 msgstr "Мультимодальная модель недоступна"
 
-#: app/queue.py:4845 app/queue.py:4927
+#: app/queue.py:4873 app/queue.py:4955
 #, python-brace-format
 msgid ""
 "Maximum resolution for video is {max_w}×{max_h}. The image has been "
@@ -556,21 +556,21 @@ msgstr ""
 "Максимальное разрешение для видео — {max_w}×{max_h}. Изображение "
 "уменьшено с {orig_w}×{orig_h} до {new_w}×{new_h}."
 
-#: app/queue.py:5047 app/queue.py:5632
+#: app/queue.py:5075 app/queue.py:5660
 msgid "Camera module unavailable"
 msgstr "Модуль камер недоступен"
 
-#: app/queue.py:5096 app/queue.py:5466
+#: app/queue.py:5124 app/queue.py:5494
 #, python-brace-format
 msgid "Describe what the camera snapshot of {room_name} shows."
 msgstr "Опиши, что видно на снимке камеры «{room_name}»."
 
-#: app/queue.py:5122 app/queue.py:5480 app/queue.py:5596 app/queue.py:5755
-#: app/queue.py:8503
+#: app/queue.py:5150 app/queue.py:5508 app/queue.py:5624 app/queue.py:5783
+#: app/queue.py:8551
 msgid "Failed to process image request. Please try again."
 msgstr "Не удалось обработать запрос изображения. Попробуйте снова."
 
-#: app/queue.py:5164
+#: app/queue.py:5192
 #, python-brace-format
 msgid ""
 "Rewrite the user's request as ONE short question about a single room, "
@@ -585,7 +585,7 @@ msgstr ""
 "вопрос «есть ли X в этой комнате?», но не «где X?». Верни только вопрос, "
 "на языке пользователя. Запрос: {request}"
 
-#: app/queue.py:5192
+#: app/queue.py:5220
 #, python-brace-format
 msgid ""
 "A snapshot was taken of every room. Here is what each room shows: "
@@ -599,45 +599,45 @@ msgstr ""
 "явно и не придумывай того, чего нет в списке; если запрос требует суммы "
 "или сравнения — посчитай по этим числам. Запрос: {request}"
 
-#: app/queue.py:5253 app/queue.py:5484 app/queue.py:5661
+#: app/queue.py:5281 app/queue.py:5512 app/queue.py:5689
 #: app/templates/chat.html:209
 #, python-brace-format
 msgid "Camera snapshot: {room_name}"
 msgstr "Снимок с камеры: {room_name}"
 
-#: app/queue.py:5305
+#: app/queue.py:5333
 msgid "No cameras are available"
 msgstr "Нет доступных камер"
 
-#: app/queue.py:5349
+#: app/queue.py:5377
 msgid "No description received"
 msgstr "Описание не получено"
 
-#: app/queue.py:5446
+#: app/queue.py:5474
 #, python-brace-format
 msgid "Camera snapshot analysis: {question}"
 msgstr "Это снимок с камеры. Ответь по снимку: {question}"
 
-#: app/queue.py:5456
+#: app/queue.py:5484
 #, python-brace-format
 msgid ""
 "Describe what the camera snapshot of {room_name} shows and answer: "
 "{question}"
 msgstr "Опиши, что видно на снимке камеры «{room_name}», и ответь: {question}"
 
-#: app/queue.py:5549
+#: app/queue.py:5577
 msgid "No image in your message"
 msgstr "В вашем сообщении нет изображения"
 
-#: app/queue.py:5568
+#: app/queue.py:5596
 msgid "IMAGE FILE NAME"
 msgstr "ИМЯ ФАЙЛА С ИЗОБРАЖЕНИЕМ"
 
-#: app/queue.py:5915
+#: app/queue.py:5943
 msgid "Web search is not available"
 msgstr "Веб-поиск недоступен"
 
-#: app/queue.py:5972
+#: app/queue.py:6000
 msgid ""
 "Search services are temporarily unavailable. Please try again in a few "
 "minutes."
@@ -646,42 +646,42 @@ msgstr ""
 "поисковиков. Пожалуйста, попробуйте повторить запрос через несколько "
 "минут."
 
-#: app/queue.py:5983 app/queue.py:6260
+#: app/queue.py:6011 app/queue.py:6288
 msgid "Web search failed"
 msgstr "Ошибка веб-поиска"
 
-#: app/queue.py:6198
+#: app/queue.py:6226
 msgid "No link found in your message"
 msgstr "⚠️ В вашем сообщении нет ссылки"
 
-#: app/queue.py:6201
+#: app/queue.py:6229
 msgid "Crawler service is unavailable"
 msgstr "⚠️ Сервис обхода сайтов недоступен"
 
-#: app/queue.py:6220 app/tools.py:1104
+#: app/queue.py:6248 app/tools.py:1104
 msgid "This address is not available for reading"
 msgstr "⚠️ Этот адрес недоступен для чтения"
 
-#: app/queue.py:6243
+#: app/queue.py:6271
 msgid "The site blocked automated access (anti-bot protection)"
 msgstr ""
 "Сайт закрыт для автоматического доступа (антибот-защита). Пробую обычный "
 "поиск."
 
-#: app/queue.py:6266
+#: app/queue.py:6294
 #, python-brace-format
 msgid "Could not read any pages from {domain}"
 msgstr "⚠️ Не удалось прочитать ни одну страницу с {domain}"
 
-#: app/queue.py:6278
+#: app/queue.py:6306
 msgid "Document quota reached — the collected materials were not saved"
 msgstr "⚠️ Достигнут лимит документов — собранные материалы не сохранены."
 
-#: app/queue.py:6288
+#: app/queue.py:6316
 msgid "Failed to save the collected materials"
 msgstr "⚠️ Не удалось сохранить собранные материалы."
 
-#: app/queue.py:7113 modules/base.py:1075 modules/base.py:1330
+#: app/queue.py:7141 modules/base.py:1075 modules/base.py:1330
 #: modules/base.py:1381 modules/multimodal.py:262 modules/multimodal.py:294
 #: modules/multimodal.py:300 modules/multimodal.py:341
 #: modules/multimodal.py:379 modules/multimodal.py:403
@@ -690,91 +690,91 @@ msgstr "⚠️ Не удалось сохранить собранные мат�
 msgid "Error loading prompt template"
 msgstr "Ошибка загрузки шаблона промпта"
 
-#: app/queue.py:7474 app/queue.py:7521
+#: app/queue.py:7522 app/queue.py:7569
 msgid "Could not form an answer. Please rephrase the request."
 msgstr "Не удалось сформировать ответ. Переформулируйте запрос, пожалуйста."
 
-#: app/queue.py:7483
+#: app/queue.py:7531
 msgid "No response from chat model. Try rephrasing your request."
 msgstr "Не удалось получить ответ от модели. Попробуйте переформулировать запрос."
 
-#: app/queue.py:8101
+#: app/queue.py:8149
 msgid "Invalid embedding input"
 msgstr "Некорректные входные данные для эмбеддингов"
 
-#: app/queue.py:8106
+#: app/queue.py:8154
 msgid "Embeddings are temporarily unavailable"
 msgstr "Эмбеддинги временно недоступны"
 
-#: app/queue.py:8117
+#: app/queue.py:8165
 msgid "Failed to compute embeddings"
 msgstr "Не удалось вычислить эмбеддинги"
 
-#: app/queue.py:8137
+#: app/queue.py:8185
 msgid "Invalid audio input"
 msgstr "Некорректные аудиоданные"
 
-#: app/queue.py:8142 app/queue.py:8815 app/queue.py:8951
+#: app/queue.py:8190 app/queue.py:8863 app/queue.py:8999
 #: app/routes/api_v1.py:1232
 msgid "Audio service unavailable"
 msgstr "Сервис аудио недоступен"
 
-#: app/queue.py:8150 app/queue.py:8153 app/queue.py:8169 app/queue.py:8834
-#: app/queue.py:9053 app/tasks/audio_transcribe.py:202
+#: app/queue.py:8198 app/queue.py:8201 app/queue.py:8217 app/queue.py:8882
+#: app/queue.py:9101 app/tasks/audio_transcribe.py:202
 #: app/templates/chat.html:202
 msgid "Failed to recognize speech"
 msgstr "Не удалось распознать речь"
 
-#: app/queue.py:8349
+#: app/queue.py:8397
 msgid "Unknown request type"
 msgstr "Неизвестный тип запроса"
 
-#: app/queue.py:8458 app/queue.py:8668
+#: app/queue.py:8506 app/queue.py:8716
 msgid "Image editing request was empty"
 msgstr "Запрос на редактирование изображения пуст"
 
-#: app/queue.py:8477 app/queue.py:8696
+#: app/queue.py:8525 app/queue.py:8744
 msgid "Video request was empty"
 msgstr "Запрос на создание видео пуст"
 
-#: app/queue.py:8493 app/queue.py:8721
+#: app/queue.py:8541 app/queue.py:8769
 msgid "Image generation request was empty"
 msgstr "Запрос на создание изображения был пуст"
 
-#: app/queue.py:8507 app/queue.py:8570
+#: app/queue.py:8555 app/queue.py:8618
 msgid "Invalid image"
 msgstr "Неверное изображение"
 
-#: app/queue.py:8852 app/queue.py:9040 app/routes/tasks.py:509
+#: app/queue.py:8900 app/queue.py:9088 app/routes/tasks.py:509
 #: app/tasks/audio_transcribe.py:170 app/templates/chat.html:207
 msgid "Transcribed"
 msgstr "Распознано"
 
-#: app/queue.py:8867 app/queue.py:9097 app/routes/messages.py:655
+#: app/queue.py:8915 app/queue.py:9145 app/routes/messages.py:655
 #: app/templates/chat.html:203
 msgid "Voice request"
 msgstr "Голосовой запрос"
 
-#: app/queue.py:8972
+#: app/queue.py:9020
 #, python-brace-format
 msgid ""
 "Not enough RAM for {service}: {needed} MB needed, {available} MB "
 "available."
 msgstr "Не хватает RAM для {service}: нужно ~{needed} МБ, доступно {available} МБ."
 
-#: app/queue.py:9069
+#: app/queue.py:9117
 msgid "Transcribed from the voice message"
 msgstr "Расшифровка голосового сообщения"
 
-#: app/queue.py:9090
+#: app/queue.py:9138
 msgid "The message carries an attached audio file"
 msgstr "К сообщению приложен аудиофайл"
 
-#: app/queue.py:9200 app/routes/documents.py:326
+#: app/queue.py:9248 app/routes/documents.py:326
 msgid "No file provided"
 msgstr "Файл не предоставлен"
 
-#: app/queue.py:9251
+#: app/queue.py:9299
 msgid ""
 "Could not index the attached document. It was saved to your Documents; "
 "try again later."
@@ -782,7 +782,7 @@ msgstr ""
 "Не удалось проиндексировать приложенный документ. Он сохранён в разделе "
 "«Документы»; попробуйте позже."
 
-#: app/queue.py:9521
+#: app/queue.py:9569
 #, python-brace-format
 msgid ""
 "OCR time budget reached: recognized the first {pages} of {total} pages. "
@@ -791,7 +791,7 @@ msgstr ""
 "Достигнут лимит времени распознавания: распознаны первые {pages} из "
 "{total} страниц. Они сейчас индексируются."
 
-#: app/queue.py:9732 app/templates/chat.html:210
+#: app/queue.py:9780 app/templates/chat.html:210
 msgid "Unknown session"
 msgstr "Неизвестный сеанс"
 
@@ -1691,7 +1691,7 @@ msgstr "Обновлён {name} — версия {version} ({size} КБ)."
 msgid "Restored {name} — now version {version} ({size} KB)."
 msgstr "Восстановлен {name} — теперь версия {version} ({size} КБ)."
 
-#: app/routes/admin.py:2792 app/routes/admin.py:2811 app/tools.py:2503
+#: app/routes/admin.py:2839 app/routes/admin.py:2858 app/tools.py:2503
 #, python-brace-format
 msgid "Unknown skill: {name}"
 msgstr "Неизвестный навык: {name}"
@@ -1788,7 +1788,7 @@ msgstr "Редактирование изображения превысило �
 msgid "Model metadata not found. Run 'Refresh models' first."
 msgstr "Метаданные модели не найдены. Сначала нажмите 'Обновить модели'."
 
-#: app/vram_estimate.py:431 app/vram_estimate.py:486
+#: app/vram_estimate.py:441 app/vram_estimate.py:518
 #, python-brace-format
 msgid ""
 "⚠ Fits only with a smaller context: {fit} instead of {requested} ({kv} MB"
@@ -1797,12 +1797,12 @@ msgstr ""
 "⚠ Помещается только с меньшим контекстом: {fit} вместо {requested} ({kv} "
 "МБ KV-кэша при запрошенном окне)."
 
-#: app/vram_estimate.py:439
+#: app/vram_estimate.py:449
 #, python-brace-format
 msgid "⚠ Runs on CPU only: {needed} MB needed, {free} MB free RAM."
 msgstr "⚠ Работает только на CPU: нужно {needed} МБ, свободно {free} МБ RAM."
 
-#: app/vram_estimate.py:446
+#: app/vram_estimate.py:456
 #, python-brace-format
 msgid ""
 "✗ Model cannot be loaded. Needs {needed} MB (file + KV cache), free RAM "
@@ -1811,12 +1811,21 @@ msgstr ""
 "✗ Модель не может быть запущена. Требуется {needed} МБ (файл + KV-кэш), "
 "свободно {free} МБ ОЗУ."
 
-#: app/routes/admin.py:972 app/vram_estimate.py:471
+#: app/vram_estimate.py:496
+#, python-brace-format
+msgid ""
+"✗ Model cannot be loaded. Its n-gram table needs {table} MB of RAM, "
+"available {free} MB."
+msgstr ""
+"✗ Модель не может быть загружена. Для её n-gram-таблицы нужно {table} МБ "
+"RAM, доступно {free} МБ."
+
+#: app/routes/admin.py:996 app/vram_estimate.py:503
 #, python-brace-format
 msgid "✓ Fits in VRAM: {vram} MB / {total} MB"
 msgstr "✓ Помещается в VRAM: {vram} МБ / {total} МБ"
 
-#: app/vram_estimate.py:531
+#: app/vram_estimate.py:563
 #, python-brace-format
 msgid ""
 "✗ Model cannot be loaded. Needs {needed} MB RAM (file + KV cache), "
@@ -1825,7 +1834,7 @@ msgstr ""
 "✗ Модель не может быть запущена. Требуется {needed} МБ RAM (файл + "
 "KV-кэш), доступно {total} МБ."
 
-#: app/vram_estimate.py:543
+#: app/vram_estimate.py:575
 #, python-brace-format
 msgid ""
 "⚠ Partial CPU offload: {ngl}/{total_layers} layers on GPU, {cpu} on RAM. "
@@ -1834,55 +1843,55 @@ msgstr ""
 "⚠ Частичная выгрузка на CPU: {ngl}/{total_layers} слоёв в VRAM, {cpu} в "
 "RAM. ~5-10× медленнее."
 
-#: app/routes/admin.py:142 app/routes/backups.py:74
+#: app/routes/admin.py:145 app/routes/backups.py:74
 msgid "Forbidden"
 msgstr "Доступ запрещён"
 
-#: app/routes/admin.py:504
+#: app/routes/admin.py:507
 msgid "No settings to save"
 msgstr "Нет настроек для сохранения"
 
-#: app/routes/admin.py:508 app/templates/admin.html:693
+#: app/routes/admin.py:511 app/templates/admin.html:693
 msgid "Invalid settings"
 msgstr "Неверные значения"
 
-#: app/routes/admin.py:529 app/templates/admin.html:687
+#: app/routes/admin.py:532 app/templates/admin.html:687
 msgid "A server needs a name and a URL"
 msgstr "Серверу нужны имя и адрес"
 
-#: app/routes/admin.py:536 app/templates/admin.html:688
+#: app/routes/admin.py:539 app/templates/admin.html:688
 msgid "The server did not answer"
 msgstr "Сервер не ответил"
 
-#: app/routes/admin.py:554
+#: app/routes/admin.py:557
 msgid "No settings to reset"
 msgstr "Нет настроек для сброса"
 
-#: app/routes/admin.py:601
+#: app/routes/admin.py:604
 msgid "Invalid period"
 msgstr "Неверный период"
 
-#: app/routes/admin.py:610
+#: app/routes/admin.py:613
 msgid "Unknown user"
 msgstr "Неизвестный пользователь"
 
-#: app/routes/admin.py:669 app/templates/admin.html:645
+#: app/routes/admin.py:672 app/templates/admin.html:645
 msgid "Missing fields"
 msgstr "Не все поля заполнены"
 
-#: app/routes/admin.py:671 app/templates/admin.html:646
+#: app/routes/admin.py:674 app/templates/admin.html:646
 msgid "Login already exists"
 msgstr "Логин уже существует"
 
-#: app/routes/admin.py:722 app/routes/admin.py:724
+#: app/routes/admin.py:725 app/routes/admin.py:727
 msgid "Invalid storage limit"
 msgstr "Неверный лимит хранилища"
 
-#: app/routes/admin.py:742 app/templates/admin.html:647
+#: app/routes/admin.py:745 app/templates/admin.html:647
 msgid "New password not specified"
 msgstr "Новый пароль не указан"
 
-#: app/routes/admin.py:918
+#: app/routes/admin.py:921
 msgid ""
 "Selected model looks like a plain chat model (no vision encoder/mmproj "
 "found next to it). The multimodal module needs a vision model such as "
@@ -1892,93 +1901,93 @@ msgstr ""
 "vision-энкодера/mmproj). Мультимодальному модулю нужна Vision-модель, "
 "например Qwen3VL, Qwen2-VL, LLaVA, MiniCPM-V и т.п."
 
-#: app/routes/admin.py:939
+#: app/routes/admin.py:962
 msgid "Missing \"model\" parameter"
 msgstr "Отсутствует параметр \"model\""
 
-#: app/routes/admin.py:974
+#: app/routes/admin.py:998
 msgid "⚠ Partial CPU offload needed"
 msgstr "⚠ Частичная загрузка на CPU"
 
-#: app/routes/admin.py:1238
+#: app/routes/admin.py:1285
 msgid "Missing url"
 msgstr "Отсутствует url"
 
-#: app/routes/admin.py:1308 app/routes/admin.py:1635
+#: app/routes/admin.py:1355 app/routes/admin.py:1682
 msgid "Missing \"url\" parameter"
 msgstr "Отсутствует параметр \"url\""
 
-#: app/routes/admin.py:1336 app/routes/admin.py:1779
+#: app/routes/admin.py:1383 app/routes/admin.py:1826
 #, python-brace-format
 msgid "llama-server returned {status}"
 msgstr "llama-server вернул {status}"
 
-#: app/routes/admin.py:2046
+#: app/routes/admin.py:2093
 msgid "This model has no vision projector (mmproj), so it cannot answer images."
 msgstr ""
 "У этой модели нет проектора зрения (mmproj), поэтому она не сможет "
 "отвечать по изображениям."
 
-#: app/routes/admin.py:2102
+#: app/routes/admin.py:2149
 msgid "Request queue not available"
 msgstr "Очередь запросов недоступна"
 
-#: app/routes/admin.py:2106
+#: app/routes/admin.py:2153
 msgid "Reindex started"
 msgstr "Переиндексация запущена"
 
-#: app/routes/admin.py:2331 app/routes/admin.py:2371
+#: app/routes/admin.py:2378 app/routes/admin.py:2418
 msgid "Camera integration is not available"
 msgstr "Интеграция с камерой недоступна"
 
-#: app/routes/admin.py:2349 app/templates/admin.html:1101
+#: app/routes/admin.py:2396 app/templates/admin.html:1101
 msgid "Camera unavailable"
 msgstr "Камера недоступна"
 
-#: app/routes/admin.py:2462 app/routes/admin.py:2466
+#: app/routes/admin.py:2509 app/routes/admin.py:2513
 msgid "No custom logo uploaded"
 msgstr "Свой логотип не загружен"
 
-#: app/routes/admin.py:2492 app/routes/admin.py:2495
+#: app/routes/admin.py:2539 app/routes/admin.py:2542
 msgid "No logo file uploaded"
 msgstr "Файл логотипа не передан"
 
-#: app/routes/admin.py:2499 app/routes/api_v1.py:722 app/routes/api_v1.py:1238
+#: app/routes/admin.py:2546 app/routes/api_v1.py:722 app/routes/api_v1.py:1238
 msgid "Uploaded file is empty"
 msgstr "Загруженный файл пуст"
 
-#: app/routes/admin.py:2501 app/templates/admin.html:1179
+#: app/routes/admin.py:2548 app/templates/admin.html:1179
 msgid "Logo is too large (max 2 MB)"
 msgstr "Логотип слишком большой (макс. 2 МБ)"
 
-#: app/routes/admin.py:2505 app/routes/admin.py:2508
+#: app/routes/admin.py:2552 app/routes/admin.py:2555
 msgid "Unsupported logo format (PNG, JPEG or WebP)"
 msgstr "Неподдерживаемый формат логотипа (PNG, JPEG или WebP)"
 
-#: app/routes/admin.py:2518
+#: app/routes/admin.py:2565
 msgid "Logo is too small (minimum 16x16)"
 msgstr "Логотип слишком маленький (минимум 16x16)"
 
-#: app/routes/admin.py:2534
+#: app/routes/admin.py:2581
 msgid "Invalid image file"
 msgstr "Некорректный файл изображения"
 
-#: app/routes/admin.py:2576 app/routes/api_v1.py:631 app/routes/api_v1.py:793
+#: app/routes/admin.py:2623 app/routes/api_v1.py:631 app/routes/api_v1.py:793
 #: app/routes/api_v1.py:913 app/routes/api_v1.py:942 app/routes/api_v1.py:1028
 #: app/routes/api_v1.py:1086 app/routes/api_v1.py:1516
 #: app/routes/api_v1.py:1673
 msgid "Request body must be a JSON object"
 msgstr "Тело запроса должно быть JSON-объектом"
 
-#: app/routes/admin.py:2584 app/templates/admin.html:1181
+#: app/routes/admin.py:2631 app/templates/admin.html:1181
 msgid "Site name is too long (max 40 characters per language)"
 msgstr "Название слишком длинное (макс. 40 символов на язык)"
 
-#: app/routes/admin.py:2651
+#: app/routes/admin.py:2698
 msgid "The skill name is empty"
 msgstr "Имя навыка пустое"
 
-#: app/routes/admin.py:2654
+#: app/routes/admin.py:2701
 msgid ""
 "A skill name uses lowercase letters, digits, - and _ only (max 64 "
 "characters)"
@@ -1986,46 +1995,46 @@ msgstr ""
 "Имя навыка — строчные латинские буквы, цифры, - и _, не длиннее 64 "
 "символов"
 
-#: app/routes/admin.py:2676 app/routes/admin.py:2780
+#: app/routes/admin.py:2723 app/routes/admin.py:2827
 #, python-brace-format
 msgid "The skill could not be read: {reason}"
 msgstr "Не удалось прочитать навык: {reason}"
 
-#: app/routes/admin.py:2678
+#: app/routes/admin.py:2725
 msgid "The name in the file does not match the skill name"
 msgstr "Имя в файле не совпадает с именем навыка"
 
-#: app/routes/admin.py:2684
+#: app/routes/admin.py:2731
 #, python-brace-format
 msgid "Unknown tool in allowed-tools: {detail}"
 msgstr "Неизвестный инструмент в allowed-tools: {detail}"
 
-#: app/routes/admin.py:2688
+#: app/routes/admin.py:2735
 msgid "A bundled skill owns this name; rename the skill instead"
 msgstr "Это имя занято встроенным навыком — переименуйте навык"
 
-#: app/routes/admin.py:2696
+#: app/routes/admin.py:2743
 msgid "The skill name leaves the skills folder"
 msgstr "Имя навыка выводит за пределы папки навыков"
 
-#: app/routes/admin.py:2713
+#: app/routes/admin.py:2760
 #, python-brace-format
 msgid "Not available here: {name}"
 msgstr "Здесь недоступен: {name}"
 
-#: app/routes/admin.py:2766
+#: app/routes/admin.py:2813
 msgid "No file was uploaded"
 msgstr "Файл не загружен"
 
-#: app/routes/admin.py:2769
+#: app/routes/admin.py:2816
 msgid "The skill file is too large"
 msgstr "Файл навыка слишком большой"
 
-#: app/routes/admin.py:2773
+#: app/routes/admin.py:2820
 msgid "The skill file is not UTF-8 text"
 msgstr "Файл навыка — не текст UTF-8"
 
-#: app/routes/admin.py:2808
+#: app/routes/admin.py:2855
 msgid "A bundled skill lives in the project and cannot be deleted"
 msgstr "Встроенный навык лежит в проекте и не может быть удалён"
 

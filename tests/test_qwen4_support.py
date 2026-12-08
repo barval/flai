@@ -131,3 +131,33 @@ def test_ensure_vram_releases_sidecars_before_the_fit_decision():
         assert rm.ensure_vram_for("universal", 14500) is True
     music.assert_called_once_with(14500)
     isolation.assert_called_once_with(14500)
+
+
+def test_qwen4_tier_charges_the_ngram_table_to_ram():
+    """11 GB of RAM is not optional: without it the tier called a 12 GB host fit."""
+    from app.vram_estimate import _classify_model_fit
+
+    meta = {
+        "Qwen4-x": {
+            "file_size_mb": 12354,
+            "block_count": 41,
+            "expert_count": 256,
+            "supports_mtp": True,
+            "architecture": "qwen4exp",
+        }
+    }
+    with (
+        patch("app.utils.get_gguf_models_cached", return_value=meta),
+        patch("app.utils.get_mmproj_size_mb", return_value=858),
+        patch("app.vram_estimate._get_actual_vram_mb", return_value=(1000, 16311)),
+        patch("app.vram_estimate._platform_has_gpu", return_value=True),
+        patch("app.vram_estimate._get_total_ram_mb", return_value=31693),
+        patch("app.vram_estimate._get_free_ram_mb", return_value=12000),
+        patch("app.vram_estimate._get_llama_swap_running_ram_mb", return_value=0),
+        patch("app.vram_estimate.ple_table_mb", return_value=10986),
+        patch("app.database.get_vram_estimate", return_value={}),
+    ):
+        info = _classify_model_fit("Qwen4-x", 32786, module="universal")
+
+    assert info["tier"] == "impossible"
+    assert "10986" in info["message"]

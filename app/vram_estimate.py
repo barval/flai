@@ -355,6 +355,13 @@ def _classify_model_fit(
 
     file_mb = float(file_size_mb)
 
+    # Qwen4 keeps its per-layer n-gram table in system RAM, never in VRAM, and
+    # its MTP head is a separate file that is not loaded: the panel must charge
+    # the table to RAM and must not charge the MTP factor to the weights.
+    qwen4 = str(cached.get("architecture") or "").lower() == "qwen4exp"
+    ple_mb = ple_table_mb(model_name) if qwen4 else 0
+    mtp_enabled = bool(cached.get("supports_mtp", False)) and not qwen4
+
     # 1. Compute VRAM needed for current context (with full GPU offload)
     from app.utils import get_mmproj_size_mb
 
@@ -380,9 +387,9 @@ def _classify_model_fit(
         file_size_mb=file_mb,
         block_count=block_count,
         ngl=ngl_total,
-        expert_count=cached.get("expert_count") or 0,
+        expert_count=0 if qwen4 else (cached.get("expert_count") or 0),
         ctx_size=max(int(context_length), 1),
-        supports_mtp=cached.get("supports_mtp", False),
+        supports_mtp=mtp_enabled,
         mmproj_size_mb=mmproj_mb,
         kv_per_token=kv_per_token,
     )
@@ -408,10 +415,13 @@ def _classify_model_fit(
     # "impossible" — never "good", since there is no VRAM to fit into.
     if not has_gpu:
         # The whole model lives in RAM: weights + KV cache + compute buffers.
-        needed = int(file_mb + kv_cache_mb + 400)
+        # The PLE table is resident even with every transformer layer on the GPU.
+        needed = int(file_mb + kv_cache_mb + 400 + ple_mb)
         ram_budget = max(0, free_ram_mb - TIER_RAM_HEADROOM_MB)
         kv_per_token = (kv_cache_mb / context_length) if context_length else 0
-        ctx_fit = _largest_fitting_ctx(ram_budget, file_mb, 400, mmproj_mb, float(kv_per_token))
+        ctx_fit = _largest_fitting_ctx(
+            ram_budget, file_mb + ple_mb, 400, mmproj_mb, float(kv_per_token)
+        )
         if ctx_fit is not None and ctx_fit < int(context_length) and needed > ram_budget:
             return {
                 "tier": "cpu_offload",
@@ -465,6 +475,28 @@ def _classify_model_fit(
     vram_budget = total_vram * TIER_VRAM_GOOD_PCT
     ram_budget = max(0, free_ram_mb - TIER_RAM_HEADROOM_MB)
 
+    # Qwen4's n-gram table is resident in RAM even when every layer is on the
+    # GPU. If it cannot fit in the free RAM, no context or ngl makes the model
+    # launchable — say so before suggesting a smaller window.
+    if ple_mb > ram_budget:
+        return {
+            "tier": "impossible",
+            "can_save": False,
+            "ngl_recommended": 0,
+            "ngl_total": ngl_total,
+            "vram_mb": vram_full_mb,
+            "file_mb": round(file_mb, 1),
+            "kv_cache_mb": kv_cache_mb,
+            "total_vram_mb": total_vram,
+            "system_ram_mb": total_ram,
+            "free_ram_mb": free_ram_mb,
+            "platform": "gpu",
+            "arch_max_ctx": arch_max_ctx,
+            "message": _(
+                "✗ Model cannot be loaded. Its n-gram table needs {table} MB of RAM, available {free} MB."
+            ).format(table=ple_mb, free=free_ram_mb),
+        }
+
     if vram_full_mb <= vram_budget:
         tier = "good"
         ngl_recommended = ngl_total
@@ -517,14 +549,14 @@ def _classify_model_fit(
         #   file - weights_on_gpu <= ram_budget - overhead
         #   weights_on_gpu >= file - (ram_budget - overhead)
         vram_for_weights = vram_budget - kv_cache_mb - 400 - mmproj_mb
-        ram_for_weights = ram_budget - 400
+        ram_for_weights = ram_budget - 400 - ple_mb
         max_gpu_weights = min(vram_for_weights, file_mb)
         # We need: file_mb - gpu_weights <= ram_for_weights → gpu_weights >= file_mb - ram_for_weights
         min_gpu_weights = max(0, file_mb - ram_for_weights)
 
         if max_gpu_weights <= min_gpu_weights:
             # No ngl value makes both sides fit
-            needed = int(file_mb + kv_cache_mb)
+            needed = int(file_mb + kv_cache_mb + ple_mb)
             tier = "impossible"
             ngl_recommended = 0
             message = _(

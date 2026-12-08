@@ -476,6 +476,13 @@ generation with its built-in MTP head (`--spec-type draft-mtp`; without it 89.1 
 - **The table must not be offered as a model.** `available_models()` lists only
   the first shard of a multi-part set, and the Model Hub subtracts the table
   from the VRAM figure it classifies.
+- **The admin estimate follows the same shape.** For a Qwen4 model it charges no
+  MTP factor (the head is a separate file and is not loaded), counts all 41
+  transformer layers, does not apply the 95% MoE discount (the experts are on the
+  card), includes the vision projector in universal mode, and subtracts the
+  table from the free-RAM budget before it suggests a smaller window. Measured:
+  at 32 786 the estimate is 14 349 MB against 14 582 MB measured; the 85%
+  "good" line still calls Qwen4 tight (86–89% of the card) even where it runs.
 
 Hosts with 16 GB of RAM should either use a smaller table (`--ple` with IQ4_NL,
 Q5_1, Q8_0 or BF16) or read it on demand with `--lazy-mode`.

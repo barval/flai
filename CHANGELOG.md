@@ -699,6 +699,14 @@
   percentage with no RAM claim. Universal mode counts the vision projector, like
   multimodal (the 858 MB omission flipped the fit verdict at the margin).
 
+- **Qwen4 is estimated as the model that actually runs.** The panel charged the
+  15% MTP factor although Qwen4's head is a separate file, applied the 95% MoE
+  discount although the experts sit on the card, assumed trimmed layers while the
+  runtime keeps all 41, and never counted the 10 986 MB n-gram table in RAM or in
+  the fit check. It now estimates 14 349 MB at 32 786 against 14 582 MB measured
+  and reports the table as 35% of RAM; a host whose free RAM cannot hold the
+  table is rejected before any smaller-context suggestion.
+
 
 ## [v13.7] — 2026-11-30
 

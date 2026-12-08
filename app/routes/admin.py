@@ -26,7 +26,10 @@ from app.vram_estimate import (
     _estimate_model_vram,
     _find_gguf_path,
     _get_actual_vram_mb,
+    _get_free_ram_mb,
     _kv_per_token_for_module,
+    is_qwen4_model,
+    ple_table_mb,
 )
 
 # Re-exported for backward compatibility: patched/tested via app.routes.admin.
@@ -960,14 +963,11 @@ def model_vram_estimate():
 
     # 1. Get hardware info
     used_vram, total_vram = _get_actual_vram_mb()
-    try:
-        import psutil
-
-        total_ram = psutil.virtual_memory().total // (1024 * 1024)
-        available_ram = psutil.virtual_memory().available // (1024 * 1024)
-    except Exception:
-        total_ram = 0
-        available_ram = 0
+    # psutil is not installed in the web image; both helpers read /proc/meminfo
+    # first (measured 2026-12-08: the route answered total_ram=0, so every RAM
+    # percentage in the panel was 0).
+    total_ram = _get_total_ram_mb()
+    available_ram = _get_free_ram_mb()
 
     # 2. Get or read GGUF metadata
     from app.utils import get_gguf_models_cached
@@ -1033,6 +1033,10 @@ def model_vram_estimate():
     file_size_mb = cached.get("file_size_mb")
     block_count = cached.get("block_count")
     expert_count = cached.get("expert_count") or 0
+    # Qwen4: the MTP head is a separate file and the last shard is the PLE
+    # table, which lives in RAM. The panel must not charge either to VRAM.
+    qwen4 = is_qwen4_model(model_name, gguf_cache)
+    ple_mb = ple_table_mb(model_name) if qwen4 else 0
     parameter_count = cached.get("parameter_count")
 
     # Diagnostics: track where file_size came from
@@ -1084,12 +1088,16 @@ def model_vram_estimate():
         reserve = 2000  # 2GB safety margin (matches compute_llamacpp_config)
         available_for_model = max(0, total_vram - reserve)
         needed = file_size_mb * 1.2  # weights + overhead multiplier
-        if cached.get("supports_mtp", False):
+        if cached.get("supports_mtp", False) and not qwen4:
             needed *= 1.15
         ngl = block_count if needed <= available_for_model else max(1, int(block_count * available_for_model / needed))
     else:
         ngl = block_count or 32
 
+    if qwen4 and block_count:
+        # The runtime keeps every Qwen4 transformer layer on the card; the
+        # generic file-size heuristic would trim one or two.
+        ngl = block_count
     ratio = min(1.0, ngl / block_count) if block_count and block_count > 0 else 1.0
     logger.info(
         f"model-estimate: model={model_name}, file={file_size_mb:.0f}MB "
@@ -1105,7 +1113,11 @@ def model_vram_estimate():
         if resp.status_code == 200:
             running = resp.json().get("running", [])
             for m in running:
-                if m.get("name") == module or model_name in str(m):
+                # Match the model file, not the module: the universal slot may be
+                # running a different model than the one selected in the dropdown.
+                if model_name.replace(".gguf", "") in str(m.get("cmd") or "") or model_name in str(
+                    m.get("name") or ""
+                ):
                     loaded_model = m
                     break
     except Exception:
@@ -1156,10 +1168,10 @@ def model_vram_estimate():
             file_size_mb=file_size_mb,
             block_count=block_count,
             ngl=ngl,
-            expert_count=expert_count,
+            expert_count=0 if qwen4 else expert_count,
             ctx_size=max(ctx_size, 1),
             cache_type=cache_type,
-            supports_mtp=cached.get("supports_mtp", False),
+            supports_mtp=bool(cached.get("supports_mtp", False)) and not qwen4,
             mmproj_size_mb=(
                 get_mmproj_size_mb(model_name) if module in ("multimodal", "universal") else 0
             ),
@@ -1167,7 +1179,10 @@ def model_vram_estimate():
         )
         has_gpu = total_vram is not None and total_vram > 0
         vram_pct = round(est["total_mb"] / total_vram * 100) if has_gpu and total_vram > 0 else 0
-        ram_pct = round(est["total_mb"] / total_ram * 100) if total_ram > 0 else 0
+        # On a GPU host only the PLE table is resident in RAM; on CPU the whole
+        # estimate is. Either way the table is part of the RAM figure.
+        ram_estimate_mb = (int(est["total_mb"]) + ple_mb) if not has_gpu else ple_mb
+        ram_pct = round(ram_estimate_mb / total_ram * 100) if total_ram > 0 else 0
 
         # Check for measured VRAM data in model_vram_estimates
         measured_vram_mb = None
@@ -1209,7 +1224,7 @@ def model_vram_estimate():
             "measured_vram_mb": measured_vram_mb,
             "measurement_count": measurement_count,
             "measured_ctx": measured_ctx,
-            "ram_mb": round(est["total_mb"]),
+            "ram_mb": ram_estimate_mb,
             "total_ram_mb": total_ram,
             "ram_percent": ram_pct,
             "has_gpu": has_gpu,

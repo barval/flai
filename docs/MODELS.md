@@ -122,11 +122,16 @@ plus the projector:
 | Hardware | Mode | Model | Projector file | Measured |
 |---|---|---|---|---|
 | 24+ GB VRAM | single | Qwen3.6-35B-A3B-UD-Q4_K_M | `mmproj-Qwen3.6-35B-A3B-UD-Q4_K_M-F16.gguf` | ~21 GB weights |
-| 16 GB VRAM | single | Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002 | `mmproj-Qwen4-35B-A3B-UD-IQ2_XS-F16.gguf` | 13 521 MB VRAM + 11.5 GB RAM, 122 t/s with MTP |
+| 16 GB VRAM | single | Qwen3.6-35B-A3B-UD-Q2_K_XL | `mmproj-Qwen3.6-35B-A3B-UD-Q2_K_XL-F16.gguf` | 11.7 GB weights on the card, 65 535 tokens, 117 t/s |
 | 12 GB VRAM | single | gemma-4-26B-A4B-it-UD-Q2_K_XL | `mmproj-gemma-4-26B-A4B-it-UD-Q2_K_XL-F16.gguf` | 11 124 MiB at ctx 4k, 108–120 t/s |
 | 8 GB VRAM | pair | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | — | 72.6 t/s (small) / 31 t/s (unified) |
 | CPU, 16+ GB RAM | single | Qwen3.6-35B-A3B-UD-Q2_K_XL | `mmproj-Qwen3.6-35B-A3B-UD-Q2_K_XL-F16.gguf` | 17.6 t/s, 11.3 GB RAM |
 | CPU, under 16 GB RAM | pair | Qwen3VL-4B + gpt-oss-20b-mxfp4 | — | 15.4 t/s (reasoning) |
+
+Since v13.8 the 16 GB seed is Qwen3.6 Q2_K_XL: its 11.7 GB transformer stays on the card and
+the window reaches 65 535 tokens. Qwen4 IQ2_XS remains selectable — measured 122 t/s with its
+built-in MTP head — but its 11.5 GB n-gram table lives in RAM and the 16 GB fit caps the window
+near 32K.
 
 The projector file name must contain the model's own name — `mmproj-<model>-F16.gguf` — or sit alone
 in the model's subdirectory as `<model>/mmproj-F16.gguf`. A projector in a shared flat directory is
@@ -315,5 +320,7 @@ services/llamacpp/models/
 > **Context windows:** defaults are auto-fitted at deployment (`app/database.py:_autofit_context`) — 32768 multimodal (24576 on 16 GB) and reasoning 32768/24576 on 24/16 GB tiers (both fit fully on the GPU at current quantization), 16384 on 8 GB, 8192 in CPU-only mode. The admin panel enforces the bounds (512 … GGUF architecture max) and — also for context-only changes — fit-checks every save against the RAM/VRAM budget, rejecting values that cannot fit, then plans a background test load (dry-load) of the new config and automatically rolls the change back (restoring `context_length`) if the backend fails to load it.
 
 > **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** The defaults above are a footprint choice, not a limit on the work: raise the window in Admin → Models when the task needs it, and let the fit check decide whether that card can hold it. On a 16 GB card 64K is tight and 128K needs offload; from 24 GB VRAM 128K is comfortable.
+
+> **Tip: for coding and complex tasks use a model quantization no lower than Q2_K_XL (Q4_K_M and above recommended).** The window can be widened in the panel at any time; a quant cannot be recovered at runtime.
 
 ---

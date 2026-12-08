@@ -57,6 +57,10 @@ conversation.
 > recommended).** On a 16 GB card 64K is tight and 128K needs part of the layers (or the KV cache)
 > offloaded to RAM; from 24 GB VRAM 128K is comfortable.
 
+> **Tip: for coding and complex tasks use a model quantization no lower than Q2_K_XL (Q4_K_M and
+> above recommended).** The window can be widened in the panel at any time; a quant cannot be
+> recovered at runtime.
+
 The window is a model setting (Admin → Models). The allocator above does not add one: it splits
 whatever size the model was configured with.
 

@@ -80,12 +80,13 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.8
 
-- **Qwen4 is the default model on a 16 GB card.** The 16 GB tier now seeds
-  `Qwen4-35B-A3B UD-IQ2_XS` with its built-in MTP head: the 12.95 GiB transformer
-  stays on the card, the 11.5 GB per-layer n-gram table lives in RAM
-  (`-ot per_layer_token_embd=CPU`), and generation measures **122 t/s** against 117
-  for Qwen3.6. A fresh install downloads the model and its projector from the deploy
-  script; 24 GB keeps Qwen3.6 Q4 and 8 GB keeps the pair. → [MODELS.md](docs/MODELS.md)
+- **Qwen3.6 Q2_K_XL is the default model on a 16 GB card.** The 16 GB tier now
+  seeds `Qwen3.6-35B-A3B UD-Q2_K_XL` with its projector: 11.7 GB of weights stay on
+  the card, the window reaches **65 535 tokens**, and generation measures **117 t/s**.
+  Qwen4 IQ2_XS stays selectable as the faster option (122 t/s with MTP), but its
+  11.5 GB n-gram table lives in RAM and caps the 16 GB window near 32K. A fresh
+  install downloads the model and its projector from the deploy script; 24 GB keeps
+  Qwen3.6 Q4 and 8 GB keeps the pair. → [MODELS.md](docs/MODELS.md)
 
 - **A video can carry the sound you attach.** Send a clip together with an audio file and the clip
   becomes the video's soundtrack: `ffmpeg` muxes the two, so nothing is re-rendered and the file is
@@ -334,9 +335,11 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | **CPU** | 4+ cores | 6+ cores | 6+ cores | 8+ cores (12 recommended) |
 | **Storage** | 60 GB | 80+ GB SSD | 100+ GB SSD NVMe | 100+ GB SSD NVMe |
 
-> **Qwen4 and RAM.** The 16 GB tier's default Qwen4 keeps its **11.5 GB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd=CPU`), which is why that tier asks for 24 GB of RAM rather than the card alone. A host with 16 GB of RAM should keep the 8 GB pair or use the CPU profile.
+> **Qwen4 and RAM (optional).** If you pick Qwen4 IQ2_XS, it keeps its **11.5 GB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd=CPU`), which is why it wants 24 GB of RAM and why the 16 GB tier ships Qwen3.6 Q2_K_XL instead: that table also caps the window near 32K. A host with 16 GB of RAM should keep the 8 GB pair or use the CPU profile.
 
 > **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** On a 16 GB card 64K is tight and 128K needs part of the layers (or the KV cache) offloaded to RAM; from 24 GB VRAM 128K is comfortable.
+
+> **Tip: for coding and complex tasks use a model quantization no lower than Q2_K_XL (Q4_K_M and above recommended).** The window can be widened in the panel at any time; a quant cannot be recovered at runtime.
 
 ### Operating modes: one model or two
 
@@ -351,7 +354,7 @@ that model (the projector included):
 | Hardware | Default mode | Model | Measured |
 |---|---|---|---|
 | 24+ GB VRAM | one model | Qwen3.6-35B-A3B UD-Q4_K_M + mmproj | ~21 GB weights, fits with ~1 GB spare |
-| 16 GB VRAM | one model | Qwen4-35B-A3B UD-IQ2_XS + mmproj | 13 521 MB VRAM + 11.5 GB RAM, **122 t/s** with MTP |
+| 16 GB VRAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 11.7 GB weights on the card, **65 535** tokens, 117 t/s |
 | 12 GB VRAM | one model | gemma-4-26B-A4B-it UD-Q2_K_XL + mmproj | 11 124 MiB at 4k ctx, 108–120 t/s |
 | 8 GB VRAM | two models | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | small model alone: 72.6 t/s; unified 31 t/s |
 | CPU, 16+ GB RAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 17.6 t/s, 11.3 GB RAM |

@@ -991,6 +991,18 @@ def model_vram_estimate():
             measurement_count = db_est.get("measurement_count") or 0
             measured_ctx = db_est.get("context_length")
             vram_pct = round(measured_mb / total_vram * 100) if total_vram else 0
+            # The measured number is a VRAM footprint. Only a Qwen4 model keeps
+            # part of itself in RAM (its n-gram table); a plain GPU model keeps
+            # nothing there, and the table used to be reported as the whole
+            # footprint, so the panel showed "RAM: 13 599 MB (43%)" for a model
+            # with no RAM resident.
+            has_gpu = total_vram is not None and total_vram > 0
+            if not has_gpu:
+                ram_mb = measured_mb
+            elif is_qwen4_model(model_name, gguf_cache):
+                ram_mb = ple_table_mb(model_name)
+            else:
+                ram_mb = 0
             tier = "good" if measured_mb <= total_vram * TIER_VRAM_GOOD_PCT else "cpu_offload"
             tier_msg = (
                 _("✓ Fits in VRAM: {vram} MB / {total} MB").format(vram=measured_mb, total=total_vram)
@@ -1007,10 +1019,10 @@ def model_vram_estimate():
                     "measured_vram_mb": measured_mb,
                     "measurement_count": measurement_count,
                     "measured_ctx": measured_ctx,
-                    "ram_mb": measured_mb,
+                    "ram_mb": ram_mb,
                     "total_ram_mb": total_ram,
-                    "ram_percent": round(measured_mb / total_ram * 100) if total_ram else 0,
-                    "has_gpu": total_vram is not None and total_vram > 0,
+                    "ram_percent": round(ram_mb / total_ram * 100) if total_ram else 0,
+                    "has_gpu": has_gpu,
                     "file_size_mb": round(cached.get("file_size_mb", 0), 1) if cached.get("file_size_mb") else None,
                     "block_count": cached.get("block_count"),
                     "expert_count": cached.get("expert_count"),

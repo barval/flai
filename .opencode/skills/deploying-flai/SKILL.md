@@ -134,7 +134,7 @@ the multimodal+reasoning pair below that:
 | Hardware | Mode | Model to download (+ projector) |
 |---|---|---|
 | 24+ GB VRAM | one model | `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` + `mmproj-…-F16.gguf` |
-| 16 GB VRAM | one model | `Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf` + shard 2 + projector (12.95 GiB transformer on the card, 11.5 GB n-gram table in RAM, MTP on) |
+| 16 GB VRAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector (11.7 GB weights on the card, 65 535 tokens) |
 | 12 GB VRAM | one model | `gemma-4-26B-A4B-it-UD-Q2_K_XL.gguf` + projector |
 | 8 GB VRAM | pair | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 |
 | CPU 16+ GB RAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector |

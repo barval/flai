@@ -183,6 +183,12 @@ Since 2026-12-06 the stored number is the card usage **minus the idle baseline**
 - `"✓ VRAM: X MB / Y MB — measured (N measurements)"`
 - `"ℹ VRAM: ~X MB — estimated"` with color-coded percentage bars
 
+The actual reading is used only when llama-swap lists the model as `ready` **and** its
+`--ctx-size` equals the window being estimated. A model between reloads is not evidence
+for the requested window: measured 2026-12-08, saving 65 535 showed "5% — optimal" while
+the reload was in flight. The hint reports VRAM only (RAM is not measured per model), and
+universal mode includes the vision projector (`mmproj`), exactly like multimodal.
+
 ### Phantom Measurement Fix (v8.8+)
 
 `model_vram_estimates` table PK changed from `(module)` to `(module, model_name)`. Each model now gets its own row — switching to a new model in the same module no longer inherits phantom measurements from the old model.

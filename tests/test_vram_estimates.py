@@ -386,3 +386,24 @@ class TestAdminModelEstimateFilter:
             get_vram_estimate("reasoning", model_name="any-model.gguf")
             # Reached this far → no exception
             assert True
+
+
+@pytest.mark.unit
+def test_the_loaded_context_is_read_from_the_running_command():
+    from app.routes.admin import _loaded_model_context
+
+    assert _loaded_model_context({"cmd": "llama-server --ctx-size 65535 --mmproj x"}) == 65535
+    assert _loaded_model_context({"cmd": "llama-server -m model.gguf"}) is None
+    assert _loaded_model_context(None) is None
+
+
+@pytest.mark.unit
+def test_actual_usage_only_counts_a_ready_model_at_the_same_context():
+    """A reloading model once showed 5% for a 65 535-token estimate."""
+    from app.routes.admin import _actual_estimate_applies
+
+    ready = {"state": "ready", "cmd": "llama-server --ctx-size 65535"}
+    assert _actual_estimate_applies(ready, 65535) is True
+    assert _actual_estimate_applies(ready, 32786) is False
+    assert _actual_estimate_applies({"state": "starting", "cmd": "llama-server --ctx-size 65535"}, 65535) is False
+    assert _actual_estimate_applies({"state": "ready", "cmd": "llama-server -m x"}, 65535) is False

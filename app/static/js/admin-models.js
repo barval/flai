@@ -500,9 +500,14 @@ async function updateMemoryEstimation(module, modelInfo, ctxLength) {
         const tierMessage = data.tier_message;
 
         if (status === 'actual') {
-            hintDiv.style.color = '#29A847';
+            const pct = data.vram_percent || 0;
+            let color = '#29A847';
+            if (pct > 90) color = '#E01F1F';
+            else if (pct > 70) color = '#fd7e14';
+            else if (pct > 50) color = '#FFD700';
+            hintDiv.style.color = color;
             hintDiv.style.fontWeight = 'bold';
-            hintDiv.textContent = t('vram_optimal_dynamic').replace('%1%', data.vram_percent || 0);
+            hintDiv.textContent = t('vram_optimal_dynamic').replace('%1%', pct);
         } else if (status === 'measured' && data.measured_vram_mb) {
             if (hasGPU && totalVRAM > 0) {
                 const pct = Math.round(data.measured_vram_mb / totalVRAM * 100);

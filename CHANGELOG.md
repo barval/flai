@@ -681,6 +681,24 @@
   message now says the arguments were not valid JSON instead of reading as a size
   limit (measured 2026-12-07: raw newlines in a generated write_document call).
 
+- **A page the model tried to save is delivered, and a JSON slip no longer degrades
+  the GPU.** When `write_document` was refused and its arguments already held a whole
+  HTML document, the chat asked the model again; the retry emitted raw newlines in the
+  JSON, llama-server answered 500 twice, and the user got "could not form a tool call".
+  The page is now recovered from the refused call and returned as a ```html block
+  without another model call, and the corrective round and "file was not created"
+  notice are skipped. `_record_llama_failure(degrade=False)` keeps a malformed call
+  from rewriting llama-swap to `n_gpu_layers=20` — the 2026-12-07 failure halved every
+  later answer until the container was restarted.
+
+- **The admin VRAM hint can no longer report a reload as the answer.** Saving 65 535
+  showed "5% — optimal" while llama-swap was between reloads: the actual branch
+  accepted any listed model regardless of state or context, and the string hardcoded
+  "RAM: 0%". It now requires a `ready` model whose `--ctx-size` matches the requested
+  window and otherwise shows the analytical estimate; the hint reports the real VRAM
+  percentage with no RAM claim. Universal mode counts the vision projector, like
+  multimodal (the 858 MB omission flipped the fit verdict at the margin).
+
 
 ## [v13.7] — 2026-11-30
 

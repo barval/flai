@@ -358,7 +358,7 @@ def _classify_model_fit(
     # 1. Compute VRAM needed for current context (with full GPU offload)
     from app.utils import get_mmproj_size_mb
 
-    mmproj_mb = get_mmproj_size_mb(model_name) if module == "multimodal" else 0
+    mmproj_mb = get_mmproj_size_mb(model_name) if module in ("multimodal", "universal") else 0
     # A model that is not on disk (Model Hub) has no GGUF cache entry: the repo's
     # config.json carries the KV shapes, so the estimate can still use them.
     kv_per_token = None

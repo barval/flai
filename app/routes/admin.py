@@ -922,6 +922,26 @@ def _validate_multimodal_model(model_name: str) -> tuple[bool, str]:
     return False, hint
 
 
+def _loaded_model_context(loaded_model: dict[str, Any] | None) -> int | None:
+    """The context window in a llama-swap `/running` command, if it names one."""
+    cmd = str((loaded_model or {}).get("cmd") or "")
+    match = re.search(r"--ctx-size\s+(\d+)", cmd)
+    return int(match.group(1)) if match else None
+
+
+def _actual_estimate_applies(loaded_model: dict[str, Any] | None, ctx_size: int) -> bool:
+    """Is the loaded model ready *at the context the user is estimating*?
+
+    A model between reloads is still listed in `/running`; its card usage is
+    not evidence for the requested window (measured 2026-12-08: saving 65 535
+    showed "5% optimal" while the reload was in flight).
+    """
+    if not loaded_model or loaded_model.get("state") != "ready":
+        return False
+    loaded_ctx = _loaded_model_context(loaded_model)
+    return loaded_ctx is not None and loaded_ctx == ctx_size
+
+
 @bp.route("/api/model-estimate", methods=["GET"])
 def model_vram_estimate():
     """Return VRAM/RAM estimate for a model.
@@ -962,7 +982,11 @@ def model_vram_estimate():
         from app.database import get_vram_estimate
 
         db_est = get_vram_estimate(module, model_name=model_name)
-        if db_est and db_est.get("measured_vram_mb"):
+        if (
+            db_est
+            and db_est.get("measured_vram_mb")
+            and db_est.get("context_length") == ctx_size
+        ):
             measured_mb = int(db_est["measured_vram_mb"])
             measurement_count = db_est.get("measurement_count") or 0
             measured_ctx = db_est.get("context_length")
@@ -1096,8 +1120,12 @@ def model_vram_estimate():
         block_count=block_count,
         module=module,
     )
-    if loaded_model and used_vram is not None and total_vram is not None:
-        # Actual VRAM usage
+    actual_ready = _actual_estimate_applies(loaded_model, ctx_size)
+    if actual_ready and used_vram is not None and total_vram is not None:
+        # Actual VRAM usage for the context the user is looking at. A model that
+        # is still reloading (or is running a different window) is not evidence
+        # for the requested one: measured 2026-12-08, saving 65 535 showed
+        # "5% optimal" while the model was between reloads.
         response = {
             "status": "actual",
             "vram_mb": used_vram,
@@ -1132,7 +1160,9 @@ def model_vram_estimate():
             ctx_size=max(ctx_size, 1),
             cache_type=cache_type,
             supports_mtp=cached.get("supports_mtp", False),
-            mmproj_size_mb=get_mmproj_size_mb(model_name) if module == "multimodal" else 0,
+            mmproj_size_mb=(
+                get_mmproj_size_mb(model_name) if module in ("multimodal", "universal") else 0
+            ),
             kv_per_token=_kv_per_token_for_module(module, cache_type, model_name),
         )
         has_gpu = total_vram is not None and total_vram > 0

@@ -275,6 +275,7 @@ Read the plan and the rows, not only the final answer:
 | I15 | a request that names a file to save | routed to the chat loop, the file is actually created |
 | I16 | two uploads with the same name, then `read_document`, then `edit_document` on one | the read returns the text and a duplicate name is named back, never silently picked; the edit is refused as an upload and offers a new document — never `rag_search` advice, never "saved" (v13.8: reading an upload works, editing stays refused) |
 | I17 | continue a session that already holds three ~19k-character HTML answers | the next answer is not cut mid-code; `prompt_tokens + completion_tokens` stays within `context_length`; older turns are trimmed (measured 2026-12-06: without the thinking-cap reserve the counters read 17 050 + 11 192 and 23 140 + 5 205 against 24 576) |
+| I18 | ask for two changes in the session whose newest answer is a ~7k-character ```html page, quoting an ```html snippet in the request | the model receives the page and the quoted snippet unchanged; the answer is a page with both changes, never a history marker (`[HTML-документ: … не повторяется]`, `[truncated …]`); the chat prompt is not shortened (measured 2026-12-08: a 29 739-character system prompt was cut to 10 000 + 2 000 characters, the prompt fell from 15 295 to 9 489 tokens and the answer became the marker) |
 
 ## J. Router parity and languages
 

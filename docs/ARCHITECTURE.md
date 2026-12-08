@@ -215,7 +215,7 @@ Per-user SQLite databases at `/app/data/slm/{user}/.superlocalmemory/memory.db`.
 
 - `RAG_CONTEXT_PERCENT` and `CONTEXT_HISTORY_PERCENT` are optional manual caps (0 = automatic), not fixed shares.
 - Template overhead is measured by rendering the request template; `TEMPLATE_OVERHEAD_TOKENS` (default 800) is the floor used when it cannot be rendered.
-- History compaction: older fenced HTML documents are folded to a size note, one oversized message is truncated with a note, and history is measured with the same token coefficient as the final check (`app/db.py`).
+- History compaction: older fenced HTML documents in assistant answers are folded to a size note (never a ```html block in the person's own message), one oversized message is truncated with a note, and history is measured with the same token coefficient as the final check (`app/db.py`). The chat tool loop bounds only its own payloads: `_bound_tool_context()` never shortens the system message that carries the history or the person's message (`app/queue.py`).
 - Final validation: `_validate_prompt_size()` enforces the 95 % hard limit.
 
 ### v11.3 — token calibration & rolling session summary

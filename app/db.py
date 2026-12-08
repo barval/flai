@@ -1418,7 +1418,8 @@ def get_session_text_history(
     the history is empty) and ``total_count`` (fetched messages after the
     generation-marker filter).
 
-    HTML documents older than the newest answer are folded to a size note,
+    HTML documents in older answers are folded to a size note (a fenced HTML
+    block in the person's own message is never folded — it is an instruction),
     and a single message larger than the whole budget is truncated, so one
     generated page cannot make the next short question fail. ``model_type``
     and ``lang`` select the token coefficient the caller's prompt will use —
@@ -1457,10 +1458,12 @@ def get_session_text_history(
 
     if messages:
         # The newest answer is the one a follow-up may need verbatim; every
-        # older generated page is history, not evidence.
+        # older generated page is history, not evidence. Only assistant turns
+        # are folded: a ```html snippet in the person's own message is their
+        # instruction, and a measured request lost its import map that way.
         last_answer = max((i for i, message in enumerate(messages) if message.get("role") == "assistant"), default=-1)
         for index, message in enumerate(messages):
-            if index != last_answer:
+            if index != last_answer and message.get("role") == "assistant":
                 message["content"] = collapse_html_blocks(message["content"], lang)
     else:
         last_answer = -1
@@ -1479,7 +1482,8 @@ def get_session_text_history(
             message = messages[index]
             if estimate_tokens(message["content"], model_type, lang) <= max_tokens:
                 continue
-            message["content"] = collapse_html_blocks(message["content"], lang)
+            if message.get("role") == "assistant":
+                message["content"] = collapse_html_blocks(message["content"], lang)
             if estimate_tokens(message["content"], model_type, lang) > max_tokens:
                 message["content"] = truncate_to_tokens(message["content"], max_tokens, model_type, lang)
 

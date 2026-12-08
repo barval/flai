@@ -360,6 +360,20 @@
 
 ### Fixed
 
+- **A follow-up to a long answer no longer receives a history marker as the
+  answer.** Two defects compounded (measured 2026-12-08). The tool loop's payload
+  bound (`_bound_tool_context`) shortened *every* message over 12 000 characters,
+  including the system message that carries the whole conversation: a
+  29 739-character prompt was cut to its first 10 000 and last 2 000 characters,
+  the page the follow-up had to change fell into the dropped middle (the chat
+  prompt measured 15 295 tokens untruncated and 9 489 after the cut), and the
+  model answered with a marker it could still see. The bound now applies only to
+  assistant turns and tool results. The same request also lost an import map
+  quoted by the person, because `collapse_html_blocks()` folded every message
+  except the newest answer regardless of role; only assistant answers are folded
+  now. Tests: `tests/test_tool_context_bound.py`,
+  `tests/test_history_compaction.py`.
+
 - **The CPU music image carries the lifecycle contract.** `Dockerfile.cpu`
   copied only the entrypoint, so uvicorn failed with «Could not import module
   flai_contract» and `flai-music` restart-looped while `/health` reported

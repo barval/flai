@@ -72,8 +72,9 @@ the 114-character question that followed was refused as "Request too long, pleas
 request" without the model being called. Four rules keep a session usable (`app/db.py`,
 `modules/base.py`):
 
-- HTML documents **older than the newest answer** are replaced in the history by a size note
-  (`[HTML document: N characters — not repeated]`); the stored message is untouched.
+- HTML documents **in older assistant answers** are replaced in the history by a size note
+  (`[HTML document: N characters — not repeated]`); the stored message is untouched, and a
+  fenced HTML block in the person's own message is never folded — it is an instruction.
 - If the newest answer alone is larger than the whole history budget, its HTML is folded first; a
   message that is still too large is truncated with an explicit `[truncated: N characters]` note
   instead of being dropped.

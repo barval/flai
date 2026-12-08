@@ -62,10 +62,12 @@ sidecars, localisation and the UI — the way a person meets it.
    language — it must be restored at the end.
 5. Confirm which model actually serves chat: `/v1/models` lists `universal`, and the
    running command in llama-swap's `/running` matches it. On the 16 GB default
-   (Qwen4 `IQ2_XS`) the command must carry `-ot per_layer_token_embd=CPU` and
-   `--spec-type draft-mtp`, the card should show ~13–15 GB and the host ~11.5 GB for
-   the n-gram table; a missing `-ot` means the fitter offloaded transformer layers and
-   every timing in the report is wrong. A model that does not match the seed is a
+   (Qwen3.6 `UD-Q2_K_XL`) the command carries `--n-gpu-layers -1` and a 65 535-token
+   window, the card shows ~13–14 GB and the host keeps well under 2 GB of model RAM.
+   Qwen4 `IQ2_XS` remains a panel option: only then the command must carry
+   `-ot per_layer_token_embd=CPU` and `--spec-type draft-mtp`, with ~11.5 GB of the
+   n-gram table in RAM; a missing `-ot` means the fitter offloaded transformer layers
+   and every timing in the report is wrong. A model that does not match the seed is a
    finding, not a fixture detail.
 
 ## The fixture

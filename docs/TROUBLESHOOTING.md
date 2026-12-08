@@ -191,9 +191,11 @@ Stop the run if available RAM drops below ~4 GiB or swap is more than half used.
 The limit applies to the assembled prompt, not to the typed line. A long generated HTML
 answer earlier in the same session is the usual cause: read the `messages` token columns
 and the `Context loaded` / `Prompt too large` log lines before asking anyone to shorten a
-question. Older fenced HTML documents are folded to a size note, one oversized message is
+question. Older fenced HTML documents in assistant answers are folded to a size note (a
+fenced HTML block in the person's own message is never folded), one oversized message is
 truncated with an explicit note, history is measured with the same coefficient as the
-final check, and the fixed prompt is measured rather than assumed. If the notice still
+final check, and the fixed prompt is measured rather than assumed. The chat tool loop
+bounds only its own payloads, so the prompt that carries the history is not shortened. If the notice still
 appears, start a new chat or delete the heavy answer; the sentence now says whether the
 history or the request itself is too large.
 

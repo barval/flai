@@ -84,9 +84,10 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
   seeds `Qwen3.6-35B-A3B UD-Q2_K_XL` with its projector: 11.7 GB of weights stay on
   the card, the window reaches **65 535 tokens**, and generation measures **117 t/s**.
   Qwen4 IQ2_XS stays selectable as the faster option (122 t/s with MTP), but its
-  11.5 GB n-gram table lives in RAM and caps the 16 GB window near 32K. A fresh
-  install downloads the model and its projector from the deploy script; 24 GB keeps
-  Qwen3.6 Q4 and 8 GB keeps the pair. → [MODELS.md](docs/MODELS.md)
+  11.5 GB n-gram table lives in RAM and caps the 16 GB window near 32K. A fresh 16 GB
+  install downloads `Qwen3.6-35B-A3B-UD-Q2_K_XL` and its projector by default
+  (unless `--two-models` is passed); 24 GB gets Qwen3.6 Q4, 12 GB gets gemma and
+  8 GB keeps the pair. → [MODELS.md](docs/MODELS.md)
 
 - **A video can carry the sound you attach.** Send a clip together with an audio file and the clip
   becomes the video's soundtrack: `ffmpeg` muxes the two, so nothing is re-rendered and the file is
@@ -131,9 +132,11 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
   3 characters/token while the final check used the model's 2.0, so a 43 604-character HTML
   answer passed the budget as 14 739 tokens and then made the assembled prompt 24 046 against
   a 23 347 limit — a 114-character follow-up was refused as "Request too long". History is
-  measured with the same coefficient as the validator, older HTML documents are folded to a
-  size note, one oversized message is truncated with a note, the fixed prompt is measured, and
-  the refusal names the real cause. → [CONTEXT.md](docs/CONTEXT.md)
+  measured with the same coefficient as the validator, HTML documents in older answers are
+  folded to a size note (a snippet quoted by the person stays intact), one oversized message is
+  truncated with a note, the fixed prompt is measured, and the refusal names the real cause.
+  The chat tool loop no longer shortens the prompt that carries the history, so a follow-up
+  sees the page it has to change. → [CONTEXT.md](docs/CONTEXT.md)
 
 Full history: [CHANGELOG.md](CHANGELOG.md).
 

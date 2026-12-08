@@ -51,6 +51,30 @@ def test_the_oldest_tool_result_gives_way_first(queue):
     assert messages[2]["content"].startswith("<svg")
 
 
+def test_the_system_prompt_is_never_shortened(queue):
+    """The system message carries the whole conversation history.
+
+    Measured 2026-12-08: a 29 739-character system prompt was cut to its first
+    10 000 and last 2 000 characters, the page the follow-up had to change fell
+    into the dropped middle, and the model answered with the truncation marker.
+    """
+    system = "правила. " * 2_000
+    messages = [{"role": "system", "content": system}]
+
+    queue._bound_tool_context(messages, "ru")
+
+    assert messages[0]["content"] == system
+
+
+def test_the_persons_own_message_is_never_shortened(queue):
+    question = "слово " * 3_000
+    messages = [{"role": "system", "content": "system"}, {"role": "user", "content": question}]
+
+    queue._bound_tool_context(messages, "ru")
+
+    assert messages[1]["content"] == question
+
+
 def test_small_messages_pass_through_untouched(queue):
     messages = [{"role": "system", "content": "system"}, {"role": "user", "content": "привет"}]
 

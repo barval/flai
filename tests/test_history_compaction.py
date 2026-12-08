@@ -48,6 +48,32 @@ def test_older_html_documents_are_folded_to_a_size_note():
     assert by_id[4] == newest
 
 
+def test_a_html_block_in_the_persons_own_message_is_never_folded():
+    """A ```html snippet in the request is an instruction, not a past answer.
+
+    Measured 2026-12-08: an import map quoted by the person was replaced with
+    "[HTML-документ: 189 символов — не повторяется]", so the model was told the
+    exact snippet it had to keep was not repeated.
+    """
+    instruction = _html('<script type="importmap">{"imports": {}}</script>')
+    rows = _rows(
+        ("user", instruction),
+        ("assistant", _html("x" * 100)),
+        ("user", "fix it"),
+        ("assistant", _html("y" * 100)),
+        ("user", "next"),
+    )
+
+    with patch("app.db.get_session_messages", return_value=rows):
+        from app.db import get_session_text_history
+
+        messages = get_session_text_history("s1", max_messages=10)
+
+    by_id = {message["id"]: message["content"] for message in messages}
+    assert by_id[1] == instruction
+    assert "[HTML-документ:" in by_id[2]
+
+
 def test_the_english_session_gets_the_english_note():
     rows = _rows(
         ("user", "page"),

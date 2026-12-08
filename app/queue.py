@@ -6929,7 +6929,7 @@ class RedisRequestQueue:
     TOOL_MESSAGE_MAX_CHARS = 12000
 
     def _bound_tool_context(self, messages: list[dict[str, Any]], lang: str) -> None:
-        """Shorten oversized payloads so the next round fits the model window."""
+        """Shorten oversized tool-round payloads so the next round fits the model window."""
         from .utils import estimate_tokens
 
         config = get_model_config("multimodal") or {}
@@ -6944,6 +6944,14 @@ class RedisRequestQueue:
 
         total = 0
         for message in messages:
+            # Only the tool round is bounded here. The system message carries the
+            # whole conversation history and the person's own message is the
+            # request: shortening either cut the page a follow-up had to change
+            # out of the prompt, and the model answered with the marker instead
+            # (measured 2026-12-08: a 29 739-character system prompt was cut to
+            # 10 000 + 2 000 characters and the answer was a placeholder).
+            if message.get("role") not in ("assistant", "tool"):
+                continue
             content = message.get("content")
             if isinstance(content, str):
                 message["content"] = shorten(content)

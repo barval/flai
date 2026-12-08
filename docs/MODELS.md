@@ -314,4 +314,6 @@ services/llamacpp/models/
 
 > **Context windows:** defaults are auto-fitted at deployment (`app/database.py:_autofit_context`) — 32768 multimodal (24576 on 16 GB) and reasoning 32768/24576 on 24/16 GB tiers (both fit fully on the GPU at current quantization), 16384 on 8 GB, 8192 in CPU-only mode. The admin panel enforces the bounds (512 … GGUF architecture max) and — also for context-only changes — fit-checks every save against the RAM/VRAM budget, rejecting values that cannot fit, then plans a background test load (dry-load) of the new config and automatically rolls the change back (restoring `context_length`) if the backend fails to load it.
 
+> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** The defaults above are a footprint choice, not a limit on the work: raise the window in Admin → Models when the task needs it, and let the fit check decide whether that card can hold it. On a 16 GB card 64K is tight and 128K needs offload; from 24 GB VRAM 128K is comfortable.
+
 ---

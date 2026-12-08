@@ -707,6 +707,11 @@
   and reports the table as 35% of RAM; a host whose free RAM cannot hold the
   table is rejected before any smaller-context suggestion.
 
+- **The long-context recommendation is stated where models are chosen.** Both READMEs,
+  `docs/CONTEXT*.md` and `docs/MODELS*.md` now say: for long-context and coding tasks
+  use a context window of at least 64K, 128K and above recommended. The 32K defaults
+  stay a footprint choice, and the fit check decides what the card can hold.
+
 
 ## [v13.7] — 2026-11-30
 

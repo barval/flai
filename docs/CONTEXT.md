@@ -51,6 +51,15 @@ same model answered "not now — quiet hours are 22:00–07:00 on weekdays, arti
 The multimodal model keeps its own simpler allocator: no search, no SLM and no summary — only the
 conversation.
 
+## Choosing the window
+
+> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above
+> recommended).** On a 16 GB card 64K is tight and 128K needs part of the layers (or the KV cache)
+> offloaded to RAM; from 24 GB VRAM 128K is comfortable.
+
+The window is a model setting (Admin → Models). The allocator above does not add one: it splits
+whatever size the model was configured with.
+
 ## Long answers in history
 
 History is trimmed by whole messages, so one huge answer used to be all-or-nothing: a 43 604-character

@@ -1177,7 +1177,9 @@ def model_vram_estimate():
             from app.database import get_vram_estimate
 
             db_est = get_vram_estimate(module, model_name=model_name)
-            if db_est:
+            # A measurement belongs to one window: a row taken at 40 000 is not
+            # evidence for a 65 535 estimate (same rule as the fast path).
+            if db_est and db_est.get("context_length") == ctx_size:
                 measured_vram_mb = db_est.get("measured_vram_mb")
                 measurement_count = db_est.get("measurement_count") or 0
                 measured_ctx = db_est.get("context_length")

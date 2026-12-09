@@ -1,5 +1,18 @@
 ## [v13.9] — Unreleased
 
+### Fixed
+
+- **A tool call whose Hermes markup was never closed no longer collapses into
+  `name`.** Measured 2026-12-09: a Three.js request reached the writer as
+  `name="index.html<parameter=format>txt<parameter=content><!DOCTYPE html>…"` with
+  no closing tag at all, plus a leaked `<function=list_documents>` fragment as a
+  second key. The argument repair understood only closed blocks, so it put the
+  whole page into `name`, the writer refused with "the body goes in `content`",
+  and the page was neither saved nor offered as a block. The repair now splits on
+  the opening tags and drops a leaked `<function=…>` fragment: the same call
+  reaches the proper refusal — an HTML page is answered in the chat as a fenced
+  HTML block. Tests: `tests/test_tool_arguments_markup.py`.
+
 ## [v13.8] — 2026-12-09
 
 ### Changed

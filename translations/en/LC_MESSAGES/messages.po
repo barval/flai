@@ -7106,3 +7106,21 @@ msgstr ""
 #: app/queue.py:4090
 msgid "Recognized only {percent} of the lyrics — possibly not every line was sung."
 msgstr "Recognized only {percent} of the lyrics — possibly not every line was sung."
+
+msgid "Queue waits"
+msgstr "Queue waits"
+
+msgid "Runs"
+msgstr "Runs"
+
+msgid "Avg wait"
+msgstr "Avg wait"
+
+msgid "Avg run"
+msgstr "Avg run"
+
+msgid "Last wait"
+msgstr "Last wait"
+
+msgid "No queue activity in the last 24 hours"
+msgstr "No queue activity in the last 24 hours"

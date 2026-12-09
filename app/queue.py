@@ -1397,6 +1397,29 @@ class RedisRequestQueue:
             self.app.logger.info(f"service run {run_id} closed before it started ({reason})")
         return moved
 
+    def _record_queue_stats(self, task: dict[str, Any], started_at: float, finished_at: float) -> None:
+        """Running wait and run counters per task type, for the Monitoring tab.
+
+        Wait is measured from enqueue to the moment processing starts, so it
+        includes the GPU lock; run is the task itself. Both are sums, turned into
+        averages by the reader. A stats failure is never a task failure.
+        """
+        task_type = str((task.get("data") or {}).get("type") or task.get("type") or "unknown")
+        queued_at = float(task.get("timestamp") or started_at)
+        wait_ms = max(0, int((started_at - queued_at) * 1000))
+        run_ms = max(0, int((finished_at - started_at) * 1000))
+        key = f"queue:stats:{task_type}"
+        try:
+            pipe = self.redis.pipeline()
+            pipe.hincrby(key, "count", 1)
+            pipe.hincrby(key, "wait_ms", wait_ms)
+            pipe.hincrby(key, "run_ms", run_ms)
+            pipe.hset(key, mapping={"last_wait_ms": wait_ms, "last_ms": run_ms})
+            pipe.expire(key, 24 * 3600)
+            pipe.execute()
+        except Exception as exc:  # noqa: BLE001 - statistics must not fail a task
+            self.logger.debug(f"queue stats unavailable: {exc}")
+
     def _process_single_task(self, task: dict[str, Any], processing_key: str) -> None:
         """Process a single task: move to processing, execute, store result, cleanup."""
         task_id = task.get("id")
@@ -1506,7 +1529,9 @@ class RedisRequestQueue:
                     pipe.hincrby(f"{self.queue_key}:user_counts", "__total__", -1)
             pipe.execute()
             if started_at is not None:
-                self._charge_gpu_budget(task, time.time() - started_at)
+                finished_at = time.time()
+                self._charge_gpu_budget(task, finished_at - started_at)
+                self._record_queue_stats(task, started_at, finished_at)
 
         # Skip VRAM cleanup if task was requeued — next worker needs current GPU state.
         # E.g.: image_chat → [-VIDEO-] → requeue → slow worker uses same multimodal model.

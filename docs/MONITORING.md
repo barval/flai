@@ -98,6 +98,16 @@ tokens, attachment flag), and every chart sums live rows and archived rows. Cons
 - Deleting an account erases its archive and snapshots too (GDPR), and both tables are included
   in full backups.
 
+### Queue waits
+
+The **Queue waits** card counts completed tasks per type for the last 24 hours: how many
+ran, the average time from enqueue to the start of processing (which includes the wait for
+`_gpu_lock`) and the average run time, plus the last wait. A type with no completed task is
+absent rather than shown as zero, and a malformed entry is skipped. The counters are
+`queue:stats:<type>` hashes in Redis (sums plus a count, 24-hour TTL), written at the end of
+`_process_single_task`; the endpoint is `GET /admin/api/queue-stats`. They are how a media
+transition (video → music → mux) is measured instead of guessed.
+
 ### Endpoint
 
 `GET /admin/api/monitoring?user=<login|all>&range=<1h|6h|24h|7d|30d>` (admin only) returns every

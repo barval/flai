@@ -587,6 +587,39 @@ def get_settings_audit():
     )
 
 
+@bp.route("/api/queue-stats", methods=["GET"])
+@admin_required
+def queue_stats():
+    """Per-type queue wait and run counters from Redis (last 24 hours)."""
+    from app.monitoring.system import QUEUE_STATS_PREFIX, queue_stats_rows
+
+    try:
+        from app.api_bridge import get_redis_client
+
+        client = get_redis_client()
+    except Exception as exc:  # noqa: BLE001 - the table is best effort
+        logger.debug(f"Queue stats unavailable: {exc}")
+        return jsonify({"rows": []})
+    try:
+        raw: dict[str, dict[str, str]] = {}
+        for key in client.scan_iter(f"{QUEUE_STATS_PREFIX}*"):
+            name = key.decode() if isinstance(key, bytes) else str(key)
+            values = client.hgetall(key)
+            raw[name[len(QUEUE_STATS_PREFIX):]] = {
+                (k.decode() if isinstance(k, bytes) else str(k)): (
+                    v.decode() if isinstance(v, bytes) else str(v)
+                )
+                for k, v in values.items()
+            }
+        return jsonify({"rows": queue_stats_rows(raw)})
+    except Exception as exc:  # noqa: BLE001 - a Redis hiccup leaves an empty table
+        logger.debug(f"Queue stats read failed: {exc}")
+        return jsonify({"rows": []})
+    finally:
+        with suppress(Exception):
+            client.close()
+
+
 @bp.route("/api/monitoring", methods=["GET"])
 @admin_required
 def get_monitoring():

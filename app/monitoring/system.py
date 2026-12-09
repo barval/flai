@@ -144,6 +144,38 @@ def _gpu_reading() -> tuple[float, int, int] | None:
     return parse_nvidia_smi(out.stdout)
 
 
+
+QUEUE_STATS_PREFIX = "queue:stats:"
+QUEUE_STATS_TTL_S = 24 * 3600
+
+
+def queue_stats_rows(raw: dict[str, dict[str, str]]) -> list[dict[str, object]]:
+    """Format the per-type queue counters, longest average wait first.
+
+    ``raw`` maps a task type to its Redis hash (string values, as Redis returns
+    them). A type with no completed task is skipped instead of reported as a
+    zero, so the table shows work that happened rather than work that might.
+    """
+    rows: list[dict[str, object]] = []
+    for task_type, values in raw.items():
+        try:
+            count = int(values.get("count") or 0)
+            if count <= 0:
+                continue
+            rows.append(
+                {
+                    "type": task_type,
+                    "count": count,
+                    "avg_wait_ms": int(values.get("wait_ms") or 0) // count,
+                    "avg_run_ms": int(values.get("run_ms") or 0) // count,
+                    "last_wait_ms": int(values.get("last_wait_ms") or 0),
+                    "last_run_ms": int(values.get("last_ms") or 0),
+                }
+            )
+        except (TypeError, ValueError):
+            continue
+    return sorted(rows, key=lambda row: int(row["avg_wait_ms"]), reverse=True)
+
 def sample() -> dict[str, object]:
     """One reading of the host; missing sources become None."""
     stat_lines = _read("/proc/stat").splitlines()

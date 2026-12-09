@@ -19,6 +19,12 @@
 
 ### Fixed
 
+- **Queue waits are counted per task type.** Each completed task records the time
+  from enqueue to processing (including the GPU lock) and its run time in
+  `queue:stats:<type>` (Redis, 24 h). The Monitoring tab shows the top types by
+  average wait, which is how a media transition is measured instead of guessed.
+  `tests/test_queue_wait_stats.py`.
+
 - **A zero from a present card is logged, not trusted.** The host charts already
   degrade to `None` when a source is absent, but a card answering with a total
   and zero used looked exactly like an idle host. `sample()` now warns, and

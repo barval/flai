@@ -133,6 +133,26 @@
                 </tbody>
             </table>
         </div>
+        <div class="monitoring-card monitoring-net">
+            <div class="monitoring-card-head">
+                <h3>{{ _('Queue waits') }}</h3>
+                <span class="monitoring-value">{{ _('24 h') }}</span>
+            </div>
+            <table class="net-audit-table">
+                <thead>
+                    <tr>
+                        <th>{{ _('Type') }}</th>
+                        <th>{{ _('Runs') }}</th>
+                        <th>{{ _('Avg wait') }}</th>
+                        <th>{{ _('Avg run') }}</th>
+                        <th>{{ _('Last wait') }}</th>
+                    </tr>
+                </thead>
+                <tbody id="queue-stats-body">
+                    <tr><td colspan="5" class="net-audit-empty">{{ _('No queue activity in the last 24 hours') }}</td></tr>
+                </tbody>
+            </table>
+        </div>
         <div id="monitoring-cards" class="monitoring-cards">
             <div class="monitoring-card">
                 <div class="monitoring-card-head">
@@ -638,6 +658,7 @@ window.CAMERA_ROOMS = {{ camera_rooms|tojson }};
     'monitoring_load_error': {{ _('Failed to load monitoring data')|tojson }},
     'monitoring_since': {{ _('History since {date}')|tojson }},
     'monitoring_net_empty': {{ _('No network calls in the last 24 hours')|tojson }},
+    'monitoring_queue_empty': {{ _('No queue activity in the last 24 hours')|tojson }},
     'net_tools_help': {{ _('Network diagnostics tools for this user')|tojson }},
     'delete_user_confirm': {{ _('Delete user {login}?')|tojson }},
     'error': {{ _('Error')|tojson }},

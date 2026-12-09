@@ -1508,6 +1508,11 @@ footer {
     font-size: 0.9rem;
 }
 
+.song-lrc {
+    margin-top: 0.4rem;
+    font-size: 0.9rem;
+}
+
 .download-link-inline {
     font-size: 1.2rem;
     text-decoration: none;
@@ -7464,6 +7469,11 @@ footer {
     font-size: 0.9rem;
 }
 
+.song-lrc {
+    margin-top: 0.4rem;
+    font-size: 0.9rem;
+}
+
 .download-link-inline {
     font-size: 1.2rem;
     text-decoration: none;
@@ -12256,6 +12266,9 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'copy_text': "\u041a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0442\u0435\u043a\u0441\u0442",
     'open_html': "\u041e\u0442\u043a\u0440\u044b\u0442\u044c HTML-\u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443",
     'open_html_unavailable': "\u041f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440 \u0434\u043b\u044f \u044d\u0442\u043e\u0433\u043e \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u044f \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d. \u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u0435 \u043a\u043e\u0434 \u0432 \u0444\u0430\u0439\u043b \u0438 \u043e\u0442\u043a\u0440\u043e\u0439\u0442\u0435 \u0435\u0433\u043e \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435.",
+    'save_html': "\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u043e\u043c",
+    'save_html_ok': "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e \u043a\u0430\u043a {name}",
+    'save_html_failed': "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443",
     'processing': "\u043e\u0431\u0440\u0430\u0431\u0430\u0442\u044b\u0432\u0430\u0435\u0442\u0441\u044f",
     'queued': "\u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438",
     'new_response': "\u043d\u043e\u0432\u044b\u0439 \u043e\u0442\u0432\u0435\u0442",
@@ -18131,7 +18144,13 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                     if (typeof parsed.notice === 'string' && parsed.notice.trim()) {
                         noticeHTML = '<div class="song-notice">' + escapeHtml(parsed.notice) + '</div>';
                     }
-                    contentHTML += '<strong>' + escapedPrefix + '</strong>' + escapedText + lyricsHTML + noticeHTML;
+                    let lrcHTML = '';
+                    if (parsed.lrc && parsed.lrc.id) {
+                        lrcHTML = '<div class="song-lrc"><a href="/api/documents/' +
+                            encodeURIComponent(parsed.lrc.id) + '">🎤 ' +
+                            escapeHtml(parsed.lrc.name || 'LRC') + '</a></div>';
+                    }
+                    contentHTML += '<strong>' + escapedPrefix + '</strong>' + escapedText + lyricsHTML + noticeHTML + lrcHTML;
                     msgDiv.dataset.cleanText = [parsed.text, parsed.lyrics, parsed.notice].filter(Boolean).join('\n');
                 } else {
                     throw new Error('not structured');
@@ -18449,6 +18468,34 @@ function handleOpenHtmlClick(codeBlock) {
     window.open(`/api/html-preview/${messageId}`, '_blank');
 }
 
+async function handleSaveHtmlClick(codeBlock) {
+    const messageEl = codeBlock.closest('.assistant-message, .bot-message');
+    const messageId = messageEl?.dataset?.messageId;
+    if (!messageId) {
+        alert(t('open_html_unavailable'));
+        return;
+    }
+    const options = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message_id: Number(messageId) }),
+        credentials: 'same-origin',
+    };
+    try {
+        const response = typeof fetchWithCSRF === 'function'
+            ? await fetchWithCSRF('/api/documents/from-message', options)
+            : await fetch('/api/documents/from-message', options);
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) {
+            alert((t('save_html_ok') || 'Saved as {name}').replace('{name}', data.filename || ''));
+        } else {
+            alert(data.error || t('save_html_failed'));
+        }
+    } catch (error) {
+        alert(t('save_html_failed'));
+    }
+}
+
 function addCopyButtonsToMessage(messageElement) {
     if (window.IS_RELOADING) return;
     if (!messageElement) return;
@@ -18491,6 +18538,18 @@ function addCopyButtonsToMessage(messageElement) {
             });
 
             wrapper.insertBefore(openButton, copyButton);
+
+            const saveButton = document.createElement('button');
+            saveButton.className = 'save-html-button';
+            saveButton.innerHTML = '&#128190;';
+            saveButton.title = t('save_html');
+            saveButton.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (window.IS_RELOADING) return;
+                handleSaveHtmlClick(codeBlock);
+            });
+            wrapper.insertBefore(saveButton, copyButton);
         }
     });
 }

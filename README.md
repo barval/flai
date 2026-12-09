@@ -80,50 +80,36 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.9
 
-- **A song now comes with timed lyrics for karaoke.** When the song has lyrics, an
-  `.lrc` file is written and linked under the player; the lines are spread across
-  the track (proportional timing, not a forced alignment). With `separate_stems`
-  you get the instrumental as well, which is the whole karaoke chain.
+- **An attached picture becomes an editable SVG.** Unlimited-SVG (MIT) runs as an
+  optional CPU sidecar: a diagram, chart or screenshot is redrawn as vector markup
+  with the text kept as `<text>`, validated and stored as an SVG document you can
+  preview, read and edit. → [SVG_TRACE.md](docs/SVG_TRACE.md)
+
+- **A page you want to keep becomes a document.** An HTML answer stays a block in
+  the chat; asking to save it — or the 💾 button beside the ▶ preview — stores
+  `page.html` with a sandboxed preview, and `read_document`/`edit_document` work on
+  it like any file. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+
+- **A song comes with timed lyrics for karaoke.** When the song has lyrics, an
+  `.lrc` file is linked under the player (proportional timing, not a forced
+  alignment); with `separate_stems` you get the instrumental too.
   → [MUSIC.md](docs/MUSIC.md)
 
-- **A page you want to keep becomes a document.** An HTML answer is still a block
-  in the chat, but when you ask to save it (or press 💾 beside the ▶ preview), it is stored as a `page.html` document
-  with a sandboxed preview, readable and editable like any other file — and it
-  survives history folding. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Every account can have its own scheduler webhook.** Set in the profile with its
+  own secret, so one person's reminders no longer go to a shared receiver; a
+  delivery retries with backoff, carries a signed timestamp and lands in a bounded
+  dead-letter list when it never arrives. → [SCHEDULER.md](docs/SCHEDULER.md)
+
+- **Stem separation works, and its time is measured.** The duration probe answered
+  405 on every call, so `separate_stems` never started; the route accepts the
+  client's POST now. A 180-second track separates in 83.5 s, and the estimate is
+  built from that measurement. → [VOICE.md](docs/VOICE.md)
 
 - **A tool call that arrived half-written no longer loses the document.** A model
-  that runs out of tokens before closing its Hermes markup now has its call split
-  into the right arguments instead of collapsing into `name`; a request for an
-  `index.html` page reaches the proper refusal ("answer it as a fenced HTML
-  block") instead of "the document body goes in content".
+  that runs out of tokens before closing its Hermes markup has the call split into
+  the right arguments; an `index.html` request now reaches the proper refusal
+  ("answer it as a block") instead of "the body goes in content".
   → [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
-
-- **Stem separation works, and its time is measured.** The duration probe was
-  answered with 405 on every call, so `separate_stems` never started; the route
-  accepts the client's POST now. A full 180-second track separates in 83.5 s, and
-  the announced estimate is built from that measurement instead of a 1.0× guess.
-  → [VOICE.md](docs/VOICE.md)
-
-- **Every account can have its own scheduler webhook.** The destination is set in
-  the profile popup with its own secret, so one person's reminders no longer go to
-  a shared receiver on a multi-user install. Deliveries retry with backoff, carry a
-  signed timestamp, and a lost one lands in a bounded dead-letter list.
-  → [SCHEDULER.md](docs/SCHEDULER.md)
-
-- **A song that was only partly sung says so.** The kept take is scored even when
-  only one was rendered, and a result below 0.6 recall carries a warning with the
-  percentage; the per-verse coverage goes to the log.
-  → [MUSIC.md](docs/MUSIC.md)
-
-- **A scanned PDF tells you to index it with OCR.** `read_document` on a file with
-  no text layer now names the page count and the OCR path instead of ending on
-  "the document is empty".
-  → [DOCUMENTS.md](docs/DOCUMENTS.md)
-
-- **A clip and its generated soundtrack keep both seeds.** The video result records
-  the seed used and the one requested, the soundtrack adds its own, and the song is
-  rendered with the clip's seed — repeating the pair is a request, not a guess.
-  → [VIDEO.md](docs/VIDEO.md)
 
 Full history: [CHANGELOG.md](CHANGELOG.md).
 

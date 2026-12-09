@@ -4602,8 +4602,11 @@ class RedisRequestQueue:
             file_name = video_result["file_name"]
             file_size = video_result["file_size"]
             attached_soundtrack = str(data.get("soundtrack_path") or "") or None
+            soundtrack_meta: dict[str, Any] = {}
             if (music_request.get("music") or attached_soundtrack) and file_path:
                 music_start = time.time()
+                video_seed = prompt_data.get("seed")
+                requested_seed = int(video_seed) if isinstance(video_seed, int) and video_seed >= 0 else None
                 mixed_path, music_error = self._add_music_to_clip(
                     file_path,
                     session_id,
@@ -4611,6 +4614,8 @@ class RedisRequestQueue:
                     lang,
                     task,
                     audio_path=attached_soundtrack,
+                    seed=requested_seed,
+                    seed_out=soundtrack_meta,
                 )
                 if mixed_path:
                     # `_add_music_to_clip` answers an absolute path; the row keeps
@@ -4655,6 +4660,9 @@ class RedisRequestQueue:
                     "gen_model": video_model,
                 },
                 "metadata": video_result.get("metadata", {}),
+                "seed": video_result.get("seed"),
+                "requested_seed": prompt_data.get("seed"),
+                "soundtrack_seed": soundtrack_meta.get("seed"),
             }
             subtask_result = self._subtask_envelope(
                 task,
@@ -4706,6 +4714,8 @@ class RedisRequestQueue:
         lang: str,
         task: dict[str, Any] | None = None,
         audio_path: str | None = None,
+        seed: int | None = None,
+        seed_out: dict[str, Any] | None = None,
     ) -> tuple[str | None, str | None]:
         """Mux a soundtrack under a generated clip.
 
@@ -4776,10 +4786,16 @@ class RedisRequestQueue:
                 song = module.generate(
                     str(music_request.get("music_prompt") or "cinematic ambient instrumental"),
                     "",
+                    seed=seed,
                     duration_s=seconds,
                     language="en",
                     out_dir=clip.parent,
                 )
+                if seed_out is not None:
+                    # The pair is only reproducible when both halves are known:
+                    # the clip keeps its seed in the result, the generated
+                    # soundtrack keeps its own here.
+                    seed_out["seed"] = song.get("seed")
             except MusicError as exc:
                 self.logger.warning(f"Clip music failed: {exc}")
                 return None, "music"
@@ -5051,6 +5067,8 @@ class RedisRequestQueue:
                     "gen_model": video_model,
                 },
                 "metadata": video_result.get("metadata", {}),
+                "seed": video_result.get("seed"),
+                "requested_seed": prompt_data.get("seed"),
                 "resize_notice": resize_notice,
                 "resize_notice_id": resize_notice_id,
             }

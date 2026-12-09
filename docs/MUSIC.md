@@ -139,6 +139,12 @@ take again instead of a new roll of the dice. The answer keeps both numbers in t
 message metadata: `seed` is what the render really used, `requested_seed` is what the
 caller asked for. A seed turns `use_random_seed` off; without one the take stays random.
 
+When a clip gets a generated soundtrack, the result records both halves: `seed`
+(what the video render used), `requested_seed` (what the request asked for) and
+`soundtrack_seed` (what the music sidecar used). The soundtrack is generated with
+the clip's seed, so repeating the pair means passing the clip seed to the video
+request and reading `soundtrack_seed` back.
+
 ## Quality is stochastic
 
 Two runs of the same configuration scored 0.04 and 0.50 recall on the long fixture. A

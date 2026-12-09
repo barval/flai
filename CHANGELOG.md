@@ -19,6 +19,11 @@
 
 ### Fixed
 
+- **A clip and its generated soundtrack keep both seeds.** The video result now
+  records `seed` and `requested_seed`, and a generated soundtrack adds
+  `soundtrack_seed`; the song is rendered with the clip's seed. Repeating the pair
+  is now a request, not a guess. `tests/test_media_seeds.py`.
+
 - **Queue waits are counted per task type.** Each completed task records the time
   from enqueue to processing (including the GPU lock) and its run time in
   `queue:stats:<type>` (Redis, 24 h). The Monitoring tab shows the top types by

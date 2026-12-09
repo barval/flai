@@ -1,4 +1,4 @@
-# Scheduler — reminders and actions (FLAI v13.8)
+# Scheduler — reminders and actions (FLAI v13.9)
 
 FLAI answers when asked. This makes it act **at a time**: "remind me tomorrow at nine",
 "every Friday at 16:00 check the logs" — one of two kinds, created from ordinary chat.
@@ -159,14 +159,19 @@ The two system chats are where FLAI shows a firing; they cannot reach somebody w
 has walked away from it. `SCHEDULER_WEBHOOK_URL` adds one external receiver and is
 off by default:
 
+- The destination is the account's own **Scheduler webhook** in the profile
+  popup (`users.webhook_url` / `webhook_secret`); `SCHEDULER_WEBHOOK_URL` stays as
+  the fallback for an installation with one receiver by design. A per-user URL is
+  what keeps one person's reminders out of another person's receiver.
 - Every delivered reminder and every action result is POSTed as JSON: `event`,
   `kind`, `user`, `item_id`, `title`, `text`, `message_id`, `fired_at`.
-- With `SCHEDULER_WEBHOOK_SECRET` set, the body is signed as `X-FLAI-Signature:
-  sha256=<hex>` over the exact bytes, so the receiver verifies it with the same
-  HMAC.
-- The delivery is best effort and never blocks the tick: it runs in a daemon
-  thread with a 5 s timeout, and a receiver that is down is logged, not retried —
-  the chat message is already written, so nothing is lost.
+- `X-FLAI-Timestamp` carries Unix seconds, and the signature covers
+  `timestamp + "." + body` (`X-FLAI-Signature: sha256=<hex>`), so a receiver can
+  verify the bytes and reject a replayed delivery.
+- A delivery is retried three times (pauses of 1 s and 4 s) in a daemon thread;
+  after the last failure it is pushed to `scheduler:webhook:dead_letter` (Redis
+  list, the newest 100). The chat message is already written, so a lost delivery
+  never loses the reminder.
 
 ### Why there is no e-mail or bot channel yet
 

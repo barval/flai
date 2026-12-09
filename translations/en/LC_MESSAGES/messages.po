@@ -5,7 +5,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: FLAI 13.8\n"
+"Project-Id-Version: FLAI 13.9\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-08 09:35+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
@@ -1429,11 +1429,11 @@ msgstr ""
 
 #: app/tools.py:2213
 msgid ""
-"An HTML page is answered in the chat as a ```html block, not saved as a "
-"document. Write the page now as a ```html block."
+"That content is an HTML page. Save it with format html when the person asked "
+"to keep it, or answer it in the chat as a ```html block."
 msgstr ""
-"An HTML page is answered in the chat as a ```html block, not saved as a "
-"document. Write the page now as a ```html block."
+"That content is an HTML page. Save it with format html when the person asked "
+"to keep it, or answer it in the chat as a ```html block."
 
 #: app/tools.py:2217
 msgid ""
@@ -4550,10 +4550,10 @@ msgstr "How long one separation may take (seconds)"
 
 #: app/templates/admin.html:915
 msgid ""
-"POST every delivered reminder and action result to this URL (empty "
+"Fallback destination when an account has no webhook of its own (empty "
 "disables)"
 msgstr ""
-"POST every delivered reminder and action result to this URL (empty "
+"Fallback destination when an account has no webhook of its own (empty "
 "disables)"
 
 #: app/templates/admin.html:916
@@ -7083,3 +7083,101 @@ msgstr "Could not connect to video generation service"
 #~ msgid "The model could not form a tool call. Please try again."
 #~ msgstr "The model could not form a tool call. Please try again."
 
+#: app/tools.py:2257
+msgid ""
+"This PDF has no text layer ({detail} pages), so it cannot be read as text. "
+"Index it with OCR from the Documents panel: recognition runs at indexing "
+"time, under the OCR budget (30 minutes per document by default)."
+msgstr ""
+"This PDF has no text layer ({detail} pages), so it cannot be read as text. "
+"Index it with OCR from the Documents panel: recognition runs at indexing "
+"time, under the OCR budget (30 minutes per document by default)."
+
+#: app/tools.py:2262
+msgid ""
+"This PDF has no text layer, so it cannot be read as text. Index it with OCR "
+"from the Documents panel: recognition runs at indexing time, under the OCR "
+"budget (30 minutes per document by default)."
+msgstr ""
+"This PDF has no text layer, so it cannot be read as text. Index it with OCR "
+"from the Documents panel: recognition runs at indexing time, under the OCR "
+"budget (30 minutes per document by default)."
+
+#: app/queue.py:4090
+msgid "Recognized only {percent} of the lyrics — possibly not every line was sung."
+msgstr "Recognized only {percent} of the lyrics — possibly not every line was sung."
+
+msgid "Queue waits"
+msgstr "Queue waits"
+
+msgid "Runs"
+msgstr "Runs"
+
+msgid "Avg wait"
+msgstr "Avg wait"
+
+msgid "Avg run"
+msgstr "Avg run"
+
+msgid "Last wait"
+msgstr "Last wait"
+
+msgid "No queue activity in the last 24 hours"
+msgstr "No queue activity in the last 24 hours"
+
+msgid "Scheduler webhook"
+msgstr "Scheduler webhook"
+
+msgid "Secret (optional)"
+msgstr "Secret (optional)"
+
+msgid "Removed"
+msgstr "Removed"
+
+msgid "The webhook URL must start with http:// or https://"
+msgstr "The webhook URL must start with http:// or https://"
+
+msgid "Reminders of this account are POSTed to this URL. Leave it empty to use the installation setting. The secret signs every delivery."
+msgstr "Reminders of this account are POSTed to this URL. Leave it empty to use the installation setting. The secret signs every delivery."
+
+msgid "There is no image attached to this message. Attach the picture and ask again."
+msgstr "There is no image attached to this message. Attach the picture and ask again."
+
+msgid "Image tracing is not available right now."
+msgstr "Image tracing is not available right now."
+
+msgid "The image could not be traced into SVG. Try a cleaner picture or a diagram."
+msgstr "The image could not be traced into SVG. Try a cleaner picture or a diagram."
+
+msgid "Traced the image into an editable SVG: {name}"
+msgstr "Traced the image into an editable SVG: {name}"
+
+msgid "Unlimited-SVG sidecar URL; empty disables image tracing"
+msgstr "Unlimited-SVG sidecar URL; empty disables image tracing"
+
+msgid "Offer the image_to_svg tool (1/0)"
+msgstr "Offer the image_to_svg tool (1/0)"
+
+msgid "How long one image trace may take (seconds)"
+msgstr "How long one image trace may take (seconds)"
+
+msgid "Token ceiling for one traced SVG"
+msgstr "Token ceiling for one traced SVG"
+
+msgid "How long an SVG tracer availability answer is trusted (seconds)"
+msgstr "How long an SVG tracer availability answer is trusted (seconds)"
+
+msgid "save_html"
+msgstr "save_html"
+
+msgid "save_html_ok"
+msgstr "save_html_ok"
+
+msgid "save_html_failed"
+msgstr "save_html_failed"
+
+msgid "That answer carries no HTML page"
+msgstr "That answer carries no HTML page"
+
+msgid "No message selected"
+msgstr "No message selected"

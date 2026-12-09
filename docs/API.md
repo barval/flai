@@ -71,6 +71,7 @@ The API mirrors the assistant, not the panel. These are web-only by design:
 - the **admin panel** — users, settings, backups, Model Hub, monitoring and logs;
 - **document folders and sharing** (`folders`, sharing grants, the per-document index switch);
 - attaching a document to a single chat turn: upload it as a `/v1/files` document and the assistant searches it;
+- image to SVG tracing: attach the picture in the chat; the API has no attachment path for it yet;
 - theme, voice gender and the other profile switches.
 
 A capability missing from this section and from the endpoint sections above is a

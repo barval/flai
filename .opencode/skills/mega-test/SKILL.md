@@ -32,6 +32,12 @@ sidecars, localisation and the UI — the way a person meets it.
   was written — measured 2026-11-28: four refused writes, a confident confirmation, and no
   file in the library. Every artifact claim is checked in the `documents` row and on disk,
   never in the sentence.
+- **Read a malformed tool call in the log, not in the answer.** Measured 2026-12-09:
+  `write_document` arrived as `name="index.html<parameter=format>txt<parameter=content>…"`
+  with no closing tag and a leaked `<function=list_documents>` key, so the writer refused
+  with "the body goes in `content`" while the page sat inside `name`. The argument repair
+  splits on the opening tags now; a turn that still ends on that refusal for a call that
+  carried the body is a finding.
 - **Progress is part of the result.** A long request is judged on what the chat shows while
   it runs, not only on what it finally answers. A queued task announces `waiting_for_gpu`
   before it takes the card, and a media task its own stage. Read the live stage from Redis

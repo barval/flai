@@ -1397,6 +1397,29 @@ class RedisRequestQueue:
             self.app.logger.info(f"service run {run_id} closed before it started ({reason})")
         return moved
 
+    def _record_queue_stats(self, task: dict[str, Any], started_at: float, finished_at: float) -> None:
+        """Running wait and run counters per task type, for the Monitoring tab.
+
+        Wait is measured from enqueue to the moment processing starts, so it
+        includes the GPU lock; run is the task itself. Both are sums, turned into
+        averages by the reader. A stats failure is never a task failure.
+        """
+        task_type = str((task.get("data") or {}).get("type") or task.get("type") or "unknown")
+        queued_at = float(task.get("timestamp") or started_at)
+        wait_ms = max(0, int((started_at - queued_at) * 1000))
+        run_ms = max(0, int((finished_at - started_at) * 1000))
+        key = f"queue:stats:{task_type}"
+        try:
+            pipe = self.redis.pipeline()
+            pipe.hincrby(key, "count", 1)
+            pipe.hincrby(key, "wait_ms", wait_ms)
+            pipe.hincrby(key, "run_ms", run_ms)
+            pipe.hset(key, mapping={"last_wait_ms": wait_ms, "last_ms": run_ms})
+            pipe.expire(key, 24 * 3600)
+            pipe.execute()
+        except Exception as exc:  # noqa: BLE001 - statistics must not fail a task
+            self.logger.debug(f"queue stats unavailable: {exc}")
+
     def _process_single_task(self, task: dict[str, Any], processing_key: str) -> None:
         """Process a single task: move to processing, execute, store result, cleanup."""
         task_id = task.get("id")
@@ -1506,7 +1529,9 @@ class RedisRequestQueue:
                     pipe.hincrby(f"{self.queue_key}:user_counts", "__total__", -1)
             pipe.execute()
             if started_at is not None:
-                self._charge_gpu_budget(task, time.time() - started_at)
+                finished_at = time.time()
+                self._charge_gpu_budget(task, finished_at - started_at)
+                self._record_queue_stats(task, started_at, finished_at)
 
         # Skip VRAM cleanup if task was requeued — next worker needs current GPU state.
         # E.g.: image_chat → [-VIDEO-] → requeue → slow worker uses same multimodal model.
@@ -3905,34 +3930,41 @@ class RedisRequestQueue:
             style=data.get("prompt") or "",
         )
 
-    def _music_take_recall(self, take: dict[str, Any], lyrics: str, lang: str) -> float:
-        """How much of the requested lyric Whisper hears in one rendered take.
+    def _music_take_coverage(
+        self, take: dict[str, Any], lyrics: str, lang: str
+    ) -> tuple[float, list[tuple[str, float]]]:
+        """Word recall and per-section recall of one rendered take.
 
         The absolute number is low even for a good take — transcription of singing
-        is weak — but two takes are scored the same way, so the comparison holds.
-        Any failure scores zero instead of dropping the take.
+        is weak — but the same measure is applied to every take, so comparison and
+        the warning threshold hold. Any failure scores zero instead of dropping the
+        take.
         """
         import base64
         import mimetypes
         from pathlib import Path
 
-        from app.music_takes import lyric_recall
+        from app.music_takes import lyric_recall, section_recall
 
         audio = self.app.modules.get("audio")
         if audio is None:
-            return 0.0
+            return 0.0, []
         path = str(take.get("path") or "")
         try:
             raw = Path(path).read_bytes()
         except OSError:
-            return 0.0
+            return 0.0, []
         mime = mimetypes.guess_type(path)[0] or "audio/wav"
         try:
             text = audio.transcribe(base64.b64encode(raw).decode("ascii"), mime, Path(path).name, lang=lang)
         except Exception as exc:  # noqa: BLE001 - a scoring failure must not lose the song
             self.app.logger.warning(f"music: cannot score a take: {exc}")
-            return 0.0
-        return lyric_recall(lyrics, str(text or ""))
+            return 0.0, []
+        transcript = str(text or "")
+        return lyric_recall(lyrics, transcript), section_recall(lyrics, transcript)
+
+    def _music_take_recall(self, take: dict[str, Any], lyrics: str, lang: str) -> float:
+        return self._music_take_coverage(take, lyrics, lang)[0]
 
     def _process_music_gen_task(
         self,
@@ -4018,14 +4050,18 @@ class RedisRequestQueue:
                     second = None
                 if second is not None:
                     self._publish_stream_event(task, "task_progress", {"stage": "checking_takes"})
-                    first_recall = self._music_take_recall(result, lyrics, lang)
-                    second_recall = self._music_take_recall(second, lyrics, lang)
+                    first_recall, first_sections = self._music_take_coverage(result, lyrics, lang)
+                    second_recall, second_sections = self._music_take_coverage(second, lyrics, lang)
                     keep_second = pick_better(first_recall, second_recall) == 1
                     if keep_second:
                         result = second
                     with contextlib.suppress(OSError):
                         os.remove((result if keep_second else second)["path"])
-                    take_extra = {"takes": 2, "recall": max(first_recall, second_recall)}
+                    take_extra = {
+                        "takes": 2,
+                        "recall": max(first_recall, second_recall),
+                        "sections": second_sections if keep_second else first_sections,
+                    }
                     self.app.logger.info(
                         f"music: two takes scored {first_recall} and {second_recall}, kept "
                         f"{'second' if keep_second else 'first'}"
@@ -4056,12 +4092,47 @@ class RedisRequestQueue:
         elapsed = round(time.time() - started, 1)
         template = base._("Music generated from request: {query}", lang=lang)
         prefix = "🎵 " + template.replace("{query}", "")
+        # The chosen take is scored even when only one was rendered: measured
+        # 2026-12-04, the same configuration produced 0.04 and 0.50 recall, and a
+        # song the model did not really sing must say so instead of arriving as a
+        # complete result. Scoring needs the CPU Whisper, as take selection does.
+        from app.music_takes import MUSIC_RECALL_WARN
         from modules.music import plain_lyrics
 
-        message_text = json.dumps(
-            {"prefix": prefix, "text": query, "lyrics": plain_lyrics(lyrics)},
-            ensure_ascii=False,
-        )
+        recall = take_extra.get("recall")
+        if recall is None and lyrics.strip() and not self.app.config.get("WHISPER_GPU"):
+            recall, sections = self._music_take_coverage(result, lyrics, lang)
+            take_extra.update({"recall": recall, "sections": sections})
+        notice = ""
+        if recall is not None and recall < MUSIC_RECALL_WARN:
+            notice = base._(
+                "Recognized only {percent} of the lyrics — possibly not every line was sung.",
+                lang=lang,
+            ).replace("{percent}", f"{round(float(recall) * 100)} %")
+            sections = take_extra.get("sections") or []
+            if sections:
+                label, share = min(sections, key=lambda row: row[1])
+                self.app.logger.info(f"music: weakest section {label!r} at {share:.2f}")
+
+        message: dict[str, Any] = {"prefix": prefix, "text": query, "lyrics": plain_lyrics(lyrics)}
+        if notice:
+            message["notice"] = notice
+        # Karaoke companion: the lyric lines timed proportionally across the song.
+        # It is a document, so the person can download it, read it and edit it.
+        if lyrics.strip():
+            from app import documents_write
+            from app.music_takes import build_lrc
+
+            lrc_text = build_lrc(lyrics, duration or module.default_duration_s)
+            if lrc_text:
+                try:
+                    lrc_doc = documents_write.write_document_file(
+                        user_id, f"{os.path.splitext(file_name)[0]}.lrc", content=lrc_text, fmt="lrc"
+                    )
+                    message["lrc"] = {"name": lrc_doc.filename, "id": lrc_doc.id}
+                except Exception as exc:  # noqa: BLE001 - a missing companion must not lose the song
+                    self.app.logger.warning(f"music: timed lyrics not saved: {exc}")
+        message_text = json.dumps(message, ensure_ascii=False)
         return self._save_and_respond(
             session_id,
             message_text,
@@ -4546,8 +4617,11 @@ class RedisRequestQueue:
             file_name = video_result["file_name"]
             file_size = video_result["file_size"]
             attached_soundtrack = str(data.get("soundtrack_path") or "") or None
+            soundtrack_meta: dict[str, Any] = {}
             if (music_request.get("music") or attached_soundtrack) and file_path:
                 music_start = time.time()
+                video_seed = prompt_data.get("seed")
+                requested_seed = int(video_seed) if isinstance(video_seed, int) and video_seed >= 0 else None
                 mixed_path, music_error = self._add_music_to_clip(
                     file_path,
                     session_id,
@@ -4555,6 +4629,8 @@ class RedisRequestQueue:
                     lang,
                     task,
                     audio_path=attached_soundtrack,
+                    seed=requested_seed,
+                    seed_out=soundtrack_meta,
                 )
                 if mixed_path:
                     # `_add_music_to_clip` answers an absolute path; the row keeps
@@ -4599,6 +4675,9 @@ class RedisRequestQueue:
                     "gen_model": video_model,
                 },
                 "metadata": video_result.get("metadata", {}),
+                "seed": video_result.get("seed"),
+                "requested_seed": prompt_data.get("seed"),
+                "soundtrack_seed": soundtrack_meta.get("seed"),
             }
             subtask_result = self._subtask_envelope(
                 task,
@@ -4650,6 +4729,8 @@ class RedisRequestQueue:
         lang: str,
         task: dict[str, Any] | None = None,
         audio_path: str | None = None,
+        seed: int | None = None,
+        seed_out: dict[str, Any] | None = None,
     ) -> tuple[str | None, str | None]:
         """Mux a soundtrack under a generated clip.
 
@@ -4720,10 +4801,16 @@ class RedisRequestQueue:
                 song = module.generate(
                     str(music_request.get("music_prompt") or "cinematic ambient instrumental"),
                     "",
+                    seed=seed,
                     duration_s=seconds,
                     language="en",
                     out_dir=clip.parent,
                 )
+                if seed_out is not None:
+                    # The pair is only reproducible when both halves are known:
+                    # the clip keeps its seed in the result, the generated
+                    # soundtrack keeps its own here.
+                    seed_out["seed"] = song.get("seed")
             except MusicError as exc:
                 self.logger.warning(f"Clip music failed: {exc}")
                 return None, "music"
@@ -4995,6 +5082,8 @@ class RedisRequestQueue:
                     "gen_model": video_model,
                 },
                 "metadata": video_result.get("metadata", {}),
+                "seed": video_result.get("seed"),
+                "requested_seed": prompt_data.get("seed"),
                 "resize_notice": resize_notice,
                 "resize_notice_id": resize_notice_id,
             }

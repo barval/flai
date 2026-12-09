@@ -11,7 +11,7 @@ from pytz.exceptions import UnknownTimeZoneError
 
 load_dotenv()
 
-APP_VERSION = "13.8"
+APP_VERSION = "13.9"
 
 
 def setting(name: str, default: Any = None) -> Any:
@@ -199,6 +199,18 @@ def load_config(app):
     )
     app.config["STEM_MAX_MINUTES"] = int(os.getenv("STEM_MAX_MINUTES", 15))
     app.config["STEM_SEPARATION_TIMEOUT_S"] = int(os.getenv("STEM_SEPARATION_TIMEOUT_S", 3600))
+    # Unlimited-SVG sidecar: redraws a raster image as editable SVG. CPU-only in the
+    # first iteration — the encoder allocates ~1.2 GB of CUDA and the card belongs to
+    # the chat model; measured 11.7 s for a small diagram on the CPU.
+    app.config["SVG_TRACE_URL"] = os.getenv("SVG_TRACE_URL", "").strip()
+    app.config["SVG_TRACE_ENABLED"] = os.getenv("SVG_TRACE_ENABLED", "1").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    app.config["SVG_TRACE_TIMEOUT_S"] = int(os.getenv("SVG_TRACE_TIMEOUT_S", 900))
+    app.config["SVG_TRACE_MAX_TOKENS"] = int(os.getenv("SVG_TRACE_MAX_TOKENS", 12000))
+    app.config["SVG_TRACE_HEALTH_TTL_S"] = int(os.getenv("SVG_TRACE_HEALTH_TTL_S", 60))
     # Five minutes of audio costs 75-100 minutes on the CPU and the sidecar serves
     # one request at a time, so one account gets a daily ceiling in input seconds.
     # 0 disables it.

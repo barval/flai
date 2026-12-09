@@ -84,6 +84,36 @@ def gpu_budget_status():
     )
 
 
+@bp.route("/webhook", methods=["GET"])
+def get_webhook_settings():
+    """The account's scheduler webhook; a stored secret is never returned."""
+    login = session.get("login")
+    if not login:
+        return jsonify({"error": "⚠️ " + _("Not authorized")}), 401
+    from app.user_webhooks import get_webhook, mask_secret
+
+    own = get_webhook(login)
+    url, secret = own if own else ("", "")
+    return jsonify({"url": url, "has_secret": bool(secret), "masked_secret": mask_secret(secret)})
+
+
+@bp.route("/webhook", methods=["POST"])
+def set_webhook_settings():
+    """Store the account's destination; an empty URL clears it."""
+    login = session.get("login")
+    if not login:
+        return jsonify({"error": "⚠️ " + _("Not authorized")}), 401
+    from app.user_webhooks import set_webhook
+
+    payload = request.get_json(silent=True) or {}
+    url = str(payload.get("url") or "").strip()
+    secret = str(payload.get("secret") or "").strip()
+    if url and not (url.startswith("http://") or url.startswith("https://")):
+        return jsonify({"error": "⚠️ " + _("The webhook URL must start with http:// or https://")}), 400
+    set_webhook(login, url, secret)
+    return jsonify({"status": "saved", "url": url, "has_secret": bool(secret)})
+
+
 @bp.route("/tokens", methods=["GET"])
 def get_tokens():
     """List the authenticated user's API keys without secret hashes."""

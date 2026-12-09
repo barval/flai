@@ -354,16 +354,53 @@
         }
     }
 
+    async function loadQueueStats() {
+        const body = document.getElementById('queue-stats-body');
+        if (!body) return;
+        try {
+            const resp = await fetch('/admin/api/queue-stats', { credentials: 'same-origin' });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            const rows = data.rows || [];
+            body.innerHTML = '';
+            if (!rows.length) {
+                const row = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.colSpan = 5;
+                cell.className = 'net-audit-empty';
+                cell.textContent = t('monitoring_queue_empty');
+                row.appendChild(cell);
+                body.appendChild(row);
+                return;
+            }
+            const seconds = (ms) => (Number(ms || 0) / 1000).toFixed(1) + ' s';
+            rows.forEach((entry) => {
+                const row = document.createElement('tr');
+                [entry.type, entry.count, seconds(entry.avg_wait_ms), seconds(entry.avg_run_ms),
+                 seconds(entry.last_wait_ms)].forEach((value) => {
+                    const cell = document.createElement('td');
+                    cell.textContent = String(value);
+                    row.appendChild(cell);
+                });
+                body.appendChild(row);
+            });
+        } catch (err) {
+            // The table is best effort: a Redis hiccup leaves it as it was.
+        }
+    }
+
     const tabButton = document.querySelector('.admin-tab[data-tab="monitoring"]');
     if (tabButton) tabButton.addEventListener('click', () => {
         loadMonitoring();
         loadNetAudit();
+        loadQueueStats();
     });
 
     document.addEventListener('DOMContentLoaded', () => {
         if (isActive()) {
             loadMonitoring();
             loadNetAudit();
+            loadQueueStats();
         }
     });
 

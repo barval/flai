@@ -161,7 +161,7 @@ def health() -> object:
     )
 
 
-@app.get("/duration")
+@app.route("/duration", methods=["GET", "POST"])
 def duration() -> object:
     upload = request.files.get("file")
     if upload is None:

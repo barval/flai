@@ -139,6 +139,12 @@ take again instead of a new roll of the dice. The answer keeps both numbers in t
 message metadata: `seed` is what the render really used, `requested_seed` is what the
 caller asked for. A seed turns `use_random_seed` off; without one the take stays random.
 
+When a clip gets a generated soundtrack, the result records both halves: `seed`
+(what the video render used), `requested_seed` (what the request asked for) and
+`soundtrack_seed` (what the music sidecar used). The soundtrack is generated with
+the clip's seed, so repeating the pair means passing the clip seed to the video
+request and reading `soundtrack_seed` back.
+
 ## Quality is stochastic
 
 Two runs of the same configuration scored 0.04 and 0.50 recall on the long fixture. A
@@ -152,6 +158,28 @@ Two limits are deliberate. Without lyrics there is nothing to score, so a second
 not rendered — an instrumental would be a coin flip dressed as a choice. And with
 `WHISPER_GPU` on, scoring is skipped too: the render already holds the card, and moving
 Whisper onto it mid-song is the OOM this project has spent releases avoiding.
+
+Since v13.9 the kept take is scored even when only one was rendered, whenever lyrics exist
+and Whisper runs on the CPU. A weak song says so in the message — "Recognized only N % of
+the lyrics — possibly not every line was sung" — instead of arriving as a complete result.
+The threshold is `MUSIC_RECALL_WARN` (0.6): measured weak takes scored 0.04–0.50, good ones
+0.78–0.83. The per-verse share (`section_recall`) is written to the log, so a missing chorus
+is visible even when the overall number clears the threshold. The cost is one extra CPU
+transcription per song; `WHISPER_GPU` disables it together with the second take.
+
+## Karaoke companion
+
+When a song has lyrics, the task also writes an `.lrc` file and links it under the
+player. The lines are timed **proportionally** across the rendered duration, which
+is honest but not a forced alignment: Whisper's transcript of singing is too weak to
+time a verse reliably (measured recall 0.04–0.50), so a confident timestamp would be
+wrong more often than a spread. The file is an ordinary document — download it,
+read it with `read_document`, edit it with `edit_document`.
+
+The full karaoke scenario is three actions in one conversation: ask for the song,
+then `separate_stems` for the instrumental, then use the song and the `.lrc` together
+in any player. The LRC is the only piece FLAI adds; the minus and the vocals come
+from the stem sidecar.
 
 ## Verification
 

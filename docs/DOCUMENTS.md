@@ -88,6 +88,7 @@ deleting it. An SVG is the exception: it has no switch and is never indexed.
 |---|---|
 | Text formats | `.md` (default), `.csv`, `.json`, `.txt` |
 | Vector graphics | `.svg` — stored as text, previewed as an image, and never indexed |
+| HTML pages | `.html` — save-only: stored when the person asks to keep a page (the 💾 button beside the ▶ preview, or `write_document` with format html), previewed through the sandboxed `/preview/html` route (no scripts, no network), and indexed only through the card's index switch like any generated file |
 | Containers | `.docx` (Word), `.xlsx` (spreadsheet), `.pdf` (fixed layout) |
 | Legacy Word | a requested `.doc` is written as `.docx`: the binary Word 97-2003 container is not produced |
 | Inline markup | `**bold**` and `*italic*` become real formatting in a container instead of literal asterisks; in a PDF italic stays upright, because the image ships no oblique face |
@@ -166,7 +167,7 @@ The library is also reachable by name without the panel: `list_documents` return
 display names (newest first, with an optional filter), `read_document` returns the text — of a
 generated document from its newest version, of an upload from its indexed chunks or by extracting
 it on demand, bounded, with no OCR inside the call, so a scanned PDF is reported instead of
-rendered — and the writer resolves a short name — "the report" or "the journal" — by the base of
+rendered and the refusal names the OCR path (page count, index it from the Documents panel) — and the writer resolves a short name — "the report" or "the journal" — by the base of
 the file when exactly one document matches it. Several matches are named back instead of guessed.
 Reading an upload is allowed; **editing** one is not: its bytes may be shared, so the answer is a
 new document built from it. `write_document` with `append` grows an existing text document, so a

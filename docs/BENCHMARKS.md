@@ -136,6 +136,11 @@ Wan on a CPU-only host was measured once and rejected: 256×192×17 at 4 steps t
 ~12 GB of RAM, and 512×288×49 already exceeded a 12 GB container cap. A 5-second 480p clip
 extrapolates to ~90 minutes, so the backend is refused there by default.
 
+**Stem separation (CPU sidecar).** A 180 s track was separated in **83.5 s** on the reference
+host's CPU lane (RTF 0.46, the per-request model load included), returning one zip with
+`vocals.mp3` and `accompaniment.mp3`. An earlier 6.2 s song took 6.2 s warm. The tool's
+estimate is built from the 180 s point plus ten seconds.
+
 ---
 
 See also [VRAM_MANAGEMENT.md](VRAM_MANAGEMENT.md) for how a model is fitted to a GPU at deployment time.

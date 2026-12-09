@@ -61,6 +61,46 @@ def test_the_same_markup_inside_a_json_string_is_repaired_too():
     assert arguments["content"].startswith("<svg")
 
 
+def test_parameters_that_were_never_closed_are_split_on_each_opening_tag():
+    # Measured 2026-12-09: no closing tag survived, and a leaked second call
+    # arrived beside the first as its own key, so every parameter after `name`
+    # was buried inside that value.
+    arguments = {
+        "name": (
+            "index.html<parameter=format>txt<parameter=content>"
+            "<!DOCTYPE html><html><body>cube</body></html>"
+        ),
+        "tool_call": "<function=list_documents>\n<parameter=limit>\n1<parameter=rows>[]",
+    }
+
+    repaired = _arguments_from_parameter_markup(arguments)
+
+    assert repaired is not None
+    assert repaired["name"] == "index.html"
+    assert repaired["format"] == "txt"
+    assert repaired["content"] == "<!DOCTYPE html><html><body>cube</body></html>"
+    assert "tool_call" not in repaired
+
+
+def test_the_repaired_html_page_is_refused_as_a_document():
+    from app import documents_write
+
+    arguments, usable = parse_tool_arguments(
+        {
+            "name": "index.html<parameter=format>txt<parameter=content>"
+            "<!DOCTYPE html><html><body>cube</body></html>"
+        },
+        SCHEMA,
+    )
+
+    assert usable is True
+    with pytest.raises(documents_write.DocumentWriteError) as excinfo:
+        documents_write.write_document_file(
+            "unit-user", arguments["name"], content=arguments["content"], fmt=arguments["format"]
+        )
+    assert excinfo.value.code == "html_page"
+
+
 def test_ordinary_arguments_are_left_alone():
     plain = {"name": "a.md", "format": "md", "content": "# Title"}
 

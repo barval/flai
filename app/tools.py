@@ -553,6 +553,22 @@ def scheduler_run_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
 
 SEPARATE_STEMS_TOOL = "separate_stems"
 
+IMAGE_TO_SVG_TOOL = "image_to_svg"
+
+_IMAGE_TO_SVG_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": IMAGE_TO_SVG_TOOL,
+        "description": (
+            "Redraw the image attached to this message as an editable SVG document. Use it when "
+            "the person asks to trace, vectorise or convert a picture, diagram, chart or "
+            "screenshot into SVG. The result is a new SVG document in the library; it is never "
+            "a generated photo and never an HTML page."
+        ),
+        "parameters": {"type": "object", "properties": {}, "required": []},
+    },
+}
+
 _SEPARATE_STEMS_DEFINITION: dict[str, Any] = {
     "type": "function",
     "function": {
@@ -585,7 +601,7 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
             "never separate title/desc/defs fields. A drawing to view is a ```svg block, not a "
             "document; call this only to save or edit one. An HTML "
-            "page is answered as a ```html block. 'допиши/append to X' means "
+            "page is answered as a ```html block, or saved with format html when the person asks to keep it. 'допиши/append to X' means "
             "append=true with only the new "
             "line; the whole text under the same name makes a second file. One call holds 256 KB of text (5 MB for containers); refuse or split more."
         ),
@@ -922,6 +938,10 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
         # Without the sidecar the tool can do nothing but apologise, so it is
         # not offered at all — the same rule the camera follows.
         extras.insert(1, _SEPARATE_STEMS_DEFINITION)
+    from modules import svg_trace as _svg_trace
+
+    if _svg_trace.available():
+        extras.insert(1, _IMAGE_TO_SVG_DEFINITION)
     return (
         list(definitions)
         + extras
@@ -1862,6 +1882,49 @@ def _message_audio_attachment(session_id: str, message_id: Any) -> dict[str, Any
     }
 
 
+def _message_image_attachment(session_id: str, message_id: Any) -> dict[str, Any] | None:
+    """The first image part of one message, or None."""
+    try:
+        numeric_id = int(message_id)
+    except (TypeError, ValueError):
+        return None
+    from app.database import get_db
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT content, file_type, file_name, file_path, file_data "
+            "FROM messages WHERE id = %s AND session_id = %s",
+            (numeric_id, session_id),
+        )
+        row = cursor.fetchone()
+    if not row:
+        return None
+    row = dict(row)
+
+    def _is_image(part: dict[str, Any]) -> bool:
+        return str(part.get("type") or "") == "image" or str(part.get("file_type") or "").startswith("image/")
+
+    parts: list[dict[str, Any]] = []
+    try:
+        parsed = json.loads(row.get("content") or "[]")
+        if isinstance(parsed, list):
+            parts = [part for part in parsed if isinstance(part, dict) and _is_image(part)]
+    except (TypeError, ValueError):
+        parts = []
+    if not parts and _is_image(row):
+        parts = [row]
+    if not parts:
+        return None
+    part = parts[0]
+    return {
+        "file_path": part.get("file_path") or row.get("file_path"),
+        "file_data": None if part.get("file_path") else row.get("file_data"),
+        "file_name": part.get("file_name") or row.get("file_name") or "image",
+        "file_type": part.get("file_type") or row.get("file_type") or "image/png",
+    }
+
+
 def voice_isolation_allowance(
     redis: Any, login: str, seconds: float, limit_minutes: int
 ) -> tuple[bool, int | None]:
@@ -2147,9 +2210,9 @@ def _exec_separate_stems(ctx: dict[str, Any]) -> str:
         task_type="stem_separate",
     )
     # Measured 2026-12-04 on the reference CPU host: a 6.2 s song took 6.2 s warm
-    # (1.0x) and 14.7 s on the first run, which also downloads the checkpoints.
-    # The announced estimate adds ten seconds for the process and the archive.
-    estimate = int(round((seconds * 1.0 if stems.device() != "cuda" else seconds * 0.15) + 10))
+    # and 14.7 s on the first run; measured 2026-12-09, a 180 s track took 83.5 s.
+    # The estimate comes from that point (RTF ~0.46 plus headroom).
+    estimate = stems.estimate_seconds(seconds)
     with force_locale(language):
         if 0 < estimate < 60:
             return str(
@@ -2166,6 +2229,7 @@ _EXECUTOR_MAP: dict[str, Any] = {
     "generate_music": lambda ctx, **kw: _exec_generate_music(ctx, **kw),
     "isolate_voice": lambda ctx, **kw: _exec_isolate_voice(ctx),
     "separate_stems": lambda ctx, **kw: _exec_separate_stems(ctx),
+    "image_to_svg": lambda ctx, **kw: _exec_image_to_svg(ctx),
     "web_search": lambda ctx, **kw: _exec_web_search(ctx, kw.get("query", ""), kw.get("lang", "ru")),
     "read_page": lambda ctx, **kw: _exec_read_page(ctx, kw.get("url", "")),
     "rag_search": lambda ctx, **kw: _exec_rag_search(ctx, kw.get("query", ""), kw.get("top_k", 5)),
@@ -2199,6 +2263,51 @@ SKILL_LOADER_TOOL = "activate_skill"
 SCHEDULER_RUN_EXCLUDED_TOOLS = frozenset({SKILL_LOADER_TOOL, "schedule_reminder", "schedule_action"})
 
 
+def _exec_image_to_svg(ctx: dict[str, Any]) -> str:
+    """Trace the attached image into an SVG document of the caller."""
+    language = str(ctx.get("lang") or "ru")
+    app = ctx.get("app") or current_flai_app()
+
+    def _refusal(text: str) -> str:
+        with force_locale(language):
+            return "⚠️ " + str(text)
+
+    login = str(ctx.get("user_id") or "")
+    session_id = str(ctx.get("current_session_id") or "")
+    if not login or not session_id or not ctx.get("current_message_id"):
+        with force_locale(language):
+            return _refusal(_("There is no image attached to this message. Attach the picture and ask again."))
+
+    from modules import svg_trace
+
+    if not svg_trace.available():
+        with force_locale(language):
+            return _refusal(_("Image tracing is not available right now."))
+
+    attachment = _message_image_attachment(session_id, ctx.get("current_message_id"))
+    image_bytes = _attachment_bytes(app, attachment) if attachment else None
+    if not image_bytes:
+        with force_locale(language):
+            return _refusal(_("There is no image attached to this message. Attach the picture and ask again."))
+
+    try:
+        svg = svg_trace.trace(image_bytes, str(attachment.get("file_type") or "image/png"))
+    except svg_trace.SvgTraceError as exc:
+        logger.warning("image_to_svg failed: %s", exc)
+        with force_locale(language):
+            return _refusal(_("The image could not be traced into SVG. Try a cleaner picture or a diagram."))
+
+    from app import documents_write
+
+    stem = Path(str(attachment.get("file_name") or "image")).stem or "image"
+    try:
+        written = documents_write.write_document_file(login, f"{stem}.svg", content=svg, fmt="svg")
+    except documents_write.DocumentWriteError as exc:
+        return _write_document_message(exc.code, exc.detail, language)
+    with force_locale(language):
+        return str(_("Traced the image into an editable SVG: {name}").format(name=written.filename))
+
+
 def _write_document_message(code: str, detail: str, lang: str) -> str:
     """The sentence a refusal becomes, in the caller's language."""
     from app import documents_write
@@ -2210,8 +2319,8 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
             "empty": _("There is nothing to write: the content is empty"),
             "format": _("Unsupported document format: {detail}. Use md, csv, json, txt, svg, docx, xlsx or pdf"),
             "html_page": _(
-                "An HTML page is answered in the chat as a ```html block, not saved as a document. "
-                "Write the page now as a ```html block."
+                "That content is an HTML page. Save it with format html when the person asked to keep it, "
+                "or answer it in the chat as a ```html block."
             ),
             "argument_markup": _(
                 "The arguments carry XML markup instead of plain values. Send the call again with JSON values only."
@@ -2254,6 +2363,16 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
             "no_versions": _("There is no earlier version of {detail}"),
             "version_not_found": _("There is no version {detail} of that document"),
             "read_unavailable": _("This document has no stored text to read: {detail}"),
+            "scan_no_text": _(
+                "This PDF has no text layer ({detail} pages), so it cannot be read as text. "
+                "Index it with OCR from the Documents panel: recognition runs at indexing "
+                "time, under the OCR budget (30 minutes per document by default)."
+            ),
+            "scan_no_text_unknown": _(
+                "This PDF has no text layer, so it cannot be read as text. Index it with OCR "
+                "from the Documents panel: recognition runs at indexing time, under the OCR "
+                "budget (30 minutes per document by default)."
+            ),
             "read_empty": _("The document is empty: {detail}"),
         }
         text = messages.get(code, _("The document could not be written"))
@@ -2520,6 +2639,7 @@ NARROWING_EXEMPT_TOOLS: tuple[str, ...] = (
     LIST_DOCUMENTS_TOOL,
     READ_DOCUMENT_TOOL,
     ISOLATE_VOICE_TOOL,
+    IMAGE_TO_SVG_TOOL,
     *SCHEDULER_TOOLS,
 )
 
@@ -2617,6 +2737,30 @@ def repair_tool_arguments(arguments: dict[str, Any], schema: dict[str, Any] | No
 
 
 _PARAMETER_BLOCK_RE = re.compile(r"<(?:parameter=)?([A-Za-z_][\w-]*)>\s*(.*?)\s*</(?:parameter|\1)>", re.DOTALL)
+_OPEN_PARAMETER_RE = re.compile(r"<parameter=([A-Za-z_][\w-]*)>")
+_LEAKED_FUNCTION_RE = re.compile(r"<function=")
+
+
+def _split_unclosed_parameters(markup: str) -> dict[str, str]:
+    """Split Hermes markup that was never closed into its parameters.
+
+    Measured 2026-12-09: a model ran out of tokens before any ``</parameter>``,
+    so ``<name>index.html<parameter=format>txt<parameter=content>…`` kept every
+    later parameter inside the first value and the writer saw no content. The
+    opening tags are still there; split on them instead of on the closers.
+    """
+    opening = re.match(r"\s*<(?:parameter=)?([A-Za-z_][\w-]*)>\s*", markup)
+    if not opening:
+        return {}
+    parts = _OPEN_PARAMETER_RE.split(markup[opening.end():])
+    values: dict[str, str] = {}
+    first = parts[0].strip()
+    if first:
+        values[opening.group(1)] = first
+    for index in range(1, len(parts) - 1, 2):
+        name, value = parts[index], parts[index + 1].strip()
+        values.setdefault(name, value)
+    return values
 
 
 def _arguments_from_parameter_markup(arguments: dict[str, Any]) -> dict[str, Any] | None:
@@ -2630,22 +2774,32 @@ def _arguments_from_parameter_markup(arguments: dict[str, Any]) -> dict[str, Any
     opening tag consumed as the JSON key and its closing tag left inside the
     value.
     """
-    values = [value for value in arguments.values() if isinstance(value, str)]
+    # A leaked second call arrives as its own key; joining it into the markup
+    # buries the real body behind a fake parameter list (2026-12-09).
+    relevant = {
+        key: value
+        for key, value in arguments.items()
+        if not (isinstance(value, str) and _LEAKED_FUNCTION_RE.search(value))
+    }
+    values = [value for value in relevant.values() if isinstance(value, str)]
     if not any("<parameter=" in value for value in values):
         return None
     text = "".join(f"<parameter={key}>{value}" if index else f"<{key}>{value}"
-                   for index, (key, value) in enumerate(arguments.items()))
+                   for index, (key, value) in enumerate(relevant.items()))
+    known_keys = set(relevant) | set(_OPEN_PARAMETER_RE.findall(text))
     repaired: dict[str, Any] = {}
     position = 0
     for match in _PARAMETER_BLOCK_RE.finditer(text):
+        # A closed pair inside the body (`<html>…</html>`) is content, not a
+        # parameter: only the call's own keys may become arguments.
+        if match.group(1) not in known_keys:
+            continue
         repaired[match.group(1)] = match.group(2).strip()
         position = match.end()
-    # A model that ran out of tokens never closed the last block: everything
-    # after it is that parameter's value.
-    tail = text[position:]
-    open_tail = re.search(r"<(?:parameter=)?([A-Za-z_][\w-]*)>\s*(.*)$", tail, re.DOTALL)
-    if open_tail and open_tail.group(1) not in repaired:
-        repaired[open_tail.group(1)] = open_tail.group(2).strip()
+    # A model that ran out of tokens never closed the remaining blocks: each
+    # opening tag after the last closer still names a parameter of its own.
+    for key, value in _split_unclosed_parameters(text[position:]).items():
+        repaired.setdefault(key, value)
     if not repaired:
         return None
     return repaired

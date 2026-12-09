@@ -232,6 +232,52 @@ services:
         max-file: "3"
     profiles:
       - with-stems
+  svg-trace:
+    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973}
+    container_name: flai-svg-trace
+    # Unlimited-SVG redraws a raster image as editable SVG. CPU-only: the vision
+    # encoder wants ~1.2 GB of CUDA the chat model may hold, and the measured CPU
+    # run is fast enough for one deliberate action.
+    entrypoint: ["/app/llama-server"]
+    command:
+      - -m
+      - /models/unlimited-svg/Unlimited-SVG-Q8_0.gguf
+      - --mmproj
+      - /models/unlimited-svg/mmproj-Unlimited-SVG-F16.gguf
+      - -ngl
+      - "0"
+      - --no-mmproj-offload
+      - -c
+      - "8192"
+      - --port
+      - "8010"
+      - --host
+      - 0.0.0.0
+    volumes:
+      - ./services/llamacpp/models:/models:ro
+    networks:
+      - flai_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          # The Q8 weights are 3.0 GB and the mmproj 0.8 GB; the KV cache at
+          # 8192 costs a few hundred MB. A ceiling, not a reservation.
+          memory: 6G
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - with-svg-trace
   ltxvideo:
     image: flai-ltxvideo:cuda
     build:

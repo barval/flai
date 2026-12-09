@@ -1,4 +1,99 @@
-## [v13.8] — 2026-12-06
+## [v13.9] — 2026-12-09
+
+### Added
+
+- **A song comes with timed lyrics for karaoke.** When a song has lyrics, the task
+  writes an `.lrc` document and links it under the player. The lines are spread
+  proportionally across the rendered duration — honest about being approximate,
+  because Whisper's transcript of singing cannot time a verse reliably. The full
+  scenario is a song, `separate_stems` for the instrumental, and the `.lrc` in any
+  player. Details → `docs/MUSIC.md`.
+
+- **A page can be kept as an HTML document.** HTML joins the stored formats as a
+  save-only type: a page is answered as a ```html block and written only when the
+  person asks to keep it (`format="html"`), or through the 💾 button beside the ▶
+  preview (`POST /api/documents/from-message`, no model call). The stored page is previewed through
+  the existing sandboxed `/preview/html` route (opaque origin, no scripts, no
+  network), is indexed only through the card's switch, and `read_document` /
+  `edit_document` work on it like any text document. A `.html` name with another
+  format is still refused, and an HTML body under markdown is still refused.
+
+- **An attached picture can be traced into editable SVG.** `baidu/Unlimited-SVG`
+  (MIT) runs as an optional CPU sidecar (`with-svg-trace`, Q8 GGUF + projector
+  through llama.cpp `b12973`). The `image_to_svg` tool pads the image to 2048,
+  validates the markup with the SVG safety rules and stores it as a document of
+  the caller, so it can be previewed, read and edited. Measured 9.5 s for a small
+  diagram on the CPU; no GPU lock is taken. Details → `docs/SVG_TRACE.md`.
+
+### Changed
+
+- **A webhook delivery is retried and kept when it never lands.** Three attempts
+  with 1 s and 4 s pauses; after the last failure the request goes to
+  `scheduler:webhook:dead_letter` (Redis, newest 100). `X-FLAI-Timestamp` is sent
+  and the HMAC now covers `timestamp + "." + body`, so a receiver can reject a
+  replay.
+
+- **Stem separation announces a measured time.** A 180 s track took 83.5 s on the
+  reference CPU host (RTF 0.46, model load included), while the old estimate said
+  190 s. `stems.estimate_seconds()` builds the announcement from that point plus
+  ten seconds, and the full-track figure is recorded in BENCHMARKS.
+
+- **A song that was only partly sung says so.** A single take was never scored, so
+  a 0.40-recall render arrived as a finished song. The kept take is now transcribed
+  when lyrics exist and Whisper runs on the CPU, and a result below
+  `MUSIC_RECALL_WARN` (0.6) carries a localized warning naming the percentage.
+  Per-verse coverage is logged, so a missing chorus is visible even when the total
+  clears the threshold. One extra CPU transcription per song; `WHISPER_GPU` keeps
+  the previous behaviour.
+
+- **A scanned PDF opened by `read_document` names the way out.** An upload with
+  no text layer used to end on "the document is empty", which reads like a broken
+  file. The refusal now names the OCR path: the page count and the advice to
+  index the document from the Documents panel, where recognition runs within the
+  OCR budget. No OCR inside the tool call — a page render belongs to the
+  indexing job, not to a read.
+
+### Fixed
+
+- **Reminders no longer leave through one shared receiver.** A scheduler webhook
+  can be set per account in the profile popup (`users.webhook_url` /
+  `webhook_secret`, secret masked and never returned); the panel URL stays as the
+  fallback. On a multi-user install the shared URL sent every person's reminder to
+  the same endpoint.
+
+- **`separate_stems` was failing before it started.** The client probes the
+  recording length with a POST, the sidecar route answered only GET, so every call
+  ended on "stem separator answered 405". The route accepts both methods now.
+
+- **A clip and its generated soundtrack keep both seeds.** The video result now
+  records `seed` and `requested_seed`, and a generated soundtrack adds
+  `soundtrack_seed`; the song is rendered with the clip's seed. Repeating the pair
+  is now a request, not a guess. `tests/test_media_seeds.py`.
+
+- **Queue waits are counted per task type.** Each completed task records the time
+  from enqueue to processing (including the GPU lock) and its run time in
+  `queue:stats:<type>` (Redis, 24 h). The Monitoring tab shows the top types by
+  average wait, which is how a media transition is measured instead of guessed.
+  `tests/test_queue_wait_stats.py`.
+
+- **A zero from a present card is logged, not trusted.** The host charts already
+  degrade to `None` when a source is absent, but a card answering with a total
+  and zero used looked exactly like an idle host. `sample()` now warns, and
+  `tests/test_monitoring_sanity.py` pins the three cases: a real reading keeps
+  its usage, a host without a card reports `None`, and the zero case is flagged.
+
+- **A tool call whose Hermes markup was never closed no longer collapses into
+  `name`.** Measured 2026-12-09: a Three.js request reached the writer as
+  `name="index.html<parameter=format>txt<parameter=content><!DOCTYPE html>…"` with
+  no closing tag at all, plus a leaked `<function=list_documents>` fragment as a
+  second key. The argument repair understood only closed blocks, so it put the
+  whole page into `name`, the writer refused with "the body goes in `content`",
+  and the page was neither saved nor offered as a block. The repair now splits on
+  the opening tags and drops a leaked `<function=…>` fragment: the same call
+  reaches the proper refusal — an HTML page is answered in the chat as a fenced
+  HTML block. Tests: `tests/test_tool_arguments_markup.py`.
+
+## [v13.8] — 2026-12-09
 
 ### Changed
 

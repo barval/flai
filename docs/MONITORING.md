@@ -57,6 +57,11 @@ also contains task media.
 "All users" means every non-admin account — the same list the Users tab shows. Inactive users
 are included.
 
+The host charts (CPU, RAM, GPU, VRAM) read `/proc` and `nvidia-smi`. A source that is absent
+is `None`, never `0`, so a CPU-only host and an idle card do not look the same. A card that
+answers with a total but zero used logs a warning: a zero from a present card is verified,
+not trusted.
+
 ### Ranges and buckets
 
 | Range | Bucket |
@@ -92,6 +97,16 @@ tokens, attachment flag), and every chart sums live rows and archived rows. Cons
 - The archive is pruned after 45 days (the longest range plus a margin).
 - Deleting an account erases its archive and snapshots too (GDPR), and both tables are included
   in full backups.
+
+### Queue waits
+
+The **Queue waits** card counts completed tasks per type for the last 24 hours: how many
+ran, the average time from enqueue to the start of processing (which includes the wait for
+`_gpu_lock`) and the average run time, plus the last wait. A type with no completed task is
+absent rather than shown as zero, and a malformed entry is skipped. The counters are
+`queue:stats:<type>` hashes in Redis (sums plus a count, 24-hour TTL), written at the end of
+`_process_single_task`; the endpoint is `GET /admin/api/queue-stats`. They are how a media
+transition (video → music → mux) is measured instead of guessed.
 
 ### Endpoint
 

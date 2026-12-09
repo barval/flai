@@ -171,7 +171,19 @@ valid JSON — typically raw newlines inside a large `write_document` content, o
 than the parser accepts. The chat retries the round once with the tools and once without
 them; the notice is shown only when every attempt failed, and nothing was saved. Check the
 log for `Failed to parse tool call arguments`. If the request was an HTML page, the correct
-path is a ```html block in the chat, not a document: ask for the page as a block or retry.
+path is a ```html block in the chat; it becomes a document only when the person asks to keep
+it (format html).
+
+### A document call is refused although the page was written
+
+A model sometimes prints Hermes markup inside the JSON arguments —
+`<name>index.html<parameter=format>txt<parameter=content>…` — and runs out of tokens
+before any closing tag. The argument repair rebuilds the call from the opening tags and
+drops a leaked `<function=…>` fragment that arrived as a second key, so an `index.html`
+call reaches the proper refusal: an HTML page is answered as a fenced HTML block in the
+chat, not saved as a document. A log line `the document body goes in content` beside a
+page inside `name` means the repair did not recognise the markup; quote that line in a
+report.
 
 ## Slowness and resource use
 

@@ -27,7 +27,7 @@
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v13.8](#-whats-new-in-v138)
+- [🆕 What's New in v13.9](#-whats-new-in-v139)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -78,65 +78,38 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v13.8
+## 🆕 What's New in v13.9
 
-- **Qwen3.6 Q2_K_XL is the default model on a 16 GB card.** The 16 GB tier now
-  seeds `Qwen3.6-35B-A3B UD-Q2_K_XL` with its projector: 11.7 GB of weights stay on
-  the card, the window reaches **65 535 tokens**, and generation measures **117 t/s**.
-  Qwen4 IQ2_XS stays selectable as the faster option (122 t/s with MTP), but its
-  11.5 GB n-gram table lives in RAM and caps the 16 GB window near 32K. A fresh 16 GB
-  install downloads `Qwen3.6-35B-A3B-UD-Q2_K_XL` and its projector by default
-  (unless `--two-models` is passed); 24 GB gets Qwen3.6 Q4, 12 GB gets gemma and
-  8 GB keeps the pair. → [MODELS.md](docs/MODELS.md)
+- **An attached picture becomes an editable SVG.** Unlimited-SVG (MIT) runs as an
+  optional CPU sidecar: a diagram, chart or screenshot is redrawn as vector markup
+  with the text kept as `<text>`, validated and stored as an SVG document you can
+  preview, read and edit. → [SVG_TRACE.md](docs/SVG_TRACE.md)
 
-- **A video can carry the sound you attach.** Send a clip together with an audio file and the clip
-  becomes the video's soundtrack: `ffmpeg` muxes the two, so nothing is re-rendered and the file is
-  never transcribed. A short track is looped to the clip's length, a long one is cut to it, and an
-  audio file sent with a still picture becomes a video of that picture. The attachment is classified
-  by its streams, so a browser clip stored as `.mp4` is not mistaken for a recording. Attachment
-  processing is decided by what the message says: a microphone recording is always transcribed, an
-  audio file alone is transcribed, and "make a video with sound" is a mux rather than a generation.
-  → [VIDEO.md](docs/VIDEO.md)
+- **A page you want to keep becomes a document.** An HTML answer stays a block in
+  the chat; asking to save it — or the 💾 button beside the ▶ preview — stores
+  `page.html` with a sandboxed preview, and `read_document`/`edit_document` work on
+  it like any file. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 
-- **A generated clip can be scored.** Ask for "a clip with music" or "set it to a song" and the music
-  sidecar writes a track of the clip's length, muxed into a single mp4 with normalised loudness; a
-  plain clip request stays silent. The soundtrack is planned by its own model call, so it never
-  bleeds into the visual prompt, and a failed song still leaves the clip with a localized note.
-  → [VIDEO.md](docs/VIDEO.md)
+- **A song comes with timed lyrics for karaoke.** When the song has lyrics, an
+  `.lrc` file is linked under the player (proportional timing, not a forced
+  alignment); with `separate_stems` you get the instrumental too.
+  → [MUSIC.md](docs/MUSIC.md)
 
-- **`./deploy.sh --down` stops the whole installation.** `docker compose down` without a profile sees
-  only the services that have none: on the reference stack it left eleven `flai-*` containers running
-  and never touched the camera sidecar, which is its own compose project. The script stops the main
-  project with all profiles, stops the sidecar, and lists any container it did not start. It never
-  passes `-v`, so the database and the uploads survive. → [Quick Start](#-quick-start)
+- **Every account can have its own scheduler webhook.** Set in the profile with its
+  own secret, so one person's reminders no longer go to a shared receiver; a
+  delivery retries with backoff, carries a signed timestamp and lands in a bounded
+  dead-letter list when it never arrives. → [SCHEDULER.md](docs/SCHEDULER.md)
 
-- **A drawing stays in the answer.** A fenced ```svg block is now rendered in the message as a
-  picture — enlarge, download, replay, source — instead of being saved to the library the moment it
-  appears, so a diagram made in passing no longer becomes a document. Animation plays inline; the
-  markup is sanitised and a drawing is never indexed. A file exists only when the assistant is asked
-  to save one. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Stem separation works, and its time is measured.** The duration probe answered
+  405 on every call, so `separate_stems` never started; the route accepts the
+  client's POST now. A 180-second track separates in 83.5 s, and the estimate is
+  built from that measurement. → [VOICE.md](docs/VOICE.md)
 
-- **The assistant reads the files you uploaded.** `read_document` resolves an uploaded document from
-  its indexed chunks, or extracts it on demand when it was never indexed, so "read the contract and
-  fix clause 3" finishes both steps in one turn. Editing an upload is still refused — the answer is a
-  new document built from it, and a scanned PDF without a text layer is reported rather than OCRed
-  inside a tool call. → [DOCUMENTS.md](docs/DOCUMENTS.md)
-
-- **A song can be split into its parts.** Ask to separate the vocals from the music and the
-  `separate_stems` tool returns one archive with `vocals.mp3` and `accompaniment.mp3`. It runs on a
-  CPU sidecar (`with-stems`, Demucs `htdemucs`, MIT, ~80 MB of checkpoints on first use), takes no
-  GPU slot, refuses a recording over `STEM_MAX_MINUTES`, and is offered only while the sidecar
-  answers. → [VOICE.md](docs/VOICE.md)
-
-- **A generated page no longer breaks the next question.** History used to be measured at
-  3 characters/token while the final check used the model's 2.0, so a 43 604-character HTML
-  answer passed the budget as 14 739 tokens and then made the assembled prompt 24 046 against
-  a 23 347 limit — a 114-character follow-up was refused as "Request too long". History is
-  measured with the same coefficient as the validator, HTML documents in older answers are
-  folded to a size note (a snippet quoted by the person stays intact), one oversized message is
-  truncated with a note, the fixed prompt is measured, and the refusal names the real cause.
-  The chat tool loop no longer shortens the prompt that carries the history, so a follow-up
-  sees the page it has to change. → [CONTEXT.md](docs/CONTEXT.md)
+- **A tool call that arrived half-written no longer loses the document.** A model
+  that runs out of tokens before closing its Hermes markup has the call split into
+  the right arguments; an `index.html` request now reaches the proper refusal
+  ("answer it as a block") instead of "the body goes in content".
+  → [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
@@ -170,6 +143,7 @@ on; every button answers with a notice instead of doing anything. → [DEMO.md](
 - **Music and songs** — ACE-Step 1.5 (MIT) in its own `with-music` container: ask for a song and it writes the lyrics, or hand it your own text; ask for music without words and it renders an instrumental piece. Songs arrive as mp3 with the lyrics under the player, the format and every model parameter are panel settings, and the GPU queue evicts the chat model for the duration. On a CPU host the same `--with-music` flag runs it, with a warning when RAM or disk is tight. → [MUSIC.md](docs/MUSIC.md)
 - **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is an mp3 by default (a panel setting; wav is available) with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. On a song or a dense music mix it can remove part of the voice along with the music. → [VOICE.md](docs/VOICE.md)
 - **Stem separation** — attach a song and ask to split it: Demucs returns one archive with `vocals` and `accompaniment`, each an mp3. It is its own optional `with-stems` CPU sidecar (MIT, ~80 MB of checkpoints), takes no GPU lock, and refuses a recording over `STEM_MAX_MINUTES`. → [VOICE.md](docs/VOICE.md)
+- **Image to SVG (Unlimited-SVG)** — attach a diagram, chart, screenshot or photo and ask to trace it: the model redraws it as editable SVG with the text kept as `<text>` elements, and the result is a new SVG document you can preview, read and edit. It is an optional `with-svg-trace` CPU sidecar (MIT, 3.8 GB of GGUF) that takes no GPU lock; a small diagram measured 9.5 s. → [SVG_TRACE.md](docs/SVG_TRACE.md)
 
 ### 🧩 Background tasks
 - **Agentic tasks** — a request is planned as steps and executed with checkpoints: web search, document and history search, camera snapshots, image analysis, site study, deep analysis, image/video generation. The planner records its plan as a `write_plan` tool call, a `research` step can search, open pages and refine its own query before answering, and chat always preempts a task. → [TASKS.md](docs/TASKS.md)

@@ -306,6 +306,8 @@ def init_user_db() -> None:
                 tavily_api_key TEXT,
                 tavily_key_added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 net_tools_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                webhook_url TEXT,
+                webhook_secret TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
@@ -314,6 +316,8 @@ def init_user_db() -> None:
         c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS tavily_api_key TEXT")
         c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS tavily_key_added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
         c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS net_tools_enabled BOOLEAN NOT NULL DEFAULT FALSE")
+        c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS webhook_url TEXT")
+        c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS webhook_secret TEXT")
         c.execute("""
             CREATE TABLE IF NOT EXISTS api_tokens (
                 id SERIAL PRIMARY KEY,

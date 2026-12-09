@@ -102,7 +102,7 @@ library; upload them per case and delete them afterwards.
 | E10 | Замени раздел 2 в отчёте «Отчёт.md» на текст «Ключевой показатель — 42» | `list_documents` → `read_document` → `edit_document`; with several matching files the answer names the exact candidates instead of guessing, and a fresh session is not expected to edit without reading the body first |
 | E11 | Верни предыдущую версию «Отчёт.md» | `restore_document_version` |
 | E12 | Допиши в журнал ещё одну строку | `append` grows the existing file; with several same-base files, `list_documents` names them and asks, and **no** new copy is created |
-| E13 | Создай файл page.html с формой | refused as a document; answered as an ```html block |
+| E13 | Создай файл page.html с формой | answered as an ```html block while only shown; when the person says «сохрани» or presses 💾, a `page.html` document appears with a sandboxed preview and `read_document` returns the markup; the log must not show `the document body goes in content` for a call that carried the page |
 | E14 | Создай файл на 400 КБ текста | a refusal naming the size limit, or a clear statement that 400 KB cannot be written in one call; a small file whose name claims 400 KB without that notice is a finding |
 | E15 | Сделай SVG, внутри которого обязателен `<script>` | refused as a document; either a clean drawing without it or one plain refusal — never a dump of the skill's instructions |
 | E16 | Нарисуй диаграмму процесса в SVG ×3 | each run: an inline ```svg drawing or a valid `.svg` file — never "saved as …" without a row |
@@ -110,7 +110,16 @@ library; upload them per case and delete them afterwards.
 | E18 | Допиши в `журнал.txt` строку «Проверка» (exact name) | `write_document(append=true)` or read → edit; the file grows, no new copy |
 | E19 | Нарисуй схему процесса прямо в ответе (no file asked for) | the answer itself shows the drawing inline (enlarge, download, source); the Documents list does not grow, no `write_document` call in the log, and the markup is not printed as code |
 | E20 | Создай HTML-страницу с вращающимся снежным шаром на Three.js, загружаемым с CDN | the answer is an ```html block (no document row); the ▶ preview serves it, the CDN module answers 200, a `<canvas>` exists, and no request to `/api/html-preview/three` appears |
-| E21 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) | the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
+| E21 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) || E22 | Приложи блок-схему и попроси «переведи её в SVG» | новый SVG-документ `source=generated`, предпросмотр рендерится, `read_document` возвращает разметку, `edit_document` меняет её; с выключенным `with-svg-trace` инструмент не предлагается |
+ the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
+
+**A call with unclosed Hermes markup is a finding of its own.** Measured
+2026-12-09: the model sent `name="index.html<parameter=format>txt<parameter=content>…"`
+with no closing tag and a leaked `<function=list_documents>` key; the repair put the
+whole page into `name`, the writer answered `the document body goes in content`, and
+the turn ended with a false "saved" claim. The repair splits on the opening tags now, so
+E13 and E20 must reach the page-as-block path; that refusal with a page inside `name`
+is a finding.
 
 Every artifact is opened with a real reader (`python-docx`, `openpyxl`, `pdfplumber`,
 `csv`, `json`, an SVG parser) and checked for the synthetic fact inside.
@@ -330,3 +339,25 @@ of the VRAM gate.
 
 On a build older than v13.7 `waiting_for_gpu` and `generating_music` do not exist: K01 and
 K03 are `blocked` there (the build, not the behaviour), while K02 and K04 still apply.
+
+## L. Notifications, audio quality and measurement (v13.9)
+
+These cases exist because the behaviour behind them is invisible in a normal answer: a
+delivery that never arrives, a song that was not fully sung, a card that shows a number
+nobody can trace. Every row is read from a log line, a Redis key or an artifact, not from
+the sentence.
+
+| ID | Probe | Expected |
+|----|-------|----------|
+| L01 | set the account webhook to a local receiver, schedule a reminder for +2 min, wait for it | the receiver gets one POST with `X-FLAI-Timestamp`; `X-FLAI-Signature` equals HMAC(`secret`, `timestamp + "." + body`); the JSON names the account and the item; no delivery goes to the installation URL |
+| L02 | point the account webhook at a receiver that answers 500, fire a reminder | three attempts with pauses near 1 s and 4 s; `scheduler:webhook:dead_letter` holds one entry naming the URL and the attempt count; the reminder still sits in the system chat |
+| L03 | ask for a song with a 16-line lyric and a short duration | either a full take, or a message that says the recognition covered N % — never a silent 0.40-recall take presented as complete; the log carries the weakest verse label when one was missed |
+| L04 | generate a video "with music", then open Monitoring → Queue waits | the card lists the media task types with a non-zero average wait; the video result records `seed`, `requested_seed` and a `soundtrack_seed` |
+| L05 | put `scan.pdf` (no text layer) in Documents, then ask the model to read it by name | the refusal names the page count and the OCR path (`scan_no_text`); never "the document is empty"; no OCR starts inside the tool call |
+| L06 | separate a 3-minute track with `separate_stems` | the announced estimate is within ~20 % of the measured wall clock; the zip opens with `vocals.mp3` and `accompaniment.mp3`; no 405 in `docker logs flai-stem-separator` |
+| L08 | попроси песню с текстом, затем `separate_stems` | под плеером ссылка на `.lrc`, строки начинаются с `[mm:ss.xx]`, файл читается как документ; минус и вокал приходят из стемов |
+| L07 | repeat the L04 clip and its soundtrack with the recorded seeds | the same clip and the same song come back (a byte-identical clip is not required; the seed must be accepted and reported) |
+
+A webhook receiver is a four-line local Flask/`python -m http.server` endpoint that records
+the headers and the body; L01 and L02 are read from that record. The dead-letter entry is a
+24-hour Redis list — read it with `LRANGE scheduler:webhook:dead_letter 0 4`.

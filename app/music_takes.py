@@ -47,6 +47,80 @@ def lyric_recall(lyrics: str, transcript: str) -> float:
     return round(sum(1 for word in words if word in heard) / len(words), 4)
 
 
+MUSIC_RECALL_WARN = 0.6
+
+
+def lyric_sections(lyrics: str) -> list[tuple[str, list[str]]]:
+    """One ``(label, words)`` pair per verse block.
+
+    A block is separated by a blank line or opened by a ``[Verse]``-style tag; the
+    label is its first three words, which is what a person scanning the warning
+    can recognise. Blank input yields no blocks.
+    """
+    blocks: list[list[str]] = []
+    current: list[str] = []
+    for line in (lyrics or "").splitlines():
+        stripped = line.strip()
+        if not stripped or (stripped.startswith("[") and stripped.endswith("]")):
+            if current:
+                blocks.append(current)
+                current = []
+            if stripped.startswith("[") and stripped.endswith("]"):
+                continue
+            continue
+        current.append(stripped)
+    if current:
+        blocks.append(current)
+    sections: list[tuple[str, list[str]]] = []
+    for block in blocks:
+        words: dict[str, None] = {}
+        for line in block:
+            for word in _WORD.findall(line.lower()):
+                if len(word) >= 3:
+                    words.setdefault(word, None)
+        if words:
+            sections.append((" ".join(block[0].split()[:3]), list(words)))
+    return sections
+
+
+def section_recall(lyrics: str, transcript: str) -> list[tuple[str, float]]:
+    """Share of each verse block's words that the transcript contains."""
+    heard = set(_WORD.findall((transcript or "").lower()))
+    result: list[tuple[str, float]] = []
+    for label, words in lyric_sections(lyrics):
+        share = sum(1 for word in words if word in heard) / len(words)
+        result.append((label, round(share, 4)))
+    return result
+
+
+def lrc_timestamp(seconds: float) -> str:
+    """``[mm:ss.xx]`` — the LRC form of one moment."""
+    total = max(0.0, float(seconds))
+    minutes = int(total // 60)
+    rest = total - minutes * 60
+    return f"[{minutes:02d}:{rest:05.2f}]"
+
+
+def build_lrc(lyrics: str, duration_s: float) -> str:
+    """Timed lyric lines for a karaoke player.
+
+    The timing is **proportional**: the lyric lines are spread evenly across the
+    rendered duration. It is not a forced alignment — Whisper's transcript of
+    singing is too weak to time a verse reliably — so the file is honest about
+    being approximate rather than confidently wrong. Section tags are skipped.
+    """
+    lines = [
+        line.strip()
+        for line in (lyrics or "").splitlines()
+        if line.strip() and not (line.strip().startswith("[") and line.strip().endswith("]"))
+    ]
+    if not lines or float(duration_s) <= 0:
+        return ""
+    step = float(duration_s) / len(lines)
+    timed = [f"{lrc_timestamp(index * step)}{line}" for index, line in enumerate(lines)]
+    return "\n".join(timed) + "\n"
+
+
 def pick_better(first: float, second: float) -> int:
     """Index of the take to keep: 0 for the first, 1 for the second.
 

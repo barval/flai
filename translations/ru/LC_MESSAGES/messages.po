@@ -5,7 +5,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: FLAI 13.8\n"
+"Project-Id-Version: FLAI 13.9\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-08 09:35+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
@@ -1441,11 +1441,11 @@ msgstr ""
 
 #: app/tools.py:2213
 msgid ""
-"An HTML page is answered in the chat as a ```html block, not saved as a "
-"document. Write the page now as a ```html block."
+"That content is an HTML page. Save it with format html when the person asked "
+"to keep it, or answer it in the chat as a ```html block."
 msgstr ""
-"HTML-страница отдаётся в чате блоком ```html, а не сохраняется "
-"документом. Напиши страницу сейчас блоком ```html."
+"Это HTML-страница. Сохрани её с форматом html, если просили оставить, или "
+"отдай в чате блоком ```html."
 
 #: app/tools.py:2217
 msgid ""
@@ -4598,11 +4598,10 @@ msgstr "Сколько может длиться одно разделение (
 
 #: app/templates/admin.html:915
 msgid ""
-"POST every delivered reminder and action result to this URL (empty "
+"Fallback destination when an account has no webhook of its own (empty "
 "disables)"
 msgstr ""
-"Отправлять каждое доставленное напоминание и результат действия на этот "
-"URL (пусто — выключено)"
+"Запасной адрес, когда у аккаунта нет своего вебхука (пусто — выключено)"
 
 #: app/templates/admin.html:916
 msgid "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)"
@@ -7141,3 +7140,102 @@ msgstr "Не удалось подключиться к сервису гене�
 #~ msgid "The model could not form a tool call. Please try again."
 #~ msgstr "Модель не смогла сформировать вызов инструмента. Попробуйте ещё раз."
 
+#: app/tools.py:2257
+msgid ""
+"This PDF has no text layer ({detail} pages), so it cannot be read as text. "
+"Index it with OCR from the Documents panel: recognition runs at indexing "
+"time, under the OCR budget (30 minutes per document by default)."
+msgstr ""
+"В этом PDF нет текстового слоя ({detail} стр.), поэтому прочитать его как "
+"текст нельзя. Проиндексируйте его с OCR из панели «Документы»: распознавание "
+"запустится при индексации в пределах бюджета OCR (по умолчанию 30 минут на "
+"документ)."
+
+#: app/tools.py:2262
+msgid ""
+"This PDF has no text layer, so it cannot be read as text. Index it with OCR "
+"from the Documents panel: recognition runs at indexing time, under the OCR "
+"budget (30 minutes per document by default)."
+msgstr ""
+"В этом PDF нет текстового слоя, поэтому прочитать его как текст нельзя. "
+"Проиндексируйте его с OCR из панели «Документы»: распознавание запустится при "
+"индексации в пределах бюджета OCR (по умолчанию 30 минут на документ)."
+
+#: app/queue.py:4090
+msgid "Recognized only {percent} of the lyrics — possibly not every line was sung."
+msgstr "Распознано только {percent} текста — возможно, спето не всё."
+
+msgid "Queue waits"
+msgstr "Очередь: ожидание"
+
+msgid "Runs"
+msgstr "Запусков"
+
+msgid "Avg wait"
+msgstr "Среднее ожидание"
+
+msgid "Avg run"
+msgstr "Среднее выполнение"
+
+msgid "Last wait"
+msgstr "Последнее ожидание"
+
+msgid "No queue activity in the last 24 hours"
+msgstr "За последние 24 часа активности в очереди нет"
+
+msgid "Scheduler webhook"
+msgstr "Вебхук планировщика"
+
+msgid "Secret (optional)"
+msgstr "Секрет (необязательно)"
+
+msgid "Removed"
+msgstr "Удалено"
+
+msgid "The webhook URL must start with http:// or https://"
+msgstr "Адрес вебхука должен начинаться с http:// или https://"
+
+msgid "Reminders of this account are POSTed to this URL. Leave it empty to use the installation setting. The secret signs every delivery."
+msgstr "Напоминания этого аккаунта отправляются POST-ом на этот адрес. Пустое поле — использовать настройку установки. Секрет подписывает каждую доставку."
+
+msgid "There is no image attached to this message. Attach the picture and ask again."
+msgstr "К этому сообщению не приложено изображение. Приложите картинку и повторите запрос."
+
+msgid "Image tracing is not available right now."
+msgstr "Трассировка изображений сейчас недоступна."
+
+msgid "The image could not be traced into SVG. Try a cleaner picture or a diagram."
+msgstr "Не удалось перевести изображение в SVG. Попробуйте более чистую картинку или схему."
+
+msgid "Traced the image into an editable SVG: {name}"
+msgstr "Изображение переведено в редактируемый SVG: {name}"
+
+msgid "Unlimited-SVG sidecar URL; empty disables image tracing"
+msgstr "Адрес сайдкара Unlimited-SVG; пусто — трассировка выключена"
+
+msgid "Offer the image_to_svg tool (1/0)"
+msgstr "Предлагать инструмент image_to_svg (1/0)"
+
+msgid "How long one image trace may take (seconds)"
+msgstr "Сколько может длиться одна трассировка изображения (секунды)"
+
+msgid "Token ceiling for one traced SVG"
+msgstr "Предел токенов на один трассированный SVG"
+
+msgid "How long an SVG tracer availability answer is trusted (seconds)"
+msgstr "Сколько доверять ответу о доступности SVG-трассировщика (секунды)"
+
+msgid "save_html"
+msgstr "Сохранить страницу документом"
+
+msgid "save_html_ok"
+msgstr "Сохранено как {name}"
+
+msgid "save_html_failed"
+msgstr "Не удалось сохранить страницу"
+
+msgid "That answer carries no HTML page"
+msgstr "В этом ответе нет HTML-страницы"
+
+msgid "No message selected"
+msgstr "Сообщение не выбрано"

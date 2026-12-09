@@ -43,6 +43,7 @@ CAPABILITIES: dict[str, str] = {
 WEB_ONLY: dict[str, dict[str, str]] = {
     "admin-panel": {"en": "admin panel", "ru": "админ-панель"},
     "document-folders-and-sharing": {"en": "folders", "ru": "папки"},
+    "image-to-svg": {"en": "image to svg", "ru": "изображения в svg"},
 }
 
 DOCS = {

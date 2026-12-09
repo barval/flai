@@ -97,6 +97,7 @@ The full key set, and every one of them is a documented flag of the script:
 | `--with-video-wan` | Wan 2.2 (quality, 5 s, GPU only) |
 | `--with-music` | ACE-Step 1.5 music generation (`flai-music`, MIT; ~11 GB of weights on first start; writes `MUSIC_URL`) |
 | `--with-stems` | Demucs stem separation into vocals and accompaniment (`flai-stem-separator`, MIT, CPU-only, ~80 MB of checkpoints on first use; writes `STEM_SEPARATION_URL`) |
+| `--with-svg-trace` | Unlimited-SVG raster-to-SVG tracing (`flai-svg-trace`, MIT, CPU-only, 3.8 GB of GGUF; writes `SVG_TRACE_URL`) |
 
 Every voice profile above also starts `flai-voice-isolator` (Inworld Voice Isolator v1, ~245 MB of
 weights on first request, writes `VOICE_ISOLATION_URL`) and it is the only thing that writes that key.

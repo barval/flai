@@ -34,7 +34,15 @@ MAX_CONTENT_BYTES = 256 * 1024
 # A log may grow past one call's payload, but not without end: an unbounded file inside
 # the document store is a disk leak with a friendly name.
 MAX_APPEND_BYTES = 2 * 1024 * 1024
-TEXT_FORMATS = {"md": ".md", "csv": ".csv", "json": ".json", "txt": ".txt", "svg": ".svg"}
+TEXT_FORMATS = {
+    "md": ".md",
+    "csv": ".csv",
+    "json": ".json",
+    "txt": ".txt",
+    "svg": ".svg",
+    "html": ".html",
+    "lrc": ".lrc",
+}
 # Binary containers are rendered, not encoded: the model's input is still text/rows.
 BINARY_FORMATS = {"docx": ".docx", "xlsx": ".xlsx", "pdf": ".pdf"}
 FORMAT_EXTENSIONS = {**TEXT_FORMATS, **BINARY_FORMATS}
@@ -303,9 +311,10 @@ def write_document_file(
     if any(marker in raw_name or marker in raw_format for marker in ("<parameter=", "</parameter>", "<function=")):
         raise DocumentWriteError("argument_markup")
     # Measured 2026-12-06 (E13): "create page.html" reached the writer as
-    # format="md", and the page was stored as a markdown stub. HTML is not a
-    # document format, whatever the name says.
-    if raw_name.strip().lower().endswith((".html", ".htm")):
+    # format="md", and the page was stored as a markdown stub. A page is stored
+    # only when the format says so; a name that claims .html with another format
+    # is the same silent mismatch.
+    if raw_name.strip().lower().endswith((".html", ".htm")) and str(raw_format or "").strip().lower() not in ("", "html"):
         raise DocumentWriteError("html_page")
     format_key = _resolve_format(raw_name, raw_format)
     if format_key not in FORMAT_EXTENSIONS:
@@ -677,8 +686,28 @@ def _uploaded_text(doc: dict, viewer: str) -> str:
     except Exception as exc:  # noqa: BLE001 — a broken file is a sentence, not a crash
         raise DocumentWriteError("read_unavailable", name) from exc
     if not text.strip():
+        # A scanned PDF has no text layer and never will: reading it means OCR,
+        # which runs at indexing time, so the refusal points there instead of
+        # ending the turn on "no text" (measured 2026-12-09).
+        if absolute.lower().endswith(".pdf"):
+            pages = _pdf_page_count(absolute)
+            if pages:
+                raise DocumentWriteError("scan_no_text", str(pages))
+            raise DocumentWriteError("scan_no_text_unknown")
         raise DocumentWriteError("read_unavailable", name)
     return text
+
+
+def _pdf_page_count(absolute: str) -> int:
+    """Pages of a PDF, or 0 when pdfinfo cannot tell."""
+    import subprocess
+
+    try:
+        result = subprocess.run(["pdfinfo", absolute], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    match = re.search(r"^Pages:\s+(\d+)", result.stdout, re.MULTILINE)
+    return int(match.group(1)) if match else 0
 
 
 def read_document_text(user_id: str, target: str, limit: int = 20000) -> ReadDocument:

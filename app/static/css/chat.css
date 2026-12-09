@@ -2558,6 +2558,16 @@ body.service-chat .message-input {
     white-space: nowrap;
 }
 
+.context-usage-low {
+    background: rgba(39, 174, 96, 0.12);
+    color: #1e8449;
+}
+
+.context-usage-mid {
+    background: rgba(241, 196, 15, 0.2);
+    color: #8a6d00;
+}
+
 .context-usage-high {
     background: rgba(192, 57, 43, 0.12);
     color: #c0392b;
@@ -2567,6 +2577,16 @@ body.service-chat .message-input {
 body.dark-theme .context-usage {
     background: rgba(255, 255, 255, 0.08);
     color: #b8b8b8;
+}
+
+body.dark-theme .context-usage-low {
+    background: rgba(46, 204, 113, 0.16);
+    color: #7ee2a8;
+}
+
+body.dark-theme .context-usage-mid {
+    background: rgba(241, 196, 15, 0.18);
+    color: #f4d03f;
 }
 
 body.dark-theme .context-usage-high {

@@ -35,7 +35,9 @@
         const percent = Math.min(100, Math.max(0, Math.round((used / windowSize) * 100)));
         el.textContent = formatTokens(used) + ' (' + percent + '%)';
         el.hidden = false;
-        el.classList.toggle('context-usage-high', percent >= 80);
+        el.classList.toggle('context-usage-low', percent <= 75);
+        el.classList.toggle('context-usage-mid', percent > 75 && percent <= 95);
+        el.classList.toggle('context-usage-high', percent >= 96);
     }
 
     // The last answer's real prompt size for the conversation now on screen.

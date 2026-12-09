@@ -20,9 +20,10 @@
   save-only type: a page is answered as a ```html block and written only when the
   person asks to keep it (`format="html"`), or through the 💾 button beside the ▶
   preview (`POST /api/documents/from-message`, no model call; with several blocks it
-  stores the one the button belonged to). The stored page is previewed through
-  the existing sandboxed `/preview/html` route (opaque origin, no scripts, no
-  network), is indexed only through the card's switch, and `read_document` /
+  stores the one the button belonged to). The Documents panel shows a stored page
+  as source — never runs it — with the chat block's 📋 copy and ▶ open buttons;
+  ▶ serves the page in its own tab under the chat preview's CSP (`frame-ancestors
+  'none'`, so it cannot be embedded). It is indexed only through the card's switch, and `read_document` /
   `edit_document` work on it like any text document. A `.html` name with another
   format is still refused, and an HTML body under markdown is still refused.
 

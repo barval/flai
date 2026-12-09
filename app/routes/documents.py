@@ -633,7 +633,20 @@ def api_document_preview(doc_id):
         payload.update({"kind": "text", "text": text[:PREVIEW_MAX_CHARS], "truncated": truncated})
         return jsonify(payload)
     if ext in (".html", ".htm"):
-        payload.update({"kind": "html", "url": f"/api/documents/{doc_id}/preview/html"})
+        try:
+            with open(file_path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read(PREVIEW_MAX_CHARS + 1)
+        except OSError as e:
+            current_app.logger.warning(f"Document preview read failed ({doc_id}): {e}")
+            return jsonify({"error": _("Could not read the document")}), 500
+        truncated = len(text) > PREVIEW_MAX_CHARS
+        # The panel shows the source; the ▶ button opens `url` in its own tab.
+        payload.update({
+            "kind": "html",
+            "text": text[:PREVIEW_MAX_CHARS],
+            "truncated": truncated,
+            "url": f"/api/documents/{doc_id}/preview/html",
+        })
         return jsonify(payload)
     if ext in _PREVIEW_EXTRACTED_EXTS and ext != ".pdf":
         from app.utils import extract_text_from_file
@@ -691,15 +704,15 @@ def api_document_preview_file(doc_id):
 
 @bp.route("/documents/<doc_id>/preview/html", methods=["GET"])
 def api_document_preview_html(doc_id):
-    """Render an uploaded page inside the preview iframe, sandboxed.
+    """Serve a stored page as a full document in its own tab.
 
-    Serving user HTML is an XSS vector: a script in the file would run in the
-    panel's origin with the reader's session. The document therefore arrives with
-    a `sandbox` CSP directive — an opaque origin, no scripts, no forms, no
-    navigation — and `default-src 'none'`, so nothing is fetched from anywhere.
-    Inline styles still apply, which is what makes an exported report readable; a
-    page that links a sibling stylesheet stays plain, because those files are not
-    served.
+    The panel itself shows the source, never runs it: a stored page may be an
+    upload or a file shared by another account, and executing it inside the
+    logged-in panel would be stored XSS. Opening it is an explicit action, so
+    this route carries the same relaxed CSP the chat's ▶ preview uses — CDN
+    scripts, inline scripts and eval — with `frame-ancestors 'none'` so no page
+    can embed it. Styles and data images work; only whitelisted CDN hosts are
+    reachable, never arbitrary origins.
     """
     doc, file_path, error = _owned_document_file(doc_id)
     if error:
@@ -713,14 +726,15 @@ def api_document_preview_html(doc_id):
     except OSError as e:
         current_app.logger.warning(f"Document preview read failed ({doc_id}): {e}")
         return jsonify({"error": _("Could not read the document")}), 500
-    response = Response(body, mimetype="text/html")
+
+    from app.routes.messages import HTML_PREVIEW_CSP, _ensure_three_importmap
+
+    html = _ensure_three_importmap(body.decode("utf-8", errors="replace"))
+    response = Response(html, mimetype="text/html")
     response.headers["Content-Type"] = f"text/html; charset={_html_charset(body)}"
     response.headers["X-Own-CSP"] = "1"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Security-Policy"] = (
-        "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; "
-        "frame-ancestors 'self'"
-    )
+    response.headers["Content-Security-Policy"] = HTML_PREVIEW_CSP
     return response
 
 

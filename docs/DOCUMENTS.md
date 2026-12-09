@@ -88,7 +88,7 @@ deleting it. An SVG is the exception: it has no switch and is never indexed.
 |---|---|
 | Text formats | `.md` (default), `.csv`, `.json`, `.txt` |
 | Vector graphics | `.svg` — stored as text, previewed as an image, and never indexed |
-| HTML pages | `.html` — save-only: stored when the person asks to keep a page (the 💾 button beside the ▶ preview, or `write_document` with format html), previewed through the sandboxed `/preview/html` route (no scripts, no network), and indexed only through the card's index switch like any generated file |
+| HTML pages | `.html` — save-only: stored when the person asks to keep a page (the 💾 button beside the ▶ preview, or `write_document` with format html), shown in the panel as source, opened in its own tab by ▶ through `/preview/html` under the chat preview's CSP (no embedding), and indexed only through the card's index switch like any generated file |
 | Containers | `.docx` (Word), `.xlsx` (spreadsheet), `.pdf` (fixed layout) |
 | Legacy Word | a requested `.doc` is written as `.docx`: the binary Word 97-2003 container is not produced |
 | Inline markup | `**bold**` and `*italic*` become real formatting in a container instead of literal asterisks; in a PDF italic stays upright, because the image ships no oblique face |
@@ -131,8 +131,9 @@ no script); a **stored** drawing accepts CSS animation only, since the validator
 A block that cannot become an image — broken markup, or more than 300 000 characters — stays
 visible as code.
 
-An HTML page is never a document: there is no `html` format, so a request for one is answered as
-a ```html block in the chat, which the ▶ button opens in the browser under a sandboxed CSP.
+An HTML page is a save-only document: a request for one is answered as a ```html block in the
+chat, kept only when the person asks (the 💾 button or `format="html"`), shown as source in the
+Documents panel and opened in its own tab by ▶ under the chat preview's CSP.
 
 Ask for it in plain language — "put a report together from these contracts and give it to
 me as a file", "save that as a table", "draw the queue as a diagram". The tool answers
@@ -358,10 +359,10 @@ Click a document card in the Documents tab to open it in the main window (the ch
 - **PDF and images** are served inline (`/api/documents/<id>/preview/file`) and rendered by the browser (`<iframe>` / `<img>`). On phones (≤ 768 px) the PDF iframe is replaced by **server-rendered page images** (`pdftoppm` → JPEG, `/api/documents/<id>/preview/pdf-page/<n>`, the first `PREVIEW_PDF_MAX_PAGES` = 30 pages, with a «Showing the first N pages» note) plus an «Open PDF» link — Chrome for Android cannot display a PDF inside an iframe and shows «This content is blocked» instead.
 - **Plain text** (`.txt`, `.md`, `.markdown`, `.csv`, `.json`, `.log`, `.ini`, `.cfg`, `.yaml`, `.yml`, `.toml`, `.xml`) is shown as-is.
 - **DOC, DOCX, ODT, RTF, EPUB, XLSX, XLS, PPTX, FB2, EML** are converted to text (`extract_text_from_file`) and labelled **«Extracted text»** — the original formatting is not reproduced.
-- **HTML is rendered, not flattened.** A page opens in a frame with the server's own policy (`Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:`): it gets an opaque origin, scripts, forms and navigation never run, and nothing is fetched from the network or from disk. Inline styles apply, so an exported report looks like a report; a page that links a sibling stylesheet stays plain, because those files are not served. The encoding is taken from the page's own `<meta charset>`.
+- **HTML is shown as source.** The panel prints the page's markup and never runs it: a stored page may be an upload or a file shared by another account, and a script inside the logged-in panel would be stored XSS. The block carries the chat's two buttons — 📋 copies the source, ▶ opens the file in a new tab (`/api/documents/<id>/preview/html`) with the chat preview's relaxed CSP (CDN and inline scripts, eval) and `frame-ancestors 'none'`, so the page runs only when the person opens it and can never be embedded. The encoding is taken from the page's own `<meta charset>`.
 - A format without a preview gets a localized «Preview is not available for this format» note. Text previews are capped at 200 000 characters with a «Preview is truncated» note.
 
-All preview endpoints are owner-scoped and use the same `realpath` containment check as the download route; only PDF/images are served inline (never HTML).
+All preview endpoints are owner-scoped and use the same `realpath` containment check as the download route. PDFs and images are served inline; an HTML page is served only as a top-level document (`frame-ancestors 'none'`), never as an embeddable frame.
 
 ### RTF, EPUB and task-created files (v13.8)
 

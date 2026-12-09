@@ -783,6 +783,24 @@ def cancel_task(task_id):
 
 HTML_FENCE_RE = re.compile(r"```html[ \t]*\n(.*?)```", re.DOTALL)
 
+# Generated pages legitimately need CDN imports, inline scripts/styles and eval
+# (legacy UMD bundles like cdnjs three.js r126 self-execute via Function()).
+# Everything else — other origins, frames, arbitrary connections — stays locked.
+# `frame-ancestors 'none'` keeps the page from being embedded anywhere, which is
+# what makes the same CSP safe for a stored document opened in its own tab.
+HTML_PREVIEW_CSP = (
+    "default-src 'none'; "
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+    "img-src 'self' data: blob: https:; "
+    "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
+    "connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
+    "media-src 'self' blob: data:; "
+    "worker-src 'self' blob:; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; form-action 'self'"
+)
+
 
 def _looks_like_html_document(text: str) -> bool:
     head = text.lstrip()[:64].lower()
@@ -943,18 +961,7 @@ def api_html_preview(message_id: int):
     # THREE.Scene never exists). Everything else (frames, other origins) stays
     # locked down. strict-origin-when-cross-origin + frame-ancestors 'none'
     # keep the preview from being embeddable elsewhere.
-    csp = (
-        "default-src 'none'; "
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
-        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
-        "img-src 'self' data: blob: https:; "
-        "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
-        "connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
-        "media-src 'self' blob: data:; "
-        "worker-src 'self' blob:; "
-        "frame-ancestors 'none'; "
-        "base-uri 'self'; form-action 'self'"
-    )
+    csp = HTML_PREVIEW_CSP
     # Nested code fences (``` inside the html block) would break the page —
     # strip residual fence markers defensively.
     html = re.sub(r"^```(?:html)?\s*", "", html)

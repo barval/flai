@@ -2617,6 +2617,30 @@ def repair_tool_arguments(arguments: dict[str, Any], schema: dict[str, Any] | No
 
 
 _PARAMETER_BLOCK_RE = re.compile(r"<(?:parameter=)?([A-Za-z_][\w-]*)>\s*(.*?)\s*</(?:parameter|\1)>", re.DOTALL)
+_OPEN_PARAMETER_RE = re.compile(r"<parameter=([A-Za-z_][\w-]*)>")
+_LEAKED_FUNCTION_RE = re.compile(r"<function=")
+
+
+def _split_unclosed_parameters(markup: str) -> dict[str, str]:
+    """Split Hermes markup that was never closed into its parameters.
+
+    Measured 2026-12-09: a model ran out of tokens before any ``</parameter>``,
+    so ``<name>index.html<parameter=format>txt<parameter=content>…`` kept every
+    later parameter inside the first value and the writer saw no content. The
+    opening tags are still there; split on them instead of on the closers.
+    """
+    opening = re.match(r"\s*<(?:parameter=)?([A-Za-z_][\w-]*)>\s*", markup)
+    if not opening:
+        return {}
+    parts = _OPEN_PARAMETER_RE.split(markup[opening.end():])
+    values: dict[str, str] = {}
+    first = parts[0].strip()
+    if first:
+        values[opening.group(1)] = first
+    for index in range(1, len(parts) - 1, 2):
+        name, value = parts[index], parts[index + 1].strip()
+        values.setdefault(name, value)
+    return values
 
 
 def _arguments_from_parameter_markup(arguments: dict[str, Any]) -> dict[str, Any] | None:
@@ -2630,22 +2654,32 @@ def _arguments_from_parameter_markup(arguments: dict[str, Any]) -> dict[str, Any
     opening tag consumed as the JSON key and its closing tag left inside the
     value.
     """
-    values = [value for value in arguments.values() if isinstance(value, str)]
+    # A leaked second call arrives as its own key; joining it into the markup
+    # buries the real body behind a fake parameter list (2026-12-09).
+    relevant = {
+        key: value
+        for key, value in arguments.items()
+        if not (isinstance(value, str) and _LEAKED_FUNCTION_RE.search(value))
+    }
+    values = [value for value in relevant.values() if isinstance(value, str)]
     if not any("<parameter=" in value for value in values):
         return None
     text = "".join(f"<parameter={key}>{value}" if index else f"<{key}>{value}"
-                   for index, (key, value) in enumerate(arguments.items()))
+                   for index, (key, value) in enumerate(relevant.items()))
+    known_keys = set(relevant) | set(_OPEN_PARAMETER_RE.findall(text))
     repaired: dict[str, Any] = {}
     position = 0
     for match in _PARAMETER_BLOCK_RE.finditer(text):
+        # A closed pair inside the body (`<html>…</html>`) is content, not a
+        # parameter: only the call's own keys may become arguments.
+        if match.group(1) not in known_keys:
+            continue
         repaired[match.group(1)] = match.group(2).strip()
         position = match.end()
-    # A model that ran out of tokens never closed the last block: everything
-    # after it is that parameter's value.
-    tail = text[position:]
-    open_tail = re.search(r"<(?:parameter=)?([A-Za-z_][\w-]*)>\s*(.*)$", tail, re.DOTALL)
-    if open_tail and open_tail.group(1) not in repaired:
-        repaired[open_tail.group(1)] = open_tail.group(2).strip()
+    # A model that ran out of tokens never closed the remaining blocks: each
+    # opening tag after the last closer still names a parameter of its own.
+    for key, value in _split_unclosed_parameters(text[position:]).items():
+        repaired.setdefault(key, value)
     if not repaired:
         return None
     return repaired

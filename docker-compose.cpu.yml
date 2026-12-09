@@ -418,16 +418,10 @@ services:
     container_name: flai-wemm
     # WeMM-Video 2B watches a clip (frames + soundtrack) and answers in text.
     # The runtime is Tencent's wemm-native, built in the image from a pinned
-    # commit; the model bundle is mounted read-only. CPU default; the NVIDIA
-    # overlay builds the CUDA image and offloads the layers.
+    # commit; the model bundle is mounted read-only. The Dockerfile defaults are
+    # the CPU build, so no build args are needed here.
     build:
       context: ./services/wemm
-      args:
-        BACKEND: cpu
-        BUILDER_IMAGE: ubuntu:24.04
-        RUNTIME_IMAGE: ubuntu:24.04
-    environment:
-      - WEMM_GPU_LAYERS=0
     volumes:
       - ./services/llamacpp/models:/models:ro
     networks:

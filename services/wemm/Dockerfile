@@ -9,12 +9,12 @@
 #   docker build --build-arg BACKEND=cuda --build-arg CUDA_ARCHITECTURES=120 services/wemm
 #   docker build --build-arg BACKEND=cpu  --build-arg RUNTIME_IMAGE=ubuntu:24.04 services/wemm
 
-ARG RUNTIME_IMAGE=nvidia/cuda:13.0.1-runtime-ubuntu24.04
-ARG BUILDER_IMAGE=nvidia/cuda:13.0.1-devel-ubuntu24.04
+ARG RUNTIME_IMAGE=ubuntu:24.04
+ARG BUILDER_IMAGE=ubuntu:24.04
 
 FROM ${BUILDER_IMAGE} AS builder
 ARG WEMM_COMMIT=c076ad2b6b58d5233e5d103f5b0d504755898d1c
-ARG BACKEND=cuda
+ARG BACKEND=cpu
 ARG CUDA_ARCHITECTURES=120
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git cmake build-essential python3 ca-certificates \

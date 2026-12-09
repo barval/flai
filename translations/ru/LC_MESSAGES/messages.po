@@ -4598,11 +4598,10 @@ msgstr "Сколько может длиться одно разделение (
 
 #: app/templates/admin.html:915
 msgid ""
-"POST every delivered reminder and action result to this URL (empty "
+"Fallback destination when an account has no webhook of its own (empty "
 "disables)"
 msgstr ""
-"Отправлять каждое доставленное напоминание и результат действия на этот "
-"URL (пусто — выключено)"
+"Запасной адрес, когда у аккаунта нет своего вебхука (пусто — выключено)"
 
 #: app/templates/admin.html:916
 msgid "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)"

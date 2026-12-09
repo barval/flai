@@ -80,6 +80,40 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.9
 
+- **A tool call that arrived half-written no longer loses the document.** A model
+  that runs out of tokens before closing its Hermes markup now has its call split
+  into the right arguments instead of collapsing into `name`; a request for an
+  `index.html` page reaches the proper refusal ("answer it as a fenced HTML
+  block") instead of "the document body goes in content".
+  → [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
+
+- **Stem separation works, and its time is measured.** The duration probe was
+  answered with 405 on every call, so `separate_stems` never started; the route
+  accepts the client's POST now. A full 180-second track separates in 83.5 s, and
+  the announced estimate is built from that measurement instead of a 1.0× guess.
+  → [VOICE.md](docs/VOICE.md)
+
+- **Every account can have its own scheduler webhook.** The destination is set in
+  the profile popup with its own secret, so one person's reminders no longer go to
+  a shared receiver on a multi-user install. Deliveries retry with backoff, carry a
+  signed timestamp, and a lost one lands in a bounded dead-letter list.
+  → [SCHEDULER.md](docs/SCHEDULER.md)
+
+- **A song that was only partly sung says so.** The kept take is scored even when
+  only one was rendered, and a result below 0.6 recall carries a warning with the
+  percentage; the per-verse coverage goes to the log.
+  → [MUSIC.md](docs/MUSIC.md)
+
+- **A scanned PDF tells you to index it with OCR.** `read_document` on a file with
+  no text layer now names the page count and the OCR path instead of ending on
+  "the document is empty".
+  → [DOCUMENTS.md](docs/DOCUMENTS.md)
+
+- **A clip and its generated soundtrack keep both seeds.** The video result records
+  the seed used and the one requested, the soundtrack adds its own, and the song is
+  rendered with the clip's seed — repeating the pair is a request, not a guess.
+  → [VIDEO.md](docs/VIDEO.md)
+
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🖼 Demo

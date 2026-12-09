@@ -4550,10 +4550,10 @@ msgstr "How long one separation may take (seconds)"
 
 #: app/templates/admin.html:915
 msgid ""
-"POST every delivered reminder and action result to this URL (empty "
+"Fallback destination when an account has no webhook of its own (empty "
 "disables)"
 msgstr ""
-"POST every delivered reminder and action result to this URL (empty "
+"Fallback destination when an account has no webhook of its own (empty "
 "disables)"
 
 #: app/templates/admin.html:916

@@ -1500,6 +1500,14 @@ footer {
     font-style: italic;
 }
 
+.song-notice {
+    margin-top: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    border-left: 3px solid #e0a800;
+    color: var(--text-secondary, #555);
+    font-size: 0.9rem;
+}
+
 .download-link-inline {
     font-size: 1.2rem;
     text-decoration: none;
@@ -7448,6 +7456,14 @@ footer {
     font-style: italic;
 }
 
+.song-notice {
+    margin-top: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    border-left: 3px solid #e0a800;
+    color: var(--text-secondary, #555);
+    font-size: 0.9rem;
+}
+
 .download-link-inline {
     font-size: 1.2rem;
     text-decoration: none;
@@ -11707,6 +11723,20 @@ body.service-chat .message-input {
                             <span class="tavily-status" id="tavily-status" hidden></span>
                             <p class="tavily-quota" id="tavily-quota" hidden></p>
                         </div>
+                    </div>
+                    <div class="tavily-section" id="webhook-section"
+                         data-saved-label="Saved"
+                         data-cleared-label="Removed">
+                        <div class="tavily-title">Scheduler webhook</div>
+                        <p class="tavily-hint">Reminders of this account are POSTed to this URL. Leave it empty to use the installation setting. The secret signs every delivery.</p>
+                        <div class="tavily-create">
+                            <input type="text" id="webhook-url-input" maxlength="500" autocomplete="off"
+                                   placeholder="https://example.org/flai-hook">
+                            <input type="text" id="webhook-secret-input" maxlength="200" autocomplete="off"
+                                   placeholder="Secret (optional)">
+                            <button id="webhook-save-btn">Save</button>
+                        </div>
+                        <span class="tavily-status" id="webhook-status" hidden></span>
                     </div>
                     <div class="gpu-budget-section" id="gpu-budget-section" hidden
                          data-remaining-template="{remaining} of {limit} minutes left today">
@@ -18130,8 +18160,12 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                             .join('<br>');
                         lyricsHTML = '<div class="song-lyrics">' + lines + '</div>';
                     }
-                    contentHTML += '<strong>' + escapedPrefix + '</strong>' + escapedText + lyricsHTML;
-                    msgDiv.dataset.cleanText = [parsed.text, parsed.lyrics].filter(Boolean).join('\n');
+                    let noticeHTML = '';
+                    if (typeof parsed.notice === 'string' && parsed.notice.trim()) {
+                        noticeHTML = '<div class="song-notice">' + escapeHtml(parsed.notice) + '</div>';
+                    }
+                    contentHTML += '<strong>' + escapedPrefix + '</strong>' + escapedText + lyricsHTML + noticeHTML;
+                    msgDiv.dataset.cleanText = [parsed.text, parsed.lyrics, parsed.notice].filter(Boolean).join('\n');
                 } else {
                     throw new Error('not structured');
                 }
@@ -23506,11 +23540,64 @@ async function gpuBudgetLoad() {
     }
 }
 
+async function webhookLoad() {
+    const urlInput = document.getElementById('webhook-url-input');
+    const secretInput = document.getElementById('webhook-secret-input');
+    const status = document.getElementById('webhook-status');
+    if (!urlInput || !secretInput) return;
+    try {
+        const response = await apiKeysRequest('/api-keys/webhook');
+        if (!response.ok) return;
+        const data = await response.json();
+        urlInput.value = data.url || '';
+        secretInput.value = '';
+        secretInput.placeholder = data.has_secret
+            ? (data.masked_secret || '••••')
+            : (document.getElementById('webhook-section')?.dataset.secretPlaceholder || 'Secret (optional)');
+        if (status) status.hidden = true;
+    } catch (error) {
+        // The panel still works; an unreachable endpoint leaves the fields empty.
+    }
+}
+
+async function webhookSave() {
+    const section = document.getElementById('webhook-section');
+    const urlInput = document.getElementById('webhook-url-input');
+    const secretInput = document.getElementById('webhook-secret-input');
+    const status = document.getElementById('webhook-status');
+    if (!urlInput || !secretInput) return;
+    const payload = { url: urlInput.value.trim(), secret: secretInput.value.trim() };
+    try {
+        const response = await apiKeysRequest('/api-keys/webhook', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (status) {
+            status.hidden = false;
+            status.textContent = response.ok
+                ? (payload.url ? (section?.dataset.savedLabel || 'Saved') : (section?.dataset.clearedLabel || 'Removed'))
+                : (data.error || 'Error');
+        }
+        if (response.ok) {
+            secretInput.value = '';
+            webhookLoad();
+        }
+    } catch (error) {
+        if (status) {
+            status.hidden = false;
+            status.textContent = 'Error';
+        }
+    }
+}
+
 async function apiKeysLoad() {
     const body = document.getElementById('api-keys-body');
     const panel = apiKeysPanel();
     if (!body || !panel) return;
     gpuBudgetLoad();
+    webhookLoad();
 
     const response = await apiKeysRequest(API_KEYS_ENDPOINT);
     if (!response.ok) return;
@@ -23601,6 +23688,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('api-key-create')?.addEventListener('click', apiKeysCreate);
     document.getElementById('api-key-copy')?.addEventListener('click', apiKeysCopy);
+    document.getElementById('webhook-save-btn')?.addEventListener('click', webhookSave);
 });
 <\/script>
     <script>(function () {

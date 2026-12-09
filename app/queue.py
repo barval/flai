@@ -8664,33 +8664,37 @@ class RedisRequestQueue:
         )
         return result
 
-    def _trace_image_to_svg_document(
-        self, image_b64: str, file_type: str, file_name: str, user_id: str, lang: str
-    ) -> tuple[str, object | None]:
-        """Trace an in-memory image and store it as an SVG document.
+    def _trace_image_to_svg(self, image_b64: str, file_type: str, lang: str) -> tuple[str | None, str | None]:
+        """Trace an in-memory image; returns ``(svg, error)`` with one set.
 
-        Returns ``(message, written)``; the message already carries the ⚠️ prefix
-        on failure. Shared by the plain and the streaming image paths, which both
-        receive the classifier's ``[-SVG-TRACE-]`` marker.
+        The error is already localized and carries the ⚠️ prefix.
         """
         import base64
-        from pathlib import Path
 
-        from app import documents_write
         from modules import svg_trace
 
         base = self.app.modules["base"]
         if not svg_trace.available():
-            return "⚠️ " + str(base._("Image tracing is not available right now.", lang=lang)), None
+            return None, "⚠️ " + str(base._("Image tracing is not available right now.", lang=lang))
         try:
-            svg = svg_trace.trace(base64.b64decode(image_b64), str(file_type or "image/png"))
+            return svg_trace.trace(base64.b64decode(image_b64), str(file_type or "image/png")), None
         except Exception as exc:  # noqa: BLE001 - the tracer's refusal is the answer
             self.logger.warning(f"image_to_svg (image chat): {exc}")
-            return "⚠️ " + str(
+            return None, "⚠️ " + str(
                 base._(
                     "The image could not be traced into SVG. Try a cleaner picture or a diagram.", lang=lang
                 )
-            ), None
+            )
+
+    def _store_svg_document(
+        self, svg: str, file_name: str, user_id: str, lang: str
+    ) -> tuple[str, object | None]:
+        """Store a traced drawing as an SVG document; a failure is localized."""
+        from pathlib import Path
+
+        from app import documents_write
+
+        base = self.app.modules["base"]
         stem = Path(str(file_name or "image")).stem or "image"
         try:
             written = documents_write.write_document_file(user_id, f"{stem}.svg", content=svg, fmt="svg")
@@ -8766,19 +8770,42 @@ class RedisRequestQueue:
                     bot_reply = f"⚠️ {error}"
                     is_error = True
                 else:
-                    # The classifier may ask for a vector trace instead of an edit.
-                    if isinstance(bot_reply, str) and bot_reply.strip().startswith("[-SVG-TRACE-]"):
-                        traced, written = self._trace_image_to_svg_document(
-                            first_image, file_type, file_name, user_id, lang
-                        )
+                    # The classifier may ask for a vector trace instead of an edit:
+                    # shown inline by default, saved only when a file is requested.
+                    if isinstance(bot_reply, str) and bot_reply.strip().startswith(("[-SVG-TRACE-]", "[-SVG-SAVE-]")):
+                        wants_file = bot_reply.strip().startswith("[-SVG-SAVE-]")
+                        svg, trace_error = self._trace_image_to_svg(first_image, file_type, lang)
                         process_time = round(time.time() - process_start, 1)
+                        if svg is None:
+                            return self._save_and_respond(
+                                session_id,
+                                trace_error,
+                                "system",
+                                process_time,
+                                is_error=True,
+                                extra={"model_type": "system"},
+                                response_style=response_style,
+                            )
+                        if wants_file:
+                            answer, written = self._store_svg_document(svg, file_name, user_id, lang)
+                            if written is None:
+                                return self._save_and_respond(
+                                    session_id,
+                                    answer,
+                                    "system",
+                                    process_time,
+                                    is_error=True,
+                                    extra={"model_type": "system"},
+                                    response_style=response_style,
+                                )
+                        else:
+                            answer = "```svg\n" + svg + "\n```"
                         return self._save_and_respond(
                             session_id,
-                            traced,
-                            "svg-trace" if written is not None else "system",
+                            answer,
+                            "svg-trace",
                             process_time,
-                            is_error=written is None,
-                            extra={"model_type": "svg"} if written is not None else {"model_type": "system"},
+                            extra={"model_type": "svg"},
                             response_style=response_style,
                         )
                     # Check if the response indicates an image editing request
@@ -8874,6 +8901,7 @@ class RedisRequestQueue:
         video_marker = "[-VIDEO-]"
         image_marker = "[-IMAGE-]"
         svg_marker = "[-SVG-TRACE-]"
+        svg_save_marker = "[-SVG-SAVE-]"
         process_start = time.time()
         images = [file_data] if isinstance(file_data, str) else list(file_data)
         from app.utils import convert_to_supported_format_if_needed
@@ -8987,20 +9015,43 @@ class RedisRequestQueue:
             full_response += token
             if not released:
                 buffer += token
-                if svg_marker in buffer:
+                if svg_marker in buffer or svg_save_marker in buffer:
                     for token in stream_gen:
                         full_response += token
-                    traced, written = self._trace_image_to_svg_document(
-                        first_image, file_type, file_name, user_id, lang
-                    )
+                    wants_file = svg_save_marker in buffer
+                    self._publish_stream_event(task, "task_progress", {"stage": "creating_svg"})
+                    svg, trace_error = self._trace_image_to_svg(first_image, file_type, lang)
                     process_time = round(time.time() - process_start, 1)
+                    if svg is None:
+                        return self._save_and_respond(
+                            session_id,
+                            trace_error,
+                            "system",
+                            process_time,
+                            is_error=True,
+                            extra={"model_type": "system"},
+                            response_style=response_style,
+                        )
+                    if wants_file:
+                        answer, written = self._store_svg_document(svg, file_name, user_id, lang)
+                        if written is None:
+                            return self._save_and_respond(
+                                session_id,
+                                answer,
+                                "system",
+                                process_time,
+                                is_error=True,
+                                extra={"model_type": "system"},
+                                response_style=response_style,
+                            )
+                    else:
+                        answer = "```svg\n" + svg + "\n```"
                     return self._save_and_respond(
                         session_id,
-                        traced,
-                        "svg-trace" if written is not None else "system",
+                        answer,
+                        "svg-trace",
                         process_time,
-                        is_error=written is None,
-                        extra={"model_type": "svg"} if written is not None else {"model_type": "system"},
+                        extra={"model_type": "svg"},
                         response_style=response_style,
                     )
                 if edit_marker in buffer:

@@ -138,6 +138,10 @@ def trace(image_bytes: bytes, mime: str = "image/png", *, timeout: float | None 
         ],
         "temperature": 0,
         "max_tokens": int(setting("SVG_TRACE_MAX_TOKENS", 12000) or 12000),
+        # Close the drawing, not the token budget: without this a photo the model
+        # cannot outline runs to max_tokens (measured 2026-12-10: 6 400+ tokens
+        # and still going, the chat hung over three minutes).
+        "stop": ["</svg>"],
         "stream": False,
     }
     wait = float(timeout or setting("SVG_TRACE_TIMEOUT_S", 900) or 900)
@@ -152,4 +156,8 @@ def trace(image_bytes: bytes, mime: str = "image/png", *, timeout: float | None 
         text = str(payload["choices"][0]["message"]["content"] or "")
     except (ValueError, KeyError, IndexError, TypeError) as exc:
         raise SvgTraceError("SVG tracer returned no completion") from exc
+    # llama-server removes the matched stop sequence from the output, so a
+    # drawing that stopped exactly on `</svg>` arrives without its closing tag.
+    if "<svg" in text and "</svg>" not in text:
+        text = text.rstrip() + "</svg>"
     return extract_svg(text)

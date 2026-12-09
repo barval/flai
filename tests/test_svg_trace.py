@@ -170,3 +170,28 @@ def test_the_executor_refuses_a_message_without_an_image(test_app, monkeypatch):
         )
 
     assert result.startswith("⚠️ ")
+
+
+def test_a_drawing_stopped_at_the_closing_tag_is_closed_again(monkeypatch):
+    """llama-server strips the stop sequence; the document must still be whole."""
+    monkeypatch.setattr(svg_trace, "_url", lambda: "http://svg-trace:8010")
+    monkeypatch.setattr(svg_trace, "prepare_image", lambda data, size=2048: data)
+
+    class _Response:
+        status_code = 200
+
+        def json(self):
+            return {"choices": [{"message": {"content": '<svg xmlns="http://www.w3.org/2000/svg"><rect width="2" height="2"/>'}}]}
+
+    captured = {}
+
+    def _post(url, json=None, timeout=None):
+        captured["body"] = json
+        return _Response()
+
+    monkeypatch.setattr(svg_trace.requests, "post", _post)
+
+    svg = svg_trace.trace(b"image")
+
+    assert svg.endswith("</svg>")
+    assert captured["body"]["stop"] == ["</svg>"]

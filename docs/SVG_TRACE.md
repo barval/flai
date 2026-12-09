@@ -8,12 +8,15 @@ It is a deliberate action, not a step before every answer.
 
 Ask in chat: "trace this diagram as SVG" or "turn this screenshot into an editable
 drawing", with the image attached. An attached picture takes the image path, whose
-classifier answers a vector request with `[-SVG-TRACE-]`; the queue then sends the
-picture to the sidecar, validates the result and stores it as a new SVG document of
-the caller. The same action exists as the `image_to_svg` chat tool, which reads the
-picture of the message it is called on. The document card previews it;
-`read_document` returns the markup and `edit_document` changes it, so the drawing
-stays editable.
+classifier answers a vector request with `[-SVG-TRACE-]`; the queue sends the
+picture to the sidecar, validates the result and shows the drawing inline in the
+chat — the same way a drawing written from a text description appears. A document is
+created only when the person asks for a file or a document: the classifier then
+answers `[-SVG-SAVE-]`, and the file card previews it, `read_document` returns the
+markup and `edit_document` changes it. The same save action exists as the
+`image_to_svg` chat tool, which reads the picture of the message it is called on. The
+tracer stops at the first `</svg>`: without that stop a photo it cannot outline runs
+to the token ceiling (measured 2026-12-10: 6 400+ tokens and still generating).
 
 ## The model and the sidecar
 

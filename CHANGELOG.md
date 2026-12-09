@@ -4,8 +4,10 @@
 
 - **Asking for an SVG of an attached picture now produces one.** The image
   classifier has a fifth variant, `[-SVG-TRACE-]`: a vector request on an
-  attached picture is traced by Unlimited-SVG and stored as an SVG document
-  instead of being re-rendered as a flat raster image (`[-IMAGE-EDIT-]`).
+  attached picture is traced by Unlimited-SVG and shown inline in the chat, like a
+  drawing written from text; `[-SVG-SAVE-]` stores it as a document only when a
+  file is asked for. The tracer now stops at the first `</svg>`, so a photo it
+  cannot outline no longer runs to the token ceiling.
 
 - **The composer shows how full the context window is.** Right after the Deep
   analysis toggle, `24K (18%)` reads as "24 000 tokens used, 18 % of the window":

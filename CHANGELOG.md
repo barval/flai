@@ -2,6 +2,12 @@
 
 ### Added
 
+- **The composer shows how full the context window is.** Right after the Deep
+  analysis toggle, `24K (18%)` reads as "24 000 tokens used, 18 % of the window":
+  the used amount is the real `prompt_tokens` of the newest answer in the open
+  conversation (chat or task), the draft being typed is estimated on top, and the
+  window is the answering model's `context_length`. It turns red from 80 %.
+
 - **A song comes with timed lyrics for karaoke.** When a song has lyrics, the task
   writes an `.lrc` document and links it under the player. The lines are spread
   proportionally across the rendered duration — honest about being approximate,

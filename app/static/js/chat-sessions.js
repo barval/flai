@@ -360,6 +360,11 @@ function createNewSession() {
             loadSessionsFromServer().then(() => {
                 document.getElementById('chat-messages').innerHTML = '';
                 updateMessageCount();
+                // A fresh chat has no prompt yet: without this the previous
+                // conversation's filled-context badge stayed on screen.
+                if (typeof window.updateContextUsage === 'function') {
+                    window.updateContextUsage(0);
+                }
                 defaultModelName = 'qwen3-vl:8b-instruct';
                 setNewMessageIndicator(data.id, false);
             });

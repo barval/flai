@@ -2,6 +2,12 @@
 
 ### Changed
 
+- **A webhook delivery is retried and kept when it never lands.** Three attempts
+  with 1 s and 4 s pauses; after the last failure the request goes to
+  `scheduler:webhook:dead_letter` (Redis, newest 100). `X-FLAI-Timestamp` is sent
+  and the HMAC now covers `timestamp + "." + body`, so a receiver can reject a
+  replay.
+
 - **Stem separation announces a measured time.** A 180 s track took 83.5 s on the
   reference CPU host (RTF 0.46, model load included), while the old estimate said
   190 s. `stems.estimate_seconds()` builds the announcement from that point plus
@@ -23,6 +29,12 @@
   indexing job, not to a read.
 
 ### Fixed
+
+- **Reminders no longer leave through one shared receiver.** A scheduler webhook
+  can be set per account in the profile popup (`users.webhook_url` /
+  `webhook_secret`, secret masked and never returned); the panel URL stays as the
+  fallback. On a multi-user install the shared URL sent every person's reminder to
+  the same endpoint.
 
 - **`separate_stems` was failing before it started.** The client probes the
   recording length with a POST, the sidecar route answered only GET, so every call

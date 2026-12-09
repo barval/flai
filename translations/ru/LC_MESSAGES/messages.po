@@ -7183,3 +7183,18 @@ msgstr "Последнее ожидание"
 
 msgid "No queue activity in the last 24 hours"
 msgstr "За последние 24 часа активности в очереди нет"
+
+msgid "Scheduler webhook"
+msgstr "Вебхук планировщика"
+
+msgid "Secret (optional)"
+msgstr "Секрет (необязательно)"
+
+msgid "Removed"
+msgstr "Удалено"
+
+msgid "The webhook URL must start with http:// or https://"
+msgstr "Адрес вебхука должен начинаться с http:// или https://"
+
+msgid "Reminders of this account are POSTed to this URL. Leave it empty to use the installation setting. The secret signs every delivery."
+msgstr "Напоминания этого аккаунта отправляются POST-ом на этот адрес. Пустое поле — использовать настройку установки. Секрет подписывает каждую доставку."

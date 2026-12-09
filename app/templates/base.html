@@ -113,6 +113,20 @@
                             <p class="tavily-quota" id="tavily-quota" hidden></p>
                         </div>
                     </div>
+                    <div class="tavily-section" id="webhook-section"
+                         data-saved-label="{{ _('Saved') }}"
+                         data-cleared-label="{{ _('Removed') }}">
+                        <div class="tavily-title">{{ _('Scheduler webhook') }}</div>
+                        <p class="tavily-hint">{{ _('Reminders of this account are POSTed to this URL. Leave it empty to use the installation setting. The secret signs every delivery.') }}</p>
+                        <div class="tavily-create">
+                            <input type="text" id="webhook-url-input" maxlength="500" autocomplete="off"
+                                   placeholder="https://example.org/flai-hook">
+                            <input type="text" id="webhook-secret-input" maxlength="200" autocomplete="off"
+                                   placeholder="{{ _('Secret (optional)') }}">
+                            <button id="webhook-save-btn">{{ _('Save') }}</button>
+                        </div>
+                        <span class="tavily-status" id="webhook-status" hidden></span>
+                    </div>
                     <div class="gpu-budget-section" id="gpu-budget-section" hidden
                          data-remaining-template="{{ _('{remaining} of {limit} minutes left today') }}">
                         <div class="api-keys-header"><span>{{ _('GPU today') }}</span></div>

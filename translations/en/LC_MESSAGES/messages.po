@@ -7124,3 +7124,18 @@ msgstr "Last wait"
 
 msgid "No queue activity in the last 24 hours"
 msgstr "No queue activity in the last 24 hours"
+
+msgid "Scheduler webhook"
+msgstr "Scheduler webhook"
+
+msgid "Secret (optional)"
+msgstr "Secret (optional)"
+
+msgid "Removed"
+msgstr "Removed"
+
+msgid "The webhook URL must start with http:// or https://"
+msgstr "The webhook URL must start with http:// or https://"
+
+msgid "Reminders of this account are POSTed to this URL. Leave it empty to use the installation setting. The secret signs every delivery."
+msgstr "Reminders of this account are POSTed to this URL. Leave it empty to use the installation setting. The secret signs every delivery."

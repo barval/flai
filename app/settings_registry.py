@@ -755,7 +755,7 @@ DESCRIPTIONS: dict[str, str] = {
     "SCHEDULER_MAX_LATENESS_MIN": (
         "Minutes after its target a run that never started is cancelled with a short notice"
     ),
-    "SCHEDULER_WEBHOOK_URL": "POST every delivered reminder and action result to this URL (empty disables)",
+    "SCHEDULER_WEBHOOK_URL": "Fallback destination when an account has no webhook of its own (empty disables)",
     "SCHEDULER_WEBHOOK_SECRET": "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)",
     "SCHEDULER_GRACE_MIN": "Minutes late before a firing counts as missed rather than on time",
     "SCHEDULER_RUN_ROUNDS": "How many model rounds one action may spend before it must answer",

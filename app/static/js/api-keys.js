@@ -36,11 +36,64 @@ async function gpuBudgetLoad() {
     }
 }
 
+async function webhookLoad() {
+    const urlInput = document.getElementById('webhook-url-input');
+    const secretInput = document.getElementById('webhook-secret-input');
+    const status = document.getElementById('webhook-status');
+    if (!urlInput || !secretInput) return;
+    try {
+        const response = await apiKeysRequest('/api-keys/webhook');
+        if (!response.ok) return;
+        const data = await response.json();
+        urlInput.value = data.url || '';
+        secretInput.value = '';
+        secretInput.placeholder = data.has_secret
+            ? (data.masked_secret || '••••')
+            : (document.getElementById('webhook-section')?.dataset.secretPlaceholder || 'Secret (optional)');
+        if (status) status.hidden = true;
+    } catch (error) {
+        // The panel still works; an unreachable endpoint leaves the fields empty.
+    }
+}
+
+async function webhookSave() {
+    const section = document.getElementById('webhook-section');
+    const urlInput = document.getElementById('webhook-url-input');
+    const secretInput = document.getElementById('webhook-secret-input');
+    const status = document.getElementById('webhook-status');
+    if (!urlInput || !secretInput) return;
+    const payload = { url: urlInput.value.trim(), secret: secretInput.value.trim() };
+    try {
+        const response = await apiKeysRequest('/api-keys/webhook', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (status) {
+            status.hidden = false;
+            status.textContent = response.ok
+                ? (payload.url ? (section?.dataset.savedLabel || 'Saved') : (section?.dataset.clearedLabel || 'Removed'))
+                : (data.error || 'Error');
+        }
+        if (response.ok) {
+            secretInput.value = '';
+            webhookLoad();
+        }
+    } catch (error) {
+        if (status) {
+            status.hidden = false;
+            status.textContent = 'Error';
+        }
+    }
+}
+
 async function apiKeysLoad() {
     const body = document.getElementById('api-keys-body');
     const panel = apiKeysPanel();
     if (!body || !panel) return;
     gpuBudgetLoad();
+    webhookLoad();
 
     const response = await apiKeysRequest(API_KEYS_ENDPOINT);
     if (!response.ok) return;
@@ -131,4 +184,5 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('api-key-create')?.addEventListener('click', apiKeysCreate);
     document.getElementById('api-key-copy')?.addEventListener('click', apiKeysCopy);
+    document.getElementById('webhook-save-btn')?.addEventListener('click', webhookSave);
 });

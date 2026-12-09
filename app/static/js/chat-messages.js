@@ -961,6 +961,34 @@ function handleOpenHtmlClick(codeBlock) {
     window.open(`/api/html-preview/${messageId}`, '_blank');
 }
 
+async function handleSaveHtmlClick(codeBlock) {
+    const messageEl = codeBlock.closest('.assistant-message, .bot-message');
+    const messageId = messageEl?.dataset?.messageId;
+    if (!messageId) {
+        alert(t('open_html_unavailable'));
+        return;
+    }
+    const options = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message_id: Number(messageId) }),
+        credentials: 'same-origin',
+    };
+    try {
+        const response = typeof fetchWithCSRF === 'function'
+            ? await fetchWithCSRF('/api/documents/from-message', options)
+            : await fetch('/api/documents/from-message', options);
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) {
+            alert((t('save_html_ok') || 'Saved as {name}').replace('{name}', data.filename || ''));
+        } else {
+            alert(data.error || t('save_html_failed'));
+        }
+    } catch (error) {
+        alert(t('save_html_failed'));
+    }
+}
+
 function addCopyButtonsToMessage(messageElement) {
     if (window.IS_RELOADING) return;
     if (!messageElement) return;
@@ -1003,6 +1031,18 @@ function addCopyButtonsToMessage(messageElement) {
             });
 
             wrapper.insertBefore(openButton, copyButton);
+
+            const saveButton = document.createElement('button');
+            saveButton.className = 'save-html-button';
+            saveButton.innerHTML = '&#128190;';
+            saveButton.title = t('save_html');
+            saveButton.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (window.IS_RELOADING) return;
+                handleSaveHtmlClick(codeBlock);
+            });
+            wrapper.insertBefore(saveButton, copyButton);
         }
     });
 }

@@ -87,7 +87,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
   → [MUSIC.md](docs/MUSIC.md)
 
 - **A page you want to keep becomes a document.** An HTML answer is still a block
-  in the chat, but when you ask to save it, it is stored as a `page.html` document
+  in the chat, but when you ask to save it (or press 💾 beside the ▶ preview), it is stored as a `page.html` document
   with a sandboxed preview, readable and editable like any other file — and it
   survives history folding. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 

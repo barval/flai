@@ -45,3 +45,54 @@ def test_a_page_name_with_another_format_is_refused(writer_env):
         write_document_file(LOGIN, "page.html", content="plain text", fmt="txt")
 
     assert excinfo.value.code == "html_page"
+
+
+def test_the_save_endpoint_stores_the_page(client, test_app, writer_env):
+    import uuid
+
+    session_id = str(uuid.uuid4())
+    with test_app.app_context(), db.get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO chat_sessions (id, user_id, title) VALUES (%s, %s, %s)",
+            (session_id, LOGIN, "html save"),
+        )
+        cursor.execute(
+            "INSERT INTO messages (session_id, role, content) VALUES (%s, %s, %s) RETURNING id",
+            (session_id, "assistant", "```html\n<!DOCTYPE html><html><body>x</body></html>\n```"),
+        )
+        message_id = cursor.fetchone()["id"]
+    with client.session_transaction() as browser_session:
+        browser_session["login"] = LOGIN
+        browser_session["user_id"] = LOGIN
+
+    response = client.post("/api/documents/from-message", json={"message_id": message_id})
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["filename"].endswith(".html")
+    assert read_document_text(LOGIN, body["filename"]).text.strip().startswith("<!DOCTYPE html>")
+
+
+def test_the_save_endpoint_refuses_an_answer_without_a_page(client, test_app, writer_env):
+    import uuid
+
+    session_id = str(uuid.uuid4())
+    with test_app.app_context(), db.get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO chat_sessions (id, user_id, title) VALUES (%s, %s, %s)",
+            (session_id, LOGIN, "no page"),
+        )
+        cursor.execute(
+            "INSERT INTO messages (session_id, role, content) VALUES (%s, %s, %s) RETURNING id",
+            (session_id, "assistant", "just text"),
+        )
+        message_id = cursor.fetchone()["id"]
+    with client.session_transaction() as browser_session:
+        browser_session["login"] = LOGIN
+        browser_session["user_id"] = LOGIN
+
+    response = client.post("/api/documents/from-message", json={"message_id": message_id})
+
+    assert response.status_code == 400

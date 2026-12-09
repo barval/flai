@@ -7224,3 +7224,18 @@ msgstr "Предел токенов на один трассированный S
 
 msgid "How long an SVG tracer availability answer is trusted (seconds)"
 msgstr "Сколько доверять ответу о доступности SVG-трассировщика (секунды)"
+
+msgid "save_html"
+msgstr "Сохранить страницу документом"
+
+msgid "save_html_ok"
+msgstr "Сохранено как {name}"
+
+msgid "save_html_failed"
+msgstr "Не удалось сохранить страницу"
+
+msgid "That answer carries no HTML page"
+msgstr "В этом ответе нет HTML-страницы"
+
+msgid "No message selected"
+msgstr "Сообщение не выбрано"

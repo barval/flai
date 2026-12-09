@@ -7166,3 +7166,18 @@ msgstr "Token ceiling for one traced SVG"
 
 msgid "How long an SVG tracer availability answer is trusted (seconds)"
 msgstr "How long an SVG tracer availability answer is trusted (seconds)"
+
+msgid "save_html"
+msgstr "save_html"
+
+msgid "save_html_ok"
+msgstr "save_html_ok"
+
+msgid "save_html_failed"
+msgstr "save_html_failed"
+
+msgid "That answer carries no HTML page"
+msgstr "That answer carries no HTML page"
+
+msgid "No message selected"
+msgstr "No message selected"

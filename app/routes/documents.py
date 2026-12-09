@@ -448,6 +448,54 @@ def api_upload_document():
     return jsonify({"status": "ok", "id": doc_id})
 
 
+@bp.route("/documents/from-message", methods=["POST"])
+def api_document_from_message():
+    """Store the HTML page an assistant answer carried as a document.
+
+    The person sees a page in the chat and asks to keep it; this endpoint writes
+    exactly that block, without a model call and without trusting the client with
+    the markup. Ownership is checked through the session of the message.
+    """
+    login = session.get("login")
+    if not login:
+        return jsonify({"error": _("Not authorized")}), 401
+    payload = request.get_json(silent=True) or {}
+    try:
+        message_id = int(payload.get("message_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": _("No message selected")}), 400
+
+    from app.routes.messages import _extract_html_code_block
+
+    with db.get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT m.content
+              FROM messages m
+              JOIN chat_sessions s ON s.id = m.session_id
+             WHERE m.id = %s AND s.user_id = %s AND m.role = 'assistant'
+            """,
+            (message_id, login),
+        )
+        row = cursor.fetchone()
+    page = _extract_html_code_block(str((row or {}).get("content") or ""))
+    if not page:
+        return jsonify({"error": _("That answer carries no HTML page")}), 400
+
+    from datetime import datetime
+
+    from app import documents_write
+
+    try:
+        written = documents_write.write_document_file(
+            login, f"page-{datetime.now():%Y-%m-%d_%H-%M-%S}.html", content=page, fmt="html"
+        )
+    except documents_write.DocumentWriteError as exc:
+        return jsonify({"error": f"⚠️ {exc.code}"}), 400
+    return jsonify({"id": written.id, "filename": written.filename})
+
+
 @bp.route("/documents/<doc_id>", methods=["GET"])
 def api_get_document(doc_id):
     from flask_babel import gettext as _

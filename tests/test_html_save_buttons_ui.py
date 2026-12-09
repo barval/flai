@@ -52,3 +52,13 @@ def test_every_html_block_button_gets_its_own_slot():
         block = css[css.index(selector):]
         block = block[:block.index("}")]
         assert right in block, selector
+
+
+def test_the_documents_preview_shows_the_page_source():
+    """A stored page is displayed as code; ▶ opens it, the panel never runs it."""
+    js = _read("app/static/js/chat-documents.js")
+    block = js[js.index("data.kind === 'html'"):js.index("data.kind === 'binary'")]
+    assert "document-preview-text" in block
+    assert "open-html-button" in block
+    assert "copy-code-button" in block
+    assert "iframe" not in block

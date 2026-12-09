@@ -108,6 +108,25 @@ def test_the_save_endpoint_stores_the_clicked_block(client, test_app, writer_env
     assert "first page" not in stored
 
 
+def test_the_preview_returns_the_source_and_opens_a_full_page(client, test_app, writer_env):
+    written = write_document_file(
+        LOGIN, "page.html", content="<!DOCTYPE html><html><body>preview me</body></html>", fmt="html"
+    )
+    with client.session_transaction() as browser_session:
+        browser_session["login"] = LOGIN
+        browser_session["user_id"] = LOGIN
+
+    meta = client.get(f"/api/documents/{written.id}/preview").get_json()
+    assert meta["kind"] == "html"
+    assert "preview me" in meta["text"]
+
+    full = client.get(f"/api/documents/{written.id}/preview/html")
+    assert full.status_code == 200
+    policy = full.headers["Content-Security-Policy"]
+    assert "frame-ancestors 'none'" in policy
+    assert "sandbox" not in policy
+
+
 def test_the_save_endpoint_refuses_an_answer_without_a_page(client, test_app, writer_env):
     import uuid
 

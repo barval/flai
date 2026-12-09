@@ -1257,16 +1257,40 @@ function renderDocumentPreview(data) {
             frame.title = data.filename || '';
             box.appendChild(frame);
         }
-    } else if (data.kind === 'html' && data.url) {
-        // The server already sends a `sandbox` CSP; the attribute is the second
-        // lock, so a header that is lost in a proxy cannot turn this into a run.
-        const frame = document.createElement('iframe');
-        frame.className = 'document-preview-frame';
-        frame.src = data.url;
-        frame.title = data.filename || '';
-        frame.setAttribute('sandbox', '');
-        frame.setAttribute('referrerpolicy', 'no-referrer');
-        box.appendChild(frame);
+    } else if (data.kind === 'html') {
+        // The panel shows the page's source; running stored HTML inside the
+        // logged-in panel would be stored XSS. ▶ opens the saved file in its own
+        // tab (relaxed CSP, frame-ancestors 'none'), like the chat's preview.
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-block-wrapper';
+
+        const pre = document.createElement('pre');
+        pre.className = 'document-preview-text';
+        pre.textContent = data.text || '';
+        wrapper.appendChild(pre);
+
+        const copyButton = document.createElement('button');
+        copyButton.className = 'copy-code-button';
+        copyButton.innerHTML = '📋';
+        copyButton.title = t('copy_code');
+        copyButton.addEventListener('click', (e) => {
+            e.preventDefault();
+            handleCopyClick(copyButton, pre);
+        });
+        wrapper.appendChild(copyButton);
+
+        if (data.url) {
+            const openButton = document.createElement('button');
+            openButton.className = 'open-html-button';
+            openButton.innerHTML = '&#9654;';
+            openButton.title = t('open_html');
+            openButton.addEventListener('click', (e) => {
+                e.preventDefault();
+                window.open(data.url, '_blank', 'noopener');
+            });
+            wrapper.insertBefore(openButton, copyButton);
+        }
+        box.appendChild(wrapper);
     } else if (data.kind === 'binary' && data.url) {
         if (String(data.mime || '').startsWith('image/')) {
             const img = document.createElement('img');

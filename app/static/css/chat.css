@@ -227,6 +227,14 @@
     font-style: italic;
 }
 
+.song-notice {
+    margin-top: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    border-left: 3px solid #e0a800;
+    color: var(--text-secondary, #555);
+    font-size: 0.9rem;
+}
+
 .download-link-inline {
     font-size: 1.2rem;
     text-decoration: none;

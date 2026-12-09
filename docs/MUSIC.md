@@ -153,6 +153,14 @@ not rendered — an instrumental would be a coin flip dressed as a choice. And w
 `WHISPER_GPU` on, scoring is skipped too: the render already holds the card, and moving
 Whisper onto it mid-song is the OOM this project has spent releases avoiding.
 
+Since v13.9 the kept take is scored even when only one was rendered, whenever lyrics exist
+and Whisper runs on the CPU. A weak song says so in the message — "Recognized only N % of
+the lyrics — possibly not every line was sung" — instead of arriving as a complete result.
+The threshold is `MUSIC_RECALL_WARN` (0.6): measured weak takes scored 0.04–0.50, good ones
+0.78–0.83. The per-verse share (`section_recall`) is written to the log, so a missing chorus
+is visible even when the overall number clears the threshold. The cost is one extra CPU
+transcription per song; `WHISPER_GPU` disables it together with the second take.
+
 ## Verification
 
 ```bash

@@ -7102,3 +7102,7 @@ msgstr ""
 "This PDF has no text layer, so it cannot be read as text. Index it with OCR "
 "from the Documents panel: recognition runs at indexing time, under the OCR "
 "budget (30 minutes per document by default)."
+
+#: app/queue.py:4090
+msgid "Recognized only {percent} of the lyrics — possibly not every line was sung."
+msgstr "Recognized only {percent} of the lyrics — possibly not every line was sung."

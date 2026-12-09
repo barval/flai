@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from app.music_takes import lyric_recall, lyric_words, pick_better
+from app.music_takes import MUSIC_RECALL_WARN, lyric_recall, lyric_sections, lyric_words, pick_better, section_recall
 
 
 def test_structure_tags_and_short_words_are_ignored():
@@ -42,12 +42,33 @@ def test_the_higher_score_wins_and_a_tie_keeps_the_first():
     assert pick_better(0.2, 0.2) == 0
 
 
+def test_a_section_that_was_not_sung_scores_zero():
+    lyrics = "Первая строка текста\nВторая строка\n\nПрипев поётся громко"
+
+    rows = section_recall(lyrics, "первая строка вторая")
+
+    assert rows[0][1] == 0.75
+    assert rows[1][1] == 0.0
+
+
+def test_sections_are_labelled_by_their_first_three_words():
+    sections = lyric_sections("Первая строка текста\nВторая строка\n\nПрипев поётся громко")
+
+    assert [label for label, _words in sections] == ["Первая строка текста", "Припев поётся громко"]
+
+
+def test_the_warning_threshold_sits_between_a_weak_and_a_good_take():
+    # Measured 2026-12-04: the same configuration scored 0.04 and 0.50 weak, a
+    # good take 0.78-0.83.
+    assert MUSIC_RECALL_WARN == 0.6
+
+
 def test_the_queue_renders_two_takes_only_when_it_can_score_them():
     source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
     task = source.split("def _process_music_gen_task(", 1)[1].split("def _process_voice_isolate_task(", 1)[0]
     assert 'setting("MUSIC_TAKES", 1)' in task
     assert "bool(lyrics.strip())" in task
     assert 'self.app.config.get("WHISPER_GPU")' in task
-    assert "_music_take_recall" in task
+    assert "_music_take_coverage" in task
     assert "pick_better" in task
     assert '"takes": 2' in task

@@ -633,8 +633,12 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                             .join('<br>');
                         lyricsHTML = '<div class="song-lyrics">' + lines + '</div>';
                     }
-                    contentHTML += '<strong>' + escapedPrefix + '</strong>' + escapedText + lyricsHTML;
-                    msgDiv.dataset.cleanText = [parsed.text, parsed.lyrics].filter(Boolean).join('\n');
+                    let noticeHTML = '';
+                    if (typeof parsed.notice === 'string' && parsed.notice.trim()) {
+                        noticeHTML = '<div class="song-notice">' + escapeHtml(parsed.notice) + '</div>';
+                    }
+                    contentHTML += '<strong>' + escapedPrefix + '</strong>' + escapedText + lyricsHTML + noticeHTML;
+                    msgDiv.dataset.cleanText = [parsed.text, parsed.lyrics, parsed.notice].filter(Boolean).join('\n');
                 } else {
                     throw new Error('not structured');
                 }

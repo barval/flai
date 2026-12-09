@@ -3905,34 +3905,41 @@ class RedisRequestQueue:
             style=data.get("prompt") or "",
         )
 
-    def _music_take_recall(self, take: dict[str, Any], lyrics: str, lang: str) -> float:
-        """How much of the requested lyric Whisper hears in one rendered take.
+    def _music_take_coverage(
+        self, take: dict[str, Any], lyrics: str, lang: str
+    ) -> tuple[float, list[tuple[str, float]]]:
+        """Word recall and per-section recall of one rendered take.
 
         The absolute number is low even for a good take — transcription of singing
-        is weak — but two takes are scored the same way, so the comparison holds.
-        Any failure scores zero instead of dropping the take.
+        is weak — but the same measure is applied to every take, so comparison and
+        the warning threshold hold. Any failure scores zero instead of dropping the
+        take.
         """
         import base64
         import mimetypes
         from pathlib import Path
 
-        from app.music_takes import lyric_recall
+        from app.music_takes import lyric_recall, section_recall
 
         audio = self.app.modules.get("audio")
         if audio is None:
-            return 0.0
+            return 0.0, []
         path = str(take.get("path") or "")
         try:
             raw = Path(path).read_bytes()
         except OSError:
-            return 0.0
+            return 0.0, []
         mime = mimetypes.guess_type(path)[0] or "audio/wav"
         try:
             text = audio.transcribe(base64.b64encode(raw).decode("ascii"), mime, Path(path).name, lang=lang)
         except Exception as exc:  # noqa: BLE001 - a scoring failure must not lose the song
             self.app.logger.warning(f"music: cannot score a take: {exc}")
-            return 0.0
-        return lyric_recall(lyrics, str(text or ""))
+            return 0.0, []
+        transcript = str(text or "")
+        return lyric_recall(lyrics, transcript), section_recall(lyrics, transcript)
+
+    def _music_take_recall(self, take: dict[str, Any], lyrics: str, lang: str) -> float:
+        return self._music_take_coverage(take, lyrics, lang)[0]
 
     def _process_music_gen_task(
         self,
@@ -4018,14 +4025,18 @@ class RedisRequestQueue:
                     second = None
                 if second is not None:
                     self._publish_stream_event(task, "task_progress", {"stage": "checking_takes"})
-                    first_recall = self._music_take_recall(result, lyrics, lang)
-                    second_recall = self._music_take_recall(second, lyrics, lang)
+                    first_recall, first_sections = self._music_take_coverage(result, lyrics, lang)
+                    second_recall, second_sections = self._music_take_coverage(second, lyrics, lang)
                     keep_second = pick_better(first_recall, second_recall) == 1
                     if keep_second:
                         result = second
                     with contextlib.suppress(OSError):
                         os.remove((result if keep_second else second)["path"])
-                    take_extra = {"takes": 2, "recall": max(first_recall, second_recall)}
+                    take_extra = {
+                        "takes": 2,
+                        "recall": max(first_recall, second_recall),
+                        "sections": second_sections if keep_second else first_sections,
+                    }
                     self.app.logger.info(
                         f"music: two takes scored {first_recall} and {second_recall}, kept "
                         f"{'second' if keep_second else 'first'}"
@@ -4056,12 +4067,32 @@ class RedisRequestQueue:
         elapsed = round(time.time() - started, 1)
         template = base._("Music generated from request: {query}", lang=lang)
         prefix = "🎵 " + template.replace("{query}", "")
+        # The chosen take is scored even when only one was rendered: measured
+        # 2026-12-04, the same configuration produced 0.04 and 0.50 recall, and a
+        # song the model did not really sing must say so instead of arriving as a
+        # complete result. Scoring needs the CPU Whisper, as take selection does.
+        from app.music_takes import MUSIC_RECALL_WARN
         from modules.music import plain_lyrics
 
-        message_text = json.dumps(
-            {"prefix": prefix, "text": query, "lyrics": plain_lyrics(lyrics)},
-            ensure_ascii=False,
-        )
+        recall = take_extra.get("recall")
+        if recall is None and lyrics.strip() and not self.app.config.get("WHISPER_GPU"):
+            recall, sections = self._music_take_coverage(result, lyrics, lang)
+            take_extra.update({"recall": recall, "sections": sections})
+        notice = ""
+        if recall is not None and recall < MUSIC_RECALL_WARN:
+            notice = base._(
+                "Recognized only {percent} of the lyrics — possibly not every line was sung.",
+                lang=lang,
+            ).replace("{percent}", f"{round(float(recall) * 100)} %")
+            sections = take_extra.get("sections") or []
+            if sections:
+                label, share = min(sections, key=lambda row: row[1])
+                self.app.logger.info(f"music: weakest section {label!r} at {share:.2f}")
+
+        message: dict[str, Any] = {"prefix": prefix, "text": query, "lyrics": plain_lyrics(lyrics)}
+        if notice:
+            message["notice"] = notice
+        message_text = json.dumps(message, ensure_ascii=False)
         return self._save_and_respond(
             session_id,
             message_text,

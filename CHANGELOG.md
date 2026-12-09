@@ -2,6 +2,14 @@
 
 ### Changed
 
+- **A song that was only partly sung says so.** A single take was never scored, so
+  a 0.40-recall render arrived as a finished song. The kept take is now transcribed
+  when lyrics exist and Whisper runs on the CPU, and a result below
+  `MUSIC_RECALL_WARN` (0.6) carries a localized warning naming the percentage.
+  Per-verse coverage is logged, so a missing chorus is visible even when the total
+  clears the threshold. One extra CPU transcription per song; `WHISPER_GPU` keeps
+  the previous behaviour.
+
 - **A scanned PDF opened by `read_document` names the way out.** An upload with
   no text layer used to end on "the document is empty", which reads like a broken
   file. The refusal now names the OCR path: the page count and the advice to

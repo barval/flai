@@ -47,6 +47,52 @@ def lyric_recall(lyrics: str, transcript: str) -> float:
     return round(sum(1 for word in words if word in heard) / len(words), 4)
 
 
+MUSIC_RECALL_WARN = 0.6
+
+
+def lyric_sections(lyrics: str) -> list[tuple[str, list[str]]]:
+    """One ``(label, words)`` pair per verse block.
+
+    A block is separated by a blank line or opened by a ``[Verse]``-style tag; the
+    label is its first three words, which is what a person scanning the warning
+    can recognise. Blank input yields no blocks.
+    """
+    blocks: list[list[str]] = []
+    current: list[str] = []
+    for line in (lyrics or "").splitlines():
+        stripped = line.strip()
+        if not stripped or (stripped.startswith("[") and stripped.endswith("]")):
+            if current:
+                blocks.append(current)
+                current = []
+            if stripped.startswith("[") and stripped.endswith("]"):
+                continue
+            continue
+        current.append(stripped)
+    if current:
+        blocks.append(current)
+    sections: list[tuple[str, list[str]]] = []
+    for block in blocks:
+        words: dict[str, None] = {}
+        for line in block:
+            for word in _WORD.findall(line.lower()):
+                if len(word) >= 3:
+                    words.setdefault(word, None)
+        if words:
+            sections.append((" ".join(block[0].split()[:3]), list(words)))
+    return sections
+
+
+def section_recall(lyrics: str, transcript: str) -> list[tuple[str, float]]:
+    """Share of each verse block's words that the transcript contains."""
+    heard = set(_WORD.findall((transcript or "").lower()))
+    result: list[tuple[str, float]] = []
+    for label, words in lyric_sections(lyrics):
+        share = sum(1 for word in words if word in heard) / len(words)
+        result.append((label, round(share, 4)))
+    return result
+
+
 def pick_better(first: float, second: float) -> int:
     """Index of the take to keep: 0 for the first, 1 for the second.
 

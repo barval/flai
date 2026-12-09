@@ -1102,6 +1102,18 @@ window.isDocumentPreviewActive = isDocumentPreviewActive;
 // The library keeps the last ten states of a generated document. The dialog
 // lists them and shows what changed between two neighbours, because "restore"
 // without "what changed" is a guess.
+// The server stores version notes as stable English codes; the panel shows the
+// reader's language. An unknown note stays verbatim rather than disappearing.
+function documentVersionNote(note) {
+    const text = String(note || '');
+    if (text === 'created') return t('documents_version_created');
+    if (text === 'edited') return t('documents_version_edited');
+    if (text === 'replaced by a task') return t('documents_version_replaced');
+    const restored = text.match(/^restored from v(\d+)$/);
+    if (restored) return formatString(t('documents_version_restored'), { version: restored[1] });
+    return text;
+}
+
 function openDocumentVersions(docId, docName) {
     if (!docId) return;
     const existing = document.getElementById('doc-versions-dialog');
@@ -1137,7 +1149,7 @@ function openDocumentVersions(docId, docName) {
             body.innerHTML = versions.map((v, index) => `
                 <div class="doc-version-row" data-version="${v.version}">
                     <span class="doc-version-number">v${v.version}</span>
-                    <span class="doc-version-note">${escapeHtml(v.note || '')}</span>
+                    <span class="doc-version-note">${escapeHtml(documentVersionNote(v.note))}</span>
                     <span class="doc-version-size">${formatFileSize(v.bytes || 0)}</span>
                     ${index + 1 < versions.length
                         ? `<button type="button" class="doc-version-diff" data-old="${versions[index + 1].version}" data-new="${v.version}">${escapeHtml(t('documents_version_compare'))}</button>`

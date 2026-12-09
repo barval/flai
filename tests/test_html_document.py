@@ -14,6 +14,8 @@ LOGIN = "html_writer"
 def writer_env(test_app, tmp_path, monkeypatch):
     root = tmp_path / "documents"
     monkeypatch.setattr(documents_write, "_documents_root", lambda: str(root))
+    # The preview routes resolve through the app config, not the writer helper.
+    monkeypatch.setitem(test_app.config, "DOCUMENTS_FOLDER", str(root))
     with test_app.app_context():
         with db.get_db() as conn:
             conn.cursor().execute("DELETE FROM documents WHERE user_id = %s", (LOGIN,))

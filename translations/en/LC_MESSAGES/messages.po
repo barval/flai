@@ -7196,3 +7196,33 @@ msgstr "replaced by a task"
 
 msgid "restored from v{version}"
 msgstr "restored from v{version}"
+
+msgid "👀 Watching the video..."
+msgstr "👀 Watching the video..."
+
+msgid "Describe what happens in the video and summarize the speech."
+msgstr "Describe what happens in the video and summarize the speech."
+
+msgid "The attached video could not be read."
+msgstr "The attached video could not be read."
+
+msgid "The video is longer than {seconds} seconds; attach a shorter clip."
+msgstr "The video is longer than {seconds} seconds; attach a shorter clip."
+
+msgid "Video analysis is busy; try again in a moment."
+msgstr "Video analysis is busy; try again in a moment."
+
+msgid "Video analysis is not available right now."
+msgstr "Video analysis is not available right now."
+
+msgid "The video is too large to analyse."
+msgstr "The video is too large to analyse."
+
+msgid "The video analysis returned nothing."
+msgstr "The video analysis returned nothing."
+
+msgid "The video could not be analysed."
+msgstr "The video could not be analysed."
+
+msgid "Video"
+msgstr "Video"

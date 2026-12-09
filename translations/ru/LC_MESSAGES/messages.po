@@ -7254,3 +7254,33 @@ msgstr "заменён задачей"
 
 msgid "restored from v{version}"
 msgstr "восстановлен из v{version}"
+
+msgid "👀 Watching the video..."
+msgstr "👀 Смотрю видео..."
+
+msgid "Describe what happens in the video and summarize the speech."
+msgstr "Опиши, что происходит в видео, и перескажи речь."
+
+msgid "The attached video could not be read."
+msgstr "Приложенное видео не удалось прочитать."
+
+msgid "The video is longer than {seconds} seconds; attach a shorter clip."
+msgstr "Видео длиннее {seconds} секунд; приложите более короткий фрагмент."
+
+msgid "Video analysis is busy; try again in a moment."
+msgstr "Анализ видео занят; попробуйте через минуту."
+
+msgid "Video analysis is not available right now."
+msgstr "Анализ видео сейчас недоступен."
+
+msgid "The video is too large to analyse."
+msgstr "Видео слишком большое для анализа."
+
+msgid "The video analysis returned nothing."
+msgstr "Анализ видео ничего не вернул."
+
+msgid "The video could not be analysed."
+msgstr "Видео не удалось проанализировать."
+
+msgid "Video"
+msgstr "Видео"

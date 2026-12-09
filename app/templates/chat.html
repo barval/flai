@@ -156,7 +156,7 @@
         <div class="message-input">
             <input type="text" id="message-input" placeholder="{{ _('Enter message...') }}" autocomplete="off">
             <button id="voice-record-button" class="voice-record-button" title="{{ _('Record voice message') }}">🎤</button>
-            <input type="file" id="file-input" accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.md,.markdown,.html,.htm,.odt,.rtf,.csv,.json,.epub,.xlsx,.xls,.pptx,.fb2,.xml,.yaml,.yml,.toml,.ini,.cfg,.log,.eml" multiple class="hidden">
+            <input type="file" id="file-input" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.txt,.md,.markdown,.html,.htm,.odt,.rtf,.csv,.json,.epub,.xlsx,.xls,.pptx,.fb2,.xml,.yaml,.yml,.toml,.ini,.cfg,.log,.eml" multiple class="hidden">
             <button id="attach-file-button">📎</button>
             <button id="send-button">{{ _('Send') }}</button>
             <button id="retry-task-button" title="{{ _('Restart task') }}" style="display:none">🔄 {{ _('Restart task') }}</button>
@@ -486,6 +486,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'stage_calculating_date': {{ _('Calculating date...')|tojson }},
     'stage_writing_document': {{ _('📄 Writing the document...')|tojson }},
     'stage_creating_svg': {{ _('🎨 Creating an SVG document...')|tojson }},
+    'stage_watching_video': {{ _('👀 Watching the video...')|tojson }},
     'stage_voice_isolating': {{ _('🎧 Isolating the voice...')|tojson }},
     'stage_separating_stems': {{ _('🎚️ Separating the stems...')|tojson }},
     'stage_editing_document': {{ _('✏️ Editing the document...')|tojson }},

@@ -19,7 +19,8 @@ Rules:
   Nothing else.
 - If the request IS about CONVERTING, TRACING or TURNING this exact image into SVG, vector or editable
   vector graphics (not editing it, not drawing a new one), the drawing is shown in the chat unless a
-  file is asked for. Output only one of:
+  file is asked for. A request about SVG or vector is ALWAYS one of the four markers below, never a
+text answer. Output only one of:
   [-SVG-TRACE-] <original request unchanged>         (a diagram/schematic with text; show it)
   [-SVG-SAVE-] <original request unchanged>          (the same, saved as a document)
   [-SVG-VECTOR-] <original request unchanged>        (a photo, illustration or logo; show it)
@@ -53,10 +54,10 @@ User: "Draw something similar"
 Response: [-IMAGE-] Draw something similar
 User: "Make a similar picture, but in a cartoon style"
 Response: [-IMAGE-] Make a similar picture, but in a cartoon style
+User: "Convert this diagram to SVG"
+Response: [-SVG-TRACE-] Convert this diagram to SVG
 User: "Create an SVG from this picture"
-Response: [-SVG-TRACE-] Create an SVG from this picture
-User: "Convert this image to vector"
-Response: [-SVG-TRACE-] Convert this image to vector
+Response: [-SVG-VECTOR-] Create an SVG from this picture
 User: "Save an SVG of this picture as a document"
 Response: [-SVG-SAVE-] Save an SVG of this picture as a document
 User: "Turn this photo of an apple into SVG"

@@ -2114,6 +2114,26 @@ body.service-chat .message-input {
         flex-shrink: 0;
     }
 
+    /* The context badge is the newcomer in a row that already fills a 360px
+       phone: tighter gaps, no side margins on the badge itself and a smaller
+       figure keep 🎤/📎/Send on screen. */
+    .chat-container .rlm-controls {
+        gap: 0.2rem;
+    }
+
+    .chat-container .context-usage {
+        margin-left: 0;
+        margin-right: 0;
+        font-size: 0.72rem;
+    }
+
+    .chat-container .rlm-controls #voice-record-button,
+    .chat-container .rlm-controls #attach-file-button,
+    .chat-container .rlm-controls #send-button {
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
+    }
+
     #send-button {
         min-width: 0;
     }

@@ -1010,7 +1010,7 @@ function addCopyButtonsToMessage(messageElement) {
     const codeBlocks = messageElement.querySelectorAll('pre code');
     codeBlocks.forEach((codeBlock) => {
         const parent = codeBlock.parentNode;
-        if (parent.classList.contains('code-block-wrapper')) return;
+        if (codeBlock.closest('.code-block-wrapper')) return;
 
         const wrapper = document.createElement('div');
         wrapper.className = 'code-block-wrapper';

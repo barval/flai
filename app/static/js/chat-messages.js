@@ -975,7 +975,7 @@ function handleOpenHtmlClick(codeBlock) {
     window.open(`/api/html-preview/${messageId}`, '_blank');
 }
 
-async function handleSaveHtmlClick(codeBlock) {
+async function handleSaveHtmlClick(codeBlock, blockIndex) {
     const messageEl = codeBlock.closest('.assistant-message, .bot-message');
     const messageId = messageEl?.dataset?.messageId;
     if (!messageId) {
@@ -985,7 +985,7 @@ async function handleSaveHtmlClick(codeBlock) {
     const options = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message_id: Number(messageId) }),
+        body: JSON.stringify({ message_id: Number(messageId), block_index: blockIndex }),
         credentials: 'same-origin',
     };
     try {
@@ -1008,6 +1008,7 @@ function addCopyButtonsToMessage(messageElement) {
     if (!messageElement) return;
 
     const codeBlocks = messageElement.querySelectorAll('pre code');
+    const htmlBlocks = Array.from(messageElement.querySelectorAll('pre code.language-html'));
     codeBlocks.forEach((codeBlock) => {
         const parent = codeBlock.parentNode;
         if (codeBlock.closest('.code-block-wrapper')) return;
@@ -1054,7 +1055,7 @@ function addCopyButtonsToMessage(messageElement) {
                 e.preventDefault();
                 e.stopPropagation();
                 if (window.IS_RELOADING) return;
-                handleSaveHtmlClick(codeBlock);
+                handleSaveHtmlClick(codeBlock, htmlBlocks.indexOf(codeBlock));
             });
             wrapper.insertBefore(saveButton, copyButton);
         }

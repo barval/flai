@@ -74,6 +74,40 @@ def test_the_save_endpoint_stores_the_page(client, test_app, writer_env):
     assert read_document_text(LOGIN, body["filename"]).text.strip().startswith("<!DOCTYPE html>")
 
 
+def test_the_save_endpoint_stores_the_clicked_block(client, test_app, writer_env):
+    import uuid
+
+    session_id = str(uuid.uuid4())
+    content = (
+        "```html\n<!DOCTYPE html><html><body>first page</body></html>\n```\n\n"
+        "```html\n<!DOCTYPE html><html><body>second page</body></html>\n```"
+    )
+    with test_app.app_context(), db.get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO chat_sessions (id, user_id, title) VALUES (%s, %s, %s)",
+            (session_id, LOGIN, "two pages"),
+        )
+        cursor.execute(
+            "INSERT INTO messages (session_id, role, content) VALUES (%s, %s, %s) RETURNING id",
+            (session_id, "assistant", content),
+        )
+        message_id = cursor.fetchone()["id"]
+    with client.session_transaction() as browser_session:
+        browser_session["login"] = LOGIN
+        browser_session["user_id"] = LOGIN
+
+    response = client.post(
+        "/api/documents/from-message", json={"message_id": message_id, "block_index": 1}
+    )
+
+    assert response.status_code == 200
+    body = response.get_json()
+    stored = read_document_text(LOGIN, body["filename"]).text
+    assert "second page" in stored
+    assert "first page" not in stored
+
+
 def test_the_save_endpoint_refuses_an_answer_without_a_page(client, test_app, writer_env):
     import uuid
 

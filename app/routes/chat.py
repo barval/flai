@@ -43,6 +43,18 @@ def chat():
         "model_name"
     ) or current_app.config.get("EMBEDDING_MODEL", "")
 
+    # The composer shows the fill of the context window the next answer will use.
+    # In single-model mode that is the universal entry; otherwise the reasoning
+    # model is the one that sees the long context, so its window is the ceiling.
+    from app.model_config import get_model_config
+    from app.universal_mode import is_enabled as universal_mode_enabled
+
+    answer_role = "universal" if universal_mode_enabled() else "reasoning"
+    try:
+        context_window = int((get_model_config(answer_role) or {}).get("context_length") or 0)
+    except (TypeError, ValueError):
+        context_window = 0
+
     current_session = session.get("current_session")
     current_session_kind = next(
         (row.get("scheduler_kind") for row in sessions if row.get("id") == current_session), None
@@ -56,6 +68,7 @@ def chat():
             current_session=current_session,
             current_session_kind=current_session_kind,
             embedding_model=embedding_model,
+            context_window=context_window,
         )
     )
     # The template carries the per-start STATIC_VERSION in every script URL:

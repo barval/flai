@@ -959,6 +959,10 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
         if (data.result && typeof accumulateSessionTokens === 'function') {
             accumulateSessionTokens(resultSessionId, data.result.prompt_tokens, data.result.completion_tokens);
         }
+        if (data.result && Number(data.result.prompt_tokens) > 0 && resultSessionId === expectedSessionId
+            && typeof window.updateContextUsage === 'function') {
+            window.updateContextUsage(data.result.prompt_tokens);
+        }
     }
 
     // Find stream message by task-id (more reliable than generic [data-streaming])

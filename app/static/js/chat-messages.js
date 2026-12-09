@@ -121,6 +121,20 @@ function loadMessages(sessionId) {
                 }
             }
 
+            // The newest answer's prompt_tokens are the real size of the context
+            // this conversation sent; the composer shows them as its fill.
+            let lastPromptTokens = 0;
+            for (let i = messages.length - 1; i >= 0; i -= 1) {
+                const tokens = Number(messages[i].prompt_tokens);
+                if (tokens > 0) {
+                    lastPromptTokens = tokens;
+                    break;
+                }
+            }
+            if (typeof window.updateContextUsage === 'function') {
+                window.updateContextUsage(lastPromptTokens);
+            }
+
             const container = document.getElementById('chat-messages');
             container.innerHTML = '';
 

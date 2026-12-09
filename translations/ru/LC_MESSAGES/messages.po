@@ -7239,3 +7239,6 @@ msgstr "В этом ответе нет HTML-страницы"
 
 msgid "No message selected"
 msgstr "Сообщение не выбрано"
+
+msgid "Used context and its share of the window"
+msgstr "Занятый контекст и его доля от окна"

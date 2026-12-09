@@ -7181,3 +7181,6 @@ msgstr "That answer carries no HTML page"
 
 msgid "No message selected"
 msgstr "No message selected"
+
+msgid "Used context and its share of the window"
+msgstr "Used context and its share of the window"

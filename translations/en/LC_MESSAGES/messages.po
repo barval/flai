@@ -7184,3 +7184,15 @@ msgstr "No message selected"
 
 msgid "Used context and its share of the window"
 msgstr "Used context and its share of the window"
+
+msgid "created"
+msgstr "created"
+
+msgid "edited"
+msgstr "edited"
+
+msgid "replaced by a task"
+msgstr "replaced by a task"
+
+msgid "restored from v{version}"
+msgstr "restored from v{version}"

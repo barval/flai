@@ -88,6 +88,7 @@ deleting it. An SVG is the exception: it has no switch and is never indexed.
 |---|---|
 | Text formats | `.md` (default), `.csv`, `.json`, `.txt` |
 | Vector graphics | `.svg` — stored as text, previewed as an image, and never indexed |
+| HTML pages | `.html` — save-only: stored when the person asks to keep a page, previewed through the sandboxed `/preview/html` route (no scripts, no network), and indexed only through the card's index switch like any generated file |
 | Containers | `.docx` (Word), `.xlsx` (spreadsheet), `.pdf` (fixed layout) |
 | Legacy Word | a requested `.doc` is written as `.docx`: the binary Word 97-2003 container is not produced |
 | Inline markup | `**bold**` and `*italic*` become real formatting in a container instead of literal asterisks; in a PDF italic stays upright, because the image ships no oblique face |

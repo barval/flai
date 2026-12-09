@@ -601,7 +601,7 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
             "never separate title/desc/defs fields. A drawing to view is a ```svg block, not a "
             "document; call this only to save or edit one. An HTML "
-            "page is answered as a ```html block. 'допиши/append to X' means "
+            "page is answered as a ```html block, or saved with format html when the person asks to keep it. 'допиши/append to X' means "
             "append=true with only the new "
             "line; the whole text under the same name makes a second file. One call holds 256 KB of text (5 MB for containers); refuse or split more."
         ),
@@ -2319,8 +2319,8 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
             "empty": _("There is nothing to write: the content is empty"),
             "format": _("Unsupported document format: {detail}. Use md, csv, json, txt, svg, docx, xlsx or pdf"),
             "html_page": _(
-                "An HTML page is answered in the chat as a ```html block, not saved as a document. "
-                "Write the page now as a ```html block."
+                "That content is an HTML page. Save it with format html when the person asked to keep it, "
+                "or answer it in the chat as a ```html block."
             ),
             "argument_markup": _(
                 "The arguments carry XML markup instead of plain values. Send the call again with JSON values only."

@@ -34,7 +34,7 @@ MAX_CONTENT_BYTES = 256 * 1024
 # A log may grow past one call's payload, but not without end: an unbounded file inside
 # the document store is a disk leak with a friendly name.
 MAX_APPEND_BYTES = 2 * 1024 * 1024
-TEXT_FORMATS = {"md": ".md", "csv": ".csv", "json": ".json", "txt": ".txt", "svg": ".svg"}
+TEXT_FORMATS = {"md": ".md", "csv": ".csv", "json": ".json", "txt": ".txt", "svg": ".svg", "html": ".html"}
 # Binary containers are rendered, not encoded: the model's input is still text/rows.
 BINARY_FORMATS = {"docx": ".docx", "xlsx": ".xlsx", "pdf": ".pdf"}
 FORMAT_EXTENSIONS = {**TEXT_FORMATS, **BINARY_FORMATS}
@@ -303,9 +303,10 @@ def write_document_file(
     if any(marker in raw_name or marker in raw_format for marker in ("<parameter=", "</parameter>", "<function=")):
         raise DocumentWriteError("argument_markup")
     # Measured 2026-12-06 (E13): "create page.html" reached the writer as
-    # format="md", and the page was stored as a markdown stub. HTML is not a
-    # document format, whatever the name says.
-    if raw_name.strip().lower().endswith((".html", ".htm")):
+    # format="md", and the page was stored as a markdown stub. A page is stored
+    # only when the format says so; a name that claims .html with another format
+    # is the same silent mismatch.
+    if raw_name.strip().lower().endswith((".html", ".htm")) and str(raw_format or "").strip().lower() not in ("", "html"):
         raise DocumentWriteError("html_page")
     format_key = _resolve_format(raw_name, raw_format)
     if format_key not in FORMAT_EXTENSIONS:

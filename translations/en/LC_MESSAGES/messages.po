@@ -1429,11 +1429,11 @@ msgstr ""
 
 #: app/tools.py:2213
 msgid ""
-"An HTML page is answered in the chat as a ```html block, not saved as a "
-"document. Write the page now as a ```html block."
+"That content is an HTML page. Save it with format html when the person asked "
+"to keep it, or answer it in the chat as a ```html block."
 msgstr ""
-"An HTML page is answered in the chat as a ```html block, not saved as a "
-"document. Write the page now as a ```html block."
+"That content is an HTML page. Save it with format html when the person asked "
+"to keep it, or answer it in the chat as a ```html block."
 
 #: app/tools.py:2217
 msgid ""

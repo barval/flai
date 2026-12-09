@@ -171,7 +171,8 @@ valid JSON — typically raw newlines inside a large `write_document` content, o
 than the parser accepts. The chat retries the round once with the tools and once without
 them; the notice is shown only when every attempt failed, and nothing was saved. Check the
 log for `Failed to parse tool call arguments`. If the request was an HTML page, the correct
-path is a ```html block in the chat, not a document: ask for the page as a block or retry.
+path is a ```html block in the chat; it becomes a document only when the person asks to keep
+it (format html).
 
 ### A document call is refused although the page was written
 

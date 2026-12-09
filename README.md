@@ -80,6 +80,11 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.9
 
+- **A page you want to keep becomes a document.** An HTML answer is still a block
+  in the chat, but when you ask to save it, it is stored as a `page.html` document
+  with a sandboxed preview, readable and editable like any other file — and it
+  survives history folding. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+
 - **A tool call that arrived half-written no longer loses the document.** A model
   that runs out of tokens before closing its Hermes markup now has its call split
   into the right arguments instead of collapsing into `name`; a request for an

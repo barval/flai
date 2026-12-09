@@ -7,10 +7,13 @@ It is a deliberate action, not a step before every answer.
 ## What it does
 
 Ask in chat: "trace this diagram as SVG" or "turn this screenshot into an editable
-drawing", with the image attached. The `image_to_svg` tool sends the picture to the
-sidecar, validates the result and stores it as a new SVG document of the caller. The
-document card previews it; `read_document` returns the markup and `edit_document`
-changes it, so the drawing stays editable.
+drawing", with the image attached. An attached picture takes the image path, whose
+classifier answers a vector request with `[-SVG-TRACE-]`; the queue then sends the
+picture to the sidecar, validates the result and stores it as a new SVG document of
+the caller. The same action exists as the `image_to_svg` chat tool, which reads the
+picture of the message it is called on. The document card previews it;
+`read_document` returns the markup and `edit_document` changes it, so the drawing
+stays editable.
 
 ## The model and the sidecar
 

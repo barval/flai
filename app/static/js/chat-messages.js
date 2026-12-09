@@ -326,6 +326,7 @@ var MODEL_EMOJI = {
     camera: '\u{1F4F9}',
     system: '\u26A0\u{FE0F}',
     whisper: '\u{1F3A4}',
+    svg: '\u270F\uFE0F',
 };
 
 function getModelEmoji(modelType) {

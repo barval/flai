@@ -2,6 +2,11 @@
 
 ### Added
 
+- **Asking for an SVG of an attached picture now produces one.** The image
+  classifier has a fifth variant, `[-SVG-TRACE-]`: a vector request on an
+  attached picture is traced by Unlimited-SVG and stored as an SVG document
+  instead of being re-rendered as a flat raster image (`[-IMAGE-EDIT-]`).
+
 - **The composer shows how full the context window is.** Right after the Deep
   analysis toggle, `24K (18%)` reads as "24 000 tokens used, 18 % of the window":
   the used amount is the real `prompt_tokens` of the newest answer in the open

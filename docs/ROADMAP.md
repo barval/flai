@@ -6,23 +6,10 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-v13.9 is open. Its accepted work, recorded in the release plan:
-
-- a scheduler webhook per account (own URL and secret), retried with backoff,
-  signed with a timestamp and kept in a bounded dead-letter list;
-- a song that was only partly sung says so, with the percentage and per-verse
-  coverage in the log;
-- stem separation measured on a full track (83.5 s for 180 s) and an estimate
-  built from that point;
-- `read_document` on a scanned PDF names the OCR path instead of ending on
-  "the document is empty";
-- telemetry sanity: a zero from a present card is logged, not trusted;
-- queue waits and run times counted per task type in Monitoring;
-- a clip and its generated soundtrack keep both seeds.
-- an attached picture is traced into an editable SVG (Unlimited-SVG, optional CPU sidecar).
-
-The candidates recorded from the v13.8 review stay in the subsection below; a
-candidate moves here when it is picked.
+Nothing is in progress: v13.9 shipped, and the next release line is not open yet.
+The delivered work is in [../CHANGELOG.md](../CHANGELOG.md); the research verdicts
+recorded during v13.9 (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE table) stay
+in the planned list below.
 
 ## 📅 Planned
 

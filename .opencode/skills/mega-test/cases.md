@@ -355,6 +355,7 @@ the sentence.
 | L04 | generate a video "with music", then open Monitoring → Queue waits | the card lists the media task types with a non-zero average wait; the video result records `seed`, `requested_seed` and a `soundtrack_seed` |
 | L05 | put `scan.pdf` (no text layer) in Documents, then ask the model to read it by name | the refusal names the page count and the OCR path (`scan_no_text`); never "the document is empty"; no OCR starts inside the tool call |
 | L06 | separate a 3-minute track with `separate_stems` | the announced estimate is within ~20 % of the measured wall clock; the zip opens with `vocals.mp3` and `accompaniment.mp3`; no 405 in `docker logs flai-stem-separator` |
+| L08 | попроси песню с текстом, затем `separate_stems` | под плеером ссылка на `.lrc`, строки начинаются с `[mm:ss.xx]`, файл читается как документ; минус и вокал приходят из стемов |
 | L07 | repeat the L04 clip and its soundtrack with the recorded seeds | the same clip and the same song come back (a byte-identical clip is not required; the seed must be accepted and reported) |
 
 A webhook receiver is a four-line local Flask/`python -m http.server` endpoint that records

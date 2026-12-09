@@ -34,7 +34,15 @@ MAX_CONTENT_BYTES = 256 * 1024
 # A log may grow past one call's payload, but not without end: an unbounded file inside
 # the document store is a disk leak with a friendly name.
 MAX_APPEND_BYTES = 2 * 1024 * 1024
-TEXT_FORMATS = {"md": ".md", "csv": ".csv", "json": ".json", "txt": ".txt", "svg": ".svg", "html": ".html"}
+TEXT_FORMATS = {
+    "md": ".md",
+    "csv": ".csv",
+    "json": ".json",
+    "txt": ".txt",
+    "svg": ".svg",
+    "html": ".html",
+    "lrc": ".lrc",
+}
 # Binary containers are rendered, not encoded: the model's input is still text/rows.
 BINARY_FORMATS = {"docx": ".docx", "xlsx": ".xlsx", "pdf": ".pdf"}
 FORMAT_EXTENSIONS = {**TEXT_FORMATS, **BINARY_FORMATS}

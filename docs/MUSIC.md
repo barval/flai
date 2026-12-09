@@ -167,6 +167,20 @@ The threshold is `MUSIC_RECALL_WARN` (0.6): measured weak takes scored 0.04–0.
 is visible even when the overall number clears the threshold. The cost is one extra CPU
 transcription per song; `WHISPER_GPU` disables it together with the second take.
 
+## Karaoke companion
+
+When a song has lyrics, the task also writes an `.lrc` file and links it under the
+player. The lines are timed **proportionally** across the rendered duration, which
+is honest but not a forced alignment: Whisper's transcript of singing is too weak to
+time a verse reliably (measured recall 0.04–0.50), so a confident timestamp would be
+wrong more often than a spread. The file is an ordinary document — download it,
+read it with `read_document`, edit it with `edit_document`.
+
+The full karaoke scenario is three actions in one conversation: ask for the song,
+then `separate_stems` for the instrumental, then use the song and the `.lrc` together
+in any player. The LRC is the only piece FLAI adds; the minus and the vocals come
+from the stem sidecar.
+
 ## Verification
 
 ```bash

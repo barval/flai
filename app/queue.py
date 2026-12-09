@@ -4117,6 +4117,21 @@ class RedisRequestQueue:
         message: dict[str, Any] = {"prefix": prefix, "text": query, "lyrics": plain_lyrics(lyrics)}
         if notice:
             message["notice"] = notice
+        # Karaoke companion: the lyric lines timed proportionally across the song.
+        # It is a document, so the person can download it, read it and edit it.
+        if lyrics.strip():
+            from app import documents_write
+            from app.music_takes import build_lrc
+
+            lrc_text = build_lrc(lyrics, duration or module.default_duration_s)
+            if lrc_text:
+                try:
+                    lrc_doc = documents_write.write_document_file(
+                        user_id, f"{os.path.splitext(file_name)[0]}.lrc", content=lrc_text, fmt="lrc"
+                    )
+                    message["lrc"] = {"name": lrc_doc.filename, "id": lrc_doc.id}
+                except Exception as exc:  # noqa: BLE001 - a missing companion must not lose the song
+                    self.app.logger.warning(f"music: timed lyrics not saved: {exc}")
         message_text = json.dumps(message, ensure_ascii=False)
         return self._save_and_respond(
             session_id,

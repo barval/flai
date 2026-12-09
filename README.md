@@ -80,6 +80,12 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.9
 
+- **A song now comes with timed lyrics for karaoke.** When the song has lyrics, an
+  `.lrc` file is written and linked under the player; the lines are spread across
+  the track (proportional timing, not a forced alignment). With `separate_stems`
+  you get the instrumental as well, which is the whole karaoke chain.
+  → [MUSIC.md](docs/MUSIC.md)
+
 - **A page you want to keep becomes a document.** An HTML answer is still a block
   in the chat, but when you ask to save it, it is stored as a `page.html` document
   with a sandboxed preview, readable and editable like any other file — and it

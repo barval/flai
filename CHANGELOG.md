@@ -2,6 +2,13 @@
 
 ### Added
 
+- **A song comes with timed lyrics for karaoke.** When a song has lyrics, the task
+  writes an `.lrc` document and links it under the player. The lines are spread
+  proportionally across the rendered duration — honest about being approximate,
+  because Whisper's transcript of singing cannot time a verse reliably. The full
+  scenario is a song, `separate_stems` for the instrumental, and the `.lrc` in any
+  player. Details → `docs/MUSIC.md`.
+
 - **A page can be kept as an HTML document.** HTML joins the stored formats as a
   save-only type: a page is answered as a ```html block and written only when the
   person asks to keep it (`format="html"`). The stored page is previewed through

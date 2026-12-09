@@ -2,7 +2,15 @@
 
 from pathlib import Path
 
-from app.music_takes import MUSIC_RECALL_WARN, lyric_recall, lyric_sections, lyric_words, pick_better, section_recall
+from app.music_takes import (
+    MUSIC_RECALL_WARN,
+    build_lrc,
+    lyric_recall,
+    lyric_sections,
+    lyric_words,
+    pick_better,
+    section_recall,
+)
 
 
 def test_structure_tags_and_short_words_are_ignored():
@@ -56,6 +64,17 @@ def test_sections_are_labelled_by_their_first_three_words():
 
     assert [label for label, _words in sections] == ["Первая строка текста", "Припев поётся громко"]
 
+
+
+def test_lrc_spreads_the_lines_across_the_duration():
+    lrc = build_lrc("Первая строка\n[chorus]\nВторая строка", 20)
+
+    assert lrc == "[00:00.00]Первая строка\n[00:10.00]Вторая строка\n"
+
+
+def test_lrc_is_empty_without_lyrics_or_duration():
+    assert build_lrc("", 30) == ""
+    assert build_lrc("одна строка", 0) == ""
 
 def test_the_warning_threshold_sits_between_a_weak_and_a_good_take():
     # Measured 2026-12-04: the same configuration scored 0.04 and 0.50 weak, a

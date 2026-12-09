@@ -637,7 +637,13 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                     if (typeof parsed.notice === 'string' && parsed.notice.trim()) {
                         noticeHTML = '<div class="song-notice">' + escapeHtml(parsed.notice) + '</div>';
                     }
-                    contentHTML += '<strong>' + escapedPrefix + '</strong>' + escapedText + lyricsHTML + noticeHTML;
+                    let lrcHTML = '';
+                    if (parsed.lrc && parsed.lrc.id) {
+                        lrcHTML = '<div class="song-lrc"><a href="/api/documents/' +
+                            encodeURIComponent(parsed.lrc.id) + '">🎤 ' +
+                            escapeHtml(parsed.lrc.name || 'LRC') + '</a></div>';
+                    }
+                    contentHTML += '<strong>' + escapedPrefix + '</strong>' + escapedText + lyricsHTML + noticeHTML + lrcHTML;
                     msgDiv.dataset.cleanText = [parsed.text, parsed.lyrics, parsed.notice].filter(Boolean).join('\n');
                 } else {
                     throw new Error('not structured');

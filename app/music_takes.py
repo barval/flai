@@ -93,6 +93,34 @@ def section_recall(lyrics: str, transcript: str) -> list[tuple[str, float]]:
     return result
 
 
+def lrc_timestamp(seconds: float) -> str:
+    """``[mm:ss.xx]`` — the LRC form of one moment."""
+    total = max(0.0, float(seconds))
+    minutes = int(total // 60)
+    rest = total - minutes * 60
+    return f"[{minutes:02d}:{rest:05.2f}]"
+
+
+def build_lrc(lyrics: str, duration_s: float) -> str:
+    """Timed lyric lines for a karaoke player.
+
+    The timing is **proportional**: the lyric lines are spread evenly across the
+    rendered duration. It is not a forced alignment — Whisper's transcript of
+    singing is too weak to time a verse reliably — so the file is honest about
+    being approximate rather than confidently wrong. Section tags are skipped.
+    """
+    lines = [
+        line.strip()
+        for line in (lyrics or "").splitlines()
+        if line.strip() and not (line.strip().startswith("[") and line.strip().endswith("]"))
+    ]
+    if not lines or float(duration_s) <= 0:
+        return ""
+    step = float(duration_s) / len(lines)
+    timed = [f"{lrc_timestamp(index * step)}{line}" for index, line in enumerate(lines)]
+    return "\n".join(timed) + "\n"
+
+
 def pick_better(first: float, second: float) -> int:
     """Index of the take to keep: 0 for the first, 1 for the second.
 

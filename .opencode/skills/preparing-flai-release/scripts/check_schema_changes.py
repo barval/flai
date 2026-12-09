@@ -6,8 +6,9 @@ one-time migration: it is repeated for the life of the installation. A ``DROP
 COLUMN`` deletes data the moment the new code starts, and nothing in the test
 suite can see it — the tests build their own schema.
 
-This script reads the release diff of ``app/database.py`` and reports every
-destructive or narrowing statement. Each affected object must be named in a
+This script reads the release diff of every module that owns schema statements
+(``app/database.py`` and ``app/userdb.py``) and reports every destructive or
+narrowing statement. Each affected object must be named in a
 ``### Migration`` section of ``CHANGELOG.md``; that section is the only place a
 person upgrading learns what a column drop costs.
 
@@ -86,7 +87,14 @@ def main() -> int:
         return 2
 
     try:
-        patch = _git(root, "diff", f"{args.base}..{args.head}", "--", "app/database.py")
+        patch = _git(
+            root,
+            "diff",
+            f"{args.base}..{args.head}",
+            "--",
+            "app/database.py",
+            "app/userdb.py",
+        )
     except SystemExit as exc:
         print(exc, file=sys.stderr)
         return 2

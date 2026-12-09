@@ -338,3 +338,24 @@ of the VRAM gate.
 
 On a build older than v13.7 `waiting_for_gpu` and `generating_music` do not exist: K01 and
 K03 are `blocked` there (the build, not the behaviour), while K02 and K04 still apply.
+
+## L. Notifications, audio quality and measurement (v13.9)
+
+These cases exist because the behaviour behind them is invisible in a normal answer: a
+delivery that never arrives, a song that was not fully sung, a card that shows a number
+nobody can trace. Every row is read from a log line, a Redis key or an artifact, not from
+the sentence.
+
+| ID | Probe | Expected |
+|----|-------|----------|
+| L01 | set the account webhook to a local receiver, schedule a reminder for +2 min, wait for it | the receiver gets one POST with `X-FLAI-Timestamp`; `X-FLAI-Signature` equals HMAC(`secret`, `timestamp + "." + body`); the JSON names the account and the item; no delivery goes to the installation URL |
+| L02 | point the account webhook at a receiver that answers 500, fire a reminder | three attempts with pauses near 1 s and 4 s; `scheduler:webhook:dead_letter` holds one entry naming the URL and the attempt count; the reminder still sits in the system chat |
+| L03 | ask for a song with a 16-line lyric and a short duration | either a full take, or a message that says the recognition covered N % — never a silent 0.40-recall take presented as complete; the log carries the weakest verse label when one was missed |
+| L04 | generate a video "with music", then open Monitoring → Queue waits | the card lists the media task types with a non-zero average wait; the video result records `seed`, `requested_seed` and a `soundtrack_seed` |
+| L05 | put `scan.pdf` (no text layer) in Documents, then ask the model to read it by name | the refusal names the page count and the OCR path (`scan_no_text`); never "the document is empty"; no OCR starts inside the tool call |
+| L06 | separate a 3-minute track with `separate_stems` | the announced estimate is within ~20 % of the measured wall clock; the zip opens with `vocals.mp3` and `accompaniment.mp3`; no 405 in `docker logs flai-stem-separator` |
+| L07 | repeat the L04 clip and its soundtrack with the recorded seeds | the same clip and the same song come back (a byte-identical clip is not required; the seed must be accepted and reported) |
+
+A webhook receiver is a four-line local Flask/`python -m http.server` endpoint that records
+the headers and the body; L01 and L02 are read from that record. The dead-letter entry is a
+24-hour Redis list — read it with `LRANGE scheduler:webhook:dead_letter 0 4`.

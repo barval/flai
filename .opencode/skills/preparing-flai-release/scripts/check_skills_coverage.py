@@ -64,6 +64,7 @@ TOOL_OWNER: dict[str, str] = {
     "generate_music": "music",
     "isolate_voice": "voice_isolation",
     "separate_stems": "stems",
+    "image_to_svg": "svg_trace",
 }
 
 # The same for a background-task capability.
@@ -113,6 +114,7 @@ CAPABILITY_TEXT: dict[str, tuple[str, str]] = {
     "tasks": ("background tasks", "фоновые задачи"),
     "memory": ("long-term memory", "долговременная память"),
     "skills": ("skills", "навык"),
+    "svg_trace": ("trace an attached picture", "перевожу приложенное изображение"),
 }
 
 

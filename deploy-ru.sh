@@ -237,6 +237,12 @@ enable_env_features() {
     else
         set_env_key_value STEM_SEPARATION_URL ""
     fi
+    if [[ "$WITH_SVG_TRACE" == "true" ]]; then
+        set_env_key_value SVG_TRACE_URL http://flai-svg-trace:8010
+        info "Перевод изображений в SVG включён (Unlimited-SVG, flai-svg-trace)"
+    else
+        set_env_key_value SVG_TRACE_URL ""
+    fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan
@@ -800,6 +806,7 @@ resolve_stack() {
     [[ "$WITH_NET_TOOLS" == "true" ]] && PROFILES="$PROFILES --profile with-net-tools"
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
     [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
+    [[ "$WITH_SVG_TRACE" == "true" ]] && PROFILES="$PROFILES --profile with-svg-trace"
 
     # Платформа: --platform/--gpu-*, иначе FLAI_PLATFORM из окружения, иначе автоопределение.
     local platform="${FLAI_PLATFORM:-auto}"
@@ -1079,6 +1086,7 @@ FLAI v13.9 — Скрипт развёртывания
   --with-music        Развернуть генерацию музыки ACE-Step 1.5 (песни по тексту)
                       (контейнер flai-music; ~11 ГБ весов при первом запуске)
   --with-stems        Развернуть разделение дорожек Demucs (вокал / аккомпанемент)
+  --with-svg-trace    Развернуть перевод изображений в SVG (Unlimited-SVG, CPU-сайдкар)
   --with-slm          Развернуть SuperLocalMemory для долговременной памяти
                       (по умолчанию: выключено, используйте флаг для включения)
   --cpu               Принудительный режим только CPU (GPU не требуется)
@@ -1128,6 +1136,7 @@ WITH_IMAGE_GEN=false
 WITH_VIDEO=false
 WITH_MUSIC=false
 WITH_STEMS=false
+WITH_SVG_TRACE=false
 WITH_SLM=false
 WITH_SEARCH=false
 WITH_CRAWLER=false
@@ -1151,6 +1160,7 @@ for arg in "$@"; do
         --with-video-wan)                WITH_VIDEO=true; VIDEO_USE_WAN=true ;;
         --with-music)                    WITH_MUSIC=true ;;
         --with-stems)                    WITH_STEMS=true ;;
+        --with-svg-trace)                WITH_SVG_TRACE=true ;;
         --with-slm)                      WITH_SLM=true ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;

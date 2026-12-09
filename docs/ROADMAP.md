@@ -19,6 +19,7 @@ v13.9 is open. Its accepted work, recorded in the release plan:
 - telemetry sanity: a zero from a present card is logged, not trusted;
 - queue waits and run times counted per task type in Monitoring;
 - a clip and its generated soundtrack keep both seeds.
+- an attached picture is traced into an editable SVG (Unlimited-SVG, optional CPU sidecar).
 
 The candidates recorded from the v13.8 review stay in the subsection below; a
 candidate moves here when it is picked.

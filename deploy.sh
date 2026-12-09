@@ -234,6 +234,12 @@ enable_env_features() {
     else
         set_env_key_value STEM_SEPARATION_URL ""
     fi
+    if [[ "$WITH_SVG_TRACE" == "true" ]]; then
+        set_env_key_value SVG_TRACE_URL http://flai-svg-trace:8010
+        info "Image-to-SVG tracing enabled (Unlimited-SVG, flai-svg-trace)"
+    else
+        set_env_key_value SVG_TRACE_URL ""
+    fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan
@@ -816,6 +822,7 @@ resolve_stack() {
     [[ "$WITH_NET_TOOLS" == "true" ]] && PROFILES="$PROFILES --profile with-net-tools"
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
     [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
+    [[ "$WITH_SVG_TRACE" == "true" ]] && PROFILES="$PROFILES --profile with-svg-trace"
 
     # Platform: --platform/--gpu-*, else FLAI_PLATFORM from the environment, else
     # what the host reports.
@@ -1072,6 +1079,7 @@ Options:
   --with-voice        Deploy Whisper ASR + TTS (Piper backend, default TTS choice)
   --with-voice-piper  Deploy Whisper ASR + Piper TTS (same as --with-voice)
   --with-stems        Deploy Demucs stem separation (vocals / accompaniment)
+  --with-svg-trace    Deploy image-to-SVG tracing (Unlimited-SVG, CPU sidecar)
   --with-voice-kokoro Deploy Whisper ASR + Kokoro TTS (higher quality, ~6 GB RAM)
                       (mutually exclusive with --with-voice-piper)
   --with-rag          Deploy Qdrant for RAG (document search)
@@ -1142,6 +1150,7 @@ WITH_SLM=false
 WITH_SEARCH=false
 WITH_CRAWLER=false
 WITH_STEMS=false
+WITH_SVG_TRACE=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
 RUN_TESTS=false
@@ -1165,6 +1174,7 @@ for arg in "$@"; do
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;
         --with-stems)                    WITH_STEMS=true ;;
+        --with-svg-trace)                WITH_SVG_TRACE=true ;;
         --with-net-tools)                 WITH_NET_TOOLS=true ;;
         --cpu)                           FLAI_PLATFORM=cpu ;;
         --gpu-nvidia)                    FLAI_PLATFORM=nvidia ;;

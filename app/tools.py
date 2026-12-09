@@ -553,6 +553,22 @@ def scheduler_run_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
 
 SEPARATE_STEMS_TOOL = "separate_stems"
 
+IMAGE_TO_SVG_TOOL = "image_to_svg"
+
+_IMAGE_TO_SVG_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": IMAGE_TO_SVG_TOOL,
+        "description": (
+            "Redraw the image attached to this message as an editable SVG document. Use it when "
+            "the person asks to trace, vectorise or convert a picture, diagram, chart or "
+            "screenshot into SVG. The result is a new SVG document in the library; it is never "
+            "a generated photo and never an HTML page."
+        ),
+        "parameters": {"type": "object", "properties": {}, "required": []},
+    },
+}
+
 _SEPARATE_STEMS_DEFINITION: dict[str, Any] = {
     "type": "function",
     "function": {
@@ -922,6 +938,10 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
         # Without the sidecar the tool can do nothing but apologise, so it is
         # not offered at all — the same rule the camera follows.
         extras.insert(1, _SEPARATE_STEMS_DEFINITION)
+    from modules import svg_trace as _svg_trace
+
+    if _svg_trace.available():
+        extras.insert(1, _IMAGE_TO_SVG_DEFINITION)
     return (
         list(definitions)
         + extras
@@ -1862,6 +1882,49 @@ def _message_audio_attachment(session_id: str, message_id: Any) -> dict[str, Any
     }
 
 
+def _message_image_attachment(session_id: str, message_id: Any) -> dict[str, Any] | None:
+    """The first image part of one message, or None."""
+    try:
+        numeric_id = int(message_id)
+    except (TypeError, ValueError):
+        return None
+    from app.database import get_db
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT content, file_type, file_name, file_path, file_data "
+            "FROM messages WHERE id = %s AND session_id = %s",
+            (numeric_id, session_id),
+        )
+        row = cursor.fetchone()
+    if not row:
+        return None
+    row = dict(row)
+
+    def _is_image(part: dict[str, Any]) -> bool:
+        return str(part.get("type") or "") == "image" or str(part.get("file_type") or "").startswith("image/")
+
+    parts: list[dict[str, Any]] = []
+    try:
+        parsed = json.loads(row.get("content") or "[]")
+        if isinstance(parsed, list):
+            parts = [part for part in parsed if isinstance(part, dict) and _is_image(part)]
+    except (TypeError, ValueError):
+        parts = []
+    if not parts and _is_image(row):
+        parts = [row]
+    if not parts:
+        return None
+    part = parts[0]
+    return {
+        "file_path": part.get("file_path") or row.get("file_path"),
+        "file_data": None if part.get("file_path") else row.get("file_data"),
+        "file_name": part.get("file_name") or row.get("file_name") or "image",
+        "file_type": part.get("file_type") or row.get("file_type") or "image/png",
+    }
+
+
 def voice_isolation_allowance(
     redis: Any, login: str, seconds: float, limit_minutes: int
 ) -> tuple[bool, int | None]:
@@ -2166,6 +2229,7 @@ _EXECUTOR_MAP: dict[str, Any] = {
     "generate_music": lambda ctx, **kw: _exec_generate_music(ctx, **kw),
     "isolate_voice": lambda ctx, **kw: _exec_isolate_voice(ctx),
     "separate_stems": lambda ctx, **kw: _exec_separate_stems(ctx),
+    "image_to_svg": lambda ctx, **kw: _exec_image_to_svg(ctx),
     "web_search": lambda ctx, **kw: _exec_web_search(ctx, kw.get("query", ""), kw.get("lang", "ru")),
     "read_page": lambda ctx, **kw: _exec_read_page(ctx, kw.get("url", "")),
     "rag_search": lambda ctx, **kw: _exec_rag_search(ctx, kw.get("query", ""), kw.get("top_k", 5)),
@@ -2197,6 +2261,51 @@ SKILL_LOADER_TOOL = "activate_skill"
 # A run gets the chat catalogue minus these: the skill loader has no turn to load into, and a
 # scheduler tool in a run would let a schedule create schedules.
 SCHEDULER_RUN_EXCLUDED_TOOLS = frozenset({SKILL_LOADER_TOOL, "schedule_reminder", "schedule_action"})
+
+
+def _exec_image_to_svg(ctx: dict[str, Any]) -> str:
+    """Trace the attached image into an SVG document of the caller."""
+    language = str(ctx.get("lang") or "ru")
+    app = ctx.get("app") or current_flai_app()
+
+    def _refusal(text: str) -> str:
+        with force_locale(language):
+            return "⚠️ " + str(text)
+
+    login = str(ctx.get("user_id") or "")
+    session_id = str(ctx.get("current_session_id") or "")
+    if not login or not session_id or not ctx.get("current_message_id"):
+        with force_locale(language):
+            return _refusal(_("There is no image attached to this message. Attach the picture and ask again."))
+
+    from modules import svg_trace
+
+    if not svg_trace.available():
+        with force_locale(language):
+            return _refusal(_("Image tracing is not available right now."))
+
+    attachment = _message_image_attachment(session_id, ctx.get("current_message_id"))
+    image_bytes = _attachment_bytes(app, attachment) if attachment else None
+    if not image_bytes:
+        with force_locale(language):
+            return _refusal(_("There is no image attached to this message. Attach the picture and ask again."))
+
+    try:
+        svg = svg_trace.trace(image_bytes, str(attachment.get("file_type") or "image/png"))
+    except svg_trace.SvgTraceError as exc:
+        logger.warning("image_to_svg failed: %s", exc)
+        with force_locale(language):
+            return _refusal(_("The image could not be traced into SVG. Try a cleaner picture or a diagram."))
+
+    from app import documents_write
+
+    stem = Path(str(attachment.get("file_name") or "image")).stem or "image"
+    try:
+        written = documents_write.write_document_file(login, f"{stem}.svg", content=svg, fmt="svg")
+    except documents_write.DocumentWriteError as exc:
+        return _write_document_message(exc.code, exc.detail, language)
+    with force_locale(language):
+        return str(_("Traced the image into an editable SVG: {name}").format(name=written.filename))
 
 
 def _write_document_message(code: str, detail: str, lang: str) -> str:
@@ -2530,6 +2639,7 @@ NARROWING_EXEMPT_TOOLS: tuple[str, ...] = (
     LIST_DOCUMENTS_TOOL,
     READ_DOCUMENT_TOOL,
     ISOLATE_VOICE_TOOL,
+    IMAGE_TO_SVG_TOOL,
     *SCHEDULER_TOOLS,
 )
 

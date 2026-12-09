@@ -7197,3 +7197,30 @@ msgstr "Адрес вебхука должен начинаться с http:// �
 
 msgid "Reminders of this account are POSTed to this URL. Leave it empty to use the installation setting. The secret signs every delivery."
 msgstr "Напоминания этого аккаунта отправляются POST-ом на этот адрес. Пустое поле — использовать настройку установки. Секрет подписывает каждую доставку."
+
+msgid "There is no image attached to this message. Attach the picture and ask again."
+msgstr "К этому сообщению не приложено изображение. Приложите картинку и повторите запрос."
+
+msgid "Image tracing is not available right now."
+msgstr "Трассировка изображений сейчас недоступна."
+
+msgid "The image could not be traced into SVG. Try a cleaner picture or a diagram."
+msgstr "Не удалось перевести изображение в SVG. Попробуйте более чистую картинку или схему."
+
+msgid "Traced the image into an editable SVG: {name}"
+msgstr "Изображение переведено в редактируемый SVG: {name}"
+
+msgid "Unlimited-SVG sidecar URL; empty disables image tracing"
+msgstr "Адрес сайдкара Unlimited-SVG; пусто — трассировка выключена"
+
+msgid "Offer the image_to_svg tool (1/0)"
+msgstr "Предлагать инструмент image_to_svg (1/0)"
+
+msgid "How long one image trace may take (seconds)"
+msgstr "Сколько может длиться одна трассировка изображения (секунды)"
+
+msgid "Token ceiling for one traced SVG"
+msgstr "Предел токенов на один трассированный SVG"
+
+msgid "How long an SVG tracer availability answer is trusted (seconds)"
+msgstr "Сколько доверять ответу о доступности SVG-трассировщика (секунды)"

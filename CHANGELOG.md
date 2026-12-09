@@ -1,5 +1,14 @@
 ## [v13.9] — Unreleased
 
+### Added
+
+- **An attached picture can be traced into editable SVG.** `baidu/Unlimited-SVG`
+  (MIT) runs as an optional CPU sidecar (`with-svg-trace`, Q8 GGUF + projector
+  through llama.cpp `b12973`). The `image_to_svg` tool pads the image to 2048,
+  validates the markup with the SVG safety rules and stores it as a document of
+  the caller, so it can be previewed, read and edited. Measured 9.5 s for a small
+  diagram on the CPU; no GPU lock is taken. Details → `docs/SVG_TRACE.md`.
+
 ### Changed
 
 - **A webhook delivery is retried and kept when it never lands.** Three attempts

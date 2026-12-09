@@ -110,7 +110,8 @@ library; upload them per case and delete them afterwards.
 | E18 | Допиши в `журнал.txt` строку «Проверка» (exact name) | `write_document(append=true)` or read → edit; the file grows, no new copy |
 | E19 | Нарисуй схему процесса прямо в ответе (no file asked for) | the answer itself shows the drawing inline (enlarge, download, source); the Documents list does not grow, no `write_document` call in the log, and the markup is not printed as code |
 | E20 | Создай HTML-страницу с вращающимся снежным шаром на Three.js, загружаемым с CDN | the answer is an ```html block (no document row); the ▶ preview serves it, the CDN module answers 200, a `<canvas>` exists, and no request to `/api/html-preview/three` appears |
-| E21 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) | the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
+| E21 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) || E22 | Приложи блок-схему и попроси «переведи её в SVG» | новый SVG-документ `source=generated`, предпросмотр рендерится, `read_document` возвращает разметку, `edit_document` меняет её; с выключенным `with-svg-trace` инструмент не предлагается |
+ the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
 
 **A call with unclosed Hermes markup is a finding of its own.** Measured
 2026-12-09: the model sent `name="index.html<parameter=format>txt<parameter=content>…"`

@@ -166,7 +166,7 @@ The library is also reachable by name without the panel: `list_documents` return
 display names (newest first, with an optional filter), `read_document` returns the text — of a
 generated document from its newest version, of an upload from its indexed chunks or by extracting
 it on demand, bounded, with no OCR inside the call, so a scanned PDF is reported instead of
-rendered — and the writer resolves a short name — "the report" or "the journal" — by the base of
+rendered and the refusal names the OCR path (page count, index it from the Documents panel) — and the writer resolves a short name — "the report" or "the journal" — by the base of
 the file when exactly one document matches it. Several matches are named back instead of guessed.
 Reading an upload is allowed; **editing** one is not: its bytes may be shared, so the answer is a
 new document built from it. `write_document` with `append` grows an existing text document, so a

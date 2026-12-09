@@ -677,8 +677,28 @@ def _uploaded_text(doc: dict, viewer: str) -> str:
     except Exception as exc:  # noqa: BLE001 — a broken file is a sentence, not a crash
         raise DocumentWriteError("read_unavailable", name) from exc
     if not text.strip():
+        # A scanned PDF has no text layer and never will: reading it means OCR,
+        # which runs at indexing time, so the refusal points there instead of
+        # ending the turn on "no text" (measured 2026-12-09).
+        if absolute.lower().endswith(".pdf"):
+            pages = _pdf_page_count(absolute)
+            if pages:
+                raise DocumentWriteError("scan_no_text", str(pages))
+            raise DocumentWriteError("scan_no_text_unknown")
         raise DocumentWriteError("read_unavailable", name)
     return text
+
+
+def _pdf_page_count(absolute: str) -> int:
+    """Pages of a PDF, or 0 when pdfinfo cannot tell."""
+    import subprocess
+
+    try:
+        result = subprocess.run(["pdfinfo", absolute], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    match = re.search(r"^Pages:\s+(\d+)", result.stdout, re.MULTILINE)
+    return int(match.group(1)) if match else 0
 
 
 def read_document_text(user_id: str, target: str, limit: int = 20000) -> ReadDocument:

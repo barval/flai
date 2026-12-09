@@ -7141,3 +7141,23 @@ msgstr "Не удалось подключиться к сервису гене�
 #~ msgid "The model could not form a tool call. Please try again."
 #~ msgstr "Модель не смогла сформировать вызов инструмента. Попробуйте ещё раз."
 
+#: app/tools.py:2257
+msgid ""
+"This PDF has no text layer ({detail} pages), so it cannot be read as text. "
+"Index it with OCR from the Documents panel: recognition runs at indexing "
+"time, under the OCR budget (30 minutes per document by default)."
+msgstr ""
+"В этом PDF нет текстового слоя ({detail} стр.), поэтому прочитать его как "
+"текст нельзя. Проиндексируйте его с OCR из панели «Документы»: распознавание "
+"запустится при индексации в пределах бюджета OCR (по умолчанию 30 минут на "
+"документ)."
+
+#: app/tools.py:2262
+msgid ""
+"This PDF has no text layer, so it cannot be read as text. Index it with OCR "
+"from the Documents panel: recognition runs at indexing time, under the OCR "
+"budget (30 minutes per document by default)."
+msgstr ""
+"В этом PDF нет текстового слоя, поэтому прочитать его как текст нельзя. "
+"Проиндексируйте его с OCR из панели «Документы»: распознавание запустится при "
+"индексации в пределах бюджета OCR (по умолчанию 30 минут на документ)."

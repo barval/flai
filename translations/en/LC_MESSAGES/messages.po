@@ -7083,3 +7083,22 @@ msgstr "Could not connect to video generation service"
 #~ msgid "The model could not form a tool call. Please try again."
 #~ msgstr "The model could not form a tool call. Please try again."
 
+#: app/tools.py:2257
+msgid ""
+"This PDF has no text layer ({detail} pages), so it cannot be read as text. "
+"Index it with OCR from the Documents panel: recognition runs at indexing "
+"time, under the OCR budget (30 minutes per document by default)."
+msgstr ""
+"This PDF has no text layer ({detail} pages), so it cannot be read as text. "
+"Index it with OCR from the Documents panel: recognition runs at indexing "
+"time, under the OCR budget (30 minutes per document by default)."
+
+#: app/tools.py:2262
+msgid ""
+"This PDF has no text layer, so it cannot be read as text. Index it with OCR "
+"from the Documents panel: recognition runs at indexing time, under the OCR "
+"budget (30 minutes per document by default)."
+msgstr ""
+"This PDF has no text layer, so it cannot be read as text. Index it with OCR "
+"from the Documents panel: recognition runs at indexing time, under the OCR "
+"budget (30 minutes per document by default)."

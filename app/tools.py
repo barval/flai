@@ -2254,6 +2254,16 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
             "no_versions": _("There is no earlier version of {detail}"),
             "version_not_found": _("There is no version {detail} of that document"),
             "read_unavailable": _("This document has no stored text to read: {detail}"),
+            "scan_no_text": _(
+                "This PDF has no text layer ({detail} pages), so it cannot be read as text. "
+                "Index it with OCR from the Documents panel: recognition runs at indexing "
+                "time, under the OCR budget (30 minutes per document by default)."
+            ),
+            "scan_no_text_unknown": _(
+                "This PDF has no text layer, so it cannot be read as text. Index it with OCR "
+                "from the Documents panel: recognition runs at indexing time, under the OCR "
+                "budget (30 minutes per document by default)."
+            ),
             "read_empty": _("The document is empty: {detail}"),
         }
         text = messages.get(code, _("The document could not be written"))

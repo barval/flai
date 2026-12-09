@@ -1,5 +1,14 @@
 ## [v13.9] — Unreleased
 
+### Changed
+
+- **A scanned PDF opened by `read_document` names the way out.** An upload with
+  no text layer used to end on "the document is empty", which reads like a broken
+  file. The refusal now names the OCR path: the page count and the advice to
+  index the document from the Documents panel, where recognition runs within the
+  OCR budget. No OCR inside the tool call — a page render belongs to the
+  indexing job, not to a read.
+
 ### Fixed
 
 - **A tool call whose Hermes markup was never closed no longer collapses into

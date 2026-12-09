@@ -28,12 +28,22 @@ def test_the_window_is_the_answering_models_context_length():
     assert "context_window=context_window" in route
 
 
-def test_the_script_shows_used_amount_then_its_share():
+def test_the_indicator_shows_used_amount_then_its_share():
     js = _read("app/static/js/chat-context-usage.js")
     assert "window.updateContextUsage = function (tokens)" in js
     assert "used / windowSize" in js
     assert "formatTokens(used) + ' (' + percent + '%)'" in js
     assert "message-input" in js
+    assert "percent <= 75" in js
+    assert "percent > 75 && percent <= 95" in js
+    assert "percent >= 96" in js
+
+
+def test_the_badge_has_three_colour_bands():
+    css = _read("app/static/css/chat.css")
+    for band in (".context-usage-low", ".context-usage-mid", ".context-usage-high"):
+        assert f"{band} {{" in css, band
+        assert f"body.dark-theme {band} {{" in css, band
 
 
 def test_both_conversations_and_a_live_answer_update_it():

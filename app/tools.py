@@ -2147,9 +2147,9 @@ def _exec_separate_stems(ctx: dict[str, Any]) -> str:
         task_type="stem_separate",
     )
     # Measured 2026-12-04 on the reference CPU host: a 6.2 s song took 6.2 s warm
-    # (1.0x) and 14.7 s on the first run, which also downloads the checkpoints.
-    # The announced estimate adds ten seconds for the process and the archive.
-    estimate = int(round((seconds * 1.0 if stems.device() != "cuda" else seconds * 0.15) + 10))
+    # and 14.7 s on the first run; measured 2026-12-09, a 180 s track took 83.5 s.
+    # The estimate comes from that point (RTF ~0.46 plus headroom).
+    estimate = stems.estimate_seconds(seconds)
     with force_locale(language):
         if 0 < estimate < 60:
             return str(

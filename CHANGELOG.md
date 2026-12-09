@@ -2,6 +2,11 @@
 
 ### Changed
 
+- **Stem separation announces a measured time.** A 180 s track took 83.5 s on the
+  reference CPU host (RTF 0.46, model load included), while the old estimate said
+  190 s. `stems.estimate_seconds()` builds the announcement from that point plus
+  ten seconds, and the full-track figure is recorded in BENCHMARKS.
+
 - **A song that was only partly sung says so.** A single take was never scored, so
   a 0.40-recall render arrived as a finished song. The kept take is now transcribed
   when lyrics exist and Whisper runs on the CPU, and a result below
@@ -18,6 +23,10 @@
   indexing job, not to a read.
 
 ### Fixed
+
+- **`separate_stems` was failing before it started.** The client probes the
+  recording length with a POST, the sidecar route answered only GET, so every call
+  ended on "stem separator answered 405". The route accepts both methods now.
 
 - **A clip and its generated soundtrack keep both seeds.** The video result now
   records `seed` and `requested_seed`, and a generated soundtrack adds

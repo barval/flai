@@ -84,6 +84,20 @@ def device() -> str:
         return str(_state.get("device") or "cpu")
 
 
+# Measured 2026-12-09 on the reference CPU host: a 180 s track took 83.5 s
+# through the sidecar (RTF 0.46, the per-request model load included). The
+# announced estimate keeps headroom over that point instead of doubling it.
+CPU_SECONDS_PER_SECOND = 0.5
+CUDA_SECONDS_PER_SECOND = 0.15
+
+
+def estimate_seconds(duration_s: float, device_name: str | None = None) -> int:
+    """Rough wall clock of one separation, including the ten-second overhead."""
+    chosen = device_name or device()
+    rate = CUDA_SECONDS_PER_SECOND if chosen == "cuda" else CPU_SECONDS_PER_SECOND
+    return int(round(max(0.0, float(duration_s)) * rate + 10))
+
+
 def duration(audio_bytes: bytes, mime: str, filename: str, *, timeout: float | None = None) -> float:
     """Length of a file in seconds, asked before any promise is made."""
     base = _url()

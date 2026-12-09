@@ -203,9 +203,14 @@ job "separate the vocals from the music" is Demucs, not a denoiser.
 - It runs on the crawler's CPU lane, takes no GPU lock, and is **CPU-only in this
   image**: the CUDA build needs about 7 GB of a 16 GB card, which is more than the
   chat model can spare, and without a gate it would collide with it. Measured
-  2026-12-04 on the reference host: a 6.2 s song took **6.2 s warm** (1.0x) and
+  2026-12-04 on the reference host: a 6.2 s song took **6.2 s warm** and
   14.7 s on the first run, which also downloads the checkpoints; peak RSS was
-  951 MB and the card did not move.
+  951 MB and the card did not move. Measured 2026-12-09 on a full **180 s** track:
+  **83.5 s** (RTF 0.46, the per-request model load included). The announced
+  estimate is built from that point plus ten seconds, not from the old 1.0x guess.
+- The whole scenario is one conversation: `generate_music` writes the song, then
+  `separate_stems` returns `vocals.mp3` and `accompaniment.mp3`. The two tools are
+  advertised together; there is no separate skill for the chain.
 - Unlike isolation there is no daily allowance: this is one deliberate action like
   a video, and the GPU budget (see `VRAM_MANAGEMENT.md`) does not count a CPU lane.
 

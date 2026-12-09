@@ -96,6 +96,11 @@ STEM_SEPARATION_URL=              # сайдкар Demucs; пусто — separa
 STEM_SEPARATION_ENABLED=1         # главный переключатель
 STEM_MAX_MINUTES=15               # самая длинная запись, которую принимает разделитель
 STEM_SEPARATION_TIMEOUT_S=3600    # одно разделение на стороне сайдкара; на CPU ~1,5x длительности
+SVG_TRACE_URL=                    # сайдкар Unlimited-SVG; пусто — image_to_svg выключен (--with-svg-trace поднимает его)
+SVG_TRACE_ENABLED=1               # главный переключатель
+SVG_TRACE_TIMEOUT_S=900           # одна трассировка изображения на стороне сайдкара
+SVG_TRACE_MAX_TOKENS=12000        # предел токенов на один трассированный SVG
+SVG_TRACE_HEALTH_TTL_S=60         # сколько доверять ответу о доступности
 ```
 Контейнер занимает около 7 ГБ RSS в пике (один восьмисекундный блок рендера), в compose ограничен
 2 ядрами и 8 ГБ. В NVIDIA-стеке он собирается с CUDA, и задача выгружает модель чата перед

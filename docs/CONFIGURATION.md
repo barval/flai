@@ -96,6 +96,11 @@ STEM_SEPARATION_URL=               # Demucs sidecar; empty disables separate_ste
 STEM_SEPARATION_ENABLED=1          # master switch
 STEM_MAX_MINUTES=15                # longest recording the separator accepts
 STEM_SEPARATION_TIMEOUT_S=3600     # one separation, sidecar side; CPU is ~1.5x the recording
+SVG_TRACE_URL=                     # Unlimited-SVG sidecar; empty disables image_to_svg (--with-svg-trace starts it)
+SVG_TRACE_ENABLED=1                # master switch
+SVG_TRACE_TIMEOUT_S=900            # one image trace, sidecar side
+SVG_TRACE_MAX_TOKENS=12000         # token ceiling for one traced SVG
+SVG_TRACE_HEALTH_TTL_S=60          # how long an availability answer is trusted
 ```
 The container peaks at about 7 GB of RSS (one 8-second render chunk) and is limited to 2 CPUs and
 8 GB in compose. On the NVIDIA stack it is built with CUDA and the task evicts the chat model

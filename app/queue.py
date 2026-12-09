@@ -8714,6 +8714,46 @@ class RedisRequestQueue:
             base._("Traced the image into an editable SVG: {name}", lang=lang, name=written.filename)
         ), written
 
+    _SVG_MARKERS = ("[-SVG-TRACE-]", "[-SVG-SAVE-]", "[-SVG-VECTOR-]", "[-SVG-VECTOR-SAVE-]")
+
+    def _vectorize_image(self, image_b64: str, lang: str) -> tuple[str | None, str | None]:
+        """Vectorize a photo/illustration with vtracer; returns ``(svg, error)``."""
+        import base64
+
+        from modules import svg_vector
+
+        base = self.app.modules["base"]
+        if not svg_vector.available():
+            return None, "⚠️ " + str(base._("Image vectorisation is not available right now.", lang=lang))
+        try:
+            return svg_vector.vectorize_prepared(base64.b64decode(image_b64)), None
+        except Exception as exc:  # noqa: BLE001 - a decoder refusal is the answer
+            self.logger.warning(f"svg_vector: {exc}")
+            return None, "⚠️ " + str(base._("The picture could not be vectorised into SVG.", lang=lang))
+
+    def _answer_image_svg(
+        self, reply: str, image_b64: str, file_type: str, file_name: str, user_id: str, lang: str
+    ) -> tuple[str, object | None, bool]:
+        """Produce the answer for one of the four SVG markers.
+
+        Returns ``(answer, written, is_error)``. TRACE goes to the generative
+        sidecar (diagrams with text), VECTOR to vtracer (photos, logos); the
+        SAVE pair stores a document, the plain pair shows the drawing inline.
+        """
+        stripped = str(reply).strip()
+        marker = next((m for m in self._SVG_MARKERS if stripped.startswith(m)), "")
+        wants_file = marker.endswith("-SAVE-]")
+        if "VECTOR" in marker:
+            svg, error = self._vectorize_image(image_b64, lang)
+        else:
+            svg, error = self._trace_image_to_svg(image_b64, file_type, lang)
+        if svg is None:
+            return error or "", None, True
+        if wants_file:
+            answer, written = self._store_svg_document(svg, file_name, user_id, lang)
+            return (answer, written, False) if written is not None else (answer, None, True)
+        return "```svg\n" + svg + "\n```", None, False
+
     def _process_image_chat_task(
         self,
         file_data: str | list[str],
@@ -8778,42 +8818,21 @@ class RedisRequestQueue:
                     bot_reply = f"⚠️ {error}"
                     is_error = True
                 else:
-                    # The classifier may ask for a vector trace instead of an edit:
-                    # shown inline by default, saved only when a file is requested.
-                    if isinstance(bot_reply, str) and bot_reply.strip().startswith(("[-SVG-TRACE-]", "[-SVG-SAVE-]")):
-                        wants_file = bot_reply.strip().startswith("[-SVG-SAVE-]")
-                        svg, trace_error = self._trace_image_to_svg(first_image, file_type, lang)
+                    # The classifier may ask for a drawing instead of an edit:
+                    # TRACE for diagrams (generative sidecar), VECTOR for photos
+                    # (vtracer); shown inline, saved only for the SAVE markers.
+                    if isinstance(bot_reply, str) and bot_reply.strip().startswith(self._SVG_MARKERS):
+                        answer, written, is_error = self._answer_image_svg(
+                            bot_reply, first_image, file_type, file_name, user_id, lang
+                        )
                         process_time = round(time.time() - process_start, 1)
-                        if svg is None:
-                            return self._save_and_respond(
-                                session_id,
-                                trace_error,
-                                "system",
-                                process_time,
-                                is_error=True,
-                                extra={"model_type": "system"},
-                                response_style=response_style,
-                            )
-                        if wants_file:
-                            answer, written = self._store_svg_document(svg, file_name, user_id, lang)
-                            if written is None:
-                                return self._save_and_respond(
-                                    session_id,
-                                    answer,
-                                    "system",
-                                    process_time,
-                                    is_error=True,
-                                    extra={"model_type": "system"},
-                                    response_style=response_style,
-                                )
-                        else:
-                            answer = "```svg\n" + svg + "\n```"
                         return self._save_and_respond(
                             session_id,
                             answer,
-                            "svg-trace",
+                            "system" if is_error else "svg-trace",
                             process_time,
-                            extra={"model_type": "svg"},
+                            is_error=is_error,
+                            extra={"model_type": "system"} if is_error else {"model_type": "svg"},
                             response_style=response_style,
                         )
                     # Check if the response indicates an image editing request
@@ -8908,8 +8927,6 @@ class RedisRequestQueue:
         edit_marker = "[-IMAGE-EDIT-]"
         video_marker = "[-VIDEO-]"
         image_marker = "[-IMAGE-]"
-        svg_marker = "[-SVG-TRACE-]"
-        svg_save_marker = "[-SVG-SAVE-]"
         process_start = time.time()
         images = [file_data] if isinstance(file_data, str) else list(file_data)
         from app.utils import convert_to_supported_format_if_needed
@@ -9023,43 +9040,21 @@ class RedisRequestQueue:
             full_response += token
             if not released:
                 buffer += token
-                if svg_marker in buffer or svg_save_marker in buffer:
+                if any(m in buffer for m in self._SVG_MARKERS):
                     for token in stream_gen:
                         full_response += token
-                    wants_file = svg_save_marker in buffer
                     self._publish_stream_event(task, "task_progress", {"stage": "creating_svg"})
-                    svg, trace_error = self._trace_image_to_svg(first_image, file_type, lang)
+                    answer, written, is_error = self._answer_image_svg(
+                        full_response, first_image, file_type, file_name, user_id, lang
+                    )
                     process_time = round(time.time() - process_start, 1)
-                    if svg is None:
-                        return self._save_and_respond(
-                            session_id,
-                            trace_error,
-                            "system",
-                            process_time,
-                            is_error=True,
-                            extra={"model_type": "system"},
-                            response_style=response_style,
-                        )
-                    if wants_file:
-                        answer, written = self._store_svg_document(svg, file_name, user_id, lang)
-                        if written is None:
-                            return self._save_and_respond(
-                                session_id,
-                                answer,
-                                "system",
-                                process_time,
-                                is_error=True,
-                                extra={"model_type": "system"},
-                                response_style=response_style,
-                            )
-                    else:
-                        answer = "```svg\n" + svg + "\n```"
                     return self._save_and_respond(
                         session_id,
                         answer,
-                        "svg-trace",
+                        "system" if is_error else "svg-trace",
                         process_time,
-                        extra={"model_type": "svg"},
+                        is_error=is_error,
+                        extra={"model_type": "system"} if is_error else {"model_type": "svg"},
                         response_style=response_style,
                     )
                 if edit_marker in buffer:

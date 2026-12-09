@@ -7229,3 +7229,9 @@ msgstr "Video"
 
 msgid "The picture is too complex for the SVG tracer; a diagram or a simpler drawing works better."
 msgstr "The picture is too complex for the SVG tracer; a diagram or a simpler drawing works better."
+
+msgid "Image vectorisation is not available right now."
+msgstr "Image vectorisation is not available right now."
+
+msgid "The picture could not be vectorised into SVG."
+msgstr "The picture could not be vectorised into SVG."

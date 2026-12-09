@@ -35,6 +35,7 @@ trafilatura>=2.0.0
 # file through requirements.lock, so a dependency named in only one manifest
 # ships a feature that fails at its first import.
 networkx>=3.2
+vtracer>=1.0.0
 flasgger==0.9.7.1
 
 # Build tooling the image ships. The base image's pip leaves setuptools out of

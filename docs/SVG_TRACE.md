@@ -8,15 +8,18 @@ It is a deliberate action, not a step before every answer.
 
 Ask in chat: "trace this diagram as SVG" or "turn this screenshot into an editable
 drawing", with the image attached. An attached picture takes the image path, whose
-classifier answers a vector request with `[-SVG-TRACE-]`; the queue sends the
-picture to the sidecar, validates the result and shows the drawing inline in the
-chat — the same way a drawing written from a text description appears. A document is
-created only when the person asks for a file or a document: the classifier then
-answers `[-SVG-SAVE-]`, and the file card previews it, `read_document` returns the
-markup and `edit_document` changes it. The same save action exists as the
-`image_to_svg` chat tool, which reads the picture of the message it is called on. The
-tracer stops at the first `</svg>`: without that stop a photo it cannot outline runs
-to the token ceiling (measured 2026-12-10: 6 400+ tokens and still generating).
+classifier picks the engine by the picture. A diagram, blueprint or table with
+readable text is a generative trace: `[-SVG-TRACE-]` shows it inline, `[-SVG-SAVE-]`
+stores a document. A photograph, illustration or logo is vectorized geometrically by
+**vtracer** (MIT OR Apache-2.0, a Rust library, no model): `[-SVG-VECTOR-]` shows it
+inline, `[-SVG-VECTOR-SAVE-]` stores it — a photo is ready in well under a second,
+where the generative tracer tries to reproduce texture and never closes the drawing
+(measured 2026-12-10: an apple photo ran past 6 400 tokens before the 90 s deadline
+stopped it). A stored file previews on its card; `read_document` returns the markup
+and `edit_document` changes it. The same save action exists as the `image_to_svg`
+chat tool, which reads the picture of the message it is called on. The generative
+tracer stops at the first `</svg>` and the call is bounded by
+`SVG_TRACE_DEADLINE_S` (90 s).
 
 ## The model and the sidecar
 

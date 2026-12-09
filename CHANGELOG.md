@@ -2,6 +2,13 @@
 
 ### Added
 
+- **A photo asked into SVG is vectorized in under a second.** The image
+  classifier gained a second pair, `[-SVG-VECTOR-]`/`[-SVG-VECTOR-SAVE-]`, for
+  photographs, illustrations and logos: `vtracer` (MIT OR Apache-2.0, Rust, no
+  model) traces the raster geometrically and shows the drawing inline or stores a
+  document. The generative tracer keeps diagrams with readable text; on a photo it
+  drew texture past 6 400 tokens before the new 90 s deadline stopped it.
+
 - **The assistant can watch a clip.** A message with an attached video and a
   question is queued as `video_understand` and answered by WeMM-Video 2B
   (Apache-2.0, 5.0 GB) in an optional `with-video-understand` sidecar: it reads

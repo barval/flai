@@ -1,5 +1,5 @@
 # tests/test_image_svg_marker.py
-"""An attached picture asked into SVG is traced and shown, not re-rendered."""
+"""An attached picture asked into SVG is traced or vectorized, not re-rendered."""
 
 import base64
 import logging
@@ -31,28 +31,25 @@ class _Queue:
     app = types.SimpleNamespace(modules={"base": _Base()})
 
 
-def test_the_classifier_has_both_vector_variants_in_both_languages():
+def test_the_classifier_has_the_four_svg_variants_in_both_languages():
     ru = _read("prompts/ru/image_text.template")
     en = _read("prompts/en/image_text.template")
-    for marker in ("[-SVG-TRACE-]", "[-SVG-SAVE-]"):
+    for marker in ("[-SVG-TRACE-]", "[-SVG-SAVE-]", "[-SVG-VECTOR-]", "[-SVG-VECTOR-SAVE-]"):
         assert marker in ru, marker
         assert marker in en, marker
-    assert "просто показывается в чате" in ru
-    assert "shown in the chat" in en
-    assert "Сохрани SVG по этой картинке в документы" in ru
-    assert "Save an SVG of this picture as a document" in en
+    assert "фотография" in ru
+    assert "photograph" in en
 
 
-def test_both_image_paths_honour_both_markers():
+def test_the_queue_handles_all_four_markers_and_two_engines():
     queue = _read("app/queue.py")
-    assert "def _trace_image_to_svg(" in queue
-    assert "def _store_svg_document(" in queue
-    assert 'startswith(("[-SVG-TRACE-]", "[-SVG-SAVE-]"))' in queue
-    assert 'svg_marker = "[-SVG-TRACE-]"' in queue
-    assert 'svg_save_marker = "[-SVG-SAVE-]"' in queue
-    assert "if svg_marker in buffer or svg_save_marker in buffer:" in queue
-    assert 'answer = "```svg\\n" + svg + "\\n```"' in queue
-    assert 'self._publish_stream_event(task, "task_progress", {"stage": "creating_svg"})' in queue
+    assert '_SVG_MARKERS = ("[-SVG-TRACE-]", "[-SVG-SAVE-]", "[-SVG-VECTOR-]", "[-SVG-VECTOR-SAVE-]")' in queue
+    assert "def _answer_image_svg(" in queue
+    assert "def _vectorize_image(" in queue
+    assert "if \"VECTOR\" in marker:" in queue
+    assert "self._trace_image_to_svg(" in queue
+    assert "self._vectorize_image(" in queue
+    assert "if any(m in buffer for m in self._SVG_MARKERS):" in queue
 
 
 def test_the_tracer_returns_the_markup(monkeypatch):
@@ -77,6 +74,20 @@ def test_a_missing_sidecar_is_a_localized_refusal(monkeypatch):
     assert svg is None
     assert error.startswith("⚠️ ")
     assert "Image tracing is not available right now." in error
+
+
+def test_the_vector_engine_returns_the_markup(monkeypatch):
+    from modules import svg_vector
+
+    monkeypatch.setattr(svg_vector, "available", lambda: True)
+    monkeypatch.setattr(svg_vector, "vectorize_prepared", lambda data: "<svg></svg>")
+
+    svg, error = RedisRequestQueue._vectorize_image(
+        _Queue(), base64.b64encode(b"image").decode(), "ru"
+    )
+
+    assert svg == "<svg></svg>"
+    assert error is None
 
 
 def test_the_save_variant_stores_a_document(monkeypatch):

@@ -7287,3 +7287,9 @@ msgstr "Видео"
 
 msgid "The picture is too complex for the SVG tracer; a diagram or a simpler drawing works better."
 msgstr "Картинка слишком сложна для SVG-трассировщика; лучше подойдёт схема или более простое изображение."
+
+msgid "Image vectorisation is not available right now."
+msgstr "Векторизация изображений сейчас недоступна."
+
+msgid "The picture could not be vectorised into SVG."
+msgstr "Картинку не удалось перевести в SVG."

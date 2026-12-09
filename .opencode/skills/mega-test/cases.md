@@ -113,6 +113,7 @@ library; upload them per case and delete them afterwards.
 | E21 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) || E22 | Приложи блок-схему и попроси «переведи её в SVG» | новый SVG-документ `source=generated`, предпросмотр рендерится, `read_document` возвращает разметку, `edit_document` меняет её; растровая перерисовка вместо SVG — находка; с выключенным `with-svg-trace` — локализованный отказ |
  the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
 | E23 | Отправь вопрос и посмотри на индикатор над строкой ввода | рядом с «Глубоким анализом» есть `24K (18%)`: число — реальные `prompt_tokens` последнего ответа, процент — их доля от окна отвечающей модели; после нового ответа и при наборе текста значение меняется; во вкладке Tasks индикатор показывает контекст задачи; цвет бейджа: зелёный до 75 %, жёлтый 76–95 %, красный с 96 % |
+| E24 | Приложи короткий клип и спроси «что происходит в видео?» | ответ описывает сцену и пересказывает речь; в заголовке 🎥, документов не создаётся; без `with-video-understand` — прежний текстовый ответ |
 
 **A call with unclosed Hermes markup is a finding of its own.** Measured
 2026-12-09: the model sent `name="index.html<parameter=format>txt<parameter=content>…"`

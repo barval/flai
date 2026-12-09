@@ -144,6 +144,7 @@ on; every button answers with a notice instead of doing anything. → [DEMO.md](
 - **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is an mp3 by default (a panel setting; wav is available) with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. On a song or a dense music mix it can remove part of the voice along with the music. → [VOICE.md](docs/VOICE.md)
 - **Stem separation** — attach a song and ask to split it: Demucs returns one archive with `vocals` and `accompaniment`, each an mp3. It is its own optional `with-stems` CPU sidecar (MIT, ~80 MB of checkpoints), takes no GPU lock, and refuses a recording over `STEM_MAX_MINUTES`. → [VOICE.md](docs/VOICE.md)
 - **Image to SVG (Unlimited-SVG)** — attach a diagram, chart, screenshot or photo and ask to trace it: the model redraws it as editable SVG with the text kept as `<text>` elements, and the result is a new SVG document you can preview, read and edit. It is an optional `with-svg-trace` CPU sidecar (MIT, 3.8 GB of GGUF) that takes no GPU lock; a small diagram measured 9.5 s. → [SVG_TRACE.md](docs/SVG_TRACE.md)
+- **The assistant can watch a clip** — attach a video and ask what happens or what is said: WeMM-Video 2B (Apache-2.0) reads the frames and the soundtrack together and answers in text. It is the optional `with-video-understand` sidecar (5 GB of GGUF): a 55 s clip measured 10.6 s on the GPU and 35.3 s on the CPU, with a 120 s / 25 MB ceiling. → [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md)
 
 ### 🧩 Background tasks
 - **Agentic tasks** — a request is planned as steps and executed with checkpoints: web search, document and history search, camera snapshots, image analysis, site study, deep analysis, image/video generation. The planner records its plan as a `write_plan` tool call, a `research` step can search, open pages and refine its own query before answering, and chat always preempts a task. → [TASKS.md](docs/TASKS.md)
@@ -470,10 +471,14 @@ cd flai
 ./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-music --with-svg-trace
 
+# + video understanding (WeMM-Video 2B, MIT) — ~5 GB of weights, GPU or CPU
+./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
+  --with-video --with-music --with-svg-trace --with-video-understand
+
 # + long-term memory, + web search, + site crawler, + network diagnostics
 ./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-slm --with-search --with-crawler --with-net-tools --with-music \
-  --with-stems --with-svg-trace
+  --with-stems --with-svg-trace --with-video-understand
 
 # Run the test suite after deployment
 ./deploy.sh --download-models --with-image-gen --run-tests

@@ -2,6 +2,15 @@
 
 ### Added
 
+- **The assistant can watch a clip.** A message with an attached video and a
+  question is queued as `video_understand` and answered by WeMM-Video 2B
+  (Apache-2.0, 5.0 GB) in an optional `with-video-understand` sidecar: it reads
+  the frames and the soundtrack together and answers in text. Measured on the
+  reference host: a 55 s clip takes 12.5 s and 6 859 MiB on the GPU, 35.3 s on
+  the CPU. The clip is capped at 120 s and 25 MB; a longer one is refused before
+  the model is loaded. With the sidecar off, the old text behaviour stays.
+  Details → `docs/VIDEO_UNDERSTANDING.md`.
+
 - **Asking for an SVG of an attached picture now produces one.** The image
   classifier has a fifth variant, `[-SVG-TRACE-]`: a vector request on an
   attached picture is traced by Unlimited-SVG and shown inline in the chat, like a

@@ -27,7 +27,7 @@
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v13.8](#-whats-new-in-v138)
+- [🆕 What's New in v13.9](#-whats-new-in-v139)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -78,65 +78,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v13.8
-
-- **Qwen3.6 Q2_K_XL is the default model on a 16 GB card.** The 16 GB tier now
-  seeds `Qwen3.6-35B-A3B UD-Q2_K_XL` with its projector: 11.7 GB of weights stay on
-  the card, the window reaches **65 535 tokens**, and generation measures **117 t/s**.
-  Qwen4 IQ2_XS stays selectable as the faster option (122 t/s with MTP), but its
-  11.5 GB n-gram table lives in RAM and caps the 16 GB window near 32K. A fresh 16 GB
-  install downloads `Qwen3.6-35B-A3B-UD-Q2_K_XL` and its projector by default
-  (unless `--two-models` is passed); 24 GB gets Qwen3.6 Q4, 12 GB gets gemma and
-  8 GB keeps the pair. → [MODELS.md](docs/MODELS.md)
-
-- **A video can carry the sound you attach.** Send a clip together with an audio file and the clip
-  becomes the video's soundtrack: `ffmpeg` muxes the two, so nothing is re-rendered and the file is
-  never transcribed. A short track is looped to the clip's length, a long one is cut to it, and an
-  audio file sent with a still picture becomes a video of that picture. The attachment is classified
-  by its streams, so a browser clip stored as `.mp4` is not mistaken for a recording. Attachment
-  processing is decided by what the message says: a microphone recording is always transcribed, an
-  audio file alone is transcribed, and "make a video with sound" is a mux rather than a generation.
-  → [VIDEO.md](docs/VIDEO.md)
-
-- **A generated clip can be scored.** Ask for "a clip with music" or "set it to a song" and the music
-  sidecar writes a track of the clip's length, muxed into a single mp4 with normalised loudness; a
-  plain clip request stays silent. The soundtrack is planned by its own model call, so it never
-  bleeds into the visual prompt, and a failed song still leaves the clip with a localized note.
-  → [VIDEO.md](docs/VIDEO.md)
-
-- **`./deploy.sh --down` stops the whole installation.** `docker compose down` without a profile sees
-  only the services that have none: on the reference stack it left eleven `flai-*` containers running
-  and never touched the camera sidecar, which is its own compose project. The script stops the main
-  project with all profiles, stops the sidecar, and lists any container it did not start. It never
-  passes `-v`, so the database and the uploads survive. → [Quick Start](#-quick-start)
-
-- **A drawing stays in the answer.** A fenced ```svg block is now rendered in the message as a
-  picture — enlarge, download, replay, source — instead of being saved to the library the moment it
-  appears, so a diagram made in passing no longer becomes a document. Animation plays inline; the
-  markup is sanitised and a drawing is never indexed. A file exists only when the assistant is asked
-  to save one. → [DOCUMENTS.md](docs/DOCUMENTS.md)
-
-- **The assistant reads the files you uploaded.** `read_document` resolves an uploaded document from
-  its indexed chunks, or extracts it on demand when it was never indexed, so "read the contract and
-  fix clause 3" finishes both steps in one turn. Editing an upload is still refused — the answer is a
-  new document built from it, and a scanned PDF without a text layer is reported rather than OCRed
-  inside a tool call. → [DOCUMENTS.md](docs/DOCUMENTS.md)
-
-- **A song can be split into its parts.** Ask to separate the vocals from the music and the
-  `separate_stems` tool returns one archive with `vocals.mp3` and `accompaniment.mp3`. It runs on a
-  CPU sidecar (`with-stems`, Demucs `htdemucs`, MIT, ~80 MB of checkpoints on first use), takes no
-  GPU slot, refuses a recording over `STEM_MAX_MINUTES`, and is offered only while the sidecar
-  answers. → [VOICE.md](docs/VOICE.md)
-
-- **A generated page no longer breaks the next question.** History used to be measured at
-  3 characters/token while the final check used the model's 2.0, so a 43 604-character HTML
-  answer passed the budget as 14 739 tokens and then made the assembled prompt 24 046 against
-  a 23 347 limit — a 114-character follow-up was refused as "Request too long". History is
-  measured with the same coefficient as the validator, HTML documents in older answers are
-  folded to a size note (a snippet quoted by the person stays intact), one oversized message is
-  truncated with a note, the fixed prompt is measured, and the refusal names the real cause.
-  The chat tool loop no longer shortens the prompt that carries the history, so a follow-up
-  sees the page it has to change. → [CONTEXT.md](docs/CONTEXT.md)
+## 🆕 What's New in v13.9
 
 Full history: [CHANGELOG.md](CHANGELOG.md).
 

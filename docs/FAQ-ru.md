@@ -39,7 +39,7 @@ MIT. См. [../LICENSE](../LICENSE).
 
 ### Можно ли запустить на AMD или Intel?
 
-Экспериментально — да. `docker-compose.gpu-amd.yml` и `docker-compose.gpu-intel.yml` (`./deploy-ru.sh --gpu-amd` / `--gpu-intel`) запускают llama.cpp на Vulkan. Ни тот, ни другой ни разу не запускался на реальном железе AMD или Intel — в проекте есть только NVIDIA и CPU, — и генерация изображений, видео и распознавание речи там остаются на CPU. Для гарантированного результата используйте NVIDIA или режим только CPU. См. [ROADMAP-ru.md](ROADMAP-ru.md).
+Экспериментально — да. `docker-compose.gpu-amd.yml` и `docker-compose.gpu-intel.yml` (`./deploy-ru.sh --gpu-nvidia` — вариант по умолчанию; `--gpu-amd` / `--gpu-intel`) запускают llama.cpp на Vulkan. Ни тот, ни другой ни разу не запускался на реальном железе AMD или Intel — в проекте есть только NVIDIA и CPU, — и генерация изображений, видео и распознавание речи там остаются на CPU. Для гарантированного результата используйте NVIDIA или режим только CPU. См. [ROADMAP-ru.md](ROADMAP-ru.md).
 
 ### Почему после перезапуска изменилось окно контекста?
 

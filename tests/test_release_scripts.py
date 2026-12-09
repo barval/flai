@@ -147,11 +147,94 @@ USAGE
     (tmp_path / ".opencode" / "skills" / "deploying-flai" / "SKILL.md").write_text(
         "Run `--with-rag` or `--with-hidden`.\n", encoding="utf-8"
     )
+    for name in ("README.md", "README-ru.md"):
+        (tmp_path / name).write_text("`--with-rag` and `--with-hidden`.\n", encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    for name in ("x.md", "x-ru.md"):
+        (tmp_path / "docs" / name).write_text("`--with-rag` and `--with-hidden`.\n", encoding="utf-8")
 
     result = _run(str(layout / script.name))
     assert result.returncode == 1
     assert "--with-hidden" in result.stdout
     assert "MISSING_IN_USAGE" in result.stdout
+
+
+@pytest.mark.unit
+def test_deploy_keys_reports_a_flag_missing_from_the_readme(tmp_path: Path) -> None:
+    """The quick start is where a person copies a command: an omitted profile is a finding."""
+    script = SCRIPTS / "check_deploy_keys.py"
+    layout = tmp_path / ".opencode" / "skills" / "preparing-flai-release" / "scripts"
+    layout.mkdir(parents=True)
+    (layout / script.name).write_text(script.read_text(encoding="utf-8"), encoding="utf-8")
+
+    body = """#!/usr/bin/env bash
+for arg in "$@"; do
+    case "$arg" in
+        --with-rag) RAG=true ;;
+        --with-hidden) HIDDEN=true ;;
+    esac
+done
+cat <<'USAGE'
+  --with-rag    Deploy RAG
+  --with-hidden Deploy the hidden profile
+USAGE
+"""
+    (tmp_path / "deploy.sh").write_text(body, encoding="utf-8")
+    (tmp_path / "deploy-ru.sh").write_text(body, encoding="utf-8")
+    (tmp_path / ".opencode" / "skills" / "deploying-flai").mkdir(parents=True)
+    (tmp_path / ".opencode" / "skills" / "deploying-flai" / "SKILL.md").write_text(
+        "`--with-rag` and `--with-hidden`.\n", encoding="utf-8"
+    )
+    for name in ("README.md", "README-ru.md"):
+        (tmp_path / name).write_text("`--with-rag` only.\n", encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    for name in ("x.md", "x-ru.md"):
+        (tmp_path / "docs" / name).write_text("`--with-rag` and `--with-hidden`.\n", encoding="utf-8")
+
+    result = _run(str(layout / script.name))
+
+    assert result.returncode == 1
+    assert "README_MISSING" in result.stdout
+    assert "--with-hidden" in result.stdout
+
+
+@pytest.mark.unit
+def test_deploy_keys_reports_a_flag_missing_from_the_docs(tmp_path: Path) -> None:
+    """A profile the scripts and README offer but no doc explains is a finding."""
+    script = SCRIPTS / "check_deploy_keys.py"
+    layout = tmp_path / ".opencode" / "skills" / "preparing-flai-release" / "scripts"
+    layout.mkdir(parents=True)
+    (layout / script.name).write_text(script.read_text(encoding="utf-8"), encoding="utf-8")
+
+    body = """#!/usr/bin/env bash
+for arg in "$@"; do
+    case "$arg" in
+        --with-rag) RAG=true ;;
+        --with-hidden) HIDDEN=true ;;
+    esac
+done
+cat <<'USAGE'
+  --with-rag    Deploy RAG
+  --with-hidden Deploy the hidden profile
+USAGE
+"""
+    (tmp_path / "deploy.sh").write_text(body, encoding="utf-8")
+    (tmp_path / "deploy-ru.sh").write_text(body, encoding="utf-8")
+    (tmp_path / ".opencode" / "skills" / "deploying-flai").mkdir(parents=True)
+    (tmp_path / ".opencode" / "skills" / "deploying-flai" / "SKILL.md").write_text(
+        "`--with-rag` and `--with-hidden`.\n", encoding="utf-8"
+    )
+    for name in ("README.md", "README-ru.md"):
+        (tmp_path / name).write_text("`--with-rag` and `--with-hidden`.\n", encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    for name in ("x.md", "x-ru.md"):
+        (tmp_path / "docs" / name).write_text("`--with-rag` only.\n", encoding="utf-8")
+
+    result = _run(str(layout / script.name))
+
+    assert result.returncode == 1
+    assert "DOCS_MISSING" in result.stdout
+    assert "--with-hidden" in result.stdout
 
 
 @pytest.mark.unit

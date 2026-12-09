@@ -1899,6 +1899,35 @@ body.service-chat .message-input {
     transform: scale(1.05);
 }
 
+/* ===== SAVE HTML BUTTON ===== */
+.save-html-button {
+    position: absolute;
+    top: 8px;
+    right: 104px;
+    background-color: rgba(52,73,94,0.8);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.6;
+    transition: all 0.2s ease;
+    z-index: 10;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    backdrop-filter: blur(2px);
+}
+
+.save-html-button:hover {
+    opacity: 1;
+    background-color: #8e44ad;
+    transform: scale(1.05);
+}
+
 /* ===== MEDIA QUERIES FOR CHAT ===== */
 
 /* Tablet range — prevent calc(100vh) overflow from browser chrome */
@@ -2156,6 +2185,14 @@ body.service-chat .message-input {
         font-size: 14px;
         top: 4px;
         right: 46px;
+    }
+
+    .save-html-button {
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
+        top: 4px;
+        right: 88px;
     }
 
     .session-status-icon {

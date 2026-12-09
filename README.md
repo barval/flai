@@ -300,7 +300,7 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **GPU mode (NVIDIA, CUDA 12.2+)** — the recommended mode. The whole stack runs on CUDA builds with the NVIDIA Container Toolkit.
 - **CPU-only mode** — the same feature set with no GPU. Everything is slower, so image and video generation automatically downscale to stay inside their time budget.
 
-> ⚠️ **AMD and Intel GPUs are experimental.** `docker-compose.gpu-amd.yml` and `docker-compose.gpu-intel.yml` (`./deploy.sh --gpu-amd` / `--gpu-intel`) run llama.cpp on Vulkan (`services/llamacpp/Dockerfile.vulkan`). Those two files have never been run on real AMD or Intel hardware — only NVIDIA and CPU are tested in this project — and on them image generation, video and speech recognition stay on CPU, while Wan is refused. For a guaranteed result use GPU mode on NVIDIA or CPU-only mode.
+> ⚠️ **AMD and Intel GPUs are experimental.** `docker-compose.gpu-amd.yml` and `docker-compose.gpu-intel.yml` (`./deploy.sh --gpu-nvidia`, `--gpu-amd` / `--gpu-intel`) run llama.cpp on Vulkan (`services/llamacpp/Dockerfile.vulkan`). Those two files have never been run on real AMD or Intel hardware — only NVIDIA and CPU are tested in this project — and on them image generation, video and speech recognition stay on CPU, while Wan is refused. For a guaranteed result use GPU mode on NVIDIA or CPU-only mode.
 
 ### Hardware tiers
 
@@ -462,6 +462,10 @@ cd flai
 ./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-music
 
+# + stem separation (Demucs, MIT) — vocals / accompaniment, CPU
+./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
+  --with-video --with-music --with-stems
+
 # + image-to-SVG tracing (Unlimited-SVG, MIT) — CPU sidecar, ~4 GB of weights
 ./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-music --with-svg-trace
@@ -469,7 +473,7 @@ cd flai
 # + long-term memory, + web search, + site crawler, + network diagnostics
 ./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-slm --with-search --with-crawler --with-net-tools --with-music \
-  --with-svg-trace
+  --with-stems --with-svg-trace
 
 # Run the test suite after deployment
 ./deploy.sh --download-models --with-image-gen --run-tests

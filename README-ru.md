@@ -301,7 +301,7 @@ hit@k, MRR, nDCG и задержку, а журнал решений — в [RAG
 - **Режим GPU (NVIDIA, CUDA 12.2+)** — рекомендуемый режим. Весь стек работает на CUDA-сборках с NVIDIA Container Toolkit.
 - **Режим только CPU** — тот же набор функций без GPU. Всё медленнее, поэтому генерация изображений и видео автоматически снижает разрешение, чтобы уложиться во временной бюджет.
 
-> ⚠️ **GPU от AMD и Intel — экспериментально.** `docker-compose.gpu-amd.yml` и `docker-compose.gpu-intel.yml` (`./deploy-ru.sh --gpu-amd` / `--gpu-intel`) запускают llama.cpp на Vulkan (`services/llamacpp/Dockerfile.vulkan`). Эти два файла ни разу не запускались на реальном железе AMD или Intel — в проекте проверяются только NVIDIA и CPU, — и на них генерация изображений, видео и распознавание речи остаются на CPU, а Wan отклоняется. Для гарантированного результата используйте GPU-режим на NVIDIA или режим только CPU.
+> ⚠️ **GPU от AMD и Intel — экспериментально.** `docker-compose.gpu-amd.yml` и `docker-compose.gpu-intel.yml` (`./deploy-ru.sh --gpu-nvidia`, `--gpu-amd` / `--gpu-intel`) запускают llama.cpp на Vulkan (`services/llamacpp/Dockerfile.vulkan`). Эти два файла ни разу не запускались на реальном железе AMD или Intel — в проекте проверяются только NVIDIA и CPU, — и на них генерация изображений, видео и распознавание речи остаются на CPU, а Wan отклоняется. Для гарантированного результата используйте GPU-режим на NVIDIA или режим только CPU.
 
 ### Уровни оборудования
 
@@ -465,6 +465,10 @@ cd flai
 ./deploy-ru.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-music
 
+# + разделение стемов (Demucs, MIT) — вокал / минус, CPU
+./deploy-ru.sh --download-models --with-image-gen --with-voice-piper --with-rag \
+  --with-video --with-music --with-stems
+
 # + перевод изображений в SVG (Unlimited-SVG, MIT) — CPU-сайдкар, ~4 ГБ весов
 ./deploy-ru.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-music --with-svg-trace
@@ -472,7 +476,7 @@ cd flai
 # + долговременная память, + веб-поиск, + краулер сайтов, + сетевая диагностика
 ./deploy-ru.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-slm --with-search --with-crawler --with-net-tools --with-music \
-  --with-svg-trace
+  --with-stems --with-svg-trace
 
 # Прогнать набор тестов после развёртывания
 ./deploy-ru.sh --download-models --with-image-gen --run-tests

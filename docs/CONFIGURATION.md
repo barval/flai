@@ -305,6 +305,7 @@ the environment, and the ↺ button next to a field drops the override so the `.
 `--with-crawler`, `--with-slm` and the voice backend flags comment or uncomment `SEARXNG_URL`,
 `CRAWL_ENABLED`, `SLM_URL`, `KOKORO_URL` and `PIPER_URL`. `--with-crawler` also appends
 `CRAWL_ENABLED=true` and the shared `CRAWL4AI_API_TOKEN` when an older `.env` never had them.
+On an existing `.env`, `--strict-stack` does the opposite of the additive default: optional services this deployment does not ask for are switched off instead of kept.
 
 Those five keys are editable in the admin panel and the database wins over `.env`, so the script
 asks the database first (the `flai-postgres` container and its `settings` table):

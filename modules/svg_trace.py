@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import logging
 import re
 import threading
@@ -144,18 +145,43 @@ def trace(image_bytes: bytes, mime: str = "image/png", *, timeout: float | None 
         "stop": ["</svg>"],
         "stream": False,
     }
-    wait = float(timeout or setting("SVG_TRACE_TIMEOUT_S", 900) or 900)
+    # Stream the completion: a photo the tracer cannot outline generates paths
+    # until the token ceiling (measured 2026-12-10: 6 400+ tokens and still
+    # going after three minutes), and a non-streaming call cannot be abandoned.
+    # Reading deltas lets the deadline stop it, and closing the response makes
+    # llama-server drop the generation instead of holding its only slot.
+    deadline = float(timeout or setting("SVG_TRACE_DEADLINE_S", 90) or 150)
+    body["stream"] = True
+    started = time.monotonic()
+    chunks: list[str] = []
+    too_complex = False
     try:
-        response = requests.post(f"{url}/chat/completions", json=body, timeout=wait)
+        with requests.post(url, json=body, timeout=(10, deadline + 60), stream=True) as response:
+            if response.status_code != 200:
+                raise SvgTraceError(f"SVG tracer answered {response.status_code}")
+            for line in response.iter_lines(decode_unicode=True):
+                if not line or not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    delta = json.loads(data)["choices"][0]["delta"].get("content") or ""
+                except (ValueError, KeyError, IndexError, TypeError):
+                    continue
+                chunks.append(str(delta))
+                text = "".join(chunks)
+                if "</svg>" in text:
+                    break
+                if time.monotonic() - started > deadline:
+                    too_complex = True
+                    break
     except (requests.RequestException, OSError) as exc:
         raise SvgTraceError(f"SVG tracer request failed: {exc}") from exc
-    if response.status_code != 200:
-        raise SvgTraceError(f"SVG tracer answered {response.status_code}")
-    try:
-        payload = response.json()
-        text = str(payload["choices"][0]["message"]["content"] or "")
-    except (ValueError, KeyError, IndexError, TypeError) as exc:
-        raise SvgTraceError("SVG tracer returned no completion") from exc
+
+    text = "".join(chunks)
+    if too_complex or ("</svg>" not in text and time.monotonic() - started > deadline):
+        raise SvgTraceError("too_complex")
     # llama-server removes the matched stop sequence from the output, so a
     # drawing that stopped exactly on `</svg>` arrives without its closing tag.
     if "<svg" in text and "</svg>" not in text:

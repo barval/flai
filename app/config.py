@@ -225,6 +225,9 @@ def load_config(app):
     )
     app.config["SVG_TRACE_TIMEOUT_S"] = int(os.getenv("SVG_TRACE_TIMEOUT_S", 900))
     app.config["SVG_TRACE_MAX_TOKENS"] = int(os.getenv("SVG_TRACE_MAX_TOKENS", 12000))
+    # A photo the tracer cannot outline generates until the token ceiling; the
+    # deadline ends the read and the closed stream cancels the generation.
+    app.config["SVG_TRACE_DEADLINE_S"] = int(os.getenv("SVG_TRACE_DEADLINE_S", 90))
     app.config["SVG_TRACE_HEALTH_TTL_S"] = int(os.getenv("SVG_TRACE_HEALTH_TTL_S", 60))
     # Five minutes of audio costs 75-100 minutes on the CPU and the sidecar serves
     # one request at a time, so one account gets a daily ceiling in input seconds.

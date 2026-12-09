@@ -7226,3 +7226,6 @@ msgstr "The video could not be analysed."
 
 msgid "Video"
 msgstr "Video"
+
+msgid "The picture is too complex for the SVG tracer; a diagram or a simpler drawing works better."
+msgstr "The picture is too complex for the SVG tracer; a diagram or a simpler drawing works better."

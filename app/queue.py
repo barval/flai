@@ -8678,6 +8678,14 @@ class RedisRequestQueue:
             return None, "⚠️ " + str(base._("Image tracing is not available right now.", lang=lang))
         try:
             return svg_trace.trace(base64.b64decode(image_b64), str(file_type or "image/png")), None
+        except svg_trace.SvgTraceError as exc:
+            self.logger.warning(f"image_to_svg (image chat): {exc}")
+            message = (
+                "The picture is too complex for the SVG tracer; a diagram or a simpler drawing works better."
+                if str(exc) == "too_complex"
+                else "The image could not be traced into SVG. Try a cleaner picture or a diagram."
+            )
+            return None, "⚠️ " + str(base._(message, lang=lang))
         except Exception as exc:  # noqa: BLE001 - the tracer's refusal is the answer
             self.logger.warning(f"image_to_svg (image chat): {exc}")
             return None, "⚠️ " + str(

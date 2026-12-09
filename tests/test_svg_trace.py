@@ -180,13 +180,21 @@ def test_a_drawing_stopped_at_the_closing_tag_is_closed_again(monkeypatch):
     class _Response:
         status_code = 200
 
-        def json(self):
-            return {"choices": [{"message": {"content": '<svg xmlns="http://www.w3.org/2000/svg"><rect width="2" height="2"/>'}}]}
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def iter_lines(self, decode_unicode=False):
+            yield 'data: {"choices":[{"delta":{"content":"<svg xmlns=\\"http://www.w3.org/2000/svg\\"><rect width=\\"2\\" height=\\"2\\"/>"}}]}'
+            yield "data: [DONE]"
 
     captured = {}
 
-    def _post(url, json=None, timeout=None):
+    def _post(url, json=None, timeout=None, stream=False):
         captured["body"] = json
+        captured["stream"] = stream
         return _Response()
 
     monkeypatch.setattr(svg_trace.requests, "post", _post)
@@ -195,3 +203,32 @@ def test_a_drawing_stopped_at_the_closing_tag_is_closed_again(monkeypatch):
 
     assert svg.endswith("</svg>")
     assert captured["body"]["stop"] == ["</svg>"]
+    assert captured["stream"] is True
+
+
+def test_a_photo_that_never_closes_is_stopped_by_the_deadline(monkeypatch):
+    """A realistic picture generates paths forever; the deadline ends the read."""
+    monkeypatch.setattr(svg_trace, "_url", lambda: "http://svg-trace:8010")
+    monkeypatch.setattr(svg_trace, "prepare_image", lambda data, size=2048: data)
+    monkeypatch.setattr(svg_trace, "setting", lambda key, default=None: -1 if key == "SVG_TRACE_DEADLINE_S" else default)
+
+    class _Response:
+        status_code = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def iter_lines(self, decode_unicode=False):
+            for _ in range(10):
+                yield 'data: {"choices":[{"delta":{"content":"<path d=\\"M0 0\\"/>"}}]}'
+            yield "data: [DONE]"
+
+    monkeypatch.setattr(svg_trace.requests, "post", lambda *a, **k: _Response())
+
+    with pytest.raises(svg_trace.SvgTraceError) as excinfo:
+        svg_trace.trace(b"photo")
+
+    assert str(excinfo.value) == "too_complex"

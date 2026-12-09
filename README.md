@@ -462,9 +462,14 @@ cd flai
 ./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-music
 
+# + image-to-SVG tracing (Unlimited-SVG, MIT) — CPU sidecar, ~4 GB of weights
+./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
+  --with-video --with-music --with-svg-trace
+
 # + long-term memory, + web search, + site crawler, + network diagnostics
 ./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
-  --with-video --with-slm --with-search --with-crawler --with-net-tools --with-music
+  --with-video --with-slm --with-search --with-crawler --with-net-tools --with-music \
+  --with-svg-trace
 
 # Run the test suite after deployment
 ./deploy.sh --download-models --with-image-gen --run-tests

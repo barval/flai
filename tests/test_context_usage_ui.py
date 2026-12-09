@@ -44,6 +44,9 @@ def test_the_badge_has_three_colour_bands():
     for band in (".context-usage-low", ".context-usage-mid", ".context-usage-high"):
         assert f"{band} {{" in css, band
         assert f"body.dark-theme {band} {{" in css, band
+    block = css[css.index(".context-usage {"):css.index(".assistant-message .rlm-trace")]
+    assert "background" not in block, "colour is text only, no filled badge"
+    assert "align-self: center" in block, "mobile row stretches its children"
 
 
 def test_both_conversations_and_a_live_answer_update_it():

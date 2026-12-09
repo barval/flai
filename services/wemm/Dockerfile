@@ -10,8 +10,9 @@
 #   docker build --build-arg BACKEND=cpu  --build-arg RUNTIME_IMAGE=ubuntu:24.04 services/wemm
 
 ARG RUNTIME_IMAGE=nvidia/cuda:13.0.1-runtime-ubuntu24.04
+ARG BUILDER_IMAGE=nvidia/cuda:13.0.1-devel-ubuntu24.04
 
-FROM nvidia/cuda:13.0.1-devel-ubuntu24.04 AS builder
+FROM ${BUILDER_IMAGE} AS builder
 ARG WEMM_COMMIT=c076ad2b6b58d5233e5d103f5b0d504755898d1c
 ARG BACKEND=cuda
 ARG CUDA_ARCHITECTURES=120
@@ -21,7 +22,8 @@ RUN apt-get update \
 RUN git clone https://github.com/Tencent/WeMM-Video.git /src \
     && git -C /src checkout "${WEMM_COMMIT}"
 RUN cd /src \
-    && python3 native/build.py --backend "${BACKEND}" --cuda-architectures "${CUDA_ARCHITECTURES}" --jobs 6
+    && python3 native/build.py --backend "${BACKEND}" \
+        $( [ "${BACKEND}" = "cuda" ] && echo "--cuda-architectures ${CUDA_ARCHITECTURES}" ) --jobs 6
 
 FROM ${RUNTIME_IMAGE}
 ARG BACKEND=cuda

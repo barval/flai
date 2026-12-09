@@ -424,6 +424,7 @@ services:
       context: ./services/wemm
       args:
         BACKEND: cpu
+        BUILDER_IMAGE: ubuntu:24.04
         RUNTIME_IMAGE: ubuntu:24.04
     environment:
       - WEMM_GPU_LAYERS=0

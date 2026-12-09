@@ -19,7 +19,8 @@
 - **A page can be kept as an HTML document.** HTML joins the stored formats as a
   save-only type: a page is answered as a ```html block and written only when the
   person asks to keep it (`format="html"`), or through the 💾 button beside the ▶
-  preview (`POST /api/documents/from-message`, no model call). The stored page is previewed through
+  preview (`POST /api/documents/from-message`, no model call; with several blocks it
+  stores the one the button belonged to). The stored page is previewed through
   the existing sandboxed `/preview/html` route (opaque origin, no scripts, no
   network), is indexed only through the card's switch, and `read_document` /
   `edit_document` work on it like any text document. A `.html` name with another

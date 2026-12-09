@@ -74,7 +74,10 @@ request" without the model being called. Four rules keep a session usable (`app/
 
 - HTML documents **in older assistant answers** are replaced in the history by a size note
   (`[HTML document: N characters — not repeated]`); the stored message is untouched, and a
-  fenced HTML block in the person's own message is never folded — it is an instruction.
+  fenced HTML block in the person's own message is never folded — it is an instruction. SVG
+  drawings are folded the same way (`[SVG drawing: N characters — shown in the chat, not repeated
+  in history]`): every older one, and the newest answer above 20 000 characters — a drawing is a
+  picture the chat already shows, and a traced photo was once stored as 343 698 characters.
 - If the newest answer alone is larger than the whole history budget, its HTML is folded first; a
   message that is still too large is truncated with an explicit `[truncated: N characters]` note
   instead of being dropped.

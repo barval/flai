@@ -8727,6 +8727,14 @@ class RedisRequestQueue:
             return None, "⚠️ " + str(base._("Image vectorisation is not available right now.", lang=lang))
         try:
             return svg_vector.vectorize_prepared(base64.b64decode(image_b64)), None
+        except svg_vector.SvgVectorError as exc:
+            self.logger.warning(f"svg_vector: {exc}")
+            message = (
+                "The picture is too detailed to vectorise; try a simpler image."
+                if str(exc) == "too_detailed"
+                else "The picture could not be vectorised into SVG."
+            )
+            return None, "⚠️ " + str(base._(message, lang=lang))
         except Exception as exc:  # noqa: BLE001 - a decoder refusal is the answer
             self.logger.warning(f"svg_vector: {exc}")
             return None, "⚠️ " + str(base._("The picture could not be vectorised into SVG.", lang=lang))

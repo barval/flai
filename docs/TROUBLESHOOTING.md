@@ -204,7 +204,8 @@ The limit applies to the assembled prompt, not to the typed line. A long generat
 answer earlier in the same session is the usual cause: read the `messages` token columns
 and the `Context loaded` / `Prompt too large` log lines before asking anyone to shorten a
 question. Older fenced HTML documents in assistant answers are folded to a size note (a
-fenced HTML block in the person's own message is never folded), one oversized message is
+fenced HTML block in the person's own message is never folded), SVG drawings are folded the same
+way (every older one, and the newest above 20 000 characters), one oversized message is
 truncated with an explicit note, history is measured with the same coefficient as the
 final check, and the fixed prompt is measured rather than assumed. The chat tool loop
 bounds only its own payloads, so the prompt that carries the history is not shortened. If the notice still

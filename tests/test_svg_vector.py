@@ -49,3 +49,20 @@ def test_a_large_picture_is_capped_before_tracing():
     svg = svg_vector.vectorize_prepared(out.getvalue())
 
     assert svg.startswith("<svg")
+
+
+def test_a_textured_picture_stays_below_the_chat_limit():
+    """A message is one row and the chat renders an SVG only under 300 000 chars."""
+    import random
+
+    image = Image.new("RGB", (300, 300))
+    pixels = image.load()
+    for y in range(300):
+        for x in range(300):
+            pixels[x, y] = (random.randint(0, 255), random.randint(0, 255), random.randint(0, 255))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+
+    svg = svg_vector.vectorize_prepared(out.getvalue())
+
+    assert len(svg) <= 220_000

@@ -87,6 +87,27 @@
 
 ### Fixed
 
+- **The context badge updates on an answer that did not stream.** An SVG, image,
+  camera or deep-analysis reply reaches the browser through the completion path,
+  which never called `updateContextUsage()`, so a fresh chat kept showing only
+  the typed draft ("7 (0%)") until a reload. `handleCompletedResult()` and
+  `onMessageNew()` now set the badge from the answer's real `prompt_tokens`.
+  `tests/test_context_usage_ui.py`.
+
+- **A drawing no longer fills the context window.** A fenced ```svg answer is
+  stored as text, and history kept it whole: one traced photo was 343 698
+  characters, more than the 65 535-token window. `get_session_text_history()`
+  now folds a drawing to a size note — every older answer, and the newest one
+  above 20 000 characters — exactly as it already folded HTML pages.
+  The stored message is untouched. `tests/test_context_assembly.py`.
+
+- **A traced photo arrives as a picture instead of code.** The full-resolution
+  trace of a photograph produced hundreds of thousands of characters, past the
+  300 000-character viewer limit, so the message showed raw markup. The
+  vectorizer now steps down (1200/900/700 px, fewer colours) until the markup
+  fits 150 000–220 000 characters and refuses an unreadable picture with a
+  localized sentence instead.
+
 - **Reminders no longer leave through one shared receiver.** A scheduler webhook
   can be set per account in the profile popup (`users.webhook_url` /
   `webhook_secret`, secret masked and never returned); the panel URL stays as the

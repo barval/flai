@@ -1349,15 +1349,46 @@ def get_session_recent_history(session_id, limit=6, exclude_message_id=None):
 #: turn; the note that replaces it keeps the fact that the answer exists and
 #: how big it was.
 _HTML_FENCE_RE = re.compile(r"```html[ \t]*\r?\n?(.*?)```", re.DOTALL | re.IGNORECASE)
+_SVG_FENCE_RE = re.compile(r"```svg[ \t]*\r?\n(.*?)```", re.DOTALL | re.IGNORECASE)
+
+# A drawing larger than this is not re-read by a follow-up: a person asking for
+# a change names what to change, and the markup itself is on screen. Measured
+# 2026-12-10: a traced photo was stored as 343 698 characters, more than the
+# whole 65 535-token window can hold.
+SVG_HISTORY_FOLD_CHARS = 20_000
 
 _HTML_NOTE = {
     "ru": "[HTML-документ: {count} символов — не повторяется]",
     "en": "[HTML document: {count} characters — not repeated]",
 }
+_SVG_NOTE = {
+    "ru": "[SVG-рисунок: {count} символов — показан в чате, в историю не повторяется]",
+    "en": "[SVG drawing: {count} characters — shown in the chat, not repeated in history]",
+}
 _TRUNCATION_NOTE = {
     "ru": "[обрезано: {count} символов]",
     "en": "[truncated: {count} characters]",
 }
+
+
+def collapse_svg_blocks(text: str, lang: str = "ru", min_chars: int = 0) -> str:
+    """Replace each fenced ```svg drawing with a size note.
+
+    A drawing is a picture the chat already shows; feeding its markup back as
+    evidence spends the window on something the model cannot usefully read. The
+    stored message keeps it in full, only the copy that enters history is folded.
+    """
+    if not text:
+        return text
+    template = _SVG_NOTE.get(lang, _SVG_NOTE["en"])
+
+    def _replace(match: re.Match[str]) -> str:
+        body = match.group(1)
+        if len(body) < min_chars:
+            return match.group(0)
+        return template.format(count=len(body))
+
+    return _SVG_FENCE_RE.sub(_replace, text)
 
 
 def collapse_html_blocks(text: str, lang: str = "ru") -> str:
@@ -1421,7 +1452,9 @@ def get_session_text_history(
     HTML documents in older answers are folded to a size note (a fenced HTML
     block in the person's own message is never folded — it is an instruction),
     and a single message larger than the whole budget is truncated, so one
-    generated page cannot make the next short question fail. ``model_type``
+    generated page cannot make the next short question fail. SVG drawings are
+    folded the same way: every older one, and the newest above
+    SVG_HISTORY_FOLD_CHARS. ``model_type``
     and ``lang`` select the token coefficient the caller's prompt will use —
     measuring with a different one is how a 14 739-token history became a
     24 046-token prompt.
@@ -1461,10 +1494,17 @@ def get_session_text_history(
         # older generated page is history, not evidence. Only assistant turns
         # are folded: a ```html snippet in the person's own message is their
         # instruction, and a measured request lost its import map that way.
+        # A drawing is folded in every older answer and in the newest one once
+        # it is too large to be re-read (SVG_HISTORY_FOLD_CHARS).
         last_answer = max((i for i, message in enumerate(messages) if message.get("role") == "assistant"), default=-1)
         for index, message in enumerate(messages):
-            if index != last_answer and message.get("role") == "assistant":
-                message["content"] = collapse_html_blocks(message["content"], lang)
+            if message.get("role") != "assistant":
+                continue
+            content = message["content"]
+            if index == last_answer:
+                message["content"] = collapse_svg_blocks(content, lang, SVG_HISTORY_FOLD_CHARS)
+            else:
+                message["content"] = collapse_html_blocks(collapse_svg_blocks(content, lang), lang)
     else:
         last_answer = -1
 
@@ -1472,7 +1512,8 @@ def get_session_text_history(
         from .utils import estimate_tokens
 
         # One message can be larger than the whole budget on its own. Fold its
-        # HTML first (the size stays visible), then truncate anything else.
+        # generated blocks first (the size stays visible), then truncate
+        # anything else.
         candidates = []
         if messages:
             candidates.append(len(messages) - 1)
@@ -1483,7 +1524,7 @@ def get_session_text_history(
             if estimate_tokens(message["content"], model_type, lang) <= max_tokens:
                 continue
             if message.get("role") == "assistant":
-                message["content"] = collapse_html_blocks(message["content"], lang)
+                message["content"] = collapse_html_blocks(collapse_svg_blocks(message["content"], lang), lang)
             if estimate_tokens(message["content"], model_type, lang) > max_tokens:
                 message["content"] = truncate_to_tokens(message["content"], max_tokens, model_type, lang)
 

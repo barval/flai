@@ -464,6 +464,15 @@ def api_document_from_message():
         message_id = int(payload.get("message_id"))
     except (TypeError, ValueError):
         return jsonify({"error": _("No message selected")}), 400
+    # Which ```html block the 💾 belonged to. Without it the server keeps the
+    # old "best block" preference; with it, the clicked block is stored.
+    block_index = payload.get("block_index")
+    try:
+        block_index = int(block_index) if block_index is not None else None
+        if block_index is not None and block_index < 0:
+            block_index = None
+    except (TypeError, ValueError):
+        block_index = None
 
     from app.routes.messages import _extract_html_code_block
 
@@ -479,7 +488,7 @@ def api_document_from_message():
             (message_id, login),
         )
         row = cursor.fetchone()
-    page = _extract_html_code_block(str((row or {}).get("content") or ""))
+    page = _extract_html_code_block(str((row or {}).get("content") or ""), block_index)
     if not page:
         return jsonify({"error": _("That answer carries no HTML page")}), 400
 

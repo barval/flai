@@ -789,7 +789,7 @@ def _looks_like_html_document(text: str) -> bool:
     return head.startswith("<!doctype html") or head.startswith("<html")
 
 
-def _extract_html_code_block(content: str) -> str | None:
+def _extract_html_code_block(content: str, index: int | None = None) -> str | None:
     """Return the block worth previewing, or a bare HTML document.
 
     A reply can carry several blocks — an import snippet, a fragment, then the
@@ -799,12 +799,18 @@ def _extract_html_code_block(content: str) -> str | None:
     complete, the longest block is taken, because a fragment still renders while
     a lone include does not.
 
+    ``index`` selects the block the person clicked 💾 on, counted among the
+    ```html fences of the message. It wins over the preference above: saving a
+    page must keep *that* page, not a better-looking neighbour.
+
     A model sometimes answers with the whole page and no fence. The browser shows
     such a reply as code (see ``wrapBareHtmlDocument`` in chat-messages.js), and
     the preview accepts it too.
     """
     blocks = [match.group(1).strip() for match in HTML_FENCE_RE.finditer(content)]
     blocks = [block for block in blocks if block]
+    if index is not None and 0 <= index < len(blocks):
+        return blocks[index]
     if blocks:
         documents = [block for block in blocks if _looks_like_html_document(block)]
         if documents:

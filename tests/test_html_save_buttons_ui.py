@@ -35,6 +35,13 @@ def test_a_code_block_is_wrapped_once_even_when_the_message_is_visited_twice():
     assert "parent.classList.contains('code-block-wrapper')" not in js
 
 
+def test_the_save_button_sends_the_block_it_belongs_to():
+    js = _read("app/static/js/chat-messages.js")
+    assert "const htmlBlocks = Array.from(messageElement.querySelectorAll('pre code.language-html'));" in js
+    assert "handleSaveHtmlClick(codeBlock, htmlBlocks.indexOf(codeBlock))" in js
+    assert "block_index: blockIndex" in js
+
+
 def test_every_html_block_button_gets_its_own_slot():
     css = _read("app/static/css/chat.css")
     for selector, right in (

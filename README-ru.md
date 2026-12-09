@@ -465,9 +465,14 @@ cd flai
 ./deploy-ru.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-music
 
+# + перевод изображений в SVG (Unlimited-SVG, MIT) — CPU-сайдкар, ~4 ГБ весов
+./deploy-ru.sh --download-models --with-image-gen --with-voice-piper --with-rag \
+  --with-video --with-music --with-svg-trace
+
 # + долговременная память, + веб-поиск, + краулер сайтов, + сетевая диагностика
 ./deploy-ru.sh --download-models --with-image-gen --with-voice-piper --with-rag \
-  --with-video --with-slm --with-search --with-crawler --with-net-tools --with-music
+  --with-video --with-slm --with-search --with-crawler --with-net-tools --with-music \
+  --with-svg-trace
 
 # Прогнать набор тестов после развёртывания
 ./deploy-ru.sh --download-models --with-image-gen --run-tests

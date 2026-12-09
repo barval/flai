@@ -257,6 +257,29 @@ b12407, но токенизатора там нет, поэтому требуе
 
 ---
 
+### Unlimited-SVG (необязательный трассировщик изображений)
+
+`baidu/Unlimited-SVG` (MIT) перерисовывает растровое изображение в редактируемый SVG,
+сохраняя текст элементами `<text>`. FLAI запускает GGUF-сборку llama.cpp в необязательном
+CPU-сайдкаре `with-svg-trace`:
+
+| Файл | Размер |
+|---|---|
+| `Unlimited-SVG-Q8_0.gguf` | 3,13 ГБ |
+| `mmproj-Unlimited-SVG-F16.gguf` | 0,83 ГБ |
+
+```bash
+mkdir -p services/llamacpp/models/unlimited-svg
+huggingface-cli download markldn/Unlimited-SVG-GGUF Unlimited-SVG-Q8_0.gguf \
+  --local-dir services/llamacpp/models/unlimited-svg
+huggingface-cli download markldn/Unlimited-SVG-GGUF mmproj-Unlimited-SVG-F16.gguf \
+  --local-dir services/llamacpp/models/unlimited-svg
+```
+
+Каталог git-ignored. `./deploy.sh --with-svg-trace` поднимает сайдкар и пишет
+`SVG_TRACE_URL`; инструмент предлагается только пока отвечает его `/health`. Подробности →
+[SVG_TRACE-ru.md](SVG_TRACE-ru.md).
+
 ## Настройка моделей в админ-панели
 
 ### Структура GGUF-моделей

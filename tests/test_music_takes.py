@@ -91,3 +91,12 @@ def test_the_queue_renders_two_takes_only_when_it_can_score_them():
     assert "_music_take_coverage" in task
     assert "pick_better" in task
     assert '"takes": 2' in task
+
+
+def test_the_music_task_writes_timed_lyrics_next_to_the_song():
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    task = source.split("def _process_music_gen_task(", 1)[1].split("\n    def ", 1)[0]
+
+    assert "build_lrc" in task
+    assert '"lrc"' in task
+    assert "write_document_file" in task

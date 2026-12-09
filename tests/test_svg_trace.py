@@ -66,3 +66,107 @@ def test_the_tool_is_offered_when_the_sidecar_answers(monkeypatch):
     monkeypatch.setattr(svg_trace, "available", lambda force=False: True)
     names = [item["function"]["name"] for item in tools.get_tool_definitions("ru")]
     assert "image_to_svg" in names
+
+
+def _fake_db(row):
+    import contextlib
+
+    class _Cursor:
+        def execute(self, *args, **kwargs):
+            return None
+
+        def fetchone(self):
+            return row
+
+    class _Conn:
+        def cursor(self):
+            return _Cursor()
+
+    @contextlib.contextmanager
+    def _ctx():
+        yield _Conn()
+
+    return _ctx
+
+
+def test_the_image_attachment_is_read_from_the_message(monkeypatch):
+    import json
+
+    from app import database
+    from app.tools import _message_image_attachment
+
+    row = {
+        "content": json.dumps(
+            [
+                {"type": "audio", "file_path": "u/a.webm", "file_type": "audio/webm"},
+                {"type": "image", "file_path": "u/a.png", "file_name": "a.png", "file_type": "image/png"},
+            ]
+        ),
+        "file_path": None,
+        "file_data": None,
+        "file_name": None,
+        "file_type": None,
+    }
+    monkeypatch.setattr(database, "get_db", _fake_db(row))
+
+    attachment = _message_image_attachment("session-1", 7)
+
+    assert attachment["file_path"] == "u/a.png"
+    assert attachment["file_name"] == "a.png"
+    assert attachment["file_type"] == "image/png"
+
+
+def test_a_message_without_an_image_has_no_attachment(monkeypatch):
+    import json
+
+    from app import database
+    from app.tools import _message_image_attachment
+
+    row = {"content": json.dumps([{"type": "audio", "file_type": "audio/webm"}]), "file_type": "audio/webm"}
+    monkeypatch.setattr(database, "get_db", _fake_db(row))
+
+    assert _message_image_attachment("session-1", 7) is None
+
+
+def test_the_executor_stores_the_traced_svg(test_app, monkeypatch):
+    import types
+
+    from app import documents_write, tools
+
+    monkeypatch.setattr(svg_trace, "available", lambda force=False: True)
+    monkeypatch.setattr(tools, "_message_image_attachment", lambda session, message: {"file_name": "diagram.png", "file_type": "image/png"})
+    monkeypatch.setattr(tools, "_attachment_bytes", lambda app, attachment: b"image")
+    monkeypatch.setattr(svg_trace, "trace", lambda data, mime="image/png": SAFE_SVG)
+    monkeypatch.setattr(
+        documents_write,
+        "write_document_file",
+        lambda login, name, content="", fmt="md", **kw: types.SimpleNamespace(filename="diagram.svg"),
+    )
+
+    with test_app.app_context():
+        result = tools._exec_image_to_svg(
+            {
+                "app": test_app,
+                "lang": "en",
+                "user_id": "alice",
+                "current_session_id": "s1",
+                "current_message_id": 7,
+            }
+        )
+
+    assert "diagram.svg" in result
+    assert not result.startswith("⚠️ ")
+
+
+def test_the_executor_refuses_a_message_without_an_image(test_app, monkeypatch):
+    from app import tools
+
+    monkeypatch.setattr(svg_trace, "available", lambda force=False: True)
+    monkeypatch.setattr(tools, "_message_image_attachment", lambda session, message: None)
+
+    with test_app.app_context():
+        result = tools._exec_image_to_svg(
+            {"app": test_app, "lang": "en", "user_id": "alice", "current_session_id": "s1", "current_message_id": 7}
+        )
+
+    assert result.startswith("⚠️ ")

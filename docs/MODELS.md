@@ -262,6 +262,28 @@ so an existing installation keeps working.
 
 ---
 
+### Unlimited-SVG (optional image tracer)
+
+`baidu/Unlimited-SVG` (MIT) redraws a raster image as editable SVG with the text kept as
+`<text>`. FLAI runs the llama.cpp GGUF build in the optional CPU sidecar `with-svg-trace`:
+
+| File | Size |
+|---|---|
+| `Unlimited-SVG-Q8_0.gguf` | 3.13 GB |
+| `mmproj-Unlimited-SVG-F16.gguf` | 0.83 GB |
+
+```bash
+mkdir -p services/llamacpp/models/unlimited-svg
+huggingface-cli download markldn/Unlimited-SVG-GGUF Unlimited-SVG-Q8_0.gguf \
+  --local-dir services/llamacpp/models/unlimited-svg
+huggingface-cli download markldn/Unlimited-SVG-GGUF mmproj-Unlimited-SVG-F16.gguf \
+  --local-dir services/llamacpp/models/unlimited-svg
+```
+
+The folder is git-ignored. `./deploy.sh --with-svg-trace` starts the sidecar and writes
+`SVG_TRACE_URL`; the tool is offered only while its `/health` answers. Details →
+[SVG_TRACE.md](SVG_TRACE.md).
+
 ## Model setup in the admin panel
 
 ### GGUF Model Structure

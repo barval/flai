@@ -11,6 +11,12 @@
 
 ### Fixed
 
+- **A zero from a present card is logged, not trusted.** The host charts already
+  degrade to `None` when a source is absent, but a card answering with a total
+  and zero used looked exactly like an idle host. `sample()` now warns, and
+  `tests/test_monitoring_sanity.py` pins the three cases: a real reading keeps
+  its usage, a host without a card reports `None`, and the zero case is flagged.
+
 - **A tool call whose Hermes markup was never closed no longer collapses into
   `name`.** Measured 2026-12-09: a Three.js request reached the writer as
   `name="index.html<parameter=format>txt<parameter=content><!DOCTYPE html>…"` with

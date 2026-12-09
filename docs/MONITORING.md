@@ -57,6 +57,11 @@ also contains task media.
 "All users" means every non-admin account — the same list the Users tab shows. Inactive users
 are included.
 
+The host charts (CPU, RAM, GPU, VRAM) read `/proc` and `nvidia-smi`. A source that is absent
+is `None`, never `0`, so a CPU-only host and an idle card do not look the same. A card that
+answers with a total but zero used logs a warning: a zero from a present card is verified,
+not trusted.
+
 ### Ranges and buckets
 
 | Range | Bucket |

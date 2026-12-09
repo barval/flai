@@ -154,6 +154,14 @@ def sample() -> dict[str, object]:
 
     ram_used, ram_total = parse_meminfo(_read("/proc/meminfo"))
     gpu = _gpu_reading()
+    if gpu and gpu[2] > 0 and gpu[1] == 0:
+        # A driver that answers with a card-wide total but no usage is a failed
+        # query or a genuinely idle host; either way the chart must not sell a
+        # zero as "the card is fine" (measured 2026-12-09 as a class of silent
+        # zeros, not as a live defect).
+        logger.warning(
+            "nvidia-smi reported 0 MB used of %s MB total; verify the reading before trusting it", gpu[2]
+        )
     return {
         "cpu_pct": cpu,
         "ram_used_mb": ram_used or None,

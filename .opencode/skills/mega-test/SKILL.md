@@ -226,11 +226,11 @@ Delete every generated document through the application's own delete path, remov
 uploaded files, rebuild the lexical statistics once, revoke the test API key, restore
 the language. Then produce the report.
 
-The delete paths are not complete: on 2026-12-10 a document deletion left its
-`<stem>.recognized_text` companion on disk, and a session deletion left the picture a
-chat turn had attached. Check with `find data/documents/<login> data/uploads -newermt
-"<sweep start>" -type f` and remove what is left by hand; report the leftovers as a
-finding when they appear.
+The document delete path is not complete: on 2026-12-10 a deletion left its
+`<stem>.recognized_text` companion on disk (a session deletion was checked and did remove
+the picture a chat turn had attached). Check with `find data/documents/<login>
+data/uploads -newermt "<sweep start>" -type f` and remove what is left by hand; report
+the leftovers as a finding when they appear.
 
 ## From a failure to the cause
 

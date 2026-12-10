@@ -7296,3 +7296,6 @@ msgstr "Картинку не удалось перевести в SVG."
 
 msgid "The picture is too detailed to vectorise; try a simpler image."
 msgstr "Картинка слишком детализирована для векторизации; попробуйте более простую."
+
+msgid "This drawing is too large to display (%s characters). The markup is below."
+msgstr "Этот рисунок слишком большой для отображения (%s символов). Разметка ниже."

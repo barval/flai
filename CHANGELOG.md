@@ -87,6 +87,13 @@
 
 ### Fixed
 
+- **A drawing over the viewer limit says so.** A traced photo that exceeds the
+  700 000-character cap stays markup, and the block alone looked like a failed
+  render: measured 2026-12-10, a 436 813-character answer arrived as code in a tab
+  opened before the cap was raised, with nothing explaining it. The viewer now
+  puts a short notice above the block — its size in characters and a download
+  button for the `.svg` file — localized in both catalogs.
+
 - **The context badge updates on an answer that did not stream.** An SVG, image,
   camera or deep-analysis reply reaches the browser through the completion path,
   which never called `updateContextUsage()`, so a fresh chat kept showing only

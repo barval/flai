@@ -7238,3 +7238,6 @@ msgstr "The picture could not be vectorised into SVG."
 
 msgid "The picture is too detailed to vectorise; try a simpler image."
 msgstr "The picture is too detailed to vectorise; try a simpler image."
+
+msgid "This drawing is too large to display (%s characters). The markup is below."
+msgstr "This drawing is too large to display (%s characters). The markup is below."

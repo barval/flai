@@ -47,12 +47,16 @@ def test_the_markup_is_sanitized_before_it_becomes_an_image():
     assert "USE_PROFILES: { svg: true, svgFilters: true }" in source
 
 
-def test_a_huge_drawing_stays_code():
-    """A viewer is not worth a render stall; the cap is what keeps it honest."""
+def test_a_huge_drawing_stays_code_and_says_why():
+    """A drawing above the cap is code; without the notice it reads as a bug."""
     source = JS.read_text(encoding="utf-8")
 
     assert "MAX_CHARS = 700000" in source
     assert "markup.length > MAX_CHARS" in source
+    assert "oversizeNotice(code)" in source
+    assert "svg-notice" in source
+    assert "svg_too_large" in source
+    assert "encodeURIComponent(markup.trim())" in source, "the markup itself is still downloadable"
 
 
 def test_the_drawing_offers_download_and_replay_but_no_source_panel():
@@ -125,6 +129,7 @@ def test_every_path_that_renders_an_answer_calls_the_viewer():
 def test_the_labels_exist_in_both_catalogs():
     for language in ("en", "ru"):
         catalog = (ROOT / "translations" / language / "LC_MESSAGES" / "messages.po").read_text(encoding="utf-8")
-        for msgid in ("download_drawing", "replay_animation"):
+        for msgid in ("download_drawing", "replay_animation",
+                      "This drawing is too large to display (%s characters). The markup is below."):
             assert f'msgid "{msgid}"' in catalog, (language, msgid)
         assert 'msgid "show_source"' not in catalog

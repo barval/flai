@@ -902,6 +902,20 @@ def document_blob_savings_bytes():
         return int((row["saved"] if row else 0) or 0)
 
 
+def remove_recognized_companion(file_path: str) -> None:
+    """Remove the text a document's picture or scan was described into.
+
+    ``queue`` writes ``<stem>.recognized_text`` beside the file and indexes it as
+    the readable half of an image or a scanned PDF. Deleting only the main file
+    left the companion on disk (measured 2026-12-10: two of them survived a mega
+    sweep's document deletion), so every delete path removes both.
+    """
+    companion = os.path.splitext(file_path)[0] + ".recognized_text"
+    if companion != file_path and os.path.exists(companion):
+        with contextlib.suppress(Exception):
+            os.remove(companion)
+
+
 def delete_document_resources(doc, login, refresh_stats=True):
     """Delete one document: index entry, blob reference, file and DB row.
 
@@ -929,6 +943,7 @@ def delete_document_resources(doc, login, refresh_stats=True):
             if real_file_path.startswith(real_documents_folder + os.sep) and os.path.exists(file_path):
                 with contextlib.suppress(Exception):
                     os.remove(file_path)
+            remove_recognized_companion(file_path)
     else:
         # Legacy row, stored before content addressing: the file is this
         # document's own.
@@ -938,6 +953,7 @@ def delete_document_resources(doc, login, refresh_stats=True):
         if real_file_path.startswith(real_documents_folder + os.sep) and os.path.exists(file_path):
             with contextlib.suppress(Exception):
                 os.remove(file_path)
+            remove_recognized_companion(file_path)
     delete_document(doc["id"], login)
 
 

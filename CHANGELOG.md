@@ -87,6 +87,21 @@
 
 ### Fixed
 
+- **Deleting a scanned document removes its recognized text.** A picture or a
+  scanned PDF is indexed through a `<stem>.recognized_text` companion written
+  beside the file, and the delete path unlinked only the main file: measured
+  2026-12-10, two companions survived a whole mega sweep in `data/documents/`.
+  `remove_recognized_companion()` now runs in both delete branches (content
+  addressed and legacy), with tests.
+
+- **The chat prompt asks for the file the person named.** Measured 2026-12-10:
+  «Сохрани настройки проекта в файл settings.json» answered with a
+  `list_documents` listing and wrote nothing, and «проверь пинг … и сохрани
+  отчёт» stopped at «сейчас проверю». Two rules now say that a named file is
+  `write_document` even when similar names exist, and that a turn must not end
+  with a promise of an action it did not take. Re-measured: the file request
+  wrote in 2 of 3 runs, the ping-and-report case produced the file in 2 of 3.
+
 - **The SVG tracer calls its endpoint again and reads Cyrillic as UTF-8.** Two
   defects sat behind one blank field. The streaming rewrite posted to
   `{base}/v1` instead of `/v1/chat/completions`, so every diagram answered 404

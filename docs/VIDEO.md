@@ -20,6 +20,10 @@ FLAI ships **two interchangeable video backends**, selected by `VIDEO_BACKEND`:
 Both backends answer the same contract — `POST /v1/video/generations` — so the queue, the
 VRAM gate, image-to-video and the chat UI are shared.
 
+Generation and understanding are different features: these backends **produce** a clip, while
+the optional WeMM-Video sidecar **reads** one (frames and soundtrack together) and answers in
+text. See [VIDEO_UNDERSTANDING.md](VIDEO_UNDERSTANDING.md) for that half.
+
 Choosing one is a deploy-time decision; the two profiles are mutually exclusive:
 
 ```bash

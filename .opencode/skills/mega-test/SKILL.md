@@ -58,9 +58,9 @@ sidecars, localisation and the UI — the way a person meets it.
 
 ## Before the first request
 
-1. `docker ps` — which sidecars are up (sd, ltx, music, whisper, piper, isolator,
-   crawler, netdiag, searxng, slm, camera). A case whose service is down is `blocked`,
-   not `failed`.
+1. `docker ps` — which sidecars are up (sd, ltx, wemm, music, stems, whisper, piper,
+   isolator, svg-trace, crawler, netdiag, searxng, slm, camera). A case whose service is
+   down is `blocked`, not `failed`.
 2. `/health` returns 200; `/v1/models` answers.
 3. Note the switches that change routing: `KERNEL_ENABLED`, `NET_TOOLS_ENABLED`,
    `MCP_ENABLED`, `GRAPH_RAG_ENABLED`, `RLM_ENABLED`, the active video backend.

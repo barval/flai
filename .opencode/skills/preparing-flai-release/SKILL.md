@@ -910,6 +910,7 @@ Check and record evidence:
 | Baked-in services rebuilt and verified | `docker compose build <svc>`, then the change observed live | PASS / NOT VERIFIED |
 | Media task hands the card back | short video → an immediate chat question; no `TIMEOUT after 120s`, no `Force-restarting LTX-Video` | PASS / NOT VERIFIED |
 | Music sidecar answers its lifecycle contract | `docker exec flai-music curl -s localhost:8001/v1/vram_info` → `models_loaded`; `POST /v1/unload` then `nvidia-smi` shows the card returned | PASS / NOT VERIFIED |
+| Video-understanding sidecar reads a clip | `docker exec flai-wemm curl -s localhost:8020/health` → 200; one short clip through chat answers with a scene and a quote, `docker logs flai-wemm` has no OOM, and `nvidia-smi` shows the card back after the task | PASS / NOT VERIFIED |
 | The mux routes answer without a GPU | `tests/test_media_mux.py`, `tests/test_media_mux_video.py`, `tests/test_video_attached_audio.py`, `tests/test_audio_attachment_route.py` | PASS / NOT VERIFIED |
 | `--down` stops every profile and the camera | `tests/test_deploy_down.py`, plus one live run on the test host (it leaves `flai-*` outsiders named) | PASS / NOT VERIFIED |
 | Generated media and documents carry readable names | the chat name equals the download name and is not a UUID (video, song, mux, document) | PASS / NOT VERIFIED |

@@ -21,6 +21,7 @@ The README is a short overview plus quick start. Every topic below has a dedicat
 | Scheduler: reminders and actions, the tick, missed policy | `docs/SCHEDULER.md` | When touching `app/scheduler.py`, `app/scheduler_store.py`, `app/scheduler_tools.py`, `app/routes/scheduler.py` |
 | Image generation and editing | `docs/IMAGE_GENERATION.md` | When touching `modules/sd_cpp.py` |
 | Video generation (LTX / Wan backends) | `docs/VIDEO.md` | When touching `modules/video.py`, `services/sd_cpp/sd_wrapper.py` |
+| Video understanding (WeMM-Video sidecar) | `docs/VIDEO_UNDERSTANDING.md` | When touching `modules/wemm.py`, `services/wemm/`, or the `video_understand` task |
 | Voice (Whisper, Piper, Kokoro, isolation) | `docs/VOICE.md` | When touching `modules/audio.py`, `modules/tts.py`, `modules/voice_isolation.py` |
 | Image to SVG tracing (Unlimited-SVG) | `docs/SVG_TRACE.md` | When touching `modules/svg_trace.py` or the `svg-trace` sidecar |
 | Camera integration | `docs/CAMERA.md` | When touching `modules/cam.py` |

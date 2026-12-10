@@ -59,7 +59,9 @@
 | Напоминания, отложенные действия | [SCHEDULER.md](docs/SCHEDULER.md) | [SCHEDULER-ru.md](docs/SCHEDULER-ru.md) |
 | Генерация и редактирование изображений | [IMAGE_GENERATION.md](docs/IMAGE_GENERATION.md) | [IMAGE_GENERATION-ru.md](docs/IMAGE_GENERATION-ru.md) |
 | Генерация видео (LTX-Video) | [VIDEO.md](docs/VIDEO.md) | [VIDEO-ru.md](docs/VIDEO-ru.md) |
+| Понимание видео, сайдкар WeMM-Video | [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md) | [VIDEO_UNDERSTANDING-ru.md](docs/VIDEO_UNDERSTANDING-ru.md) |
 | Голос: Whisper, Piper, Kokoro | [VOICE.md](docs/VOICE.md) | [VOICE-ru.md](docs/VOICE-ru.md) |
+| Трассировка изображений в SVG (Unlimited-SVG) | [SVG_TRACE.md](docs/SVG_TRACE.md) | [SVG_TRACE-ru.md](docs/SVG_TRACE-ru.md) |
 | Интеграция с камерами | [CAMERA.md](docs/CAMERA.md) | [CAMERA-ru.md](docs/CAMERA-ru.md) |
 | Долговременная память (SLM) | [MEMORY.md](docs/MEMORY.md) | [MEMORY-ru.md](docs/MEMORY-ru.md) |
 | Документы, RAG, OCR PDF, создание и правка | [DOCUMENTS.md](docs/DOCUMENTS.md) | [DOCUMENTS-ru.md](docs/DOCUMENTS-ru.md) |

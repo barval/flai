@@ -14,7 +14,7 @@ stores a document. A photograph, illustration or logo is vectorized geometricall
 **vtracer** (MIT OR Apache-2.0, a Rust library, no model): `[-SVG-VECTOR-]` shows it
 inline, `[-SVG-VECTOR-SAVE-]` stores it — where the generative tracer tries to reproduce
 texture and never closes the drawing (measured 2026-12-10: an apple photo ran past 6 400
-tokens before the 90 s deadline stopped it). The vectorizer keeps the full 1200 px with
+tokens before the deadline stopped it). The vectorizer keeps the full 1200 px with
 32 colours inside the chat's 700 000-character viewer limit by tracing **polygons**
 rather than splines, which cost five to eight times more characters; then it steps down
 to 900 px and 700 px, and refuses a picture that is still too detailed with a sentence.
@@ -24,7 +24,7 @@ regions for a 300 000-character limit (17.6 dB). A stored file previews on its c
 `read_document` returns the markup and `edit_document` changes it. The same save action exists as the `image_to_svg`
 chat tool, which reads the picture of the message it is called on. The generative
 tracer stops at the first `</svg>` and the call is bounded by
-`SVG_TRACE_DEADLINE_S` (90 s).
+`SVG_TRACE_DEADLINE_S` (180 s).
 
 ## The model and the sidecar
 

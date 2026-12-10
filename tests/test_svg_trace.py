@@ -187,12 +187,13 @@ def test_a_drawing_stopped_at_the_closing_tag_is_closed_again(monkeypatch):
             return False
 
         def iter_lines(self, decode_unicode=False):
-            yield 'data: {"choices":[{"delta":{"content":"<svg xmlns=\\"http://www.w3.org/2000/svg\\"><rect width=\\"2\\" height=\\"2\\"/>"}}]}'
-            yield "data: [DONE]"
+            yield b'data: {"choices":[{"delta":{"content":"<svg xmlns=\\"http://www.w3.org/2000/svg\\"><rect width=\\"2\\" height=\\"2\\"/>"}}]}'
+            yield b"data: [DONE]"
 
     captured = {}
 
     def _post(url, json=None, timeout=None, stream=False):
+        captured["url"] = url
         captured["body"] = json
         captured["stream"] = stream
         return _Response()
@@ -202,6 +203,9 @@ def test_a_drawing_stopped_at_the_closing_tag_is_closed_again(monkeypatch):
     svg = svg_trace.trace(b"image")
 
     assert svg.endswith("</svg>")
+    # The refactor that made the call stream dropped the path and every trace
+    # answered 404 (measured 2026-12-10: a metro diagram request, no drawing).
+    assert captured["url"] == "http://svg-trace:8010/v1/chat/completions"
     assert captured["body"]["stop"] == ["</svg>"]
     assert captured["stream"] is True
 
@@ -223,8 +227,8 @@ def test_a_photo_that_never_closes_is_stopped_by_the_deadline(monkeypatch):
 
         def iter_lines(self, decode_unicode=False):
             for _ in range(10):
-                yield 'data: {"choices":[{"delta":{"content":"<path d=\\"M0 0\\"/>"}}]}'
-            yield "data: [DONE]"
+                yield b'data: {"choices":[{"delta":{"content":"<path d=\\"M0 0\\"/>"}}]}'
+            yield b"data: [DONE]"
 
     monkeypatch.setattr(svg_trace.requests, "post", lambda *a, **k: _Response())
 
@@ -232,3 +236,33 @@ def test_a_photo_that_never_closes_is_stopped_by_the_deadline(monkeypatch):
         svg_trace.trace(b"photo")
 
     assert str(excinfo.value) == "too_complex"
+
+
+def test_a_cyrillic_label_survives_the_event_stream(monkeypatch):
+    """SSE has no charset: decoded as latin-1, a station name became mojibake."""
+    monkeypatch.setattr(svg_trace, "_url", lambda: "http://svg-trace:8010")
+    monkeypatch.setattr(svg_trace, "prepare_image", lambda data, size=2048: data)
+
+    class _Response:
+        status_code = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def iter_lines(self, decode_unicode=False):
+            payload = (
+                b'data: {"choices":[{"delta":{"content":"<svg xmlns=\\"http://www.w3.org/2000/svg\\">'
+                + "<text>Стрелёв</text></svg>".encode()
+                + b'"}}]}'
+            )
+            yield payload
+            yield b"data: [DONE]"
+
+    monkeypatch.setattr(svg_trace.requests, "post", lambda *a, **k: _Response())
+
+    svg = svg_trace.trace(b"image")
+
+    assert "Стрелёв" in svg

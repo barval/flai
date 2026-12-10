@@ -150,17 +150,23 @@ def trace(image_bytes: bytes, mime: str = "image/png", *, timeout: float | None 
     # going after three minutes), and a non-streaming call cannot be abandoned.
     # Reading deltas lets the deadline stop it, and closing the response makes
     # llama-server drop the generation instead of holding its only slot.
-    deadline = float(timeout or setting("SVG_TRACE_DEADLINE_S", 90) or 150)
+    deadline = float(timeout or setting("SVG_TRACE_DEADLINE_S", 180) or 240)
     body["stream"] = True
     started = time.monotonic()
     chunks: list[str] = []
     too_complex = False
     try:
-        with requests.post(url, json=body, timeout=(10, deadline + 60), stream=True) as response:
+        with requests.post(f"{url}/chat/completions", json=body, timeout=(10, deadline + 60), stream=True) as response:
             if response.status_code != 200:
                 raise SvgTraceError(f"SVG tracer answered {response.status_code}")
-            for line in response.iter_lines(decode_unicode=True):
-                if not line or not line.startswith("data:"):
+            for raw_line in response.iter_lines():
+                if not raw_line:
+                    continue
+                # SSE carries no charset, so requests decodes it as latin-1 and
+                # every Cyrillic station label arrived as mojibake (measured
+                # 2026-12-10: "Ð¡ÑÐµÐ»Ñ" instead of the name on the map).
+                line = raw_line.decode("utf-8", "replace") if isinstance(raw_line, bytes) else raw_line
+                if not line.startswith("data:"):
                     continue
                 data = line[5:].strip()
                 if data == "[DONE]":

@@ -87,6 +87,17 @@
 
 ### Fixed
 
+- **The SVG tracer calls its endpoint again and reads Cyrillic as UTF-8.** Two
+  defects sat behind one blank field. The streaming rewrite posted to
+  `{base}/v1` instead of `/v1/chat/completions`, so every diagram answered 404
+  (measured 2026-12-10: a metro-scheme request, no drawing); and the event
+  stream was decoded as latin-1, which turned station labels into mojibake whose
+  C1 control characters made the SVG invalid — the browser refused the data URI
+  and left an empty frame. Both fixed, with a test that pins the URL and one that
+  keeps a Cyrillic label intact. The trace deadline is 180 s instead of 90,
+  because a dense scheme needs the longer window (a 4 094-character metro drawing
+  took 60 s).
+
 - **A drawing over the viewer limit says so.** A traced photo that exceeds the
   700 000-character cap stays markup, and the block alone looked like a failed
   render: measured 2026-12-10, a 436 813-character answer arrived as code in a tab

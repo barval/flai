@@ -2,6 +2,29 @@
 
 ### Added
 
+- **A photo asked into SVG is vectorized in under a second.** The image
+  classifier gained a second pair, `[-SVG-VECTOR-]`/`[-SVG-VECTOR-SAVE-]`, for
+  photographs, illustrations and logos: `vtracer` (MIT OR Apache-2.0, Rust, no
+  model) traces the raster geometrically and shows the drawing inline or stores a
+  document. The generative tracer keeps diagrams with readable text; on a photo it
+  drew texture past 6 400 tokens before the new 90 s deadline stopped it.
+
+- **The assistant can watch a clip.** A message with an attached video and a
+  question is queued as `video_understand` and answered by WeMM-Video 2B
+  (Apache-2.0, 5.0 GB) in an optional `with-video-understand` sidecar: it reads
+  the frames and the soundtrack together and answers in text. Measured on the
+  reference host: a 55 s clip takes 12.5 s and 6 859 MiB on the GPU, 35.3 s on
+  the CPU. The clip is capped at 120 s and 25 MB; a longer one is refused before
+  the model is loaded. With the sidecar off, the old text behaviour stays.
+  Details → `docs/VIDEO_UNDERSTANDING.md`.
+
+- **Asking for an SVG of an attached picture now produces one.** The image
+  classifier has a fifth variant, `[-SVG-TRACE-]`: a vector request on an
+  attached picture is traced by Unlimited-SVG and shown inline in the chat, like a
+  drawing written from text; `[-SVG-SAVE-]` stores it as a document only when a
+  file is asked for. The tracer now stops at the first `</svg>`, so a photo it
+  cannot outline no longer runs to the token ceiling.
+
 - **The composer shows how full the context window is.** Right after the Deep
   analysis toggle, `24K (18%)` reads as "24 000 tokens used, 18 % of the window":
   the used amount is the real `prompt_tokens` of the newest answer in the open
@@ -63,6 +86,64 @@
   indexing job, not to a read.
 
 ### Fixed
+
+- **Deleting a scanned document removes its recognized text.** A picture or a
+  scanned PDF is indexed through a `<stem>.recognized_text` companion written
+  beside the file, and the delete path unlinked only the main file: measured
+  2026-12-10, two companions survived a whole mega sweep in `data/documents/`.
+  `remove_recognized_companion()` now runs in both delete branches (content
+  addressed and legacy), with tests.
+
+- **The chat prompt asks for the file the person named.** Measured 2026-12-10:
+  «Сохрани настройки проекта в файл settings.json» answered with a
+  `list_documents` listing and wrote nothing, and «проверь пинг … и сохрани
+  отчёт» stopped at «сейчас проверю». Two rules now say that a named file is
+  `write_document` even when similar names exist, and that a turn must not end
+  with a promise of an action it did not take. Re-measured: the file request
+  wrote in 2 of 3 runs, the ping-and-report case produced the file in 2 of 3.
+
+- **The SVG tracer calls its endpoint again and reads Cyrillic as UTF-8.** Two
+  defects sat behind one blank field. The streaming rewrite posted to
+  `{base}/v1` instead of `/v1/chat/completions`, so every diagram answered 404
+  (measured 2026-12-10: a metro-scheme request, no drawing); and the event
+  stream was decoded as latin-1, which turned station labels into mojibake whose
+  C1 control characters made the SVG invalid — the browser refused the data URI
+  and left an empty frame. Both fixed, with a test that pins the URL and one that
+  keeps a Cyrillic label intact. The trace deadline is 180 s instead of 90,
+  because a dense scheme needs the longer window (a 4 094-character metro drawing
+  took 60 s).
+
+- **A drawing over the viewer limit says so.** A traced photo that exceeds the
+  700 000-character cap stays markup, and the block alone looked like a failed
+  render: measured 2026-12-10, a 436 813-character answer arrived as code in a tab
+  opened before the cap was raised, with nothing explaining it. The viewer now
+  puts a short notice above the block — its size in characters and a download
+  button for the `.svg` file — localized in both catalogs.
+
+- **The context badge updates on an answer that did not stream.** An SVG, image,
+  camera or deep-analysis reply reaches the browser through the completion path,
+  which never called `updateContextUsage()`, so a fresh chat kept showing only
+  the typed draft ("7 (0%)") until a reload. `handleCompletedResult()` and
+  `onMessageNew()` now set the badge from the answer's real `prompt_tokens`.
+  `tests/test_context_usage_ui.py`.
+
+- **A drawing no longer fills the context window.** A fenced ```svg answer is
+  stored as text, and history kept it whole: one traced photo was 343 698
+  characters, more than the 65 535-token window. `get_session_text_history()`
+  now folds a drawing to a size note — every older answer, and the newest one
+  above 20 000 characters — exactly as it already folded HTML pages.
+  The stored message is untouched. `tests/test_context_assembly.py`.
+
+- **A traced photo arrives as a picture, with its small detail kept.** The
+  all-spline trace of a photograph produced hundreds of thousands of characters
+  and the ladder had to fall back to 700 px, 8 colours and 101 regions. Tracing
+  **polygons** costs five to eight times fewer characters, and the viewer limit
+  now admits a drawing of 700 000 characters (measured in Chrome: 437 000
+  characters with 3 699 regions render in ~65 ms; 2 670 000 with 9 797 regions in
+  ~183 ms), so the first attempt keeps 1200 px, 32 colours and small speckles —
+  436 802 characters, 3 699 regions, 22.8 dB PSNR against 17.6 dB before — then
+  steps down to 900 and 700 px and refuses an unreadable picture with a
+  localized sentence.
 
 - **Reminders no longer leave through one shared receiver.** A scheduler webhook
   can be set per account in the profile popup (`users.webhook_url` /

@@ -15,7 +15,11 @@
     'use strict';
 
     // A drawing larger than this is not worth the render stall; it stays code.
-    const MAX_CHARS = 300000;
+    // Measured in Chrome: 437 000 characters with 3 699 regions sanitize in
+    // 41 ms and decode in 22 ms, while 2 670 000 with 9 797 regions take 183 ms
+    // — so this ceiling leaves room for a detailed trace and stops far short of
+    // a frozen tab (2026-12-10).
+    const MAX_CHARS = 700000;
 
     function svgTitle(markup) {
         const match = /<title[^>]*>([^<]{1,120})<\/title>/i.exec(markup || '');
@@ -116,10 +120,34 @@
         };
     }
 
+    // A drawing above MAX_CHARS stays markup, and the person is told why: the
+    // block alone reads as a bug rather than as a refusal by the viewer.
+    function oversizeNotice(code) {
+        const markup = code.textContent || '';
+        const pre = code.closest('pre');
+        if (!pre || !pre.parentNode) return;
+        const note = document.createElement('div');
+        note.className = 'svg-notice';
+        const text = document.createElement('span');
+        text.className = 'svg-notice-text';
+        const template = label('svg_too_large',
+            'This drawing is too large to display (%s characters). The markup is below.');
+        text.textContent = template.replace('%s', String(markup.length));
+        note.appendChild(text);
+        const name = (svgTitle(markup) || label('image', 'image')) + '.svg';
+        const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup.trim());
+        note.appendChild(downloadLink(uri, name, 'svg-notice-action'));
+        pre.parentNode.insertBefore(note, pre);
+    }
+
     function renderInto(root) {
         if (!root || !root.querySelectorAll) return [];
         const drawings = [];
         root.querySelectorAll('pre > code.language-svg').forEach(function (code) {
+            if ((code.textContent || '').length > MAX_CHARS) {
+                oversizeNotice(code);
+                return;
+            }
             const built = buildFigure(code);
             if (!built) return;
             built.pre.replaceWith(built.figure);

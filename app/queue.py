@@ -98,7 +98,7 @@ _INSTRUCTION_LEAK_MIN = 12
 # was classified as "multimodal" through its audio `file_type`, the worker took
 # the lock, and the pre-transcription router call took the same non-reentrant
 # lock inside the task — the request sat at "waiting for GPU" forever.
-_GPU_LOCK_MODELS = ("multimodal", "reasoning", "embedding")
+_GPU_LOCK_MODELS = ("multimodal", "reasoning", "embedding", "wemm_video")
 
 
 def _is_instructions_result(text: str) -> bool:
@@ -950,6 +950,8 @@ class RedisRequestQueue:
             return "crawl"  # Dedicated crawl executor — CPU-only, no GPU lock
         if task_type == "api_image_edit":
             return "slow"
+        if task_type == "video_understand":
+            return "slow"  # a clip and the WeMM sidecar; the task gates the card itself
         if task_type in ("index_document", "reindex_all_embeddings"):
             return "slow"  # Indexing can be slow
         if task_type == "service_run":
@@ -1187,6 +1189,9 @@ class RedisRequestQueue:
             # unloaded the embedding model between chunks (measured 2026-12-06:
             # "group: model unloaded", index_document failed after three retries).
             return "embedding"
+        if task_type == "video_understand":
+            # The sidecar needs the card on a CUDA host and nothing on a CPU one.
+            return "wemm_video" if self._wemm_needs_gpu() else "none"
         if task_type == "crawl_task" or req_type == "crawl_task":
             return "none"  # Crawler is CPU-only; the reasoning answer is re-queued separately
         if task_type in ("memory_extract_task", "session_summary_task", "graph_extract_task"):
@@ -1244,6 +1249,15 @@ class RedisRequestQueue:
             return "embedding"
 
         return "multimodal"
+
+    def _wemm_needs_gpu(self) -> bool:
+        """True when the WeMM sidecar can use the card on this host."""
+        try:
+            from app.resource_manager import get_resource_manager
+
+            return bool(getattr(get_resource_manager().hardware, "cuda_detected", False))
+        except Exception:  # noqa: BLE001 - a doubtful host is treated as CPU-only
+            return False
 
     def _cleanup_vram_after_task(self, task: dict[str, Any]) -> None:
         """Free VRAM after a GPU-using task completes.
@@ -1541,7 +1555,7 @@ class RedisRequestQueue:
             current_model = self._get_model_for_task(task)
             # Chat model stays hot in VRAM (TTL=1 year) — only cleanup non-chat models.
             req_type = task.get("data", {}).get("type", "")
-            if current_model in ("reasoning", "multimodal", "embedding") or req_type == "video":
+            if current_model in ("reasoning", "multimodal", "embedding") or req_type in ("video", "video_understand"):
                 self._cleanup_vram_after_task(task)
 
     def _worker_loop_fast(self):
@@ -4357,6 +4371,128 @@ class RedisRequestQueue:
                 "file_size": len(cleaned),
                 "file_type": mime_out,
                 "model_type": "whisper",
+            },
+        )
+
+    def _process_video_understand_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Answer a question about an attached clip with the WeMM-Video sidecar.
+
+        On a CUDA host the worker already holds ``_gpu_lock`` (the task's model is
+        ``wemm_video``), so this method only asks the gate for the measured budget
+        and never re-acquires the lock.
+        """
+        from pathlib import Path
+
+        from app import media_probe
+        from app.config import setting
+        from modules import wemm
+
+        data = task.get("data", {})
+        session_id = task["session_id"]
+        lang = task.get("lang", "ru")
+        base = self.app.modules["base"]
+        started = time.time()
+
+        self._publish_stream_event(task, "task_progress", {"stage": "watching_video"})
+        if self._is_task_cancelled(str(task.get("id"))):
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+
+        relative = str(data.get("video_path") or "")
+        path = Path(self.app.config["UPLOAD_FOLDER"]) / relative if relative else None
+        if not path or not path.is_file():
+            return self._build_error_response(
+                session_id, base._("The attached video could not be read.", lang=lang), 0, lang
+            )
+
+        cap = int(setting("WEMM_VIDEO_MAX_SECONDS", 120) or 120)
+        duration = media_probe.video_duration_seconds(str(path))
+        if duration is not None and duration > cap:
+            return self._build_error_response(
+                session_id,
+                base._(
+                    "The video is longer than {seconds} seconds; attach a shorter clip.", lang=lang
+                ).format(seconds=cap),
+                0,
+                lang,
+            )
+
+        needed = int(setting("WEMM_VIDEO_VRAM_MB", 7200) or 0)
+        if needed and self._wemm_needs_gpu():
+            try:
+                from app.resource_manager import get_resource_manager
+
+                if not get_resource_manager().ensure_vram_for("wemm_video", needed_mb=needed, timeout=180):
+                    return self._build_error_response(
+                        session_id,
+                        base._("GPU memory unavailable. Try again in a moment.", lang=lang),
+                        time.time() - started,
+                        lang,
+                    )
+            except Exception as exc:  # noqa: BLE001 - the sidecar's own failure is clearer
+                self.logger.debug(f"video_understand: VRAM gate: {exc}")
+
+        question = str(data.get("text") or "").strip()
+        if not question:
+            question = base._(
+                "Describe what happens in the video and summarize the speech.", lang=lang
+            )
+        language_name = {"ru": "Russian", "en": "English"}.get(lang, "the user's language")
+        prompt = f"{question}\n\nAnswer in {language_name}."
+
+        outcome: dict[str, Any] = {}
+
+        def _work() -> None:
+            try:
+                outcome["result"] = wemm.understand(str(path), prompt)
+            except BaseException as exc:  # noqa: BLE001 - re-raised as a localized answer
+                outcome["error"] = exc
+
+        worker = threading.Thread(target=_work, daemon=True)
+        worker.start()
+        while worker.is_alive():
+            if self._is_task_cancelled(str(task.get("id"))):
+                wemm.cancel()
+                worker.join(timeout=30)
+                return self._build_error_response(
+                    session_id, base._("Task cancelled", lang=lang), time.time() - started, lang
+                )
+            worker.join(timeout=1.0)
+
+        error = outcome.get("error")
+        if isinstance(error, wemm.WemmError):
+            sentences = {
+                "too_large": "The video is too large to analyse.",
+                "busy": "Video analysis is busy; try again in a moment.",
+                "empty": "The video analysis returned nothing.",
+                "cancelled": "Task cancelled.",
+                "failed": "The video could not be analysed.",
+            }
+            sentence = sentences.get(error.code, "Video analysis is not available right now.")
+            return self._build_error_response(
+                session_id, base._(sentence, lang=lang), time.time() - started, lang
+            )
+        if error is not None:
+            self.logger.warning(f"video_understand: {error}")
+            return self._build_error_response(
+                session_id,
+                base._("The video could not be analysed.", lang=lang),
+                time.time() - started,
+                lang,
+            )
+
+        result = outcome.get("result") or {}
+        text = str(result.get("text") or "").strip()
+        elapsed = round(time.time() - started, 1)
+        return self._save_and_respond(
+            session_id,
+            text,
+            "WeMM-Video",
+            {"gen_time": elapsed},
+            response_style=data.get("response_style") or "neutral",
+            extra={
+                "task_id": task.get("id"),
+                "model_type": "video",
+                "video_seconds": result.get("seconds"),
             },
         )
 
@@ -8380,6 +8516,8 @@ class RedisRequestQueue:
             return self._process_music_request(task)
         if task_type == "media_mux":
             return self._process_media_mux_task(task)
+        if task_type == "video_understand":
+            return self._process_video_understand_task(task)
         if task_type == "voice_isolate":
             return self._process_voice_isolate_task(task)
         if task_type == "stem_separate":
@@ -8526,6 +8664,104 @@ class RedisRequestQueue:
         )
         return result
 
+    def _trace_image_to_svg(self, image_b64: str, file_type: str, lang: str) -> tuple[str | None, str | None]:
+        """Trace an in-memory image; returns ``(svg, error)`` with one set.
+
+        The error is already localized and carries the ⚠️ prefix.
+        """
+        import base64
+
+        from modules import svg_trace
+
+        base = self.app.modules["base"]
+        if not svg_trace.available():
+            return None, "⚠️ " + str(base._("Image tracing is not available right now.", lang=lang))
+        try:
+            return svg_trace.trace(base64.b64decode(image_b64), str(file_type or "image/png")), None
+        except svg_trace.SvgTraceError as exc:
+            self.logger.warning(f"image_to_svg (image chat): {exc}")
+            message = (
+                "The picture is too complex for the SVG tracer; a diagram or a simpler drawing works better."
+                if str(exc) == "too_complex"
+                else "The image could not be traced into SVG. Try a cleaner picture or a diagram."
+            )
+            return None, "⚠️ " + str(base._(message, lang=lang))
+        except Exception as exc:  # noqa: BLE001 - the tracer's refusal is the answer
+            self.logger.warning(f"image_to_svg (image chat): {exc}")
+            return None, "⚠️ " + str(
+                base._(
+                    "The image could not be traced into SVG. Try a cleaner picture or a diagram.", lang=lang
+                )
+            )
+
+    def _store_svg_document(
+        self, svg: str, file_name: str, user_id: str, lang: str
+    ) -> tuple[str, object | None]:
+        """Store a traced drawing as an SVG document; a failure is localized."""
+        from pathlib import Path
+
+        from app import documents_write
+
+        base = self.app.modules["base"]
+        stem = Path(str(file_name or "image")).stem or "image"
+        try:
+            written = documents_write.write_document_file(user_id, f"{stem}.svg", content=svg, fmt="svg")
+        except documents_write.DocumentWriteError as exc:
+            from app.tools import _write_document_message
+
+            return _write_document_message(exc.code, exc.detail, lang), None
+        return str(
+            base._("Traced the image into an editable SVG: {name}", lang=lang, name=written.filename)
+        ), written
+
+    _SVG_MARKERS = ("[-SVG-TRACE-]", "[-SVG-SAVE-]", "[-SVG-VECTOR-]", "[-SVG-VECTOR-SAVE-]")
+
+    def _vectorize_image(self, image_b64: str, lang: str) -> tuple[str | None, str | None]:
+        """Vectorize a photo/illustration with vtracer; returns ``(svg, error)``."""
+        import base64
+
+        from modules import svg_vector
+
+        base = self.app.modules["base"]
+        if not svg_vector.available():
+            return None, "⚠️ " + str(base._("Image vectorisation is not available right now.", lang=lang))
+        try:
+            return svg_vector.vectorize_prepared(base64.b64decode(image_b64)), None
+        except svg_vector.SvgVectorError as exc:
+            self.logger.warning(f"svg_vector: {exc}")
+            message = (
+                "The picture is too detailed to vectorise; try a simpler image."
+                if str(exc) == "too_detailed"
+                else "The picture could not be vectorised into SVG."
+            )
+            return None, "⚠️ " + str(base._(message, lang=lang))
+        except Exception as exc:  # noqa: BLE001 - a decoder refusal is the answer
+            self.logger.warning(f"svg_vector: {exc}")
+            return None, "⚠️ " + str(base._("The picture could not be vectorised into SVG.", lang=lang))
+
+    def _answer_image_svg(
+        self, reply: str, image_b64: str, file_type: str, file_name: str, user_id: str, lang: str
+    ) -> tuple[str, object | None, bool]:
+        """Produce the answer for one of the four SVG markers.
+
+        Returns ``(answer, written, is_error)``. TRACE goes to the generative
+        sidecar (diagrams with text), VECTOR to vtracer (photos, logos); the
+        SAVE pair stores a document, the plain pair shows the drawing inline.
+        """
+        stripped = str(reply).strip()
+        marker = next((m for m in self._SVG_MARKERS if stripped.startswith(m)), "")
+        wants_file = marker.endswith("-SAVE-]")
+        if "VECTOR" in marker:
+            svg, error = self._vectorize_image(image_b64, lang)
+        else:
+            svg, error = self._trace_image_to_svg(image_b64, file_type, lang)
+        if svg is None:
+            return error or "", None, True
+        if wants_file:
+            answer, written = self._store_svg_document(svg, file_name, user_id, lang)
+            return (answer, written, False) if written is not None else (answer, None, True)
+        return "```svg\n" + svg + "\n```", None, False
+
     def _process_image_chat_task(
         self,
         file_data: str | list[str],
@@ -8590,6 +8826,23 @@ class RedisRequestQueue:
                     bot_reply = f"⚠️ {error}"
                     is_error = True
                 else:
+                    # The classifier may ask for a drawing instead of an edit:
+                    # TRACE for diagrams (generative sidecar), VECTOR for photos
+                    # (vtracer); shown inline, saved only for the SAVE markers.
+                    if isinstance(bot_reply, str) and bot_reply.strip().startswith(self._SVG_MARKERS):
+                        answer, written, is_error = self._answer_image_svg(
+                            bot_reply, first_image, file_type, file_name, user_id, lang
+                        )
+                        process_time = round(time.time() - process_start, 1)
+                        return self._save_and_respond(
+                            session_id,
+                            answer,
+                            "system" if is_error else "svg-trace",
+                            process_time,
+                            is_error=is_error,
+                            extra={"model_type": "system"} if is_error else {"model_type": "svg"},
+                            response_style=response_style,
+                        )
                     # Check if the response indicates an image editing request
                     if isinstance(bot_reply, str) and bot_reply.strip().startswith("[-IMAGE-EDIT-]"):
                         edit_query = bot_reply.strip()[len("[-IMAGE-EDIT-]") :].strip()
@@ -8795,6 +9048,23 @@ class RedisRequestQueue:
             full_response += token
             if not released:
                 buffer += token
+                if any(m in buffer for m in self._SVG_MARKERS):
+                    for token in stream_gen:
+                        full_response += token
+                    self._publish_stream_event(task, "task_progress", {"stage": "creating_svg"})
+                    answer, written, is_error = self._answer_image_svg(
+                        full_response, first_image, file_type, file_name, user_id, lang
+                    )
+                    process_time = round(time.time() - process_start, 1)
+                    return self._save_and_respond(
+                        session_id,
+                        answer,
+                        "system" if is_error else "svg-trace",
+                        process_time,
+                        is_error=is_error,
+                        extra={"model_type": "system"} if is_error else {"model_type": "svg"},
+                        response_style=response_style,
+                    )
                 if edit_marker in buffer:
                     for token in stream_gen:
                         full_response += token

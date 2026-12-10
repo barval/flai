@@ -100,7 +100,18 @@ SVG_TRACE_URL=                     # Unlimited-SVG sidecar; empty disables image
 SVG_TRACE_ENABLED=1                # master switch
 SVG_TRACE_TIMEOUT_S=900            # one image trace, sidecar side
 SVG_TRACE_MAX_TOKENS=12000         # token ceiling for one traced SVG
+SVG_TRACE_DEADLINE_S=180          # wall-clock limit for one trace; a photo stops here
 SVG_TRACE_HEALTH_TTL_S=60          # how long an availability answer is trusted
+WEMM_VIDEO_URL=                    # WeMM-Video sidecar; empty disables video understanding
+WEMM_VIDEO_ENABLED=1               # master switch
+WEMM_VIDEO_TIMEOUT_S=900           # one analysis, sidecar side
+WEMM_VIDEO_MAX_SECONDS=120         # longest accepted clip
+WEMM_VIDEO_MAX_FRAMES=32           # frame ceiling (128 maximum)
+WEMM_VIDEO_FPS=1                   # frames sampled per second
+WEMM_VIDEO_CONTEXT=32768           # context window of the runtime
+WEMM_VIDEO_THREADS=0               # CPU threads (0 = runtime default)
+WEMM_VIDEO_VRAM_MB=7200            # budget on a GPU host (measured peak 7 171)
+WEMM_VIDEO_HEALTH_TTL_S=60         # how long an availability answer is trusted
 ```
 The container peaks at about 7 GB of RSS (one 8-second render chunk) and is limited to 2 CPUs and
 8 GB in compose. On the NVIDIA stack it is built with CUDA and the task evicts the chat model

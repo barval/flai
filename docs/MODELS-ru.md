@@ -280,6 +280,26 @@ huggingface-cli download markldn/Unlimited-SVG-GGUF mmproj-Unlimited-SVG-F16.ggu
 `SVG_TRACE_URL`; инструмент предлагается только пока отвечает его `/health`. Подробности →
 [SVG_TRACE-ru.md](SVG_TRACE-ru.md).
 
+### WeMM-Video (необязательное понимание видео)
+
+`tencent/WeMM-Video-2B-GGUF` (Apache-2.0) смотрит клип и отвечает текстом. FLAI
+запускает её в необязательном сайдкаре `with-video-understand`:
+
+| Файл | Размер |
+|---|---|
+| `language.gguf` | 2,4 ГБ |
+| `audio.gguf` | 2,0 ГБ |
+| `mmproj.gguf` | 0,64 ГБ |
+
+```bash
+mkdir -p services/llamacpp/models/wemm
+hf download tencent/WeMM-Video-2B-GGUF --local-dir services/llamacpp/models/wemm
+```
+
+Каталог git-ignored. `./deploy-ru.sh --with-video-understand [--download-models]`
+поднимает сайдкар и пишет `WEMM_VIDEO_URL`. Подробности →
+[VIDEO_UNDERSTANDING-ru.md](VIDEO_UNDERSTANDING-ru.md).
+
 ## Настройка моделей в админ-панели
 
 ### Структура GGUF-моделей

@@ -305,6 +305,7 @@ const STAGE_LABEL_KEYS = {
     calculating: 'stage_calculating',
     calculating_date: 'stage_calculating_date',
     writing_document: 'stage_writing_document',
+    watching_video: 'stage_watching_video',
     voice_isolating: 'stage_voice_isolating',
     separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
@@ -1289,6 +1290,12 @@ function handleCompletedResult(result, expectedSessionId) {
         if (typeof accumulateSessionTokens === 'function') {
             accumulateSessionTokens(resultSessionId, result.prompt_tokens, result.completion_tokens);
         }
+        // A non-streamed answer (image, SVG, camera, RLM) never reaches
+        // finalizeStreamedMessage, so this is its only chance to fill the badge.
+        if (Number(result.prompt_tokens) > 0 && resultSessionId === currentSessionId
+            && typeof window.updateContextUsage === 'function') {
+            window.updateContextUsage(result.prompt_tokens);
+        }
     }
 
     // Transcription result - may spawn chained processing
@@ -1600,6 +1607,12 @@ function onMessageNew(data) {
                 sessionsData[data.session_id].message_count = (sessionsData[data.session_id].message_count || 0) + 1;
                 if (typeof accumulateSessionTokens === 'function') {
                     accumulateSessionTokens(data.session_id, msg.prompt_tokens, msg.completion_tokens);
+                }
+                // The answer may arrive only as this event (a saved row), never
+                // through a completion callback; the badge reads the same value.
+                if (Number(msg.prompt_tokens) > 0 && data.session_id === currentSessionId
+                    && typeof window.updateContextUsage === 'function') {
+                    window.updateContextUsage(msg.prompt_tokens);
                 }
             }
             // The message arrived in the current session — mark it visited so the

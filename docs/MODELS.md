@@ -284,6 +284,26 @@ The folder is git-ignored. `./deploy.sh --with-svg-trace` starts the sidecar and
 `SVG_TRACE_URL`; the tool is offered only while its `/health` answers. Details →
 [SVG_TRACE.md](SVG_TRACE.md).
 
+### WeMM-Video (optional video understanding)
+
+`tencent/WeMM-Video-2B-GGUF` (Apache-2.0) watches a clip and answers in text. FLAI
+runs it in the optional `with-video-understand` sidecar:
+
+| File | Size |
+|---|---|
+| `language.gguf` | 2.4 GB |
+| `audio.gguf` | 2.0 GB |
+| `mmproj.gguf` | 0.64 GB |
+
+```bash
+mkdir -p services/llamacpp/models/wemm
+hf download tencent/WeMM-Video-2B-GGUF --local-dir services/llamacpp/models/wemm
+```
+
+The folder is git-ignored. `./deploy.sh --with-video-understand [--download-models]`
+starts the sidecar and writes `WEMM_VIDEO_URL`. Details →
+[VIDEO_UNDERSTANDING.md](VIDEO_UNDERSTANDING.md).
+
 ## Model setup in the admin panel
 
 ### GGUF Model Structure

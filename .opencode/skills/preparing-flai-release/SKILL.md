@@ -237,7 +237,13 @@ For every feature added in the range, walk this list by hand, then add one entry
    container cannot be signed off from unit tests: run one real request against the
    running installation (the real file through the VRAM gate, the real output format) and
    record the evidence. Measured: the voice task passed every test while the VRAM budget
-   was too small for the CUDA context, and the live run died with OOM.
+   was too small for the CUDA context, and the live run died with OOM. A mocked sidecar
+   hides the two failures a real call finds first: a wrong request URL and a wrong
+   charset. Measured 2026-12-10: the SVG tracer posted to `/v1` instead of
+   `/v1/chat/completions` and the mocks agreed, so every diagram answered 404 for a day,
+   and the event stream was decoded as latin-1, which made every Cyrillic label mojibake
+   and the SVG invalid. A sidecar-client test therefore pins the exact URL and one
+   non-ASCII string through the stream.
 
 Run `check_feature_wiring.py` after adding the entry; it is the ratchet that keeps these
 places from drifting apart again.

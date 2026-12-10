@@ -3172,6 +3172,35 @@ body.service-chat .message-input {
     transform: scale(1.05);
 }
 
+/* ===== SAVE HTML BUTTON ===== */
+.save-html-button {
+    position: absolute;
+    top: 8px;
+    right: 104px;
+    background-color: rgba(52,73,94,0.8);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.6;
+    transition: all 0.2s ease;
+    z-index: 10;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    backdrop-filter: blur(2px);
+}
+
+.save-html-button:hover {
+    opacity: 1;
+    background-color: #8e44ad;
+    transform: scale(1.05);
+}
+
 /* ===== MEDIA QUERIES FOR CHAT ===== */
 
 /* Tablet range — prevent calc(100vh) overflow from browser chrome */
@@ -3387,6 +3416,26 @@ body.service-chat .message-input {
         flex-shrink: 0;
     }
 
+    /* The context badge is the newcomer in a row that already fills a 360px
+       phone: tighter gaps, no side margins on the badge itself and a smaller
+       figure keep 🎤/📎/Send on screen. */
+    .chat-container .rlm-controls {
+        gap: 0.2rem;
+    }
+
+    .chat-container .context-usage {
+        margin-left: 0;
+        margin-right: 0;
+        font-size: 0.72rem;
+    }
+
+    .chat-container .rlm-controls #voice-record-button,
+    .chat-container .rlm-controls #attach-file-button,
+    .chat-container .rlm-controls #send-button {
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
+    }
+
     #send-button {
         min-width: 0;
     }
@@ -3409,6 +3458,14 @@ body.service-chat .message-input {
         font-size: 14px;
         top: 4px;
         right: 46px;
+    }
+
+    .save-html-button {
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
+        top: 4px;
+        right: 88px;
     }
 
     .session-status-icon {
@@ -3821,6 +3878,43 @@ body.service-chat .message-input {
     font-size: 0.8rem;
 }
 
+.context-usage {
+    margin-left: 0.25rem;
+    align-self: center;
+    color: #666;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.context-usage-low {
+    color: #1e8449;
+}
+
+.context-usage-mid {
+    color: #8a6d00;
+}
+
+.context-usage-high {
+    color: #c0392b;
+    font-weight: 600;
+}
+
+body.dark-theme .context-usage {
+    color: #b8b8b8;
+}
+
+body.dark-theme .context-usage-low {
+    color: #7ee2a8;
+}
+
+body.dark-theme .context-usage-mid {
+    color: #f4d03f;
+}
+
+body.dark-theme .context-usage-high {
+    color: #ff8a7a;
+}
+
 .assistant-message .rlm-trace {
     margin-top: 0.5rem;
     font-size: 0.85em;
@@ -4086,6 +4180,24 @@ body.service-chat .message-input {
 
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
+}
+
+/* Why a drawing above the viewer limit is code rather than a picture. */
+.svg-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.4rem 0 0.2rem;
+    font-size: 0.78rem;
+    opacity: 0.8;
+}
+
+.svg-notice-action {
+    color: inherit;
+    text-decoration: none;
+    font-size: 0.9rem;
 }
 
 /* ===== DOCUMENT VERSIONS DIALOG ===== */
@@ -9134,6 +9246,35 @@ body.service-chat .message-input {
     transform: scale(1.05);
 }
 
+/* ===== SAVE HTML BUTTON ===== */
+.save-html-button {
+    position: absolute;
+    top: 8px;
+    right: 104px;
+    background-color: rgba(52,73,94,0.8);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.6;
+    transition: all 0.2s ease;
+    z-index: 10;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    backdrop-filter: blur(2px);
+}
+
+.save-html-button:hover {
+    opacity: 1;
+    background-color: #8e44ad;
+    transform: scale(1.05);
+}
+
 /* ===== MEDIA QUERIES FOR CHAT ===== */
 
 /* Tablet range — prevent calc(100vh) overflow from browser chrome */
@@ -9349,6 +9490,26 @@ body.service-chat .message-input {
         flex-shrink: 0;
     }
 
+    /* The context badge is the newcomer in a row that already fills a 360px
+       phone: tighter gaps, no side margins on the badge itself and a smaller
+       figure keep 🎤/📎/Send on screen. */
+    .chat-container .rlm-controls {
+        gap: 0.2rem;
+    }
+
+    .chat-container .context-usage {
+        margin-left: 0;
+        margin-right: 0;
+        font-size: 0.72rem;
+    }
+
+    .chat-container .rlm-controls #voice-record-button,
+    .chat-container .rlm-controls #attach-file-button,
+    .chat-container .rlm-controls #send-button {
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
+    }
+
     #send-button {
         min-width: 0;
     }
@@ -9371,6 +9532,14 @@ body.service-chat .message-input {
         font-size: 14px;
         top: 4px;
         right: 46px;
+    }
+
+    .save-html-button {
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
+        top: 4px;
+        right: 88px;
     }
 
     .session-status-icon {
@@ -9783,6 +9952,43 @@ body.service-chat .message-input {
     font-size: 0.8rem;
 }
 
+.context-usage {
+    margin-left: 0.25rem;
+    align-self: center;
+    color: #666;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.context-usage-low {
+    color: #1e8449;
+}
+
+.context-usage-mid {
+    color: #8a6d00;
+}
+
+.context-usage-high {
+    color: #c0392b;
+    font-weight: 600;
+}
+
+body.dark-theme .context-usage {
+    color: #b8b8b8;
+}
+
+body.dark-theme .context-usage-low {
+    color: #7ee2a8;
+}
+
+body.dark-theme .context-usage-mid {
+    color: #f4d03f;
+}
+
+body.dark-theme .context-usage-high {
+    color: #ff8a7a;
+}
+
 .assistant-message .rlm-trace {
     margin-top: 0.5rem;
     font-size: 0.85em;
@@ -10048,6 +10254,24 @@ body.service-chat .message-input {
 
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
+}
+
+/* Why a drawing above the viewer limit is code rather than a picture. */
+.svg-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.4rem 0 0.2rem;
+    font-size: 0.78rem;
+    opacity: 0.8;
+}
+
+.svg-notice-action {
+    color: inherit;
+    text-decoration: none;
+    font-size: 0.9rem;
 }
 
 /* ===== DOCUMENT VERSIONS DIALOG ===== */
@@ -15974,6 +16198,7 @@ const STAGE_LABEL_KEYS = {
     calculating: 'stage_calculating',
     calculating_date: 'stage_calculating_date',
     writing_document: 'stage_writing_document',
+    watching_video: 'stage_watching_video',
     voice_isolating: 'stage_voice_isolating',
     separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
@@ -16628,6 +16853,10 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
         if (data.result && typeof accumulateSessionTokens === 'function') {
             accumulateSessionTokens(resultSessionId, data.result.prompt_tokens, data.result.completion_tokens);
         }
+        if (data.result && Number(data.result.prompt_tokens) > 0 && resultSessionId === expectedSessionId
+            && typeof window.updateContextUsage === 'function') {
+            window.updateContextUsage(data.result.prompt_tokens);
+        }
     }
 
     // Find stream message by task-id (more reliable than generic [data-streaming])
@@ -16954,6 +17183,12 @@ function handleCompletedResult(result, expectedSessionId) {
         if (typeof accumulateSessionTokens === 'function') {
             accumulateSessionTokens(resultSessionId, result.prompt_tokens, result.completion_tokens);
         }
+        // A non-streamed answer (image, SVG, camera, RLM) never reaches
+        // finalizeStreamedMessage, so this is its only chance to fill the badge.
+        if (Number(result.prompt_tokens) > 0 && resultSessionId === currentSessionId
+            && typeof window.updateContextUsage === 'function') {
+            window.updateContextUsage(result.prompt_tokens);
+        }
     }
 
     // Transcription result - may spawn chained processing
@@ -17265,6 +17500,12 @@ function onMessageNew(data) {
                 sessionsData[data.session_id].message_count = (sessionsData[data.session_id].message_count || 0) + 1;
                 if (typeof accumulateSessionTokens === 'function') {
                     accumulateSessionTokens(data.session_id, msg.prompt_tokens, msg.completion_tokens);
+                }
+                // The answer may arrive only as this event (a saved row), never
+                // through a completion callback; the badge reads the same value.
+                if (Number(msg.prompt_tokens) > 0 && data.session_id === currentSessionId
+                    && typeof window.updateContextUsage === 'function') {
+                    window.updateContextUsage(msg.prompt_tokens);
                 }
             }
             // The message arrived in the current session — mark it visited so the

@@ -240,6 +240,12 @@ enable_env_features() {
     else
         set_env_key_value SVG_TRACE_URL ""
     fi
+    if [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]]; then
+        set_env_key_value WEMM_VIDEO_URL http://flai-wemm:8020
+        info "Video understanding enabled (WeMM-Video 2B, flai-wemm)"
+    else
+        set_env_key_value WEMM_VIDEO_URL ""
+    fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan
@@ -591,6 +597,28 @@ download_ltx_video_models() {
 }
 
 # ── TTS (Speech Synthesis) models ──
+download_wemm_models() {
+    local dir="$SCRIPT_DIR/services/llamacpp/models/wemm"
+    if [[ -f "$dir/language.gguf" && -f "$dir/audio.gguf" && -f "$dir/mmproj.gguf" ]]; then
+        info "WeMM-Video models already present."
+        return 0
+    fi
+    mkdir -p "$dir"
+    local tool=""
+    if command -v hf >/dev/null 2>&1; then
+        tool="hf"
+    elif command -v huggingface-cli >/dev/null 2>&1; then
+        tool="huggingface-cli"
+    fi
+    if [[ -z "$tool" ]]; then
+        warn "hf/huggingface-cli not found: download tencent/WeMM-Video-2B-GGUF into $dir manually."
+        return 0
+    fi
+    info "Downloading WeMM-Video 2B (~5 GB)..."
+    "$tool" download tencent/WeMM-Video-2B-GGUF --local-dir "$dir" \
+        || warn "WeMM-Video download failed; the sidecar will report model_missing."
+}
+
 download_tts_models() {
     if [[ "$VOICE_BACKEND" == "kokoro" ]]; then
         download_kokoro_models
@@ -823,6 +851,7 @@ resolve_stack() {
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
     [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
     [[ "$WITH_SVG_TRACE" == "true" ]] && PROFILES="$PROFILES --profile with-svg-trace"
+    [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]] && PROFILES="$PROFILES --profile with-video-understand"
 
     # Platform: --platform/--gpu-*, else FLAI_PLATFORM from the environment, else
     # what the host reports.
@@ -1080,6 +1109,7 @@ Options:
   --with-voice-piper  Deploy Whisper ASR + Piper TTS (same as --with-voice)
   --with-stems        Deploy Demucs stem separation (vocals / accompaniment)
   --with-svg-trace    Deploy image-to-SVG tracing (Unlimited-SVG, CPU sidecar)
+  --with-video-understand  Deploy video understanding (WeMM-Video 2B, GPU sidecar)
   --with-voice-kokoro Deploy Whisper ASR + Kokoro TTS (higher quality, ~6 GB RAM)
                       (mutually exclusive with --with-voice-piper)
   --with-rag          Deploy Qdrant for RAG (document search)
@@ -1151,6 +1181,7 @@ WITH_SEARCH=false
 WITH_CRAWLER=false
 WITH_STEMS=false
 WITH_SVG_TRACE=false
+WITH_VIDEO_UNDERSTAND=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
 RUN_TESTS=false
@@ -1175,6 +1206,7 @@ for arg in "$@"; do
         --with-crawler)                  WITH_CRAWLER=true ;;
         --with-stems)                    WITH_STEMS=true ;;
         --with-svg-trace)                WITH_SVG_TRACE=true ;;
+        --with-video-understand)         WITH_VIDEO_UNDERSTAND=true ;;
         --with-net-tools)                 WITH_NET_TOOLS=true ;;
         --cpu)                           FLAI_PLATFORM=cpu ;;
         --gpu-nvidia)                    FLAI_PLATFORM=nvidia ;;
@@ -1235,6 +1267,9 @@ main() {
         download_llamacpp_models
         download_sd_cpp_models
         download_tts_models
+        if [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]]; then
+            download_wemm_models
+        fi
         if [[ "$WITH_VIDEO" == "true" ]]; then
             if [[ "$VIDEO_BACKEND" == "wan" ]]; then
                 download_wan_video_models

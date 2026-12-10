@@ -95,3 +95,4 @@ xlrd==2.0.2
 xlsxwriter==3.3.1
 zope.event==6.2
 zope.interface==8.7
+vtracer==1.0.0

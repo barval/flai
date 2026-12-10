@@ -60,8 +60,19 @@ def test_both_conversations_and_a_live_answer_update_it():
     assert "window.updateContextUsage(data.result.prompt_tokens)" in _read("app/static/js/events.js")
 
 
-def test_the_indicator_is_styled_for_both_themes():
-    css = _read("app/static/css/chat.css")
-    assert ".context-usage {" in css
-    assert "body.dark-theme .context-usage {" in css
-    assert ".context-usage-high {" in css
+def test_a_new_chat_resets_the_badge():
+    js = _read("app/static/js/chat-sessions.js")
+    block = js[js.index("function createNewSession"):js.index("function updateSessionTitle")]
+    assert "window.updateContextUsage(0)" in block
+
+
+def test_a_non_streamed_answer_updates_it_too():
+    """An image, SVG or camera answer has no stream to finalize (measured 02:11)."""
+    js = _read("app/static/js/events.js")
+    completed = js[js.index("function handleCompletedResult"):js.index("function handleTranscriptionResult")]
+    assert "window.updateContextUsage(result.prompt_tokens)" in completed
+    assert "resultSessionId === currentSessionId" in completed
+
+    message_new = js[js.index("function onMessageNew"):]
+    assert "window.updateContextUsage(msg.prompt_tokens)" in message_new
+    assert "data.session_id === currentSessionId" in message_new

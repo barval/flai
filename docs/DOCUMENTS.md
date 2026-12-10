@@ -128,8 +128,9 @@ then shows it as a picture: inline, click to enlarge, with download, replay and 
 stored; the library gets a drawing only from `write_document` or from an explicit request to save
 it as a document. Animation plays in the message (CSS and SMIL alike, because an image context runs
 no script); a **stored** drawing accepts CSS animation only, since the validator refuses SMIL.
-A block that cannot become an image — broken markup, or more than 300 000 characters — stays
-visible as code.
+A block that cannot become an image — broken markup, or more than 700 000 characters — stays
+visible as code, and a drawing above the limit carries a short notice with its size and a download
+button, so the markup does not read as a failure.
 
 An HTML page is a save-only document: a request for one is answered as a ```html block in the
 chat, kept only when the person asks (the 💾 button or `format="html"`), shown as source in the

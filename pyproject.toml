@@ -45,6 +45,7 @@ dependencies = [
     "pendulum>=3.0.0",
     "trafilatura>=2.0.0",
     "networkx>=3.2",
+    "vtracer>=1.0.0",
     "flasgger==0.9.7.1",
 ]
 

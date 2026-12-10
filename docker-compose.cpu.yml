@@ -413,6 +413,39 @@ services:
         max-file: "3"
     profiles:
       - with-svg-trace
+  wemm:
+    image: flai-wemm:cpu
+    container_name: flai-wemm
+    # WeMM-Video 2B watches a clip (frames + soundtrack) and answers in text.
+    # The runtime is Tencent's wemm-native, built in the image from a pinned
+    # commit; the model bundle is mounted read-only. The Dockerfile defaults are
+    # the CPU build, so no build args are needed here.
+    build:
+      context: ./services/wemm
+    volumes:
+      - ./services/llamacpp/models:/models:ro
+    networks:
+      - flai_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/health', timeout=5).status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          cpus: '8.0'
+          # 5.0 GB of weights plus one decode; the model is never loaded twice.
+          memory: 10G
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - with-video-understand
   whisper:
     image: onerahmet/openai-whisper-asr-webservice:v1.10.0
     container_name: flai-whisper

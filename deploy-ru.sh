@@ -243,6 +243,12 @@ enable_env_features() {
     else
         set_env_key_value SVG_TRACE_URL ""
     fi
+    if [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]]; then
+        set_env_key_value WEMM_VIDEO_URL http://flai-wemm:8020
+        info "Понимание видео включено (WeMM-Video 2B, flai-wemm)"
+    else
+        set_env_key_value WEMM_VIDEO_URL ""
+    fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
             set_env_key_value VIDEO_BACKEND wan
@@ -574,6 +580,28 @@ download_ltx_video_models() {
 }
 
 # ── Модели TTS (синтез речи) ──
+download_wemm_models() {
+    local dir="$SCRIPT_DIR/services/llamacpp/models/wemm"
+    if [[ -f "$dir/language.gguf" && -f "$dir/audio.gguf" && -f "$dir/mmproj.gguf" ]]; then
+        info "WeMM-Video models already present."
+        return 0
+    fi
+    mkdir -p "$dir"
+    local tool=""
+    if command -v hf >/dev/null 2>&1; then
+        tool="hf"
+    elif command -v huggingface-cli >/dev/null 2>&1; then
+        tool="huggingface-cli"
+    fi
+    if [[ -z "$tool" ]]; then
+        warn "hf/huggingface-cli not found: download tencent/WeMM-Video-2B-GGUF into $dir manually."
+        return 0
+    fi
+    info "Downloading WeMM-Video 2B (~5 GB)..."
+    "$tool" download tencent/WeMM-Video-2B-GGUF --local-dir "$dir" \
+        || warn "WeMM-Video download failed; the sidecar will report model_missing."
+}
+
 download_tts_models() {
     if [[ "$VOICE_BACKEND" == "kokoro" ]]; then
         download_kokoro_models
@@ -807,6 +835,7 @@ resolve_stack() {
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
     [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
     [[ "$WITH_SVG_TRACE" == "true" ]] && PROFILES="$PROFILES --profile with-svg-trace"
+    [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]] && PROFILES="$PROFILES --profile with-video-understand"
 
     # Платформа: --platform/--gpu-*, иначе FLAI_PLATFORM из окружения, иначе автоопределение.
     local platform="${FLAI_PLATFORM:-auto}"
@@ -1087,6 +1116,7 @@ FLAI v13.9 — Скрипт развёртывания
                       (контейнер flai-music; ~11 ГБ весов при первом запуске)
   --with-stems        Развернуть разделение дорожек Demucs (вокал / аккомпанемент)
   --with-svg-trace    Развернуть перевод изображений в SVG (Unlimited-SVG, CPU-сайдкар)
+  --with-video-understand  Развернуть понимание видео (WeMM-Video 2B, GPU-сайдкар)
   --with-slm          Развернуть SuperLocalMemory для долговременной памяти
                       (по умолчанию: выключено, используйте флаг для включения)
   --cpu               Принудительный режим только CPU (GPU не требуется)
@@ -1137,6 +1167,7 @@ WITH_VIDEO=false
 WITH_MUSIC=false
 WITH_STEMS=false
 WITH_SVG_TRACE=false
+WITH_VIDEO_UNDERSTAND=false
 WITH_SLM=false
 WITH_SEARCH=false
 WITH_CRAWLER=false
@@ -1161,6 +1192,7 @@ for arg in "$@"; do
         --with-music)                    WITH_MUSIC=true ;;
         --with-stems)                    WITH_STEMS=true ;;
         --with-svg-trace)                WITH_SVG_TRACE=true ;;
+        --with-video-understand)         WITH_VIDEO_UNDERSTAND=true ;;
         --with-slm)                      WITH_SLM=true ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;
@@ -1224,6 +1256,9 @@ main() {
         download_llamacpp_models
         download_sd_cpp_models
         download_tts_models
+        if [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]]; then
+            download_wemm_models
+        fi
         if [[ "$WITH_VIDEO" == "true" ]]; then
             if [[ "$VIDEO_BACKEND" == "wan" ]]; then
                 download_wan_video_models

@@ -19,6 +19,13 @@ from app.utils import (
 bp = Blueprint("messages", __name__, url_prefix="/api")
 
 
+def _wemm_configured() -> bool:
+    """True when the video-understanding sidecar is switched on."""
+    from app.config import setting
+
+    return bool(str(setting("WEMM_VIDEO_URL", "") or "").strip()) and bool(setting("WEMM_VIDEO_ENABLED", True))
+
+
 def _is_video_attachment(file_type: str, file_name: str, data: bytes) -> bool:
     """Is this part a clip rather than an audio file?
 
@@ -369,9 +376,10 @@ def send_message():
         # question over it (images, if any, provide the visual context).
         request_type = "doc_chat"
     elif video_part is not None:
-        # A video attached to a question goes straight to the chat: the file is
-        # the subject ("isolate the voice in this video"), not a document.
-        request_type = "text"
+        # A clip is the subject of the message. With the WeMM sidecar configured
+        # it is analysed directly; with the sidecar off the old text turn is
+        # kept, so the model is told a clip is attached and cannot see it.
+        request_type = "video_understand" if _wemm_configured() else "text"
     elif file_data and file_type and file_type.startswith("image/"):
         request_type = "image"
 
@@ -717,6 +725,18 @@ def send_message():
         }
         if extra_images:
             request_data["images"] = [file_data] + [p["data"] for p in extra_images]
+    elif request_type == "video_understand":
+        request_data = {
+            "type": "video_understand",
+            "text": message_text,
+            "video_path": video_part["path"],
+            "video_type": video_part["type"],
+            "video_name": video_part["name"],
+            "current_message_id": user_message_id,
+            "preview": (message_text[:50] + "...") if message_text else (video_part["name"] or _("Video")),
+            "response_style": response_style,
+            "stream": False,
+        }
     elif request_type == "doc_chat":
         # The document must be visible to the model: index it first (the same
         # pipeline as Documents uploads), then re-queue the question.

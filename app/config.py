@@ -161,6 +161,21 @@ def load_config(app):
     # that starts with the voice profiles; an empty URL disables the client and every
     # transcription uses the audio exactly as it arrived.
     app.config["VOICE_ISOLATION_URL"] = os.getenv("VOICE_ISOLATION_URL", "").strip()
+    # WeMM-Video: an optional sidecar that watches a clip and answers in text.
+    # Empty URL disables it; a chat with a clip then keeps the old behaviour.
+    app.config["WEMM_VIDEO_URL"] = os.getenv("WEMM_VIDEO_URL", "").strip()
+    app.config["WEMM_VIDEO_ENABLED"] = os.getenv("WEMM_VIDEO_ENABLED", "1").strip().lower() in (
+        "1", "true", "yes", "on"
+    )
+    app.config["WEMM_VIDEO_TIMEOUT_S"] = int(os.getenv("WEMM_VIDEO_TIMEOUT_S", 900))
+    app.config["WEMM_VIDEO_MAX_SECONDS"] = int(os.getenv("WEMM_VIDEO_MAX_SECONDS", 120))
+    app.config["WEMM_VIDEO_MAX_FRAMES"] = int(os.getenv("WEMM_VIDEO_MAX_FRAMES", 32))
+    app.config["WEMM_VIDEO_FPS"] = int(os.getenv("WEMM_VIDEO_FPS", 1))
+    app.config["WEMM_VIDEO_CONTEXT"] = int(os.getenv("WEMM_VIDEO_CONTEXT", 32768))
+    app.config["WEMM_VIDEO_THREADS"] = int(os.getenv("WEMM_VIDEO_THREADS", 0))
+    # Measured peak 7 171 MiB at 32K context; the gate evicts the chat model.
+    app.config["WEMM_VIDEO_VRAM_MB"] = int(os.getenv("WEMM_VIDEO_VRAM_MB", 7200))
+    app.config["WEMM_VIDEO_HEALTH_TTL_S"] = int(os.getenv("WEMM_VIDEO_HEALTH_TTL_S", 60))
     app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
         "1", "true", "yes", "on"
     )
@@ -210,6 +225,9 @@ def load_config(app):
     )
     app.config["SVG_TRACE_TIMEOUT_S"] = int(os.getenv("SVG_TRACE_TIMEOUT_S", 900))
     app.config["SVG_TRACE_MAX_TOKENS"] = int(os.getenv("SVG_TRACE_MAX_TOKENS", 12000))
+    # A photo the tracer cannot outline generates until the token ceiling; the
+    # deadline ends the read and the closed stream cancels the generation.
+    app.config["SVG_TRACE_DEADLINE_S"] = int(os.getenv("SVG_TRACE_DEADLINE_S", 180))
     app.config["SVG_TRACE_HEALTH_TTL_S"] = int(os.getenv("SVG_TRACE_HEALTH_TTL_S", 60))
     # Five minutes of audio costs 75-100 minutes on the CPU and the sidecar serves
     # one request at a time, so one account gets a daily ceiling in input seconds.

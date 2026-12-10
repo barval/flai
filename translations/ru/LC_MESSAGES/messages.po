@@ -7254,3 +7254,48 @@ msgstr "заменён задачей"
 
 msgid "restored from v{version}"
 msgstr "восстановлен из v{version}"
+
+msgid "👀 Watching the video..."
+msgstr "👀 Смотрю видео..."
+
+msgid "Describe what happens in the video and summarize the speech."
+msgstr "Опиши, что происходит в видео, и перескажи речь."
+
+msgid "The attached video could not be read."
+msgstr "Приложенное видео не удалось прочитать."
+
+msgid "The video is longer than {seconds} seconds; attach a shorter clip."
+msgstr "Видео длиннее {seconds} секунд; приложите более короткий фрагмент."
+
+msgid "Video analysis is busy; try again in a moment."
+msgstr "Анализ видео занят; попробуйте через минуту."
+
+msgid "Video analysis is not available right now."
+msgstr "Анализ видео сейчас недоступен."
+
+msgid "The video is too large to analyse."
+msgstr "Видео слишком большое для анализа."
+
+msgid "The video analysis returned nothing."
+msgstr "Анализ видео ничего не вернул."
+
+msgid "The video could not be analysed."
+msgstr "Видео не удалось проанализировать."
+
+msgid "Video"
+msgstr "Видео"
+
+msgid "The picture is too complex for the SVG tracer; a diagram or a simpler drawing works better."
+msgstr "Картинка слишком сложна для SVG-трассировщика; лучше подойдёт схема или более простое изображение."
+
+msgid "Image vectorisation is not available right now."
+msgstr "Векторизация изображений сейчас недоступна."
+
+msgid "The picture could not be vectorised into SVG."
+msgstr "Картинку не удалось перевести в SVG."
+
+msgid "The picture is too detailed to vectorise; try a simpler image."
+msgstr "Картинка слишком детализирована для векторизации; попробуйте более простую."
+
+msgid "This drawing is too large to display (%s characters). The markup is below."
+msgstr "Этот рисунок слишком большой для отображения (%s символов). Разметка ниже."

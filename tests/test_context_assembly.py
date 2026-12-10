@@ -157,6 +157,48 @@ def test_trimmed_history_does_not_start_with_an_orphan_answer():
 
 
 @pytest.mark.unit
+def test_an_older_drawing_is_folded_to_a_size_note():
+    """A stored drawing is history, not evidence: its markup must not be re-read."""
+    from app.db import get_session_text_history
+
+    drawing = "```svg\n" + "<svg><path d='M0 0 L10 10'/></svg>\n" * 20 + "```"
+    user_snippet = "```svg\n<svg><rect width='5' height='5'/></svg>\n```"
+    messages = [
+        {"id": 1, "role": "user", "content": user_snippet},
+        {"id": 2, "role": "assistant", "content": drawing},
+        {"id": 3, "role": "user", "content": "а теперь объясни"},
+        {"id": 4, "role": "assistant", "content": "объясняю"},
+    ]
+
+    with patch("app.db.get_session_messages", return_value=messages):
+        kept = get_session_text_history("s1")
+
+    assert kept[1]["content"].startswith("[SVG-рисунок:")
+    assert "<path" not in kept[1]["content"]
+    assert kept[0]["content"] == user_snippet, "the person's own block is an instruction"
+    assert kept[3]["content"] == "объясняю"
+
+
+@pytest.mark.unit
+def test_a_drawing_is_folded_for_the_newest_answer_only_when_it_is_large():
+    """Measured 2026-12-10: one traced photo arrived as 343 698 characters."""
+    from app.db import get_session_text_history
+
+    large = "```svg\n" + "<path d='M0 0'/>" * 3000 + "\n```"
+    small = "```svg\n<svg><circle r='5'/></svg>\n```"
+
+    for drawing, expected_note in ((large, True), (small, False)):
+        messages = [
+            {"id": 1, "role": "user", "content": "нарисуй схему"},
+            {"id": 2, "role": "assistant", "content": drawing},
+        ]
+        with patch("app.db.get_session_messages", return_value=messages):
+            kept = get_session_text_history("s1")
+        folded = kept[1]["content"].startswith("[SVG-рисунок:")
+        assert folded is expected_note, drawing[:40]
+
+
+@pytest.mark.unit
 def test_only_scored_facts_and_the_profile_reach_the_prompt():
     """Measured on the live store: junk scored 0.63 for an unrelated query."""
     from modules.base import BaseModule

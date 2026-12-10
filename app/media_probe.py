@@ -31,6 +31,27 @@ def is_video_container(file_type: str | None, file_name: str | None) -> bool:
     return os.path.splitext(file_name or "")[1].lower() in VIDEO_CONTAINERS
 
 
+def video_duration_seconds(path: str, timeout_s: float = 20) -> float | None:
+    """Length of a media file in seconds, or ``None`` when ffprobe cannot say.
+
+    Used to refuse a clip longer than the analysis ceiling before the sidecar is
+    asked to generate anything. A doubtful file is not refused here; the sidecar
+    has its own timeout and limit.
+    """
+    if not path or not shutil.which("ffprobe"):
+        return None
+    try:
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+        )
+        return float((probe.stdout or "").strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
 def has_video_stream(data: bytes, file_name: str | None = None, timeout_s: float = 20) -> bool | None:
     """True when the bytes carry at least one video stream.
 

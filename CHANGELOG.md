@@ -87,6 +87,18 @@
 
 ### Fixed
 
+- **An ongoing turn no longer fails because a tool call was shortened.** A model
+  that put a 14 KB page into one `write_document` call had it written, and then
+  the follow-up round was refused: `_bound_tool_context()` cut the call's
+  `arguments` string as plain text, the JSON stopped parsing, and llama-server
+  rejected the whole request in 3 ms ("Failed to parse tool call arguments as
+  JSON", line 2, column 0). Both retries re-sent the same history, so the person
+  read that the file was not created while it sat in the library. Long argument
+  values are now replaced with a note and the call is serialized back (valid JSON,
+  `name`/`format` kept), and a round that fails after a successful write answers
+  with the writer's own result instead of the error. Measured live: the same
+  request went from 500 with an error to 200 in 58 s with the file delivered.
+
 - **A quoted skill description no longer shows its quotes.** `svg-graphics` carried
   `description: "…"`, and the three-line frontmatter reader is not a YAML parser: the
   pair stayed in the value, so the panel and the prompt catalogue both printed

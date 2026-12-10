@@ -155,6 +155,56 @@ def _needs_file_round(
     return _file_not_saved(executed_calls)
 
 
+# A tool call whose arguments were left out of the next round. It is valid JSON on
+# purpose: llama-server re-parses every call in the history, and a string cut as
+# text is not JSON any more (see RedisRequestQueue._bound_tool_context).
+_OMITTED_ARGUMENTS = json.dumps({"_omitted": "the arguments were left out to fit the context window"})
+
+# String fields of a call whose value is replaced with a note (a written page, a
+# table body): the small fields stay, so the model still sees what it called.
+_ARGUMENT_VALUE_MAX_CHARS = 2000
+
+
+def _bounded_arguments(arguments: str) -> str:
+    """A call's arguments that fit the budget and still parse.
+
+    Cutting the JSON string as text broke it, and llama-server refused the whole
+    next request in 3 ms (measured 2026-12-10: a 14 KB page in one
+    write_document call). The long values are replaced with a note instead and the
+    call is serialized back: the name, the format and the shape survive, so the
+    model does not read its own call as one it never made.
+    """
+    try:
+        parsed = json.loads(arguments)
+    except ValueError:
+        return _OMITTED_ARGUMENTS
+    if not isinstance(parsed, dict):
+        return _OMITTED_ARGUMENTS
+    shortened: dict[str, Any] = {}
+    replaced = False
+    for key, value in parsed.items():
+        if isinstance(value, str) and len(value) > _ARGUMENT_VALUE_MAX_CHARS:
+            shortened[key] = f"[left out to fit the context window: {len(value)} characters]"
+            replaced = True
+        else:
+            shortened[key] = value
+    return json.dumps(shortened, ensure_ascii=False) if replaced else _OMITTED_ARGUMENTS
+
+
+def _saved_file_answer(executed_calls: list[tuple[str, str]]) -> str:
+    """The writer's own result, for a round that failed after a file was written.
+
+    Measured 2026-12-10: the model wrote a 14 KB page, the follow-up round was
+    refused by llama-server, and the answer told the person the file was not
+    created — while it sat in the library. The writer's result is the truthful
+    answer when nothing else arrived.
+    """
+    for name, result in reversed(executed_calls):
+        if name in _FILE_WRITING_TOOLS and not str(result).startswith("⚠️ "):
+            return str(result).strip()
+    return ""
+
+
 def _file_not_saved(executed_calls: list[tuple[str, str]]) -> bool:
     """Did this turn try to write a file and fail every single time?
 
@@ -7184,9 +7234,16 @@ class RedisRequestQueue:
             for call in message.get("tool_calls") or []:
                 function = call.get("function") or {}
                 arguments = function.get("arguments")
-                if isinstance(arguments, str):
-                    function["arguments"] = shorten(arguments)
-                    total += estimate_tokens(function["arguments"], "multimodal", lang)
+                if not isinstance(arguments, str) or len(arguments) <= self.TOOL_MESSAGE_MAX_CHARS:
+                    continue
+                # The arguments are a JSON string and llama-server re-parses every
+                # call in the history: cutting them as text left a broken string and
+                # the next request was refused with "Failed to parse tool call
+                # arguments as JSON" in 3 ms (measured 2026-12-10, a 14 KB page in
+                # one write_document call). The long values are replaced instead, so
+                # what the call was stays readable and the JSON stays valid.
+                function["arguments"] = _bounded_arguments(arguments)
+                total += estimate_tokens(function["arguments"], "multimodal", lang)
 
         # Oldest tool results first: the newest one is what the answer stands on,
         # so it is never the one dropped.
@@ -7604,12 +7661,26 @@ class RedisRequestQueue:
             force_tool=force_tool,
         )
         if loop_result.error:
-            return self._build_error_response(
-                session_id,
-                loop_result.error,
-                round(time.time() - stream_start, 1),
-                lang,
-                http_status=self._request_error_status(str(loop_result.error), lang),
+            saved_answer = _saved_file_answer(executed_calls)
+            if not saved_answer:
+                return self._build_error_response(
+                    session_id,
+                    loop_result.error,
+                    round(time.time() - stream_start, 1),
+                    lang,
+                    http_status=self._request_error_status(str(loop_result.error), lang),
+                )
+            # The file reached the library before the round failed: saying it was
+            # not created would be false, so the writer's own result is the answer.
+            self.logger.warning(
+                f"chat: the round failed after a file was written — answering with the writer's result "
+                f"({str(loop_result.error)[:200]})"
+            )
+            loop_result = LoopResult(
+                text=saved_answer,
+                last_tool_result=loop_result.last_tool_result,
+                rounds=loop_result.rounds,
+                tools_used=loop_result.tools_used,
             )
         # A file name in the request is a promise: the loop twice ended with "the
         # data is ready" and nothing in the library (measured 2026-11-27). One

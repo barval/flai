@@ -51,7 +51,7 @@ def test_a_huge_drawing_stays_code():
     """A viewer is not worth a render stall; the cap is what keeps it honest."""
     source = JS.read_text(encoding="utf-8")
 
-    assert "MAX_CHARS = 300000" in source
+    assert "MAX_CHARS = 700000" in source
     assert "markup.length > MAX_CHARS" in source
 
 

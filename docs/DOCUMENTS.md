@@ -128,7 +128,7 @@ then shows it as a picture: inline, click to enlarge, with download, replay and 
 stored; the library gets a drawing only from `write_document` or from an explicit request to save
 it as a document. Animation plays in the message (CSS and SMIL alike, because an image context runs
 no script); a **stored** drawing accepts CSS animation only, since the validator refuses SMIL.
-A block that cannot become an image — broken markup, or more than 300 000 characters — stays
+A block that cannot become an image — broken markup, or more than 700 000 characters — stays
 visible as code.
 
 An HTML page is a save-only document: a request for one is answered as a ```html block in the

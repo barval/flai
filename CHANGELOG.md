@@ -101,12 +101,16 @@
   above 20 000 characters — exactly as it already folded HTML pages.
   The stored message is untouched. `tests/test_context_assembly.py`.
 
-- **A traced photo arrives as a picture instead of code.** The full-resolution
-  trace of a photograph produced hundreds of thousands of characters, past the
-  300 000-character viewer limit, so the message showed raw markup. The
-  vectorizer now steps down (1200/900/700 px, fewer colours) until the markup
-  fits 150 000–220 000 characters and refuses an unreadable picture with a
-  localized sentence instead.
+- **A traced photo arrives as a picture, with its small detail kept.** The
+  all-spline trace of a photograph produced hundreds of thousands of characters
+  and the ladder had to fall back to 700 px, 8 colours and 101 regions. Tracing
+  **polygons** costs five to eight times fewer characters, and the viewer limit
+  now admits a drawing of 700 000 characters (measured in Chrome: 437 000
+  characters with 3 699 regions render in ~65 ms; 2 670 000 with 9 797 regions in
+  ~183 ms), so the first attempt keeps 1200 px, 32 colours and small speckles —
+  436 802 characters, 3 699 regions, 22.8 dB PSNR against 17.6 dB before — then
+  steps down to 900 and 700 px and refuses an unreadable picture with a
+  localized sentence.
 
 - **Reminders no longer leave through one shared receiver.** A scheduler webhook
   can be set per account in the profile popup (`users.webhook_url` /

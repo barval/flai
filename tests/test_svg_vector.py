@@ -52,7 +52,7 @@ def test_a_large_picture_is_capped_before_tracing():
 
 
 def test_a_textured_picture_stays_below_the_chat_limit():
-    """A message is one row and the chat renders an SVG only under 300 000 chars."""
+    """A message is one row and the chat renders an SVG only under 700 000 chars."""
     import random
 
     image = Image.new("RGB", (300, 300))
@@ -66,3 +66,13 @@ def test_a_textured_picture_stays_below_the_chat_limit():
     svg = svg_vector.vectorize_prepared(out.getvalue())
 
     assert len(svg) <= 220_000
+
+
+def test_the_ladder_trades_curves_for_resolution():
+    """Spline at full size cost over a million characters; polygons fit the cap."""
+    assert {attempt[4] for attempt in svg_vector._ATTEMPTS} == {"polygon"}
+    assert svg_vector._ATTEMPTS[0][0] == 1200
+    assert svg_vector._ATTEMPTS[0][1] == 32
+    assert svg_vector._ATTEMPTS[0][2] == 4, "the raised limit buys small speckles"
+    assert svg_vector._ATTEMPTS[0][5] == 650_000
+    assert [attempt[0] for attempt in svg_vector._ATTEMPTS] == [1200, 900, 700]

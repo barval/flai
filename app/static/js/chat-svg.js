@@ -15,7 +15,11 @@
     'use strict';
 
     // A drawing larger than this is not worth the render stall; it stays code.
-    const MAX_CHARS = 300000;
+    // Measured in Chrome: 437 000 characters with 3 699 regions sanitize in
+    // 41 ms and decode in 22 ms, while 2 670 000 with 9 797 regions take 183 ms
+    // — so this ceiling leaves room for a detailed trace and stops far short of
+    // a frozen tab (2026-12-10).
+    const MAX_CHARS = 700000;
 
     function svgTitle(markup) {
         const match = /<title[^>]*>([^<]{1,120})<\/title>/i.exec(markup || '');

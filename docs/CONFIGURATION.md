@@ -112,6 +112,9 @@ WEMM_VIDEO_CONTEXT=32768           # context window of the runtime
 WEMM_VIDEO_THREADS=0               # CPU threads (0 = runtime default)
 WEMM_VIDEO_VRAM_MB=7200            # budget on a GPU host (measured peak 7 171)
 WEMM_VIDEO_HEALTH_TTL_S=60         # how long an availability answer is trusted
+VIDEO_UNDERSTAND_MODE=auto        # auto | hybrid | wemm | off (auto: WeMM only if the card fits both)
+VIDEO_WEMM_MIN_VRAM_MB=24576      # below this card size auto takes stills + a Whisper transcript
+VIDEO_FRAMES_COUNT=4              # stills the hybrid path reads
 ```
 The container peaks at about 7 GB of RSS (one 8-second render chunk) and is limited to 2 CPUs and
 8 GB in compose. On the NVIDIA stack it is built with CUDA and the task evicts the chat model

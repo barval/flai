@@ -2,6 +2,18 @@
 
 ### Added
 
+- **A clip is understood on hosts where WeMM does not fit.** With no sidecar (the
+  shipped default and every CPU host) a clip used to fall back to a text turn that
+  answered nothing about it. `VIDEO_UNDERSTAND_MODE` now chooses the path: `auto`
+  keeps WeMM only when the card can hold it beside the chat model (at least
+  `VIDEO_WEMM_MIN_VRAM_MB`, 24 576 MB), otherwise `VIDEO_FRAMES_COUNT` stills plus a
+  Whisper transcript are answered by the resident chat model. Measured on the
+  reference host (7 questions, 4 clips): hybrid 5.4 s and 0.95 correct against
+  WeMM-on-GPU 4.2 s and 0.88, while WeMM needs 7.3 GB the 16 GB card cannot spare
+  (every clip evicted the chat model, and the next message waited 29–64 s). A clip
+  without a soundtrack is answered from the stills; `off`, `wemm` and a host without
+  ffmpeg keep the old text turn.
+
 - **A photo asked into SVG is vectorized in under a second.** The image
   classifier gained a second pair, `[-SVG-VECTOR-]`/`[-SVG-VECTOR-SAVE-]`, for
   photographs, illustrations and logos: `vtracer` (MIT OR Apache-2.0, Rust, no

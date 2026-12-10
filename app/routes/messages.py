@@ -19,11 +19,6 @@ from app.utils import (
 bp = Blueprint("messages", __name__, url_prefix="/api")
 
 
-def _wemm_configured() -> bool:
-    """True when the video-understanding sidecar is switched on."""
-    from app.config import setting
-
-    return bool(str(setting("WEMM_VIDEO_URL", "") or "").strip()) and bool(setting("WEMM_VIDEO_ENABLED", True))
 
 
 def _is_video_attachment(file_type: str, file_name: str, data: bytes) -> bool:
@@ -376,10 +371,18 @@ def send_message():
         # question over it (images, if any, provide the visual context).
         request_type = "doc_chat"
     elif video_part is not None:
-        # A clip is the subject of the message. With the WeMM sidecar configured
-        # it is analysed directly; with the sidecar off the old text turn is
-        # kept, so the model is told a clip is attached and cannot see it.
-        request_type = "video_understand" if _wemm_configured() else "text"
+        # A clip is the subject of the message. WeMM reads it when the card holds
+        # both models; otherwise the stills-and-transcript path does, and only a
+        # host without ffmpeg keeps the old text turn (app/video_mode.py).
+        from app.video_mode import mode_for_request
+
+        video_mode = mode_for_request()
+        if video_mode == "wemm":
+            request_type = "video_understand"
+        elif video_mode == "hybrid":
+            request_type = "video_frames"
+        else:
+            request_type = "text"
     elif file_data and file_type and file_type.startswith("image/"):
         request_type = "image"
 
@@ -725,6 +728,18 @@ def send_message():
         }
         if extra_images:
             request_data["images"] = [file_data] + [p["data"] for p in extra_images]
+    elif request_type == "video_frames":
+        request_data = {
+            "type": "video_frames",
+            "text": message_text,
+            "video_path": video_part["path"],
+            "video_type": video_part["type"],
+            "video_name": video_part["name"],
+            "current_message_id": user_message_id,
+            "preview": (message_text[:50] + "...") if message_text else (video_part["name"] or _("Video")),
+            "response_style": response_style,
+            "stream": False,
+        }
     elif request_type == "video_understand":
         request_data = {
             "type": "video_understand",

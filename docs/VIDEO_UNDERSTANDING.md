@@ -20,6 +20,36 @@ The request goes to the `video_understand` queue type on the slow worker. On a
 CUDA host the task takes the GPU gate and evicts the chat model for the measured
 budget; on a CPU-only host it runs without the GPU lock.
 
+## Which path runs
+
+Two mechanisms answer a clip, and `VIDEO_UNDERSTAND_MODE` decides between them:
+
+| Value | Behaviour |
+|---|---|
+| `auto` (default) | WeMM when the sidecar is configured **and** the card can hold it beside the chat model (at least `VIDEO_WEMM_MIN_VRAM_MB`, 24 576 MB); otherwise stills + a Whisper transcript |
+| `wemm` | the sidecar only; a host without it keeps the old text turn |
+| `hybrid` | stills + transcript, whatever the card |
+| `off` | the old text turn: the model is told a clip is attached and cannot see it |
+
+The hybrid path extracts `VIDEO_FRAMES_COUNT` stills (4) at 768 px, transcribes the
+soundtrack with Whisper and lets the resident chat model answer from both. A clip
+without a soundtrack is answered from the stills alone. On a host without ffmpeg
+the clip falls back to the text turn.
+
+`auto` prefers WeMM only from 24 GB because the chat model and the sidecar do not
+fit together on a smaller card: measured on a 16 GB machine, 14.4 GB + 7.3 GB, so
+every clip evicted the chat model and the next message waited 29–64 s for its
+reload.
+
+Measured on the reference host (2026-12-10, `bench/video_understanding.py`),
+seven questions over four clips:
+
+| Path | Mean time | Answers | Card |
+|---|---|---|---|
+| hybrid | 5.4 s | 0.95 | the chat model only |
+| WeMM, GPU | 4.2 s | 0.88 | 7 341 MB more |
+| WeMM, CPU | 24.9 s | 0.88 | none |
+
 ## Limits
 
 | | |
@@ -79,10 +109,15 @@ at a time and is cancellable.
 | `WEMM_VIDEO_THREADS` | 0 | CPU threads (0 = runtime default) |
 | `WEMM_VIDEO_VRAM_MB` | 7200 | budget on a GPU host |
 | `WEMM_VIDEO_HEALTH_TTL_S` | 60 | how long an availability answer is trusted |
+| `VIDEO_UNDERSTAND_MODE` | auto | wemm, hybrid, off, or auto (see above) |
+| `VIDEO_WEMM_MIN_VRAM_MB` | 24576 | card size at which auto prefers WeMM |
+| `VIDEO_FRAMES_COUNT` | 4 | stills the hybrid reads |
 
 ## When the sidecar is off
 
-Without `WEMM_VIDEO_URL` a clip keeps the old behaviour: the message is answered
-as text and the model is told a clip is attached, which it cannot see. Nothing
-is queued and no model is loaded. The video MIME type stays accepted because a
-clip attached with a soundtrack is still used by the mux.
+Without `WEMM_VIDEO_URL` the clip is answered by the hybrid path when ffmpeg is
+available: stills plus a Whisper transcript on the resident chat model. The text
+turn — the message says a clip is attached and nothing reads it — appears only
+with `VIDEO_UNDERSTAND_MODE=off`, with `wemm` forced on a host that has no
+sidecar, or on a host without ffmpeg. The video MIME type stays accepted because
+a clip attached with a soundtrack is still used by the mux.

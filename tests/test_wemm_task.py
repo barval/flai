@@ -18,17 +18,19 @@ def _read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_a_clip_takes_the_understand_branch_only_when_the_sidecar_is_on():
+def test_a_clip_takes_the_understand_branch_when_the_card_holds_wemm():
     route = _read("app/routes/messages.py")
-    assert 'request_type = "video_understand" if _wemm_configured() else "text"' in route
+    # The choice lives in app/video_mode.py since the hybrid path exists.
+    assert "video_mode = mode_for_request()" in route
+    assert 'request_type = "video_understand"' in route
+    assert 'request_type = "video_frames"' in route
     assert '"video_path": video_part["path"]' in route
     assert '"stream": False' in route
-    assert "def _wemm_configured()" in route
 
 
 def test_the_task_is_slow_and_holds_the_card_on_a_cuda_host():
     queue = _read("app/queue.py")
-    assert 'task_type == "video_understand":\n            return "slow"' in queue
+    assert 'if task_type in ("video_understand", "video_frames"):\n            return "slow"' in queue
     assert 'return "wemm_video" if self._wemm_needs_gpu() else "none"' in queue
     assert '"wemm_video"' in queue.split("_GPU_LOCK_MODELS = (")[1].split(")")[0]
     assert 'if task_type == "video_understand":\n            return self._process_video_understand_task(task)' in queue

@@ -261,6 +261,9 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
             "WEMM_VIDEO_THREADS",
             "WEMM_VIDEO_VRAM_MB",
             "WEMM_VIDEO_HEALTH_TTL_S",
+            "VIDEO_UNDERSTAND_MODE",
+            "VIDEO_WEMM_MIN_VRAM_MB",
+            "VIDEO_FRAMES_COUNT",
         ],
     ),
     "rlm": (

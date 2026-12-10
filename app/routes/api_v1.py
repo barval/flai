@@ -913,7 +913,7 @@ def chat_async():
         return api_error(400, "invalid_request_error", "invalid_body", _("Request body must be a JSON object"))
 
     try:
-        text, images = normalize_chat_messages(payload.get("messages"))
+        text, images, videos = normalize_chat_messages(payload.get("messages"))
     except ApiImageRejectedError as exc:
         return api_error(400, "invalid_request_error", "invalid_request", exc.localized(_))
 
@@ -921,7 +921,7 @@ def chat_async():
     if isinstance(session_id, tuple):
         return session_id
 
-    task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images)
+    task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images, videos)
     register_api_task(g.api_user, task_id, session_id, "/v1/flai/chat/async")
     return _async_task_response(task_id, f"/v1/flai/tasks/{task_id}")
 
@@ -942,7 +942,7 @@ def chat_completions():
         return api_error(400, "invalid_request_error", "invalid_body", _("Request body must be a JSON object"))
 
     try:
-        text, images = normalize_chat_messages(payload.get("messages"))
+        text, images, videos = normalize_chat_messages(payload.get("messages"))
     except ApiImageRejectedError as exc:
         return api_error(400, "invalid_request_error", "invalid_request", exc.localized(_))
 
@@ -958,7 +958,7 @@ def chat_completions():
 
     timeout_s = current_app.config.get("API_SYNC_MAX_WAIT", 600)
     if stream:
-        task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images)
+        task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images, videos)
         register_api_task(g.api_user, task_id, session_id, "/v1/chat/completions")
         generator = stream_chat(
             g.api_user["login"],
@@ -978,7 +978,7 @@ def chat_completions():
     if shed is not None:
         return shed
     try:
-        task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images)
+        task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images, videos)
         register_api_task(g.api_user, task_id, session_id, "/v1/chat/completions")
         result = wait_for_result(g.api_user["login"], task_id, timeout_s)
     except ApiTaskTimeoutError:

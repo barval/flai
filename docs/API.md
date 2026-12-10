@@ -245,6 +245,33 @@ multi-attachment chat): they are answered in one joint vision call, with a
 per-image fallback when the joint call fails. A request with more than the cap
 is rejected with `400`.
 
+### Video
+
+A clip is sent as a FLAI extension part, `video_url`, with an inline `data:`
+URL — the OpenAI shape has no video part:
+
+```json
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "What happens in this clip?"},
+        {"type": "video_url", "video_url": {"url": "data:video/mp4;base64,AAAAIGZ0eXA..."}}
+      ]
+    }
+  ]
+}
+```
+
+One clip per request, never together with images, at most
+`MAX_DOCUMENT_SIZE_MB` (25 MB) and `WEMM_VIDEO_MAX_SECONDS` (120 s). The answer
+takes the same path the web chat takes: the WeMM-Video sidecar when it is
+configured and the card can hold it, otherwise stills plus a Whisper transcript
+on the resident chat model. A host that can run neither answers as text, and a
+request with a clip is answered without streaming (the clip task returns one
+message), even when `stream: true` was asked for.
+
 ### Accepted and ignored parameters
 
 These are accepted so that stock OpenAI clients work, and they change nothing:

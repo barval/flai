@@ -2,6 +2,14 @@
 
 ### Added
 
+- **The public API accepts a clip.** `POST /v1/chat/completions` (and the async
+  variant) now takes a FLAI extension content part, `video_url` with an inline
+  base64 `video/*` data URL — one clip per request, never together with images,
+  at most 25 MB and 120 s. It takes the same path the web chat takes: the WeMM
+  sidecar when configured and the card holds it, otherwise stills plus a Whisper
+  transcript. The request is answered without streaming, because the clip task
+  produces one message.
+
 - **A clip is understood on hosts where WeMM does not fit.** With no sidecar (the
   shipped default and every CPU host) a clip used to fall back to a text turn that
   answered nothing about it. `VIDEO_UNDERSTAND_MODE` now chooses the path: `auto`

@@ -1421,11 +1421,11 @@ msgstr "There is nothing to write: the content is empty"
 #: app/tools.py:2211
 #, python-brace-format
 msgid ""
-"Unsupported document format: {detail}. Use md, csv, json, txt, svg, docx,"
-" xlsx or pdf"
+"Unsupported document format: {detail}. Use md, csv, json, txt, svg, html,"
+" docx, xlsx or pdf"
 msgstr ""
-"Unsupported document format: {detail}. Use md, csv, json, txt, svg, docx,"
-" xlsx or pdf"
+"Unsupported document format: {detail}. Use md, csv, json, txt, svg, html,"
+" docx, xlsx or pdf"
 
 #: app/tools.py:2213
 msgid ""

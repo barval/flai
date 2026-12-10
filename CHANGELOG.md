@@ -107,6 +107,36 @@
 
 ### Fixed
 
+- **A stored page shared by another account no longer runs in the panel's
+  origin.** `/api/documents/<id>/preview/html` served every stored page with the
+  chat preview's relaxed CSP — CDN scripts, inline scripts, eval — and the file a
+  shared document resolves to may come from another account, so a page could call
+  `/api/...` as the viewer and post the answer out through an https image. The
+  route now runs only the page the caller generated themselves (the same
+  deliberate action as ▶ in the chat); an upload or a shared page is served
+  `sandbox` with `default-src 'none'`, no scripts and no network. The sandbox test
+  that had been failing since `ea114596` passes again.
+
+- **An HTML page is answered in the chat and is not thrown away.** Three defects
+  broke the page path at once. `write_document`'s schema omitted the `html`
+  format its writer accepts, so the model emitted a value the schema called
+  impossible. The missing-writer round then demanded `write_document` for a
+  request that only says "in one HTML file", although a page is a block by
+  design. And the forced tool call replaced a finished page with its own note.
+  The schema enum and the refusal sentence now name every writable format (a
+  parity test pins the two together), a page request is no longer treated as a
+  document request, and a round that already produced a fenced answer is not
+  overridden. Measured 2026-12-11: the same 3D-scene request that used to end in
+  the library now answers as a ```html block.
+
+- **The generated page itself works.** The chat prompts, the documents skill and
+  the SVG skill now say in one voice that a page is delivered as a ```html block
+  and is not a file, that three.js loads as an ES module with one exact pinned
+  version (`three@0.164.0`, an invented `0.163.2` is a 404) instead of the removed
+  `examples/js` controls, and that the script is plain readable JavaScript with
+  every variable declared. Measured on the same request: a dead `OrbitControls`,
+  then a syntax error, then a rendered scene that animates.
+
 - **The CUDA image of the video-understanding sidecar builds again.** Two defects
   stopped `docker compose build wemm` on an NVIDIA host: the builder defaulted to
   plain `ubuntu` without nvcc, and the link failed with `undefined reference to

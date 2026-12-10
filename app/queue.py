@@ -361,10 +361,24 @@ _SAVE_FILE_ASK_RE = re.compile(
 )
 
 
+# An HTML page is answered as a ```html block, so "make it in one HTML file" is a
+# format instruction, not a request for a document (v13.9). Without this carve-out
+# the missing-writer round demanded write_document for a finished page and the
+# turn ended on a stray tool call instead of the page (measured 2026-12-11).
+_PAGE_ASK_RE = re.compile(r"(?i)(?:\bhtml\b|веб-?страниц|\bweb\s*page\b|страниц\w*\s+в\s+браузер)")
+# The same words plus "save/keep" are a real document request ("save the page in
+# your documents") and keep the writer round.
+_PAGE_KEEP_RE = re.compile(r"(?i)(?:сохран|save|keep|остав).{0,40}(?:страниц|\bpage\b|\bhtml\b)")
+
+
 def _file_asked(text: str) -> bool:
     """Does the request ask for a written artifact, with or without a file name?"""
     body = str(text or "")
-    return bool(_FILE_REQUEST.search(body)) or bool(_SAVE_FILE_ASK_RE.search(body))
+    if _FILE_REQUEST.search(body):
+        return True
+    if not _SAVE_FILE_ASK_RE.search(body):
+        return False
+    return not (_PAGE_ASK_RE.search(body) and not _PAGE_KEEP_RE.search(body))
 
 
 def _answer_claims_file(text: str) -> bool:

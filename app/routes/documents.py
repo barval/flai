@@ -23,6 +23,16 @@ bp = Blueprint("documents", __name__, url_prefix="/api")
 PREVIEW_PDF_MAX_PAGES = 30
 PREVIEW_PDF_SCALE = 1400
 
+# A stored page the caller did not write themselves — an upload, or a file shared
+# by another account — is executable content in the panel's own origin: a script
+# there can call /api/... and post the answer out through an https image. It is
+# served in an opaque origin with scripts and network off. The caller's own
+# generated page is the exception (see api_document_preview_html).
+SANDBOXED_PAGE_CSP = (
+    "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+    "font-src data:; frame-ancestors 'self'"
+)
+
 # One MIME type may back several extensions: text formats all sniff as
 # text/plain, and the legacy .xls workbook shows up as a generic OLE container.
 # Office/OpenDocument files are ZIP packages. libmagic can only sniff the first
@@ -693,26 +703,34 @@ def api_document_preview_file(doc_id):
         # An SVG opened directly would execute a script in the panel's origin. The
         # writer refuses scripts/external references, and this CSP is the second lock:
         # an opaque origin, no scripts, no network, inline styles only.
-        response.headers["Content-Security-Policy"] = (
-            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
-            "font-src data:; frame-ancestors 'self'"
-        )
+        response.headers["Content-Security-Policy"] = SANDBOXED_PAGE_CSP
     else:
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
     return response
 
 
+def _own_generated_page(doc: dict) -> bool:
+    """Is this page the caller's own generated file, and so runnable in its tab?
+
+    A document the caller uploaded, or one shared with them, may come from someone
+    else; running its scripts in the panel's origin would let it act as the viewer.
+    """
+    owner = str(doc.get("user_id") or "")
+    return bool(owner) and owner == str(session.get("login") or "") and str(doc.get("source") or "") == "generated"
+
+
 @bp.route("/documents/<doc_id>/preview/html", methods=["GET"])
 def api_document_preview_html(doc_id):
-    """Serve a stored page as a full document in its own tab.
+    """Serve a stored page as its own document.
 
-    The panel itself shows the source, never runs it: a stored page may be an
-    upload or a file shared by another account, and executing it inside the
-    logged-in panel would be stored XSS. Opening it is an explicit action, so
-    this route carries the same relaxed CSP the chat's ▶ preview uses — CDN
-    scripts, inline scripts and eval — with `frame-ancestors 'none'` so no page
-    can embed it. Styles and data images work; only whitelisted CDN hosts are
-    reachable, never arbitrary origins.
+    Only the page the caller generated themselves runs: that is their own file and
+    opening it is the same deliberate action as ▶ in the chat, so the route carries
+    the chat preview's relaxed CSP (CDN scripts, inline scripts, eval) with
+    `frame-ancestors 'none'` so no page can embed it. Every other stored page — an
+    upload, or a document shared by another account — is executable content in the
+    panel's own origin and is served in an opaque origin with scripts and network
+    off; unsharing is how the owner takes that away, and taking it away is why the
+    check follows the row rather than the route.
     """
     doc, file_path, error = _owned_document_file(doc_id)
     if error:
@@ -734,7 +752,10 @@ def api_document_preview_html(doc_id):
     response.headers["Content-Type"] = f"text/html; charset={_html_charset(body)}"
     response.headers["X-Own-CSP"] = "1"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Security-Policy"] = HTML_PREVIEW_CSP
+    if _own_generated_page(doc):
+        response.headers["Content-Security-Policy"] = HTML_PREVIEW_CSP
+    else:
+        response.headers["Content-Security-Policy"] = SANDBOXED_PAGE_CSP
     return response
 
 

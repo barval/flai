@@ -357,6 +357,55 @@ def test_the_html_preview_response_is_sandboxed(app, tmp_path, monkeypatch):
     assert b"<h" not in response.get_data() or b"<" in response.get_data()
 
 
+def _serve_stored_page(app, tmp_path, monkeypatch, doc, login=None):
+    from flask import session as flask_session
+
+    from app.routes import documents
+
+    path = tmp_path / "page.html"
+    path.write_text("<!DOCTYPE html><html><body><script>alert(1)</script>ok</body></html>", encoding="utf-8")
+    row = {"filename": "page.html", "file_path": "page.html", **doc}
+    monkeypatch.setattr(documents, "_owned_document_file", lambda doc_id: (row, str(path), None))
+    with app.test_request_context("/"):
+        if login:
+            flask_session["login"] = login
+        return documents.api_document_preview_html("doc-html")
+
+
+def test_a_page_the_caller_generated_runs_in_its_own_tab(app, tmp_path, monkeypatch):
+    """The owner's own page is their deliberate action — the chat's ▶ CSP applies."""
+    response = _serve_stored_page(
+        app, tmp_path, monkeypatch, {"user_id": "alice", "source": "generated"}, login="alice"
+    )
+    csp = response.headers["Content-Security-Policy"]
+
+    assert not csp.startswith("sandbox")
+    assert "cdn.jsdelivr.net" in csp
+
+
+def test_a_page_shared_by_another_account_is_sandboxed(app, tmp_path, monkeypatch):
+    """A shared page must not act as the viewer: it runs with scripts off."""
+    response = _serve_stored_page(
+        app, tmp_path, monkeypatch, {"user_id": "bob", "source": "generated"}, login="alice"
+    )
+    csp = response.headers["Content-Security-Policy"]
+
+    assert csp.startswith("sandbox")
+    assert "unsafe-eval" not in csp
+    assert "cdn.jsdelivr.net" not in csp
+
+
+def test_an_uploaded_page_is_sandboxed(app, tmp_path, monkeypatch):
+    """An upload may have come from anywhere; the owner generated nothing here."""
+    response = _serve_stored_page(
+        app, tmp_path, monkeypatch, {"user_id": "alice", "source": "upload"}, login="alice"
+    )
+    csp = response.headers["Content-Security-Policy"]
+
+    assert csp.startswith("sandbox")
+    assert "unsafe-eval" not in csp
+
+
 def test_the_html_route_refuses_another_format(app, tmp_path, monkeypatch):
     from app.routes import documents
 
@@ -410,3 +459,21 @@ def test_epub_reads_the_xhtml_chapters(tmp_path):
     text = extract_text_from_file(str(path)) or ""
     assert "Romashka" in text and "12.5" in text
     assert "<h1>" not in text
+
+
+def test_the_write_document_schema_names_every_writable_format():
+    """The tool schema must not deny a format the writer accepts.
+
+    `html` was added to the writer and to the tool's prose in v13.9 but not to the
+    enum, so the model emitted a value the schema called impossible and the writer
+    accepted it (measured 2026-12-11: "create it in one HTML file" was saved to the
+    library instead of answered as a block). `lrc` is written by the music path and
+    is deliberately not offered to the chat tool.
+    """
+    from app import documents_write, tools
+
+    schema = tools._WRITE_DOCUMENT_DEFINITION["function"]["parameters"]["properties"]["format"]["enum"]
+    internal = {"lrc"}
+
+    assert set(schema) == set(documents_write.FORMAT_EXTENSIONS) - internal
+    assert "html" in schema

@@ -34,7 +34,8 @@ CSS animations play there. SVG documents are not indexed: the markup is not usef
 document search.
 
 A page is the exception: when the user asks for an HTML page, deliver it as a ```html
-block in the answer. `write_document` has no html format, so a call for one is refused.
+block in the answer. The writer does have an html format, but only a page the person
+asks to keep is saved with it.
 
 `content` is a complete, self-contained SVG document. Always include
 `xmlns="http://www.w3.org/2000/svg"`, a `viewBox` and explicit `width`/`height`.

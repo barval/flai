@@ -1433,11 +1433,11 @@ msgstr "Нечего записывать: содержимое пустое"
 #: app/tools.py:2211
 #, python-brace-format
 msgid ""
-"Unsupported document format: {detail}. Use md, csv, json, txt, svg, docx,"
-" xlsx or pdf"
+"Unsupported document format: {detail}. Use md, csv, json, txt, svg, html,"
+" docx, xlsx or pdf"
 msgstr ""
 "Неподдерживаемый формат документа: {detail}. Используйте md, csv, json, "
-"txt, svg, docx, xlsx или pdf"
+"txt, svg, html, docx, xlsx или pdf"
 
 #: app/tools.py:2213
 msgid ""

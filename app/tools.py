@@ -612,12 +612,12 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
                 "content": {"type": "string", "description": "The whole text of the document"},
                 "format": {
                     "type": "string",
-                    "enum": ["md", "csv", "json", "txt", "svg", "docx", "xlsx", "pdf"],
+                    "enum": ["md", "csv", "json", "txt", "svg", "html", "docx", "xlsx", "pdf"],
                     "description": (
                         "md for prose, csv with rows, json (must parse), txt plain, svg vector "
                         "graphics (diagrams, charts, icons), docx a Word document (text with "
                         "headings and bullets), xlsx a spreadsheet (rows or sheets), pdf a "
-                        "fixed-layout document"
+                        "fixed-layout document, html a page the person asked to keep"
                     ),
                 },
                 "rows": {
@@ -2317,7 +2317,7 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
     with force_locale(lang):
         messages = {
             "empty": _("There is nothing to write: the content is empty"),
-            "format": _("Unsupported document format: {detail}. Use md, csv, json, txt, svg, docx, xlsx or pdf"),
+            "format": _("Unsupported document format: {detail}. Use md, csv, json, txt, svg, html, docx, xlsx or pdf"),
             "html_page": _(
                 "That content is an HTML page. Save it with format html when the person asked to keep it, "
                 "or answer it in the chat as a ```html block."

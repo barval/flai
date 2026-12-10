@@ -107,6 +107,16 @@
 
 ### Fixed
 
+- **The CUDA image of the video-understanding sidecar builds again.** Two defects
+  stopped `docker compose build wemm` on an NVIDIA host: the builder defaulted to
+  plain `ubuntu` without nvcc, and the link failed with `undefined reference to
+  cuMemCreate` because the toolkit image ships the driver stub as `libcuda.so`
+  while llama.cpp links against `libcuda.so.1`. The overlay now passes
+  `BUILDER_IMAGE=nvidia/cuda:13.0.1-devel-ubuntu24.04` and the Dockerfile aliases
+  the stub where the linker expects it. Verified: the image builds through
+  compose, the container reports healthy, and a clip through `/v1` answered in
+  9.4 s.
+
 - **An ongoing turn no longer fails because a tool call was shortened.** A model
   that put a 14 KB page into one `write_document` call had it written, and then
   the follow-up round was refused: `_bound_tool_context()` cut the call's

@@ -21,7 +21,13 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 RUN git clone https://github.com/Tencent/WeMM-Video.git /src \
     && git -C /src checkout "${WEMM_COMMIT}"
-RUN cd /src \
+# The CUDA toolkit image ships the driver stub as libcuda.so, while llama.cpp
+# links its executables against libcuda.so.1; without the alias the link fails
+# with "undefined reference to cuMemCreate" (measured 2026-12-10).
+RUN if [ "${BACKEND}" = "cuda" ]; then \
+        ln -sf /usr/local/cuda/lib64/stubs/libcuda.so /usr/lib/x86_64-linux-gnu/libcuda.so.1; \
+    fi \
+    && cd /src \
     && python3 native/build.py --backend "${BACKEND}" \
         $( [ "${BACKEND}" = "cuda" ] && echo "--cuda-architectures ${CUDA_ARCHITECTURES}" ) --jobs 6
 

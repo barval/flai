@@ -42,6 +42,9 @@ services:
     build:
       args:
         BACKEND: cuda
+        # The builder needs nvcc; the base file's default is plain ubuntu and
+        # produced a CUDA build that failed at the first cmake step (2026-12-10).
+        BUILDER_IMAGE: nvidia/cuda:13.0.1-devel-ubuntu24.04
         RUNTIME_IMAGE: nvidia/cuda:13.0.1-runtime-ubuntu24.04
     runtime: nvidia
     environment:

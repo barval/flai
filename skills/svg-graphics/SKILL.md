@@ -1,6 +1,6 @@
 ---
 name: svg-graphics
-description: "Create vector graphics — diagrams, charts, icons, UI mockups and animated SVG — when precise shapes, labels and layout matter more than a generated image."
+description: Create vector graphics — diagrams, charts, icons, UI mockups and animated SVG — when precise shapes, labels and layout matter more than a generated image.
 allowed-tools: write_document
 ---
 

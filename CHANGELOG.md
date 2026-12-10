@@ -87,6 +87,13 @@
 
 ### Fixed
 
+- **A quoted skill description no longer shows its quotes.** `svg-graphics` carried
+  `description: "…"`, and the three-line frontmatter reader is not a YAML parser: the
+  pair stayed in the value, so the panel and the prompt catalogue both printed
+  `«svg-graphics»: "Создаю векторную графику…"`. One matching pair of quotes is now
+  stripped on read (which is what an uploaded Claude Code skill writes), with tests;
+  the bundled skill itself is unquoted.
+
 - **Deleting a scanned document removes its recognized text.** A picture or a
   scanned PDF is indexed through a `<stem>.recognized_text` companion written
   beside the file, and the delete path unlinked only the main file: measured

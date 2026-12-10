@@ -3172,6 +3172,35 @@ body.service-chat .message-input {
     transform: scale(1.05);
 }
 
+/* ===== SAVE HTML BUTTON ===== */
+.save-html-button {
+    position: absolute;
+    top: 8px;
+    right: 104px;
+    background-color: rgba(52,73,94,0.8);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.6;
+    transition: all 0.2s ease;
+    z-index: 10;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    backdrop-filter: blur(2px);
+}
+
+.save-html-button:hover {
+    opacity: 1;
+    background-color: #8e44ad;
+    transform: scale(1.05);
+}
+
 /* ===== MEDIA QUERIES FOR CHAT ===== */
 
 /* Tablet range — prevent calc(100vh) overflow from browser chrome */
@@ -3387,6 +3416,26 @@ body.service-chat .message-input {
         flex-shrink: 0;
     }
 
+    /* The context badge is the newcomer in a row that already fills a 360px
+       phone: tighter gaps, no side margins on the badge itself and a smaller
+       figure keep 🎤/📎/Send on screen. */
+    .chat-container .rlm-controls {
+        gap: 0.2rem;
+    }
+
+    .chat-container .context-usage {
+        margin-left: 0;
+        margin-right: 0;
+        font-size: 0.72rem;
+    }
+
+    .chat-container .rlm-controls #voice-record-button,
+    .chat-container .rlm-controls #attach-file-button,
+    .chat-container .rlm-controls #send-button {
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
+    }
+
     #send-button {
         min-width: 0;
     }
@@ -3409,6 +3458,14 @@ body.service-chat .message-input {
         font-size: 14px;
         top: 4px;
         right: 46px;
+    }
+
+    .save-html-button {
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
+        top: 4px;
+        right: 88px;
     }
 
     .session-status-icon {
@@ -3821,6 +3878,43 @@ body.service-chat .message-input {
     font-size: 0.8rem;
 }
 
+.context-usage {
+    margin-left: 0.25rem;
+    align-self: center;
+    color: #666;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.context-usage-low {
+    color: #1e8449;
+}
+
+.context-usage-mid {
+    color: #8a6d00;
+}
+
+.context-usage-high {
+    color: #c0392b;
+    font-weight: 600;
+}
+
+body.dark-theme .context-usage {
+    color: #b8b8b8;
+}
+
+body.dark-theme .context-usage-low {
+    color: #7ee2a8;
+}
+
+body.dark-theme .context-usage-mid {
+    color: #f4d03f;
+}
+
+body.dark-theme .context-usage-high {
+    color: #ff8a7a;
+}
+
 .assistant-message .rlm-trace {
     margin-top: 0.5rem;
     font-size: 0.85em;
@@ -4086,6 +4180,24 @@ body.service-chat .message-input {
 
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
+}
+
+/* Why a drawing above the viewer limit is code rather than a picture. */
+.svg-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.4rem 0 0.2rem;
+    font-size: 0.78rem;
+    opacity: 0.8;
+}
+
+.svg-notice-action {
+    color: inherit;
+    text-decoration: none;
+    font-size: 0.9rem;
 }
 
 /* ===== DOCUMENT VERSIONS DIALOG ===== */
@@ -9133,6 +9245,35 @@ body.service-chat .message-input {
     transform: scale(1.05);
 }
 
+/* ===== SAVE HTML BUTTON ===== */
+.save-html-button {
+    position: absolute;
+    top: 8px;
+    right: 104px;
+    background-color: rgba(52,73,94,0.8);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.6;
+    transition: all 0.2s ease;
+    z-index: 10;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    backdrop-filter: blur(2px);
+}
+
+.save-html-button:hover {
+    opacity: 1;
+    background-color: #8e44ad;
+    transform: scale(1.05);
+}
+
 /* ===== MEDIA QUERIES FOR CHAT ===== */
 
 /* Tablet range — prevent calc(100vh) overflow from browser chrome */
@@ -9348,6 +9489,26 @@ body.service-chat .message-input {
         flex-shrink: 0;
     }
 
+    /* The context badge is the newcomer in a row that already fills a 360px
+       phone: tighter gaps, no side margins on the badge itself and a smaller
+       figure keep 🎤/📎/Send on screen. */
+    .chat-container .rlm-controls {
+        gap: 0.2rem;
+    }
+
+    .chat-container .context-usage {
+        margin-left: 0;
+        margin-right: 0;
+        font-size: 0.72rem;
+    }
+
+    .chat-container .rlm-controls #voice-record-button,
+    .chat-container .rlm-controls #attach-file-button,
+    .chat-container .rlm-controls #send-button {
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
+    }
+
     #send-button {
         min-width: 0;
     }
@@ -9370,6 +9531,14 @@ body.service-chat .message-input {
         font-size: 14px;
         top: 4px;
         right: 46px;
+    }
+
+    .save-html-button {
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
+        top: 4px;
+        right: 88px;
     }
 
     .session-status-icon {
@@ -9782,6 +9951,43 @@ body.service-chat .message-input {
     font-size: 0.8rem;
 }
 
+.context-usage {
+    margin-left: 0.25rem;
+    align-self: center;
+    color: #666;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.context-usage-low {
+    color: #1e8449;
+}
+
+.context-usage-mid {
+    color: #8a6d00;
+}
+
+.context-usage-high {
+    color: #c0392b;
+    font-weight: 600;
+}
+
+body.dark-theme .context-usage {
+    color: #b8b8b8;
+}
+
+body.dark-theme .context-usage-low {
+    color: #7ee2a8;
+}
+
+body.dark-theme .context-usage-mid {
+    color: #f4d03f;
+}
+
+body.dark-theme .context-usage-high {
+    color: #ff8a7a;
+}
+
 .assistant-message .rlm-trace {
     margin-top: 0.5rem;
     font-size: 0.85em;
@@ -10047,6 +10253,24 @@ body.service-chat .message-input {
 
 .svg-figure-action:hover {
     background: rgba(127, 127, 127, 0.15);
+}
+
+/* Why a drawing above the viewer limit is code rather than a picture. */
+.svg-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.4rem 0 0.2rem;
+    font-size: 0.78rem;
+    opacity: 0.8;
+}
+
+.svg-notice-action {
+    color: inherit;
+    text-decoration: none;
+    font-size: 0.9rem;
 }
 
 /* ===== DOCUMENT VERSIONS DIALOG ===== */
@@ -12038,11 +12262,12 @@ body.service-chat .message-input {
                 </div>
             </div>
             <label id="rlm-toggle-label" title="Выберите документы"><input type="checkbox" id="rlm-toggle"> 🔬 <span class="rlm-label-text">Глубокий анализ</span><span id="rlm-count"></span></label>
+            <span id="context-usage" class="context-usage" hidden title="Занятый контекст и его доля от окна"></span>
         </div>
         <div class="message-input">
             <input type="text" id="message-input" placeholder="Введите сообщение..." autocomplete="off">
             <button id="voice-record-button" class="voice-record-button" title="Записать голосовое сообщение">🎤</button>
-            <input type="file" id="file-input" accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.md,.markdown,.html,.htm,.odt,.rtf,.csv,.json,.epub,.xlsx,.xls,.pptx,.fb2,.xml,.yaml,.yml,.toml,.ini,.cfg,.log,.eml" multiple class="hidden">
+            <input type="file" id="file-input" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.txt,.md,.markdown,.html,.htm,.odt,.rtf,.csv,.json,.epub,.xlsx,.xls,.pptx,.fb2,.xml,.yaml,.yml,.toml,.ini,.cfg,.log,.eml" multiple class="hidden">
             <button id="attach-file-button">📎</button>
             <button id="send-button">Отправить</button>
             <button id="retry-task-button" title="Перезапустить" style="display:none">🔄 Перезапустить</button>
@@ -12147,6 +12372,7 @@ window.FLAI_MAX_CHAT_IMAGES = "";
 window.FLAI_MAX_CHAT_AUDIO = "";
 window.CURRENT_RESPONSE_STYLE = "neutral";
 window.CURRENT_EMBEDDING_MODEL = "bge-m3-Q8_0.gguf";
+window.CONTEXT_WINDOW = "";
 window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'Search scope': "\u041e\u0431\u043b\u0430\u0441\u0442\u044c \u043f\u043e\u0438\u0441\u043a\u0430",
     'All documents': "\u0412\u0441\u0435 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b",
@@ -12248,6 +12474,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'stop': "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c",
     'download_image': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0438\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435",
     'download_drawing': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0440\u0438\u0441\u0443\u043d\u043e\u043a",
+    'svg_too_large': "\u042d\u0442\u043e\u0442 \u0440\u0438\u0441\u0443\u043d\u043e\u043a \u0441\u043b\u0438\u0448\u043a\u043e\u043c \u0431\u043e\u043b\u044c\u0448\u043e\u0439 \u0434\u043b\u044f \u043e\u0442\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u044f (%s \u0441\u0438\u043c\u0432\u043e\u043b\u043e\u0432). \u0420\u0430\u0437\u043c\u0435\u0442\u043a\u0430 \u043d\u0438\u0436\u0435.",
     'replay_animation': "\u041f\u0440\u043e\u0438\u0433\u0440\u0430\u0442\u044c \u0430\u043d\u0438\u043c\u0430\u0446\u0438\u044e \u0437\u0430\u043d\u043e\u0432\u043e",
     'download_audio': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0430\u0443\u0434\u0438\u043e",
     'download_video': "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0432\u0438\u0434\u0435\u043e",
@@ -12326,6 +12553,10 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'documents_versions': "\u0412\u0435\u0440\u0441\u0438\u0438 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u0430",
     'documents_no_versions': "\u0423 \u044d\u0442\u043e\u0433\u043e \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u0430 \u043f\u043e\u043a\u0430 \u043d\u0435\u0442 \u0441\u043e\u0445\u0440\u0430\u043d\u0451\u043d\u043d\u044b\u0445 \u0432\u0435\u0440\u0441\u0438\u0439.",
     'documents_version_compare': "\u0427\u0442\u043e \u0438\u0437\u043c\u0435\u043d\u0438\u043b\u043e\u0441\u044c",
+    'documents_version_created': "\u0441\u043e\u0437\u0434\u0430\u043d",
+    'documents_version_edited': "\u0438\u0437\u043c\u0435\u043d\u0451\u043d",
+    'documents_version_replaced': "\u0437\u0430\u043c\u0435\u043d\u0451\u043d \u0437\u0430\u0434\u0430\u0447\u0435\u0439",
+    'documents_version_restored': "\u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d \u0438\u0437 v{version}",
     'documents_diff_unsupported': "\u0414\u043b\u044f \u044d\u0442\u043e\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 \u043d\u0435\u0442 \u0442\u0435\u043a\u0441\u0442\u0430 \u0434\u043b\u044f \u0441\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u044f.",
     'close': "\u0417\u0430\u043a\u0440\u044b\u0442\u044c",
     'graph_title': "\u0413\u0440\u0430\u0444 \u0437\u043d\u0430\u043d\u0438\u0439",
@@ -12449,6 +12680,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'stage_calculating_date': "\ud83d\udcc5 \u0420\u0430\u0441\u0441\u0447\u0438\u0442\u044b\u0432\u0430\u044e \u0434\u0430\u0442\u0443...",
     'stage_writing_document': "\ud83d\udcc4 \u0421\u043e\u0437\u0434\u0430\u044e \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442...",
     'stage_creating_svg': "\ud83c\udfa8 \u0421\u043e\u0437\u0434\u0430\u044e SVG-\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442...",
+    'stage_watching_video': "\ud83d\udc40 \u0421\u043c\u043e\u0442\u0440\u044e \u0432\u0438\u0434\u0435\u043e...",
     'stage_voice_isolating': "\ud83c\udfa7 \u041e\u0447\u0438\u0449\u0430\u044e \u0433\u043e\u043b\u043e\u0441...",
     'stage_separating_stems': "\ud83c\udf9a\ufe0f \u0420\u0430\u0437\u0434\u0435\u043b\u044f\u044e \u043d\u0430 \u0434\u043e\u0440\u043e\u0436\u043a\u0438...",
     'stage_editing_document': "\u270f\ufe0f \u041f\u0440\u0430\u0432\u043b\u044e \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442...",
@@ -13025,6 +13257,11 @@ function createNewSession() {
             loadSessionsFromServer().then(() => {
                 document.getElementById('chat-messages').innerHTML = '';
                 updateMessageCount();
+                // A fresh chat has no prompt yet: without this the previous
+                // conversation's filled-context badge stayed on screen.
+                if (typeof window.updateContextUsage === 'function') {
+                    window.updateContextUsage(0);
+                }
                 defaultModelName = 'qwen3-vl:8b-instruct';
                 setNewMessageIndicator(data.id, false);
             });
@@ -14296,6 +14533,18 @@ window.isDocumentPreviewActive = isDocumentPreviewActive;
 // The library keeps the last ten states of a generated document. The dialog
 // lists them and shows what changed between two neighbours, because "restore"
 // without "what changed" is a guess.
+// The server stores version notes as stable English codes; the panel shows the
+// reader's language. An unknown note stays verbatim rather than disappearing.
+function documentVersionNote(note) {
+    const text = String(note || '');
+    if (text === 'created') return t('documents_version_created');
+    if (text === 'edited') return t('documents_version_edited');
+    if (text === 'replaced by a task') return t('documents_version_replaced');
+    const restored = text.match(/^restored from v(\d+)$/);
+    if (restored) return formatString(t('documents_version_restored'), { version: restored[1] });
+    return text;
+}
+
 function openDocumentVersions(docId, docName) {
     if (!docId) return;
     const existing = document.getElementById('doc-versions-dialog');
@@ -14331,7 +14580,7 @@ function openDocumentVersions(docId, docName) {
             body.innerHTML = versions.map((v, index) => `
                 <div class="doc-version-row" data-version="${v.version}">
                     <span class="doc-version-number">v${v.version}</span>
-                    <span class="doc-version-note">${escapeHtml(v.note || '')}</span>
+                    <span class="doc-version-note">${escapeHtml(documentVersionNote(v.note))}</span>
                     <span class="doc-version-size">${formatFileSize(v.bytes || 0)}</span>
                     ${index + 1 < versions.length
                         ? `<button type="button" class="doc-version-diff" data-old="${versions[index + 1].version}" data-new="${v.version}">${escapeHtml(t('documents_version_compare'))}</button>`
@@ -14451,16 +14700,40 @@ function renderDocumentPreview(data) {
             frame.title = data.filename || '';
             box.appendChild(frame);
         }
-    } else if (data.kind === 'html' && data.url) {
-        // The server already sends a `sandbox` CSP; the attribute is the second
-        // lock, so a header that is lost in a proxy cannot turn this into a run.
-        const frame = document.createElement('iframe');
-        frame.className = 'document-preview-frame';
-        frame.src = data.url;
-        frame.title = data.filename || '';
-        frame.setAttribute('sandbox', '');
-        frame.setAttribute('referrerpolicy', 'no-referrer');
-        box.appendChild(frame);
+    } else if (data.kind === 'html') {
+        // The panel shows the page's source; running stored HTML inside the
+        // logged-in panel would be stored XSS. ▶ opens the saved file in its own
+        // tab (relaxed CSP, frame-ancestors 'none'), like the chat's preview.
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-block-wrapper';
+
+        const pre = document.createElement('pre');
+        pre.className = 'document-preview-text';
+        pre.textContent = data.text || '';
+        wrapper.appendChild(pre);
+
+        const copyButton = document.createElement('button');
+        copyButton.className = 'copy-code-button';
+        copyButton.innerHTML = '📋';
+        copyButton.title = t('copy_code');
+        copyButton.addEventListener('click', (e) => {
+            e.preventDefault();
+            handleCopyClick(copyButton, pre);
+        });
+        wrapper.appendChild(copyButton);
+
+        if (data.url) {
+            const openButton = document.createElement('button');
+            openButton.className = 'open-html-button';
+            openButton.innerHTML = '&#9654;';
+            openButton.title = t('open_html');
+            openButton.addEventListener('click', (e) => {
+                e.preventDefault();
+                window.open(data.url, '_blank', 'noopener');
+            });
+            wrapper.insertBefore(openButton, copyButton);
+        }
+        box.appendChild(wrapper);
     } else if (data.kind === 'binary' && data.url) {
         if (String(data.mime || '').startsWith('image/')) {
             const img = document.createElement('img');
@@ -16332,6 +16605,19 @@ function renderTaskConversation(payload) {
 
     const info = document.getElementById('context-info');
     if (info) info.textContent = t('messages') + ': ' + messages.length;
+
+    let lastPromptTokens = 0;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+        const usage = messages[i] && messages[i].usage;
+        const tokens = Number(usage && usage.prompt_tokens);
+        if (tokens > 0) {
+            lastPromptTokens = tokens;
+            break;
+        }
+    }
+    if (typeof window.updateContextUsage === 'function') {
+        window.updateContextUsage(lastPromptTokens);
+    }
 }
 
 // Chat-style "waiting for your answer" status: pulsing element + a per-second
@@ -17350,7 +17636,11 @@ document.addEventListener('DOMContentLoaded', function () {
     'use strict';
 
     // A drawing larger than this is not worth the render stall; it stays code.
-    const MAX_CHARS = 300000;
+    // Measured in Chrome: 437 000 characters with 3 699 regions sanitize in
+    // 41 ms and decode in 22 ms, while 2 670 000 with 9 797 regions take 183 ms
+    // — so this ceiling leaves room for a detailed trace and stops far short of
+    // a frozen tab (2026-12-10).
+    const MAX_CHARS = 700000;
 
     function svgTitle(markup) {
         const match = /<title[^>]*>([^<]{1,120})<\/title>/i.exec(markup || '');
@@ -17451,10 +17741,34 @@ document.addEventListener('DOMContentLoaded', function () {
         };
     }
 
+    // A drawing above MAX_CHARS stays markup, and the person is told why: the
+    // block alone reads as a bug rather than as a refusal by the viewer.
+    function oversizeNotice(code) {
+        const markup = code.textContent || '';
+        const pre = code.closest('pre');
+        if (!pre || !pre.parentNode) return;
+        const note = document.createElement('div');
+        note.className = 'svg-notice';
+        const text = document.createElement('span');
+        text.className = 'svg-notice-text';
+        const template = label('svg_too_large',
+            'This drawing is too large to display (%s characters). The markup is below.');
+        text.textContent = template.replace('%s', String(markup.length));
+        note.appendChild(text);
+        const name = (svgTitle(markup) || label('image', 'image')) + '.svg';
+        const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup.trim());
+        note.appendChild(downloadLink(uri, name, 'svg-notice-action'));
+        pre.parentNode.insertBefore(note, pre);
+    }
+
     function renderInto(root) {
         if (!root || !root.querySelectorAll) return [];
         const drawings = [];
         root.querySelectorAll('pre > code.language-svg').forEach(function (code) {
+            if ((code.textContent || '').length > MAX_CHARS) {
+                oversizeNotice(code);
+                return;
+            }
             const built = buildFigure(code);
             if (!built) return;
             built.pre.replaceWith(built.figure);
@@ -17503,6 +17817,67 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     };
+})();
+<\/script>
+<script>// app/static/js/chat-context-usage.js
+// Fill of the context window above the composer: "24K (18%)" — the first number
+// is what is used, the second its share of the window. The used amount is the
+// real prompt_tokens of the last answer in the open conversation (the server
+// already counted them); the draft being typed is estimated on top, because it
+// is about to become part of that prompt.
+
+(function () {
+    'use strict';
+
+    // Russian lands at ~2.0–2.5 chars per token; English at ~3.2. A draft is a
+    // few dozen tokens against a window of thousands, so one blended value is
+    // enough and never changes the rounded percentage by more than a point.
+    const DRAFT_CHARS_PER_TOKEN = 3.0;
+
+    let baseTokens = 0;
+
+    function formatTokens(tokens) {
+        if (tokens >= 10000) return Math.round(tokens / 1000) + 'K';
+        if (tokens >= 1000) return (tokens / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+        return String(Math.max(0, Math.round(tokens)));
+    }
+
+    function render() {
+        const el = document.getElementById('context-usage');
+        if (!el) return;
+        const windowSize = Number(window.CONTEXT_WINDOW) || 0;
+        if (windowSize <= 0) {
+            el.hidden = true;
+            return;
+        }
+        const input = document.getElementById('message-input');
+        const draft = input ? input.value.length / DRAFT_CHARS_PER_TOKEN : 0;
+        const used = Math.round(baseTokens + draft);
+        const percent = Math.min(100, Math.max(0, Math.round((used / windowSize) * 100)));
+        el.textContent = formatTokens(used) + ' (' + percent + '%)';
+        el.hidden = false;
+        el.classList.toggle('context-usage-low', percent <= 75);
+        el.classList.toggle('context-usage-mid', percent > 75 && percent <= 95);
+        el.classList.toggle('context-usage-high', percent >= 96);
+    }
+
+    // The last answer's real prompt size for the conversation now on screen.
+    window.updateContextUsage = function (tokens) {
+        baseTokens = Number(tokens) || 0;
+        render();
+    };
+
+    function init() {
+        const input = document.getElementById('message-input');
+        if (input) input.addEventListener('input', render);
+        render();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
 })();
 <\/script>
 <script>// app/static/js/chat-messages.js
@@ -17626,6 +18001,20 @@ function loadMessages(sessionId) {
                 if (messages.length > 0) {
                     sessionsData[sessionId].updated_at = messages[messages.length - 1].timestamp || new Date().toISOString();
                 }
+            }
+
+            // The newest answer's prompt_tokens are the real size of the context
+            // this conversation sent; the composer shows them as its fill.
+            let lastPromptTokens = 0;
+            for (let i = messages.length - 1; i >= 0; i -= 1) {
+                const tokens = Number(messages[i].prompt_tokens);
+                if (tokens > 0) {
+                    lastPromptTokens = tokens;
+                    break;
+                }
+            }
+            if (typeof window.updateContextUsage === 'function') {
+                window.updateContextUsage(lastPromptTokens);
             }
 
             const container = document.getElementById('chat-messages');
@@ -17819,6 +18208,7 @@ var MODEL_EMOJI = {
     camera: '\u{1F4F9}',
     system: '\u26A0\u{FE0F}',
     whisper: '\u{1F3A4}',
+    svg: '\u270F\uFE0F',
 };
 
 function getModelEmoji(modelType) {
@@ -18468,7 +18858,7 @@ function handleOpenHtmlClick(codeBlock) {
     window.open(`/api/html-preview/${messageId}`, '_blank');
 }
 
-async function handleSaveHtmlClick(codeBlock) {
+async function handleSaveHtmlClick(codeBlock, blockIndex) {
     const messageEl = codeBlock.closest('.assistant-message, .bot-message');
     const messageId = messageEl?.dataset?.messageId;
     if (!messageId) {
@@ -18478,7 +18868,7 @@ async function handleSaveHtmlClick(codeBlock) {
     const options = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message_id: Number(messageId) }),
+        body: JSON.stringify({ message_id: Number(messageId), block_index: blockIndex }),
         credentials: 'same-origin',
     };
     try {
@@ -18501,9 +18891,10 @@ function addCopyButtonsToMessage(messageElement) {
     if (!messageElement) return;
 
     const codeBlocks = messageElement.querySelectorAll('pre code');
+    const htmlBlocks = Array.from(messageElement.querySelectorAll('pre code.language-html'));
     codeBlocks.forEach((codeBlock) => {
         const parent = codeBlock.parentNode;
-        if (parent.classList.contains('code-block-wrapper')) return;
+        if (codeBlock.closest('.code-block-wrapper')) return;
 
         const wrapper = document.createElement('div');
         wrapper.className = 'code-block-wrapper';
@@ -18547,7 +18938,7 @@ function addCopyButtonsToMessage(messageElement) {
                 e.preventDefault();
                 e.stopPropagation();
                 if (window.IS_RELOADING) return;
-                handleSaveHtmlClick(codeBlock);
+                handleSaveHtmlClick(codeBlock, htmlBlocks.indexOf(codeBlock));
             });
             wrapper.insertBefore(saveButton, copyButton);
         }
@@ -20052,6 +20443,7 @@ const STAGE_LABEL_KEYS = {
     calculating: 'stage_calculating',
     calculating_date: 'stage_calculating_date',
     writing_document: 'stage_writing_document',
+    watching_video: 'stage_watching_video',
     voice_isolating: 'stage_voice_isolating',
     separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
@@ -20706,6 +21098,10 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
         if (data.result && typeof accumulateSessionTokens === 'function') {
             accumulateSessionTokens(resultSessionId, data.result.prompt_tokens, data.result.completion_tokens);
         }
+        if (data.result && Number(data.result.prompt_tokens) > 0 && resultSessionId === expectedSessionId
+            && typeof window.updateContextUsage === 'function') {
+            window.updateContextUsage(data.result.prompt_tokens);
+        }
     }
 
     // Find stream message by task-id (more reliable than generic [data-streaming])
@@ -21032,6 +21428,12 @@ function handleCompletedResult(result, expectedSessionId) {
         if (typeof accumulateSessionTokens === 'function') {
             accumulateSessionTokens(resultSessionId, result.prompt_tokens, result.completion_tokens);
         }
+        // A non-streamed answer (image, SVG, camera, RLM) never reaches
+        // finalizeStreamedMessage, so this is its only chance to fill the badge.
+        if (Number(result.prompt_tokens) > 0 && resultSessionId === currentSessionId
+            && typeof window.updateContextUsage === 'function') {
+            window.updateContextUsage(result.prompt_tokens);
+        }
     }
 
     // Transcription result - may spawn chained processing
@@ -21343,6 +21745,12 @@ function onMessageNew(data) {
                 sessionsData[data.session_id].message_count = (sessionsData[data.session_id].message_count || 0) + 1;
                 if (typeof accumulateSessionTokens === 'function') {
                     accumulateSessionTokens(data.session_id, msg.prompt_tokens, msg.completion_tokens);
+                }
+                // The answer may arrive only as this event (a saved row), never
+                // through a completion callback; the badge reads the same value.
+                if (Number(msg.prompt_tokens) > 0 && data.session_id === currentSessionId
+                    && typeof window.updateContextUsage === 'function') {
+                    window.updateContextUsage(msg.prompt_tokens);
                 }
             }
             // The message arrived in the current session — mark it visited so the

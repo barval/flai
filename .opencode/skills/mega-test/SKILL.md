@@ -356,6 +356,10 @@ is listed as a problem with `Next: accept`, not omitted.
   assembled prompt; a 43 604-character HTML answer in the session made a 114-character
   question fail before any model call (measured 2026-12-07). Read `Context loaded` and
   `Prompt too large`, and confirm the history copy was folded to a size note.
+- Treating a stored page as runnable for everyone. Only the page the caller generated
+  themselves runs under the chat preview CSP; an upload or a page shared by another
+  account is served `sandbox` with `default-src 'none'` (E27). Reading the owner's tab
+  and calling the CSP correct for a shared file is the mistake.
 - Treating a disabled sidecar as a failed feature.
 - Fixing the first failure and continuing on a half-restarted container.
 - Using a real document "just to check retrieval" — the fixture exists for that.

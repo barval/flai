@@ -68,6 +68,14 @@ CLAIMS: tuple[Claim, ...] = (
         note="a generated file is indexed by the panel switch, never by the write call",
     ),
     Claim(
+        id="a-shared-page-runs-sandboxed",
+        doc="docs/DOCUMENTS.md",
+        doc_pattern=r"served `sandbox`",
+        code="app/routes/documents.py",
+        code_must=r"SANDBOXED_PAGE_CSP",
+        note="only the caller's own generated page runs; an upload or a shared page has no scripts and no network",
+    ),
+    Claim(
         id="upload-indexes-on-arrival",
         doc="docs/DOCUMENTS.md",
         doc_pattern=r"indexed on arrival",

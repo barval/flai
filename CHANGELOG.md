@@ -107,6 +107,13 @@
 
 ### Fixed
 
+- **A refused clip was explained in English only.** Eight sentences of the `/v1`
+  video path — the data-URL refusals, `max_video_size_reached`, "a video cannot be
+  combined with images" and the message-shape sentence — had never reached the
+  catalogs: the API accepted a clip in v13.9, but a Russian account read the reason
+  a rejected one failed in English. Both catalogs now carry them and
+  `check_catalog_drift.py` reports no drift.
+
 - **A stored page shared by another account no longer runs in the panel's
   origin.** `/api/documents/<id>/preview/html` served every stored page with the
   chat preview's relaxed CSP — CDN scripts, inline scripts, eval — and the file a

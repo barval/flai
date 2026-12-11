@@ -88,9 +88,11 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
   preview, read and edit. → [SVG_TRACE.md](docs/SVG_TRACE.md)
 
 - **A page you want to keep becomes a document.** An HTML answer stays a block in
-  the chat; asking to save it — or the 💾 button beside the ▶ preview — stores
-  `page.html` with a sandboxed preview, and `read_document`/`edit_document` work on
-  it like any file. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+  the chat even when the request calls it "one HTML file"; a file you name, or
+  "save the page", stores `page.html`. Its ▶ tab runs the page for the account that
+  generated it, while a page shared by another account opens without scripts, and
+  `read_document`/`edit_document` work on it like any file.
+  → [DOCUMENTS.md](docs/DOCUMENTS.md)
 
 - **A song comes with timed lyrics for karaoke.** When the song has lyrics, an
   `.lrc` file is linked under the player (proportional timing, not a forced

@@ -287,19 +287,26 @@ def send_message():
         # A clip that comes alone is a recording: its sound is what the message
         # asks about ("what does the person say?"). Only a clip that accompanies
         # an audio file is the visual half of a mux, so a lone one keeps the
-        # historical transcription route.
+        # historical transcription route. The MIME type cannot decide this: a
+        # generated clip is an `.mp4` with no soundtrack at all (measured
+        # 2026-12-11), so the demotion asks the file, and a soundless clip stays
+        # a clip for the stills path.
         lone_clip = video_part is not None and not audio_parts and not voice_file_data
         if lone_clip and current_app.modules["audio"].is_audio_file(video_part["type"], video_part["name"]):
-            demoted = dict(video_part)
-            demoted["role"] = "file"
-            if str(demoted["type"]).startswith("video/"):
-                demoted["type"] = "audio/" + str(demoted["type"]).split("/", 1)[1]
-            audio_parts.append(demoted)
-            if file_data is None:
-                file_data = demoted["data"]
-                file_type = demoted["type"]
-                file_name = demoted["name"]
-            video_part = None
+            from app.media_probe import has_audio_stream
+
+            soundless = has_audio_stream(video_part["data"], video_part["name"]) is False
+            if not soundless:
+                demoted = dict(video_part)
+                demoted["role"] = "file"
+                if str(demoted["type"]).startswith("video/"):
+                    demoted["type"] = "audio/" + str(demoted["type"]).split("/", 1)[1]
+                audio_parts.append(demoted)
+                if file_data is None:
+                    file_data = demoted["data"]
+                    file_type = demoted["type"]
+                    file_name = demoted["name"]
+                video_part = None
 
         # One voice message plus audio files, this many audio items in total:
         # beyond the cap the message is refused instead of silently dropping a

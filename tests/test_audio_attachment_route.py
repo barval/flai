@@ -182,12 +182,47 @@ def test_the_mux_requeue_carries_the_visual_and_the_score():
     assert '"soundtrack_path": soundtrack_path' in body
 
 
-def test_a_clip_alone_still_goes_to_transcription():
-    """A lone clip is a recording ("what does the person say?") — only a clip
-    that accompanies an audio file is the visual half of a mux."""
+def test_a_clip_alone_with_sound_still_goes_to_transcription():
+    """A lone clip with a soundtrack is a recording ("what does the person
+    say?") — only a clip that accompanies an audio file is the visual half of a
+    mux."""
     from pathlib import Path
 
     source = (Path(__file__).resolve().parents[1] / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
 
     assert "lone_clip = video_part is not None and not audio_parts and not voice_file_data" in source
     assert 'demoted["role"] = "file"' in source
+
+
+def test_a_soundless_clip_is_watched_not_transcribed():
+    """Measured 2026-12-11: a generated 10 s clip arrived as `audio/mp4`, was
+    demoted to audio by its extension, ffmpeg found no stream, Whisper answered
+    500 and the question failed instead of being answered from the stills.
+
+    The demotion now asks the file whether it has sound instead of trusting the
+    MIME type, and a soundless clip stays a clip for the video path.
+    """
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
+    body = source.split("lone_clip = video_part", 1)[1].split("max_chat_audio", 1)[0]
+
+    assert "has_audio_stream(" in body
+    assert "if not soundless:" in body
+
+
+def test_a_transcription_error_carries_the_saved_message_id():
+    """The handler saves the error row (published as a `message_new`) and returns
+    the same error in the result. Without the id the client rendered both: one
+    bubble from `message_new`, one from `result_completed` — measured 2026-12-11.
+    """
+    import re
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    body = source.split("def _process_transcribe_task(", 1)[1].split("\n    def ", 1)[0]
+    errors = re.findall(r'return \{"error": [^}]+\}', body)
+
+    assert errors, "the handler must keep its early error returns"
+    for error in errors:
+        assert '"message_id"' in error, error

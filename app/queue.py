@@ -9633,8 +9633,10 @@ class RedisRequestQueue:
         audio_module = self.app.modules.get("audio")
         if not audio_module:
             error_msg = self.app.modules["base"]._("Audio service unavailable", lang)
-            save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
-            return {"error": error_msg, "session_id": session_id, "is_error": True}
+            message_id = save_message(
+                session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
+            )
+            return {"error": error_msg, "session_id": session_id, "is_error": True, "message_id": message_id}
 
         # A CPU transcription loads ~1.7 GB of model; the GPU profile needs the
         # card. Both go through the guards so the wait is explicit, not a swap
@@ -9647,8 +9649,10 @@ class RedisRequestQueue:
             if config.get("WHISPER_GPU"):
                 if not rm.ensure_vram_for("whisper"):
                     error_msg = self._gpu_refusal_message(lang, "GPU memory unavailable. Try again in a moment.")
-                    save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
-                    return {"error": error_msg, "session_id": session_id, "is_error": True}
+                    message_id = save_message(
+                        session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
+                    )
+                    return {"error": error_msg, "session_id": session_id, "is_error": True, "message_id": message_id}
                 rm._model_last_used["whisper"] = time.time()
             elif not rm.ensure_ram_for("whisper"):
                 refusal = rm.last_refusal or {}
@@ -9660,8 +9664,10 @@ class RedisRequestQueue:
                     needed=refusal.get("needed_mb"),
                     available=refusal.get("available_mb"),
                 )
-                save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
-                return {"error": error_msg, "session_id": session_id, "is_error": True}
+                message_id = save_message(
+                    session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
+                )
+                return {"error": error_msg, "session_id": session_id, "is_error": True, "message_id": message_id}
 
         # Every audio item of the message in attachment order (the route puts a
         # voice recording first); a legacy single-audio payload — a requeued
@@ -9735,8 +9741,10 @@ class RedisRequestQueue:
         # 2026-12-07, F41/F49 — the turn ended with "Failed to recognize speech").
         if not transcribed and not file_is_soundtrack and not str(request_data.get("text") or "").strip():
             error_msg = self.app.modules["base"]._("Failed to recognize speech", lang)
-            save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
-            return {"error": error_msg, "session_id": session_id, "is_error": True}
+            message_id = save_message(
+                session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
+            )
+            return {"error": error_msg, "session_id": session_id, "is_error": True, "message_id": message_id}
 
         transcribed_text = "\n\n".join(transcribed)
         process_time = round(process_time, 1)

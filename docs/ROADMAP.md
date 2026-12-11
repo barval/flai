@@ -6,10 +6,14 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-Nothing is in progress: v13.9 shipped, and the next release line is not open yet.
-The delivered work is in [../CHANGELOG.md](../CHANGELOG.md); the research verdicts
-recorded during v13.9 (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE table) stay
-in the planned list below.
+**v13.9 is open for development.** The line carries the work of 10–11 December —
+video understanding and the hybrid frames path, the public API clip, SVG tracing and
+vectorisation, the named-page save rule, the context-fill badge and karaoke lyrics —
+and it is not signed off: `CHANGELOG.md` reads `— Unreleased`, `What's New` stays
+empty until a date is set, and nothing has been merged into `master`. The delivered
+work is in [../CHANGELOG.md](../CHANGELOG.md); the research verdicts recorded during
+the line (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE table) stay in the planned
+list below.
 
 ## 📅 Planned
 
@@ -86,7 +90,7 @@ in the planned list below.
   - **GPU video and speech recognition on AMD/Intel** — LTX-Video needs a ROCm/SYCL PyTorch base and the
     Whisper `-gpu` image is CUDA-only.
   - **Real-hardware verification** of the AMD and Intel files; this project has NVIDIA and CPU only.
-- **Video understanding with WeMM-Video** — FLAI generates video but cannot watch it. **Checked 2026-12-09:** the 2B GGUF (`tencent/WeMM-Video-2B-GGUF`, Apache-2.0) is 5.3 GB (`language.gguf` 2.5 GB + `audio.gguf` 2.1 GB + `mmproj` 0.67 GB) with a custom `wemm_audio` architecture, so it needs a sidecar rather than the pinned llama.cpp; the 9B/35B variants are larger. **Shipped in v13.9:** `--with-video-understand` runs the 2B sidecar; a 55 s clip takes 10.6 s and 7 171 MiB at 32K on the reference card, 35.3 s on six CPU threads. Tencent's
+- **Video understanding with WeMM-Video** — FLAI generates video but cannot watch it. **Checked 2026-12-09:** the 2B GGUF (`tencent/WeMM-Video-2B-GGUF`, Apache-2.0) is 5.3 GB (`language.gguf` 2.5 GB + `audio.gguf` 2.1 GB + `mmproj` 0.67 GB) with a custom `wemm_audio` architecture, so it needs a sidecar rather than the pinned llama.cpp; the 9B/35B variants are larger. **Delivered on the open v13.9 line:** `--with-video-understand` runs the 2B sidecar; a 55 s clip takes 10.6 s and 7 171 MiB at 32K on the reference card, 35.3 s on six CPU threads. Tencent's
   WeMM-Video family (Apache 2.0) reads frames and the original soundtrack together and answers in
   text; the 2B and 4B checkpoints ship as GGUF Q4_K_M and run on CPU or a 6–8 GB card. The work is
   a new slow-worker task type, a video attachment in chat, and a two-step answer: the model describes

@@ -107,6 +107,19 @@
 
 ### Fixed
 
+- **A soundless clip is watched instead of transcribed.** A 10 s `.mp4` without a
+  soundtrack arrived labelled `audio/mp4`, so the lone-clip rule demoted it to
+  audio: ffmpeg found no stream, Whisper answered 500, and the question ended with
+  "Failed to recognize speech" instead of being answered from the stills. The
+  demotion now asks the file (`media_probe.has_audio_stream`) rather than the MIME
+  type, and a soundless clip takes the hybrid stills path. Measured 2026-12-11.
+
+- **A failed transcription no longer shows its error twice.** The handler saved
+  the error row (published as `message_new`) and returned the same text in the
+  result without the saved `message_id`, so the tab drew two bubbles: one from the
+  event, one from `result_completed` that had nothing to deduplicate with. The
+  early error returns carry the id now.
+
 - **A refused clip was explained in English only.** Eight sentences of the `/v1`
   video path — the data-URL refusals, `max_video_size_reached`, "a video cannot be
   combined with images" and the message-shape sentence — had never reached the

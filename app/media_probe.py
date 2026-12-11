@@ -52,13 +52,11 @@ def video_duration_seconds(path: str, timeout_s: float = 20) -> float | None:
         return None
 
 
-def has_video_stream(data: bytes, file_name: str | None = None, timeout_s: float = 20) -> bool | None:
-    """True when the bytes carry at least one video stream.
+def _stream_type(data: bytes, file_name: str | None, selector: str, timeout_s: float) -> bytes | None:
+    """The ``codec_type`` lines of the selected stream, or ``None`` when unanswerable.
 
     The bytes go to a temporary file rather than a pipe: ffprobe cannot seek on
     a pipe, and an MP4 whose index sits at the end would be read as unreadable.
-    ``None`` means the question could not be answered (no ffprobe, unreadable
-    file) and the caller should fall back to the MIME type; it is never a crash.
     """
     if not data or not shutil.which("ffprobe"):
         return None
@@ -70,16 +68,38 @@ def has_video_stream(data: bytes, file_name: str | None = None, timeout_s: float
             path = handle.name
         probe = subprocess.run(
             [
-                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                "ffprobe", "-v", "error", "-select_streams", selector,
                 "-show_entries", "stream=codec_type", "-of", "csv=p=0", path,
             ],
             capture_output=True,
             timeout=timeout_s,
         )
-        return b"video" in (probe.stdout or b"")
+        return probe.stdout or b""
     except Exception:  # noqa: BLE001 - a doubtful file falls back to its MIME type
         return None
     finally:
         if path:
             with contextlib.suppress(OSError):
                 os.unlink(path)
+
+
+def has_video_stream(data: bytes, file_name: str | None = None, timeout_s: float = 20) -> bool | None:
+    """True when the bytes carry at least one video stream.
+
+    ``None`` means the question could not be answered (no ffprobe, unreadable
+    file) and the caller should fall back to the MIME type; it is never a crash.
+    """
+    streams = _stream_type(data, file_name, "v:0", timeout_s)
+    return None if streams is None else b"video" in streams
+
+
+def has_audio_stream(data: bytes, file_name: str | None = None, timeout_s: float = 20) -> bool | None:
+    """True when the bytes carry a soundtrack.
+
+    The other half of the clip question: a generated clip has a picture and no
+    sound, so a container the browser calls ``audio/mp4`` may be a silent video.
+    Measured 2026-12-11: such a clip was sent to Whisper, ffmpeg found no stream
+    and the question failed instead of being answered from the stills.
+    """
+    streams = _stream_type(data, file_name, "a:0", timeout_s)
+    return None if streams is None else b"audio" in streams

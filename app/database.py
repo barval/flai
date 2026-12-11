@@ -43,24 +43,65 @@ _GPU_CTX_STEPS = (32768, 24576, 16384, 8192)
 
 # ── Single-model ("universal") mode ──────────────────────────────────────
 # A fresh install runs one model for chat, vision and reasoning when the
-# hardware can hold one (measured: 13 459 MB for Qwen3.6-35B at 24k, 12 369 MB
-# for gemma-4-26B on a 12 GB card, 11.3 GB RAM on CPU). Below that the pair
-# stays: on 8 GB the unified model is 2.3x slower than the 8B it replaces.
-# 16 GB tier: Qwen3.6 Q2_K_XL, the same file the CPU tier uses. Its 11.7 GB
-# transformer stays on the card and the window reaches 65 535 tokens, which is
-# what long-context and coding work needs; it measures 117 t/s. Qwen4 IQ2_XS is
-# faster (122 t/s with its MTP head) but its 11.5 GB n-gram table lives in RAM
-# and the 16 GB fit caps the window near 32K, so it stays a panel option rather
-# than the seed. The 24 GB tier keeps Qwen3.6 at Q4: Qwen4 has no published quant
-# that both fits and beats it there, and the CPU tier keeps Qwen3.6 because Qwen4
-# is marginally slower on CPU (2.8 vs 2.6 t/s) and needs 24 GB of RAM.
+# hardware can hold one. Measured: Qwen3.6-35B IQ3_XXS takes 15 005 MiB of a
+# 16 311 MiB card at 131 072 tokens and 97–98 t/s; Q2_K_XL holds 24 576 tokens
+# on a 12 GB card with ~10 % of the layers in RAM; the CPU tier needs 11.3 GB
+# of RAM at 8 192 tokens. Below 11 GB VRAM and below 15 GB RAM the pair stays:
+# on 8 GB the unified model is 2.3x slower than the small model it replaces.
+#
+# The 16 GB tier moved from Q2_K_XL to IQ3_XXS (measured 2026-12-12): one quant
+# step better at ~10 % lower throughput, and the same projector serves both.
+# The 12 GB tier keeps Q2_K_XL and accepts the partial offload — the user chose
+# the 35B quality over the gemma model that fits fully. The 24 GB tier keeps
+# Qwen3.6 at Q4: Qwen4 has no published quant that both fits and beats it there.
 _UNIVERSAL_SEED = {
     24000: "Qwen3.6-35B-A3B-UD-Q4_K_M",
-    14000: "Qwen3.6-35B-A3B-UD-Q2_K_XL",
-    11000: "gemma-4-26B-A4B-it-UD-Q2_K_XL",
+    15000: "Qwen3.6-35B-A3B-UD-IQ3_XXS",
+    11000: "Qwen3.6-35B-A3B-UD-Q2_K_XL",
 }
 _CPU_UNIVERSAL_SEED = "Qwen3.6-35B-A3B-UD-Q2_K_XL"
-_CPU_UNIVERSAL_MIN_RAM_MB = 16384
+_CPU_UNIVERSAL_MIN_RAM_MB = 15000
+# The reasoning model of the pair follows the same VRAM tier, so a two-model
+# install (--two-models, or a host that cannot run universal) points its fallback
+# rows at the file the deploy script actually downloaded.
+_PAIR_REASONING_SEED: tuple[tuple[int, str], ...] = (
+    (24000, "Qwen3.6-35B-A3B-UD-Q4_K_M"),
+    (15000, "Qwen3.6-35B-A3B-UD-IQ3_XXS"),
+    (0, "Qwen3.6-35B-A3B-UD-Q2_K_XL"),
+)
+
+
+def _pair_reasoning_model(total_vram_mb: int) -> str:
+    for min_vram, name in _PAIR_REASONING_SEED:
+        if total_vram_mb >= min_vram:
+            return name
+    return "Qwen3.6-35B-A3B-UD-Q2_K_XL"
+
+# Context window a fresh universal row starts with. 16 and 24 GB cards hold
+# 131 072 with every layer on the GPU (the 16 GB figure is measured); 12 GB
+# holds 24 576 with a small CPU offload. A 32 GB CPU machine reports ~31 GB
+# usable, so 30 000 is the "32 GB" line rather than 32 768.
+_UNIVERSAL_CTX_GOALS: tuple[tuple[int, int], ...] = (
+    (24000, 131072),
+    (15000, 131072),
+    (11000, 24576),
+)
+_UNIVERSAL_CTX_FALLBACK = 16384
+_CPU_CTX_BY_RAM: tuple[tuple[int, int], ...] = (
+    (30000, 32768),
+    (22000, 16384),
+    (15000, 8192),
+)
+
+
+def _universal_ctx_goal(is_cpu: bool, total_vram_mb: int, total_ram_mb: int) -> int:
+    """Default window for the universal row on this hardware."""
+    goals = _CPU_CTX_BY_RAM if is_cpu else _UNIVERSAL_CTX_GOALS
+    value = total_ram_mb if is_cpu else total_vram_mb
+    for threshold, goal in goals:
+        if value >= threshold:
+            return goal
+    return 8192 if is_cpu else _UNIVERSAL_CTX_FALLBACK
 
 
 def _universal_seed_model(is_cpu: bool) -> str | None:
@@ -820,31 +861,33 @@ def _init_postgresql():
     ensure_memory_schema(c)
 
     # Seed default model_configs if not present.
-    # v11.4: CPU mode seeds lightweight models (Qwen3VL-4B + gpt-oss-20b-mxfp4)
-    # with 8192 context; GPU mode seeds Qwen3VL-8B + Qwen3.6-35B.
+    # CPU mode seeds the light pair (Qwen3VL-4B + gpt-oss-20b); a CPU host with
+    # enough RAM also gets the universal row (Q2_K_XL). GPU mode seeds the tier's
+    # universal model and a pair that reuses the same file, so switching universal
+    # off in the panel never points at a model that was not downloaded.
     is_cpu = os.getenv("FLAI_PLATFORM", "").strip().lower() == "cpu"
     c.execute("SELECT COUNT(*) as cnt FROM model_configs")
     if c.fetchone()["cnt"] == 0:
+        total_vram_mb = 0 if is_cpu else _gpu_total_vram_mb()
+        total_ram_mb = _total_ram_mb()
+        universal_model = _universal_seed_model(is_cpu)
+        # Where universal mode fits, the pair rows reuse the same file: a user who
+        # switches it off must not land on a model the deploy script never
+        # downloaded (no spare Qwen3VL-8B on a 12/16 GB host).
         if is_cpu:
-            # CPU mode: lightweight vision model + native MXFP4 reasoning
-            c.execute(
-                """
-                INSERT INTO model_configs
-                    (module, model_name, context_length, temperature, top_p, timeout, service_url, repeat_penalty)
-                VALUES
-                    ('multimodal', 'Qwen3VL-4B-Instruct-Q4_K_M', 8192, 0.7, 0.9, 120, 'http://flai-llamacpp:8033', 1.1),
-                    ('reasoning', 'gpt-oss-20b-mxfp4', 8192, 0.7, 0.9, 120, 'http://flai-llamacpp:8033', 1.15),
-                    ('embedding', 'bge-m3-Q8_0', 512, NULL, NULL, 120, 'http://flai-llamacpp:8033', NULL)
-            """,
-            )
+            multimodal_model = universal_model or "Qwen3VL-4B-Instruct-Q4_K_M"
+            reasoning_model = universal_model or "gpt-oss-20b-mxfp4"
+            mm_ctx = rz_ctx = 8192
         else:
-            # GPU mode: full multimodal + Qwen3.6-35B reasoning.
-            # Auto-fit context windows to the available VRAM so small GPUs
-            # don't burn budget on oversized KV caches (see _GPU_CTX_GOALS).
-            reasoning_model = "Qwen3.6-35B-A3B-UD-Q2_K_XL"
-            multimodal_model = "Qwen3VL-8B-Instruct-Q4_K_M"
-            total_vram_mb = _gpu_total_vram_mb()
-            total_ram_mb = _total_ram_mb()
+            # The pair is the fallback, not the default: the 8 GB tier is the only
+            # one that still runs it with its own two files.
+            if universal_model:
+                multimodal_model = reasoning_model = universal_model
+            else:
+                multimodal_model = (
+                    "Qwen3VL-8B-Instruct-Q4_K_M" if total_vram_mb >= 11000 else "Qwen3VL-4B-Instruct-Q4_K_M"
+                )
+                reasoning_model = _pair_reasoning_model(total_vram_mb)
             mm_goal, rz_goal = _GPU_CTX_FALLBACK
             for min_vram, mm_g, rz_g in _GPU_CTX_GOALS:
                 if total_vram_mb >= min_vram:
@@ -866,30 +909,28 @@ def _init_postgresql():
                 total_ram_mb,
                 _read_gguf_meta(reasoning_model),
             )
-            c.execute(
-                """
-                INSERT INTO model_configs
-                    (module, model_name, context_length, temperature, top_p, timeout, service_url, repeat_penalty)
-                VALUES
-                    ('multimodal', %s, %s, 0.7, 0.9, 120, 'http://flai-llamacpp:8033', 1.1),
-                    ('reasoning', %s, %s, 0.7, 0.9, 120, 'http://flai-llamacpp:8033', 1.15),
-                    ('embedding', 'bge-m3-Q8_0', 512, NULL, NULL, 120, 'http://flai-llamacpp:8033', NULL)
-            """,
-                (multimodal_model, mm_ctx, reasoning_model, rz_ctx),
-            )
+        c.execute(
+            """
+            INSERT INTO model_configs
+                (module, model_name, context_length, temperature, top_p, timeout, service_url, repeat_penalty)
+            VALUES
+                ('multimodal', %s, %s, 0.7, 0.9, 120, 'http://flai-llamacpp:8033', 1.1),
+                ('reasoning', %s, %s, 0.7, 0.9, 120, 'http://flai-llamacpp:8033', 1.15),
+                ('embedding', 'bge-m3-Q8_0', 512, NULL, NULL, 120, 'http://flai-llamacpp:8033', NULL)
+        """,
+            (multimodal_model, mm_ctx, reasoning_model, rz_ctx),
+        )
 
         # Single-model mode is the default wherever one model fits: it removes
-        # the measured 14 s swap between the pair on a 16 GB card. The pair rows
-        # above stay seeded so switching back in the admin panel needs no setup.
-        universal_model = _universal_seed_model(is_cpu)
+        # the measured 14 s swap between the pair on a 16 GB card.
         if universal_model:
-            universal_goal = 8192 if is_cpu else rz_goal
+            universal_goal = _universal_ctx_goal(is_cpu, total_vram_mb, total_ram_mb)
             u_ctx = _autofit_context(
                 "universal",
                 universal_model,
                 universal_goal,
-                _gpu_total_vram_mb() if not is_cpu else 0,
-                _total_ram_mb(),
+                total_vram_mb,
+                total_ram_mb,
                 _read_gguf_meta(universal_model),
             )
             c.execute(
@@ -1355,6 +1396,27 @@ def _init_postgresql():
                 c.execute(
                     "UPDATE model_configs SET context_length = %s WHERE module = %s",
                     (target, module),
+                )
+        # The universal row follows the same policy: an existing 16/24 GB install
+        # is raised to the 131 072 default, a 12 GB one to 24 576. A user who
+        # chose a smaller window by hand is never lowered.
+        c.execute("SELECT model_name, context_length FROM model_configs WHERE module = 'universal'")
+        uni = c.fetchone()
+        if uni and uni["model_name"]:
+            cur_ctx = uni["context_length"] or 0
+            goal = _universal_ctx_goal(False, total_vram_mb, total_ram_mb)
+            target = _autofit_context(
+                "universal",
+                uni["model_name"],
+                goal,
+                total_vram_mb,
+                total_ram_mb,
+                _read_gguf_meta(uni["model_name"]),
+            )
+            if target > cur_ctx:
+                c.execute(
+                    "UPDATE model_configs SET context_length = %s WHERE module = 'universal'",
+                    (target,),
                 )
 
     conn.commit()

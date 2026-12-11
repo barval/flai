@@ -67,14 +67,18 @@ sidecars, localisation and the UI — the way a person meets it.
 4. Record the user whose language and libraries will be used, and their current
    language — it must be restored at the end.
 5. Confirm which model actually serves chat: `/v1/models` lists `universal`, and the
-   running command in llama-swap's `/running` matches it. On the 16 GB default
-   (Qwen3.6 `UD-Q2_K_XL`) the command carries `--n-gpu-layers -1` and a 65 535-token
-   window, the card shows ~13–14 GB and the host keeps well under 2 GB of model RAM.
-   Qwen4 `IQ2_XS` remains a panel option: only then the command must carry
-   `-ot per_layer_token_embd=CPU` and `--spec-type draft-mtp`, with ~11.5 GB of the
-   n-gram table in RAM; a missing `-ot` means the fitter offloaded transformer layers
-   and every timing in the report is wrong. A model that does not match the seed is a
-   finding, not a fixture detail.
+   running command in llama-swap's `/running` matches the tier. Since v13.9 the seeds
+   are: 24+ GB → Qwen3.6 `UD-Q4_K_M`; 16 GB → `UD-IQ3_XXS` (`--n-gpu-layers -1`,
+   131 072-token window, ~15 005 MiB of the card, 97–98 t/s); 12 GB → `UD-Q2_K_XL`
+   at 24 576 with ~10 % of the layers in RAM (`--n-gpu-layers` below the block count,
+   `--offload-kqv`); 8 GB → the pair (Qwen3VL-4B + Qwen3.6 Q2); CPU → `UD-Q2_K_XL`
+   with an 8 192 / 16 384 / 32 768 window by RAM (15 / 22 / 30 GB). `VRAM_FIT_PERCENT`
+   must be 95, otherwise a 131 072 window is judged an offload. Qwen4 `IQ2_XS` remains
+   a panel option: only then the command must carry `-ot per_layer_token_embd=CPU` and
+   `--spec-type draft-mtp`, with ~11.5 GB of the n-gram table in RAM; a missing `-ot`
+   means the fitter offloaded transformer layers and every timing in the report is
+   wrong. A model or window that does not match the seed is a finding, not a fixture
+   detail.
 
 ## The fixture
 
@@ -352,6 +356,18 @@ is listed as a problem with `Next: accept`, not omitted.
   `17 050 + 11 192` and `23 140 + 5 205` tokens against a `24 576` window (measured
   2026-12-06): read the `messages` token columns and the prompt size before blaming the
   model. A turn whose two counters exceed the window is a context-allocation defect.
+- Calling a silent tool round a hang. Tool-call arguments are not streamed: the model
+  composes the whole call and the server delivers it at the end, so a document round can
+  be quiet for a minute or two. The indicator must keep counting elapsed time on its own
+  interval (`events.js:_updateStreamIndicators`); a frozen "Generating… (0.2 tok/s)" is a
+  UI defect, and a card that returns `finish_reason: length` on a call means the page was
+  cut — read the log for the one hidden repair round, not for a dead model (measured
+  2026-12-12: seven minutes, a 24 KB page, three truncated rounds).
+- Assuming a code answer reached the person unchecked. `app/code_check.py` compiles
+  Python, parses full HTML pages for unbalanced tags, runs `bash -n`, parses JavaScript
+  with tree-sitter and compares three.js addon paths with a published version range; a
+  broken answer gets ONE hidden repair round and the client repaints the saved answer.
+  A page that still ships `ORBIT_CONTROLS.JS` or a draft `three@0.163.2` is a finding.
 - Reading "Request too long" as a problem with the typed question. The guard measures the
   assembled prompt; a 43 604-character HTML answer in the session made a 114-character
   question fail before any model call (measured 2026-12-07). Read `Context loaded` and

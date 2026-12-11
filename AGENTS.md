@@ -180,11 +180,15 @@ FLAI is a self-hosted multimodal AI assistant running on a **single consumer NVI
     trivial question spent 294 tokens thinking first, and the request kernel's JSON reply never
     appeared at all — 37 of 37 cases fell back to `none` (0.216 accuracy against 1.000 with thinking
     off). Seeds are tiered by hardware and require the file **and** its projector to exist: 24 GB+
-    Qwen3.6-35B Q4, 16 GB Qwen4-35B-A3B IQ2_XS with its built-in MTP head, 12 GB gemma-4-26B-A4B Q2,
-    CPU 16+ GB RAM 35B Q2, otherwise the pair.
-    Measured: 35B+mmproj 13 459 MiB at 24k ctx and 105–119 t/s on a 16 GB card; gemma 108–120 t/s; the
-    pair cannot be resident together (8 642 + 13 048 MB against 16 311), which is the 14 s swap the
-    mode removes; on 8 GB the unified model drops to 31 t/s against 72.6 for the small model, hence
+    Qwen3.6-35B Q4_K_M, 16 GB Qwen3.6-35B IQ3_XXS, 12 GB Qwen3.6-35B Q2_K_XL with ~10 % of the layers
+    in RAM, CPU 15+ GB RAM 35B Q2, otherwise the pair (GPU 8 GB, CPU below 15 GB). The universal row
+    starts at 131 072 on 16/24 GB, 24 576 on 12 GB and 8 192/16 384/32 768 on CPU by RAM; that is why
+    `VRAM_FIT_PERCENT` defaults to 95 — at 85 the 131 072 windows miss by 129–383 MB and a layer is
+    offloaded for nothing. The pair rows reuse the universal file, so no spare Qwen3VL-8B is downloaded;
+    `deploy.sh --models=auto` fetches only the tier's set, `--models=none` leaves it to Model Hub.
+    Measured: IQ3_XXS 15 005 MiB at 131 072 and 97–98 t/s on the 16 GB card, Q2_K_XL 11.7 GB weights and
+    65 535 tokens. The pair cannot be resident together (8 642 + 13 048 MB against 16 311), which is
+    the 14 s swap the mode removes; on 8 GB the unified model drops to 31 t/s against 72.6 for the small model, hence
     the pair there; on CPU the single 35B is *faster* than both members of the pair (17.6 against
     15.4 t/s) and uses less RAM (11.3 against 12.9 GB). `--two-models` keeps the pair on a fresh
     install; an upgraded installation keeps its current mode. Tests: `tests/test_universal_mode.py`,

@@ -63,13 +63,19 @@ class TestReasoningAutofit:
         ctx = _autofit("reasoning", 32768, 24564, 32768, REASONING_META)
         assert ctx == 32768
 
-    def test_16gb_gets_24576_and_rejects_32768(self):
-        # 32768 would spill past the 85% VRAM budget on 16 GB.
+    def test_16gb_accepts_32768_at_the_95pct_default(self):
+        # The default fit share is 95 %: 32768 fits the 16 GB card now.
         ctx = _autofit("reasoning", 32768, 16311, 24576, REASONING_META)
-        assert ctx == 24576
+        assert ctx == 32768
         # The 16 GB tier goal is already 24576.
         ctx2 = _autofit("reasoning", 24576, 16311, 24576, REASONING_META)
         assert ctx2 == 24576
+
+    def test_16gb_falls_back_to_24576_at_85pct(self, monkeypatch):
+        """A host that lowers the share to 85 % gets the smaller window."""
+        monkeypatch.setattr("app.vram_estimate.vram_fit_ratio", lambda: 0.85)
+        ctx = _autofit("reasoning", 32768, 16311, 24576, REASONING_META)
+        assert ctx == 24576
 
     def test_8gb_keeps_tier_goal_when_nothing_fits_fully(self):
         # The model body (~11.4 GiB) never fits an 8 GB card fully, so the

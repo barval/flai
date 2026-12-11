@@ -276,17 +276,17 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### Hardware tiers
 
-| Component | Minimal | Moderate | Full | CPU-only |
-|-----------|---------|----------|------|----------|
-| **GPU VRAM** | 8 GB | 12 GB | 16+ GB | — |
-| **RAM (minimum)** | 16 GB | 24 GB | 24 GB | 16 GB (24 GB with media) |
-| **RAM (recommended)** | 24 GB | 32 GB | 32 GB | 48 GB |
+| Component | Minimal | Moderate | Full | Workstation | CPU-only |
+|-----------|---------|----------|------|-------------|----------|
+| **GPU VRAM** | 8 GB | 12 GB | 16 GB | 24+ GB | — |
+| **RAM (minimum)** | 16 GB | 24 GB | 24 GB | 32 GB | 16 GB (24 GB with media) |
+| **RAM (recommended)** | 24 GB | 32 GB | 32 GB | 48 GB | 48 GB |
 | **CPU** | 4+ cores | 6+ cores | 6+ cores | 8+ cores (12 recommended) |
 | **Storage** | 60 GB | 80+ GB SSD | 100+ GB SSD NVMe | 100+ GB SSD NVMe |
 
-> **Qwen4 and RAM (optional).** If you pick Qwen4 IQ2_XS, it keeps its **11.5 GB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd=CPU`), which is why it wants 24 GB of RAM and why the 16 GB tier ships Qwen3.6 Q2_K_XL instead: that table also caps the window near 32K. A host with 16 GB of RAM should keep the 8 GB pair or use the CPU profile.
+> **Qwen4 and RAM (optional).** If you pick Qwen4 IQ2_XS, it keeps its **11.5 GB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd=CPU`), which is why it wants 24 GB of RAM and why the 16 GB tier ships Qwen3.6 IQ3_XXS instead: that table also caps the window near 32K. A host with 16 GB of RAM should keep the 8 GB pair or use the CPU profile.
 
-> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** On a 16 GB card 64K is tight and 128K needs part of the layers (or the KV cache) offloaded to RAM; from 24 GB VRAM 128K is comfortable.
+> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** The defaults are 128K on 16 and 24+ GB cards (the 16 GB figure is measured at 15 005 MiB), 24K on 12 GB, where about 10 % of the layers stay in RAM, and 4K on 8 GB. `VRAM_FIT_PERCENT=95` is what makes the 128K windows fit; a host with a desktop on the same card can lower it in Admin → Settings.
 
 > **Tip: for coding and complex tasks use a model quantization no lower than Q2_K_XL (Q4_K_M and above recommended).** The window can be widened in the panel at any time; a quant cannot be recovered at runtime.
 
@@ -302,16 +302,17 @@ that model (the projector included):
 
 | Hardware | Default mode | Model | Measured |
 |---|---|---|---|
-| 24+ GB VRAM | one model | Qwen3.6-35B-A3B UD-Q4_K_M + mmproj | ~21 GB weights, fits with ~1 GB spare |
-| 16 GB VRAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 11.7 GB weights on the card, **65 535** tokens, 117 t/s |
-| 12 GB VRAM | one model | gemma-4-26B-A4B-it UD-Q2_K_XL + mmproj | 11 124 MiB at 4k ctx, 108–120 t/s |
-| 8 GB VRAM | two models | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | small model alone: 72.6 t/s; unified 31 t/s |
-| CPU, 16+ GB RAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 17.6 t/s, 11.3 GB RAM |
-| CPU, under 16 GB RAM | two models | Qwen3VL-4B + gpt-oss-20b-mxfp4 | 15.4 t/s for the reasoning model |
+| 24+ GB VRAM | one model | Qwen3.6-35B-A3B UD-Q4_K_M + mmproj | ~21 GB weights, 128K default |
+| 16 GB VRAM | one model | Qwen3.6-35B-A3B UD-IQ3_XXS + mmproj | 15 005 MiB at 131 072, 97–98 t/s |
+| 12 GB VRAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 24 576 tokens, ~10 % of the layers in RAM, 35B quality |
+| 8 GB VRAM | two models | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | 4 096 tokens (offload-heavy); 72.6 t/s small / 31 t/s unified |
+| CPU, 15+ GB RAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 17.6 t/s, 8K / 16K / 32K window by RAM (15 / 22 / 30 GB) |
+| CPU, under 15 GB RAM | two models | Qwen3VL-4B + gpt-oss-20b-mxfp4 | 15.4 t/s for the reasoning model |
 
 **Why the split.** A single model removes the swap the pair pays on 16 GB: the two models cannot be
 resident together (8 642 + 13 048 MB on a 16 311 MB card), so every reasoning answer reloads 11.7 GB
-— measured at 14 s. On 8 GB the unified model has to keep part of its weights in RAM and runs at
+— measured at 14 s. The 16 GB default is IQ3_XXS: one quant step above Q2_K_XL for ~10 % less
+throughput, with the same projector. On 8 GB the unified model has to keep part of its weights in RAM and runs at
 31 t/s against 72.6 t/s for the small model, which is why the pair stays there. On CPU the single
 35B is faster than both models of the pair (17.6 t/s against 15.4) and uses less RAM (11.3 GB
 against 12.9 GB).
@@ -406,6 +407,9 @@ so the same steps work for any agent, not one particular tool.
 ### Option A — automated (recommended)
 
 One script generates `.env` with secure secrets, downloads the models, builds the images and starts everything.
+`--download-models` (alias `--models=auto`) fetches only the default set for the hardware it detects;
+`--models=none` downloads nothing and leaves the choice to **Admin → Model Hub**. A non-interactive
+run defaults to `none`, an interactive one asks.
 
 ```bash
 git clone https://github.com/barval/flai.git

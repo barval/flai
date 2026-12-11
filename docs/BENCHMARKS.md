@@ -6,7 +6,8 @@ All numbers are **synthetic measurements** on an RTX 5060 Ti 16 GB (Blackwell, 4
 
 | Model | Type | Quant | File | Prompt (pp512) | Generation (tg128) | Notes |
 |-------|------|-------|------|----------------|--------------------|-------|
-| **Qwen3.6-35B-A3B** | Reasoning | UD Q2_K_XL (MoE) | 11.44 GiB | 1594 t/s | **107.5 t/s** | **Current reasoning model** — MoE 35B (3B active) |
+| **Qwen3.6-35B-A3B** | Reasoning | UD Q2_K_XL (MoE) | 11.44 GiB | 1594 t/s | **107.5 t/s** | The 12 GB default — MoE 35B (3B active), 24 576 ctx with ~10 % of the layers in RAM |
+| **Qwen3.6-35B-A3B** | Reasoning | UD IQ3_XXS (MoE) | 12.30 GiB | — | **97.8 t/s** | **16 GB default** — 15 005 MiB at 131 072, same projector as Q2_K_XL |
 | **Qwen4-35B-A3B** | Reasoning | UD IQ2_XS (MoE) | 24.08 GiB | 1 990 t/s* | 89.1 t/s* | MTP **off**; 13 521 MB VRAM + 11.5 GB n-gram table in RAM |
 | **Qwen4-35B-A3B + MTP** | Reasoning | UD IQ2_XS (MoE) | 24.08 GiB | 1 935 t/s* | **122.0 t/s*** | MTP **on** (built-in draft head): +37 % generation, −3 % prefill; 13 521 MB |
 | Qwen4-35B-A3B | Reasoning | UD IQ3_XXS (MoE) | 28.70 GiB | 920 t/s* | 41.7 t/s* | MTP **off**; 4 layers on CPU (`-ngl 34`, 17.2 GiB transformer does not fit) |
@@ -46,7 +47,7 @@ The CPU column in the table below was measured **live on the previous 12-core CP
 | **Qwen3.6-35B-A3B-UD-Q2_K_XL** | Reasoning | 12 GB | **9.5 tok/s** (gpt-oss-20b-mxfp4 on CPU) | 15–20 tok/s (partial CPU offload) | 70–90 tok/s | **106.2 tok/s** |
 | **bge-m3-Q8_0** | Embedding | 0.6 GB | **~1020 tok/s** (warm, 20 ms/doc) | 1.5–2.5 k tok/s | 2.5–4 k tok/s | ~4 k tok/s |
 
-> **Context windows (auto-fit):** at deployment the seed config automatically fits the context window to the hardware from the GGUF metadata and measured RAM/VRAM — multimodal 32768 on 24/16 GB tiers, 16384 on 8 GB, 8192 in CPU mode (see `app/database.py:_autofit_context()`); reasoning 32768/24576 on 24/16 GB, 16384 on 8 GB, 8192 CPU. The reasoning model's `--reasoning-budget` scales with the fitted window. Multimodal needs ≥16384 for vision token counts.
+> **Context windows (auto-fit):** at deployment the seed config automatically fits the context window to the hardware from the GGUF metadata and measured RAM/VRAM — multimodal 32768 on 24/16 GB tiers, 16384 on 8 GB, 8192 in CPU mode (see `app/database.py:_autofit_context()`); reasoning 32768/24576 on 24/16 GB, 16384 on 8 GB, 8192 CPU. The reasoning model's `--reasoning-budget` scales with the fitted window. Multimodal needs ≥16384 for vision token counts. The universal row starts at 131 072 on 16 and 24+ GB cards, 24 576 on 12 GB, and 8 192/16 384/32 768 on CPU by RAM; those windows fit because `VRAM_FIT_PERCENT` defaults to 95.
 
 > **Read the CPU row as follows:** a typical chat answer (~200 tokens) from the multimodal model takes ~55 s on CPU vs ~3 s on a 16 GB GPU; a reasoning answer takes ~21 s on CPU vs ~2 s on GPU. Embedding/vector indexing is the least affected (bge-m3 is small and fast even on CPU).
 

@@ -591,7 +591,7 @@ class ResourceManager:
 
             fit_ratio = vram_fit_ratio()
         except Exception:  # noqa: BLE001 — a settings read must not break the config
-            fit_ratio = 0.85
+            fit_ratio = 0.95
         reserve = 2000 if fit_ratio <= 0.85 else max(400, int(total_vram * (1.0 - fit_ratio)))
 
         # What the model actually occupies: the weights (scaled by the share of
@@ -676,11 +676,14 @@ class ResourceManager:
                 result["offload_kqv"] = True
                 result["cache_capacity"] = 2048
         elif total_vram >= 8000:
-            # 8GB — most models need CPU offloading
+            # 8 GB — most models need CPU offloading. Only this tier trades the
+            # context for speed: the 12 GB tier keeps its 24 576 window now that
+            # the 35B runs there with a small, deliberate CPU offload.
             if result["n_gpu_layers"] == -1:
                 result["n_gpu_layers"] = 10
             result["offload_kqv"] = True
-            result["ctx_size"] = 4096
+            if total_vram < 10000:
+                result["ctx_size"] = 4096
             result["cache_capacity"] = 1024
             result["warning"] = f"Limited VRAM ({total_vram}MB) — heavy CPU offloading"
         else:

@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
-TIER = "14000"
+TIER = "15000"
 
 ROWS = [
     "README.md",
@@ -48,14 +48,22 @@ def seed_model() -> str | None:
 
 def deploy_model(script: str) -> str | None:
     text = (REPO / script).read_text(encoding="utf-8")
-    block = re.search(rf"VRAM_MB >= {TIER}.*?\n\s*MODEL=\"([^\"]+)\"", text, re.S)
+    block = re.search(
+        rf"elif \(\( VRAM_MB >= {TIER} \)\);[^\n]*\n\s*download_qwen36_universal \"([^\"]+)\"",
+        text,
+    )
     return block.group(1) if block else None
 
 
 def tier_row(path: str) -> str | None:
     text = (REPO / path).read_text(encoding="utf-8")
     for line in text.splitlines():
-        if line.startswith("|") and "VRAM" in line and ("16 GB" in line or "16 ГБ" in line):
+        if (
+            line.startswith("|")
+            and "VRAM" in line
+            and ("16 GB" in line or "16 ГБ" in line)
+            and "Qwen" in line
+        ):
             return line
     return None
 
@@ -63,7 +71,7 @@ def tier_row(path: str) -> str | None:
 def main() -> int:
     seed = seed_model()
     if not seed:
-        print("usage: could not read the 14 000 MB seed from app/database.py", file=sys.stderr)
+        print("usage: could not read the 15 000 MB seed from app/database.py", file=sys.stderr)
         return 2
     wanted = normalise(seed)
     findings = []

@@ -262,11 +262,13 @@ def _largest_fitting_ctx(
     return largest if largest >= floor else None
 
 
-DEFAULT_VRAM_FIT_PERCENT = 85
+DEFAULT_VRAM_FIT_PERCENT = 95
 # vram_needed / total_vram <= this share => good. The share is a setting because
 # a host that only runs FLAI can give the model more of the card than one with a
 # desktop on it; measured 2026-12-11, a 128k Qwen3.6 window fits at 14 831 MiB of
-# 16 311 but the fixed 85% budget called it a CPU offload.
+# 16 311 but the fixed 85% budget called it a CPU offload. 95 is the default: the
+# 16 GB IQ3_XXS at 131 072 and the 24 GB Q4_K_M at 131 072 both miss an 85 %
+# budget by 129–383 MB and would offload a layer for nothing.
 def vram_fit_ratio() -> float:
     """The share of total VRAM a full-GPU load may use, as a fraction."""
     from app.config import setting

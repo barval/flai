@@ -273,6 +273,28 @@ class TestComputeConfig:
             # 8GB tier caps ctx_size to 4096 regardless of DB config
             assert cfg["ctx_size"] == 4096
 
+    @patch("os.cpu_count", return_value=8)
+    @patch(
+        "builtins.open", new_callable=mock_open, read_data="MemTotal:       32768000 kB\nMemAvailable:   16384000 kB\n"
+    )
+    @patch("subprocess.run")
+    def test_12gb_keeps_the_requested_ctx(self, mock_run, mock_file, mock_cpu):
+        """Only the 8 GB tier trades context for speed; 12 GB keeps 24 576."""
+        mock_run.return_value = MagicMock(
+            returncode=0,
+            stdout="NVIDIA GeForce RTX 3060, 12288, 2048, 10240\n",
+        )
+        with patch("app.model_config.get_model_config") as mock_cfg:
+            mock_cfg.return_value = {
+                "model_name": "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                "context_length": 24576,
+            }
+            rm = ResourceManager()
+            rm.detect_hardware()
+            cfg = rm.compute_llamacpp_config("universal")
+            assert cfg["ctx_size"] == 24576
+            assert cfg["offload_kqv"] is True
+
 
 class TestEnsureVramForCpu:
     """ensure_vram_for must short-circuit on CPU platform (no GPU memory to wait for)."""

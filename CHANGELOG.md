@@ -79,6 +79,16 @@
 
 ### Changed
 
+- **The default model and window are chosen per card.** A fresh install now runs
+  IQ3_XXS on 16 GB (measured 15 005 MiB at 131 072, 97–98 t/s), Q2_K_XL with a
+  ~10 % CPU offload on 12 GB at 24 576, Q4_K_M on 24 GB, and the universal Q2 on
+  a CPU host from 15 GB of RAM (8K / 16K / 32K window by RAM). `VRAM_FIT_PERCENT`
+  defaults to 95, which is what makes the 131 072 windows fit — at 85 the same
+  loads miss by 129–383 MB and the fitter offloads a layer for nothing. The 8–16 GB
+  context override no longer pins a 12 GB card to 4096. `deploy.sh` offers
+  `--models=auto|none`: auto downloads only the tier's defaults (no spare models),
+  none leaves the choice to Admin → Model Hub.
+
 - **A webhook delivery is retried and kept when it never lands.** Three attempts
   with 1 s and 4 s pauses; after the last failure the request goes to
   `scheduler:webhook:dead_letter` (Redis, newest 100). `X-FLAI-Timestamp` is sent
@@ -106,6 +116,16 @@
   indexing job, not to a read.
 
 ### Fixed
+
+- **A silent tool round no longer looks frozen, and the output budget follows the
+  window.** A 24 KB three.js page was composed inside `write_document` arguments:
+  the chat showed "Generating… (0.2 tok/s)" for seven minutes because tool-call
+  arguments are not streamed, three rounds were cut at the fixed 8 192-token cap
+  and rejected as invalid JSON, and the page was saved only on the fifth attempt
+  (414 s). The indicator now ticks elapsed time on its own interval, the cap is
+  `min(16 384, window − prompt − 5 %)` with the tool catalogue counted, and a call
+  cut by the output limit is told to stop repeating and answer a page as an HTML
+  block in the chat. The kernel no longer names `svg-graphics` for a 3D scene.
 
 - **A soundless clip is watched instead of transcribed.** A 10 s `.mp4` without a
   soundtrack arrived labelled `audio/mp4`, so the lone-clip rule demoted it to

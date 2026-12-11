@@ -249,8 +249,9 @@ def load_config(app):
     app.config["VRAM_CO_RESIDENCY"] = os.getenv("VRAM_CO_RESIDENCY", "auto").strip().lower()
     app.config["VRAM_HEADROOM_MB"] = int(os.getenv("VRAM_HEADROOM_MB", "1200"))
     # Share of the card a model may fill and still count as "fits in VRAM".
-    # 85 leaves room for the desktop; a host that only runs FLAI can raise it.
-    app.config["VRAM_FIT_PERCENT"] = int(os.getenv("VRAM_FIT_PERCENT", "85"))
+    # 95 fits the measured 131 072 windows on 16 and 24 GB cards; a host with a
+    # desktop can lower it in Admin → Settings.
+    app.config["VRAM_FIT_PERCENT"] = int(os.getenv("VRAM_FIT_PERCENT", "95"))
     app.config["RAM_RESERVE_MB"] = int(os.getenv("RAM_RESERVE_MB", "1024"))
     app.config["CPU_RAM_RESERVE_MB"] = int(os.getenv("CPU_RAM_RESERVE_MB", "4096"))
     app.config["CPU_REASONING_TTL"] = int(os.getenv("CPU_REASONING_TTL", "60"))

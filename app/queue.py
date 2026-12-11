@@ -22,6 +22,7 @@ from flask_babel import force_locale
 
 from app import db
 
+from .code_check import check_answer
 from .db import (
     INDEX_STATUS_FAILED,
     INDEX_STATUS_INDEXED,
@@ -8070,6 +8071,38 @@ class RedisRequestQueue:
                         if base
                         else "Could not form an answer."
                     )
+
+        # Deterministic code check: a prompt cannot make the model run its own
+        # page. A clean answer costs nothing; a broken one gets one hidden repair
+        # round, and the client repaints the message from the saved answer.
+        if not loop_result.error and not loop_result.cancelled and full_response.strip():
+            issues = check_answer(full_response)
+            if issues:
+                self.logger.warning("chat: code check found: %s", "; ".join(issues)[:300])
+                instruction = (
+                    "The previous answer failed deterministic checks: "
+                    + "; ".join(issues)
+                    + ". Rewrite the complete answer, fixing these defects and keeping everything else "
+                    "unchanged. Return the full answer, not a diff."
+                )
+                session.messages.append({"role": "assistant", "content": full_response})
+                session.messages.append({"role": "system", "content": instruction})
+                original_on_token = session.on_token
+                session.on_token = lambda _text: None  # type: ignore[assignment]
+                try:
+                    retry = generate(None)
+                finally:
+                    session.on_token = original_on_token  # type: ignore[assignment]
+                if retry.text and not retry.error:
+                    repaired = _strip_generic_reasoning(strip_repetition_loop(retry.text))
+                    remaining = check_answer(repaired)
+                    if repaired.strip() and not remaining:
+                        full_response = repaired
+                        self.logger.info("chat: code check repaired the answer (%d issue(s))", len(issues))
+                    else:
+                        self.logger.warning(
+                            "chat: the repair still fails the check: %s", "; ".join(remaining)[:200]
+                        )
 
         full_response = self._sanitize_tool_service_text(full_response)
 

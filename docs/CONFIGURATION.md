@@ -16,6 +16,7 @@ LLAMA_SWAP_URL=http://flai-llamaswap:8080  # llama-swap endpoint
 VRAM_WAIT_TIMEOUT_S=120                     # Seconds a busy GPU is waited out (ensure_vram_for / queue / video gate) before it is reported unavailable
 VRAM_CO_RESIDENCY=auto                      # 'auto' keeps residents that fit next to the new model, 'off' unloads everything (pre-v12.8 behaviour)
 VRAM_HEADROOM_MB=1200                       # VRAM kept free for prefill buffers when a co-residency decision is made
+VRAM_FIT_PERCENT=85                         # Share of the card a full-GPU load may use and still count as "fits"
 ```
 
 **Service URLs:**
@@ -294,7 +295,7 @@ the environment, and the ↺ button next to a field drops the override so the `.
   the server's tools. A stored token is never rendered back — an empty field keeps it. Because the three
   keys are saved through the same settings endpoint, their precedence is the same
   (`database > .env > default`), and MCP changes apply immediately.
-- The VRAM/RAM policy knobs are in the panel too (`VRAM_CO_RESIDENCY`, `VRAM_HEADROOM_MB`,
+- The VRAM/RAM policy knobs are in the panel too (`VRAM_CO_RESIDENCY`, `VRAM_HEADROOM_MB`, `VRAM_FIT_PERCENT`,
   `RAM_RESERVE_MB`, `CPU_RAM_RESERVE_MB`, `CPU_REASONING_TTL`, `LTX_VIDEO_VRAM_MB`) and so are the CPU
   video budgets (`LTX_VIDEO_CPU_TIME_BUDGET_S`, `WAN_VIDEO_CPU_TIME_BUDGET_S`). They are read through
   `app.config`, so a saved value reaches the code that uses it.

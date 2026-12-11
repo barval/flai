@@ -248,6 +248,9 @@ def load_config(app):
     # panel could not reach them; every reader now goes through ``setting()``.
     app.config["VRAM_CO_RESIDENCY"] = os.getenv("VRAM_CO_RESIDENCY", "auto").strip().lower()
     app.config["VRAM_HEADROOM_MB"] = int(os.getenv("VRAM_HEADROOM_MB", "1200"))
+    # Share of the card a model may fill and still count as "fits in VRAM".
+    # 85 leaves room for the desktop; a host that only runs FLAI can raise it.
+    app.config["VRAM_FIT_PERCENT"] = int(os.getenv("VRAM_FIT_PERCENT", "85"))
     app.config["RAM_RESERVE_MB"] = int(os.getenv("RAM_RESERVE_MB", "1024"))
     app.config["CPU_RAM_RESERVE_MB"] = int(os.getenv("CPU_RAM_RESERVE_MB", "4096"))
     app.config["CPU_REASONING_TTL"] = int(os.getenv("CPU_REASONING_TTL", "60"))

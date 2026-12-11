@@ -16,6 +16,7 @@ LLAMA_SWAP_URL=http://flai-llamaswap:8080  # llama-swap endpoint
 VRAM_WAIT_TIMEOUT_S=120                     # Сколько секунд ждать занятую GPU (ensure_vram_for / очередь / видеогейт), прежде чем сообщить о недоступности
 VRAM_CO_RESIDENCY=auto                      # 'auto' оставляет резидентные модели, если новая помещается рядом; 'off' выгружает всё (поведение до v12.8)
 VRAM_HEADROOM_MB=1200                       # Сколько VRAM оставлять свободной под буферы префилла при решении о совместном размещении
+VRAM_FIT_PERCENT=85                         # Какую долю карты может занять полная загрузка, чтобы считаться «помещается»
 ```
 
 **URL сервисов:**
@@ -296,7 +297,7 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
   перечисляет инструменты сервера. Сохранённый токен в страницу не возвращается — пустое поле означает
   «оставить как есть». Три ключа сохраняются через тот же endpoint настроек, поэтому приоритет у них
   такой же (`база > .env > по умолчанию`), а изменения MCP применяются сразу.
-- Параметры политики VRAM/RAM тоже в панели (`VRAM_CO_RESIDENCY`, `VRAM_HEADROOM_MB`, `RAM_RESERVE_MB`,
+- Параметры политики VRAM/RAM тоже в панели (`VRAM_CO_RESIDENCY`, `VRAM_HEADROOM_MB`, `VRAM_FIT_PERCENT`, `RAM_RESERVE_MB`,
   `CPU_RAM_RESERVE_MB`, `CPU_REASONING_TTL`, `LTX_VIDEO_VRAM_MB`) — как и бюджеты CPU-видео
   (`LTX_VIDEO_CPU_TIME_BUDGET_S`, `WAN_VIDEO_CPU_TIME_BUDGET_S`). Их читают через `app.config`, поэтому
   сохранённое значение доходит до кода, который им пользуется.

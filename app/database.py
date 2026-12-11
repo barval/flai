@@ -282,7 +282,9 @@ def _autofit_context(
     from app.vram_probe import kv_per_token_from_metadata
 
     kv_per_token = kv_per_token_from_metadata(meta) or KV_PER_TOKEN_MB.get(module, 0.08)
-    vram_budget = (total_vram_mb or 0) * 0.85
+    from app.vram_estimate import vram_fit_ratio
+
+    vram_budget = (total_vram_mb or 0) * vram_fit_ratio()
     ram_budget = (total_ram_mb * 0.70) - 2048
 
     for ctx in candidates:

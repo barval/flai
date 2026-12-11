@@ -426,8 +426,13 @@ class TestMmprojAccounting:
     @patch("app.utils.get_gguf_models_cached")
     @patch("app.model_config.get_model_config")
     @patch("app.utils.get_mmproj_size_mb")
-    def test_mmproj_reduces_ngl_on_16gb(self, mock_mmproj, mock_cfg, mock_cache, mock_run, mock_file, mock_cpu):
+    def test_mmproj_reduces_ngl_on_16gb(
+        self, mock_mmproj, mock_cfg, mock_cache, mock_run, mock_file, mock_cpu, monkeypatch
+    ):
         """On 16GB a big multimodal model gets fewer GPU layers when mmproj exists."""
+        # The fit share is an operator setting; the unit test pins the default so
+        # a local .env (95 on a FLAI-only host) cannot change what it asserts.
+        monkeypatch.setenv("VRAM_FIT_PERCENT", "85")
         mock_run.return_value = MagicMock(
             returncode=0,
             stdout="NVIDIA GeForce RTX 4060 Ti, 16384, 2048, 14336\n",

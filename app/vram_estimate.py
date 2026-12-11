@@ -262,7 +262,20 @@ def _largest_fitting_ctx(
     return largest if largest >= floor else None
 
 
-TIER_VRAM_GOOD_PCT = 0.85  # vram_needed / total_vram <= this => good
+DEFAULT_VRAM_FIT_PERCENT = 85
+# vram_needed / total_vram <= this share => good. The share is a setting because
+# a host that only runs FLAI can give the model more of the card than one with a
+# desktop on it; measured 2026-12-11, a 128k Qwen3.6 window fits at 14 831 MiB of
+# 16 311 but the fixed 85% budget called it a CPU offload.
+def vram_fit_ratio() -> float:
+    """The share of total VRAM a full-GPU load may use, as a fraction."""
+    from app.config import setting
+
+    try:
+        percent = float(setting("VRAM_FIT_PERCENT", DEFAULT_VRAM_FIT_PERCENT) or DEFAULT_VRAM_FIT_PERCENT)
+    except (TypeError, ValueError):
+        percent = DEFAULT_VRAM_FIT_PERCENT
+    return max(0.5, min(1.0, percent / 100.0))
 TIER_RAM_HEADROOM_MB = 2048  # 2GB OS/other reserved
 
 
@@ -473,7 +486,7 @@ def _classify_model_fit(
             "message": message,
         }
 
-    vram_budget = total_vram * TIER_VRAM_GOOD_PCT
+    vram_budget = total_vram * vram_fit_ratio()
     ram_budget = max(0, free_ram_mb - TIER_RAM_HEADROOM_MB)
 
     # Qwen4's n-gram table is resident in RAM even when every layer is on the

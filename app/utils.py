@@ -355,12 +355,24 @@ SAFETY_MARGIN = 0.85
 # Overhead for template text and system instructions
 TEMPLATE_OVERHEAD = 800
 
-# Share of the window a prompt may occupy: 75% of the history budget times the
-# 85% safety margin. `_get_context_for_model()` allocates against this figure.
+# The prompt share assumed when sizing the thinking budget, not the fill the
+# allocator targets: the real request leaves the reply reserve, the thinking cap
+# and the safety margin out first, so a reasoning prompt occupies about half the
+# window (53 % at 24k/64k/128k) while a tool-loop chat, which runs with thinking
+# off, uses up to ~80 %.
 CONTEXT_FILL_RATIO = 0.64
 
 # Room kept for the visible answer after the thinking budget is spent.
 REASONING_ANSWER_RESERVE_TOKENS = 1500
+
+
+# The thinking cap stops growing past this: on a 128k window the old formula
+# reserved 45 686 tokens (35 % of the window) for a phase that rarely spends a
+# third of it, and the reserve is subtracted from history and evidence whether
+# the model uses it or not. 16 384 is still twice the old 24k cap, and the same
+# function sizes both the reserve and the server's ``--reasoning-budget``, so the
+# two cannot disagree.
+THINKING_BUDGET_MAX = 16384
 
 
 def reasoning_budget_tokens(ctx_size: int) -> int:
@@ -373,7 +385,7 @@ def reasoning_budget_tokens(ctx_size: int) -> int:
     """
     prompt_room = int(ctx_size * CONTEXT_FILL_RATIO)
     spare = ctx_size - prompt_room - REASONING_ANSWER_RESERVE_TOKENS
-    return max(1024, min(int(ctx_size * 0.4), spare))
+    return max(1024, min(THINKING_BUDGET_MAX, int(ctx_size * 0.4), spare))
 
 
 def get_current_time_in_timezone(app=None, lang: str | None = None) -> str | None:

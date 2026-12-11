@@ -582,8 +582,17 @@ class ResourceManager:
 
         mmproj_mb = get_mmproj_size_mb(model_name) if (model_type in ("multimodal", "universal") and model_name) else 0
 
-        # How much VRAM to reserve for other operations (sd-cli, overhead)
-        reserve = 2000  # 2GB safety margin
+        # How much VRAM to reserve for other operations (sd-cli, overhead).
+        # The 2 GB default matches the historical 85% share. A host that raises
+        # VRAM_FIT_PERCENT (it only runs FLAI) gets the difference back: the share
+        # is the policy, the reserve is its arithmetic.
+        try:
+            from app.vram_estimate import vram_fit_ratio
+
+            fit_ratio = vram_fit_ratio()
+        except Exception:  # noqa: BLE001 — a settings read must not break the config
+            fit_ratio = 0.85
+        reserve = 2000 if fit_ratio <= 0.85 else max(400, int(total_vram * (1.0 - fit_ratio)))
 
         # What the model actually occupies: the weights (scaled by the share of
         # layers kept on the GPU), the KV cache at this window and the compute

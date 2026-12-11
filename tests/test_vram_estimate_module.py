@@ -373,3 +373,22 @@ def test_hub_fit_uses_the_repo_config_shapes_before_download(monkeypatch):
 
     assert with_shapes["kv_cache_mb"] < without["kv_cache_mb"]
     assert with_shapes["kv_cache_mb"] == pytest.approx(32768 * 0.0396, abs=2)
+
+
+@pytest.mark.unit
+def test_the_fit_budget_follows_the_setting(monkeypatch):
+    """The 85% share is a setting: a host that only runs FLAI can raise it.
+
+    Measured 2026-12-11: a 128k Qwen3.6 window fits at 14 831 MiB of 16 311, but
+    the fixed 85% verdict called it a CPU offload.
+    """
+    from app.vram_estimate import vram_fit_ratio
+
+    monkeypatch.delenv("VRAM_FIT_PERCENT", raising=False)
+    assert vram_fit_ratio() == 0.85
+    monkeypatch.setenv("VRAM_FIT_PERCENT", "95")
+    assert vram_fit_ratio() == 0.95
+    monkeypatch.setenv("VRAM_FIT_PERCENT", "10")
+    assert vram_fit_ratio() == 0.5
+    monkeypatch.setenv("VRAM_FIT_PERCENT", "250")
+    assert vram_fit_ratio() == 1.0

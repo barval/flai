@@ -1833,6 +1833,26 @@ msgstr ""
 msgid "The tool call was rejected: its arguments were not valid JSON."
 msgstr "Вызов инструмента отклонён: аргументы не являются корректным JSON."
 
+#: app/tools.py:2945
+msgid ""
+"The tool call was cut off at the output limit before its arguments ended, "
+"so it cannot be parsed. Do not send the same payload again. If the result "
+"is an HTML page, answer with it as a ```html block in the chat; otherwise "
+"shorten the document so one call fits the limit."
+msgstr ""
+"Вызов инструмента обрезан лимитом вывода до конца аргументов, поэтому "
+"разобрать его нельзя. Не отправляйте тот же текст снова. Если результат — "
+"HTML-страница, ответьте ею блоком ```html в чате; иначе сократите документ "
+"так, чтобы он поместился в один вызов."
+
+#: app/tools.py:2953
+msgid ""
+"The tool call was cut off at the output limit before its arguments ended. "
+"Do not repeat the same payload — shorten it so one call fits."
+msgstr ""
+"Вызов инструмента обрезан лимитом вывода до конца аргументов. Не повторяйте "
+"тот же текст — сократите его, чтобы он поместился в один вызов."
+
 #: app/tools.py:2995
 #, python-brace-format
 msgid "Unknown tool: {tool}"

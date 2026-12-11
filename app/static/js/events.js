@@ -614,6 +614,49 @@ const STREAM_RENDER_INTERVAL = 120;  // ms between content re-renders
 const STREAM_SAVE_INTERVAL = 500;    // ms between sessionStorage writes
 const STREAM_SAVE_MAX_LEN = 16384;   // max chars persisted for recovery
 
+// A tool call is not streamed as content: the model composes the whole call and
+// the server delivers it at the end, so a round can be silent for minutes. The
+// indicator must keep counting even with no tokens — measured 2026-12-12, a
+// 24 KB page showed "0.2 tok/s" for seven minutes and looked frozen.
+let _streamClock = null;
+
+function _formatStreamElapsed(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const tail = String(s).padStart(2, '0');
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + tail;
+    return m + ':' + tail;
+}
+
+function _updateStreamIndicators() {
+    const nodes = document.querySelectorAll('.assistant-message[data-streaming="true"]');
+    if (!nodes.length) {
+        if (_streamClock) { clearInterval(_streamClock); _streamClock = null; }
+        return;
+    }
+    const now = Date.now();
+    nodes.forEach(function (node) {
+        const indicator = node.querySelector('.streaming-indicator');
+        if (!indicator) return;
+        const start = parseInt(node.dataset.startTime || '', 10) || now;
+        const content = node.querySelector('.message-content');
+        const chars = content ? content.textContent.length : 0;
+        const elapsed = Math.max(0.5, (now - start) / 1000);
+        let label = '⚡ ' + t('generating') + ' ' + _formatStreamElapsed(now - start);
+        if (chars > 0) {
+            label += ' · ' + (Math.round(chars / 3) / elapsed).toFixed(1) + t('tps_suffix');
+        }
+        indicator.textContent = label;
+    });
+}
+
+function _ensureStreamClock() {
+    if (_streamClock) return;
+    _streamClock = setInterval(_updateStreamIndicators, 500);
+}
+
 function onStreamToken(data) {
     if (!data || !data.task_id || !data.token) return;
     dlog('onStreamToken:', data.task_id, 'token len:', data.token.length);
@@ -626,7 +669,6 @@ function onStreamToken(data) {
             timestamp: Date.now(),
             accumulatedContent: '',
             streamStartTime: Date.now(),
-            lastSpeedUpdate: Date.now(),
             lastRender: 0,
             lastSave: 0
         };
@@ -643,7 +685,6 @@ function onStreamToken(data) {
     if (!reqInfo.accumulatedContent) {
         reqInfo.accumulatedContent = '';
         reqInfo.streamStartTime = Date.now();
-        reqInfo.lastSpeedUpdate = Date.now();
     }
     reqInfo.accumulatedContent += data.token;
 
@@ -671,7 +712,6 @@ function onStreamToken(data) {
     if (!chatMessages) return;
 
     let streamMsg = chatMessages.querySelector('.assistant-message[data-streaming="true"]');
-    let indicatorSpan = null;
 
     if (!streamMsg) {
         // Remove task-progress indicator ("Loading the model...") once
@@ -685,6 +725,7 @@ function onStreamToken(data) {
         streamMsg.setAttribute('data-task-id', data.task_id);
         streamMsg.setAttribute('data-role', 'assistant');
         streamMsg.dataset.sessionId = data.session_id;
+        streamMsg.dataset.startTime = String(reqInfo.timestamp || reqInfo.streamStartTime || Date.now());
         chatMessages.appendChild(streamMsg);
 
         // Header with timestamp, streaming indicator, cancel button
@@ -695,7 +736,7 @@ function onStreamToken(data) {
         timeSpan.textContent = '📅 ' + formatFullDateTime(new Date().toISOString());
         headerDiv.appendChild(timeSpan);
 
-        indicatorSpan = document.createElement('span');
+        const indicatorSpan = document.createElement('span');
         indicatorSpan.className = 'streaming-indicator blink';
         indicatorSpan.textContent = '⚡ ' + t('generating');
         headerDiv.appendChild(indicatorSpan);
@@ -722,19 +763,9 @@ function onStreamToken(data) {
         }
     }
 
-    // Live token/s estimate (every 500ms)
-    if (!indicatorSpan) {
-        indicatorSpan = streamMsg.querySelector('.streaming-indicator');
-    }
-    if (indicatorSpan && now - reqInfo.lastSpeedUpdate >= 500) {
-        reqInfo.lastSpeedUpdate = now;
-        var elapsed = (now - reqInfo.streamStartTime) / 1000;
-        if (elapsed > 0.5) {
-            var estTokens = Math.round(reqInfo.accumulatedContent.length / 3);
-            var tps = (estTokens / elapsed).toFixed(1);
-            indicatorSpan.textContent = '⚡ ' + t('generating') + ' (' + tps + t('tps_suffix') + ')';
-        }
-    }
+    // Live clock and text-speed estimate: the interval keeps counting while the
+    // model composes a tool call and no content token arrives at all.
+    _ensureStreamClock();
 }
 
 function _saveStreamToSessionStorage(taskId, sessionId, content) {
@@ -792,6 +823,7 @@ function restoreStreamingFromSessionStorage() {
             msgDiv.setAttribute('data-task-id', taskId);
             msgDiv.setAttribute('data-role', 'assistant');
             msgDiv.dataset.sessionId = currentSessionId;
+            msgDiv.dataset.startTime = String(saved.timestamp || Date.now());
             chatMessages.appendChild(msgDiv);
 
             var headerDiv = document.createElement('span');
@@ -821,10 +853,10 @@ function restoreStreamingFromSessionStorage() {
                     sessionId: currentSessionId,
                     timestamp: saved.timestamp,
                     accumulatedContent: saved.content,
-                    streamStartTime: Date.now(),
-                    lastSpeedUpdate: Date.now()
+                    streamStartTime: Date.now()
                 };
             }
+            _ensureStreamClock();
         } catch (e) {
             keysToRemove.push(key);
         }

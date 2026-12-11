@@ -1,6 +1,6 @@
 ---
 name: svg-graphics
-description: Create vector graphics — diagrams, charts, icons, UI mockups and animated SVG — when precise shapes, labels and layout matter more than a generated image.
+description: Create vector graphics — diagrams, charts, icons, UI mockups and animated SVG — when precise shapes, labels and layout matter more than a generated image. Not for an HTML page or a 3D scene built with three.js: those are ordinary HTML answers.
 allowed-tools: write_document
 ---
 

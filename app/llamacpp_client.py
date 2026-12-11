@@ -103,7 +103,39 @@ def _tr(key: str, lang: str = "ru", **kwargs: Any) -> str:
 # A runaway generation can spend the whole window on one malformed tool call (measured:
 # 21 000 tokens and four minutes). An answer never needs more than this, and a stray loop
 # now costs seconds instead of the context.
-MAX_STREAM_TOKENS = 8192
+# 8 192 cut a detailed page inside the tool-call arguments (measured 2026-12-12: a 24 KB
+# three.js scene fitted only on the fifth attempt, the first three came back as truncated
+# JSON and were rejected). 16 384 fits such a page with room to spare; a loop is still
+# bounded by the window and by the repetition guard.
+MAX_STREAM_TOKENS = 16384
+
+
+def _answer_token_budget(
+    messages: list[dict], tools: list[dict] | None, context: int, lang: str = "ru"
+) -> int:
+    """How many tokens this round may generate.
+
+    A fixed cap is wrong at both ends: 8 192 cut a 24 KB page inside its
+    tool-call arguments, while a small window granted the whole cap and then
+    failed at the server with no room for the prompt. The budget is the ceiling
+    bounded by the room this very prompt leaves: measured prompt (messages plus
+    the tool catalogue, which is a real part of the request) and a margin of 5 %
+    of the window for the template overhead and tokenizer drift.
+    """
+    parts: list[str] = []
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, str):
+            parts.append(content)
+        elif isinstance(content, list):
+            parts.extend(
+                str(part.get("text") or "") for part in content if isinstance(part, dict)
+            )
+    prompt = estimate_tokens("\n".join(parts), "multimodal", lang) if parts else 0
+    if tools:
+        prompt += estimate_tokens(json.dumps(tools, ensure_ascii=False), "multimodal", lang)
+    margin = max(1024, int(context * 0.05))
+    return max(512, min(MAX_STREAM_TOKENS, context - prompt - margin))
 
 
 def _tool_call_was_unparsable(response: Any) -> bool:
@@ -835,7 +867,7 @@ class DirectLlamaBackend(AbstractLlamaBackend):
             "model": model,
             "messages": messages,
             "stream": True,
-            "max_tokens": min(context, MAX_STREAM_TOKENS),
+            "max_tokens": _answer_token_budget(messages, tools, context, lang),
             "temperature": temp,
             "top_p": top_p,
             "repeat_penalty": repeat_penalty,
@@ -905,6 +937,10 @@ class DirectLlamaBackend(AbstractLlamaBackend):
             # Accumulate tool calls from streaming chunks
             _tool_calls_by_index: dict[int, dict[str, Any]] = {}
             _tool_call_notified: set[int] = set()
+            # "length" means the server stopped at max_tokens: a tool call that
+            # arrives in that round may be cut before its JSON closes, and the
+            # caller must say so instead of reporting a generic syntax error.
+            _finish_reason = ""
 
             for line in response.iter_lines():
                 if not line:
@@ -920,7 +956,10 @@ class DirectLlamaBackend(AbstractLlamaBackend):
                     if not chunk.get("choices") and chunk.get("usage"):
                         _stream_usage = chunk.get("usage")
                         continue
-                    delta = chunk.get("choices", [{}])[0].get("delta", {})
+                    choice = (chunk.get("choices") or [{}])[0]
+                    if choice.get("finish_reason"):
+                        _finish_reason = str(choice.get("finish_reason"))
+                    delta = choice.get("delta", {})
                     content = delta.get("content", "")
                     if content:
                         _stream_buffer += content
@@ -1015,7 +1054,7 @@ class DirectLlamaBackend(AbstractLlamaBackend):
             # If tool calls were accumulated, yield them as a dict
             if _tool_calls_by_index:
                 tool_calls = [_tool_calls_by_index[i] for i in sorted(_tool_calls_by_index.keys())]
-                yield {"type": "tool_calls", "tool_calls": tool_calls}
+                yield {"type": "tool_calls", "tool_calls": tool_calls, "finish_reason": _finish_reason}
         except requests.exceptions.Timeout:
             self.circuit_breaker.record_failure()
             yield _tr(
@@ -1354,8 +1393,11 @@ class LlamaSwapBackend(AbstractLlamaBackend):
             payload["reasoning_budget"] = max(1024, int(ctx * 0.4))
         else:
             # A runaway tool call can spend the whole window on one malformed answer;
-            # an ordinary answer never needs more than this.
-            payload["max_tokens"] = min(config.get("context_length", 4096), MAX_STREAM_TOKENS)
+            # an ordinary answer never needs more than this. The ceiling is bounded
+            # by what the prompt leaves in THIS window.
+            payload["max_tokens"] = _answer_token_budget(
+                messages, tools, config.get("context_length", 4096), lang
+            )
 
         # Reasoning: up to 3 attempts on a transient 502. Under llama-swap JIT
         # loading the model may still be starting on the first request (TTL=1s),
@@ -1466,6 +1508,8 @@ class LlamaSwapBackend(AbstractLlamaBackend):
                     # Accumulate tool calls from streaming chunks
                     _tool_calls_by_index: dict[int, dict[str, Any]] = {}
                     _tool_call_notified: set[int] = set()
+                    # "length" = stopped at max_tokens; see the DirectLlamaBackend note.
+                    _finish_reason = ""
 
                     for line in response.iter_lines():
                         if not line:
@@ -1481,7 +1525,10 @@ class LlamaSwapBackend(AbstractLlamaBackend):
                             if not chunk.get("choices") and chunk.get("usage"):
                                 _stream_usage = chunk.get("usage")
                                 continue
-                            delta = chunk.get("choices", [{}])[0].get("delta", {})
+                            choice = (chunk.get("choices") or [{}])[0]
+                            if choice.get("finish_reason"):
+                                _finish_reason = str(choice.get("finish_reason"))
+                            delta = choice.get("delta", {})
                             reasoned = delta.get("reasoning_content", "")
                             if reasoned:
                                 _reasoning_chars += len(reasoned)
@@ -1593,7 +1640,7 @@ class LlamaSwapBackend(AbstractLlamaBackend):
                     # If tool calls were accumulated, yield them as a dict
                     if _tool_calls_by_index:
                         tool_calls = [_tool_calls_by_index[i] for i in sorted(_tool_calls_by_index.keys())]
-                        yield {"type": "tool_calls", "tool_calls": tool_calls}
+                        yield {"type": "tool_calls", "tool_calls": tool_calls, "finish_reason": _finish_reason}
                     break  # success, exit retry loop
                 except requests.exceptions.Timeout:
                     if attempt < max_retries:

@@ -7473,6 +7473,7 @@ class RedisRequestQueue:
         loop_guard: ToolCallLoopGuard | None = None,
         session: ChatSession | None = None,
         outcomes: list[tuple[str, str]] | None = None,
+        truncated: bool = False,
     ) -> str:
         """Execute tool calls and append assistant/tool messages to history.
 
@@ -7513,8 +7514,9 @@ class RedisRequestQueue:
                 # An unparsable call used to run with {} — a search with an empty
                 # query, which teaches the model nothing about what went wrong.
                 self.logger.warning(f"{log_label}: {tool_name} arguments are not valid JSON, rejecting the call")
-                session.append_tool(tc_id, invalid_arguments_message(lang, tool_name))
-                session.report_tool_result(tool_name, invalid_arguments_message(lang, tool_name))
+                rejection = invalid_arguments_message(lang, tool_name, truncated)
+                session.append_tool(tc_id, rejection)
+                session.report_tool_result(tool_name, rejection)
                 continue
             if loop_guard is not None and not loop_guard.check(tool_name, arguments, schemas.get(tool_name)):
                 self.logger.warning(f"{log_label}: {tool_name} repeated with the same arguments, refusing the call")
@@ -7746,6 +7748,7 @@ class RedisRequestQueue:
                 if isinstance(chunk, dict):
                     if chunk.get("type") == "tool_calls":
                         stream_tool_calls = chunk["tool_calls"]
+                        round_meta["truncated"] = chunk.get("finish_reason") == "length"
                     break
                 iteration_text += chunk
                 if not error_detected:
@@ -7810,6 +7813,9 @@ class RedisRequestQueue:
         # A refused HTML write already holds the page; deliver it as a block
         # instead of letting the model retry a call llama-server cannot parse.
         recovered_page: dict[str, Any] = {"content": "", "served": False}
+        # True when the round that produced the tool calls stopped at the output
+        # limit — the call's JSON is cut, and repeating it cannot succeed.
+        round_meta: dict[str, bool] = {"truncated": False}
 
         def execute(tool_calls: list[dict[str, Any]], assistant_content: str) -> str:
             label = current_label["value"]
@@ -7825,6 +7831,7 @@ class RedisRequestQueue:
                 loop_guard=tool_guard,
                 session=session,
                 outcomes=executed_calls,
+                truncated=round_meta["truncated"],
             )
             page = _refused_html_page(tool_calls, result)
             if page and not recovered_page["content"]:

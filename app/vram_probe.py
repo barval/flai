@@ -104,10 +104,17 @@ def kv_per_token_from_metadata(meta: dict[str, Any], bytes_per_value: float = KV
         kv_heads = int(meta.get("head_count_kv") or 0)
         key_len = int(meta.get("key_length") or 0)
         value_len = int(meta.get("value_length") or 0)
+        interval = int(meta.get("full_attention_interval") or 0)
     except (TypeError, ValueError):
         return None
     if not (blocks and kv_heads and key_len and value_len):
         return None
+    if interval > 1:
+        # Hybrid architectures (Qwen4, Qwen3.6): only every ``interval``-th layer
+        # keeps a growing KV cache; the linear-attention layers hold a constant
+        # recurrent state. Measured 2026-12-11: 64K at q4_0 added ~0.3 GB on the
+        # live card, not the 5.2 GB the full block count predicted.
+        blocks = max(1, blocks // interval)
     per_token = blocks * kv_heads * (key_len + value_len) * bytes_per_value
     return round(per_token / (1024 * 1024), 4)
 

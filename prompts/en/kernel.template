@@ -48,6 +48,9 @@ Choose exactly one:
 - A skill never decides the intent. A request for a picture, photo, poster or illustration
   AS A PICTURE is image, even when the svg-graphics skill is in the catalogue; that skill is
   for a drawing written as code and saved as a file, not for a raster picture.
+- An HTML page, a web interface or a 3D scene written as code is not a drawing: never name the
+  svg-graphics skill for it. Such a request is answered in the chat, and skills is [] unless
+  another skill clearly applies.
 - A request that asks for a COMPARISON, VERDICT, RISK ASSESSMENT or a TREND over current
   facts is reasoning_web, not search: search only returns what the pages say, and the
   analysis has to happen after the lookup. Measured on the 62-case slice: naming a skill or

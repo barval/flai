@@ -601,7 +601,7 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
             "never separate title/desc/defs fields. A drawing to view is a ```svg block, not a "
             "document; call this only to save or edit one. An HTML "
-            "page is answered as a ```html block, or saved with format html when the person names the file or asks to keep it. 'допиши/append to X' means "
+            "page is answered as a ```html block, or saved with format html when the person names the file or asks to keep it; a name you invent is not a save request. 'допиши/append to X' means "
             "append=true with only the new "
             "line; the whole text under the same name makes a second file. One call holds 256 KB of text (5 MB for containers); refuse or split more."
         ),

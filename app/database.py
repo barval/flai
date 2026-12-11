@@ -187,6 +187,22 @@ def _read_gguf_meta(model_name: str, models_dir: str = "/models") -> dict:
                     meta["expert_count"] = int(raw)
                 except (TypeError, ValueError):
                     meta["expert_count"] = 0
+            for suffix, field_name in (
+                (".attention.head_count_kv", "head_count_kv"),
+                (".attention.key_length", "key_length"),
+                (".attention.value_length", "value_length"),
+                (".full_attention_interval", "full_attention_interval"),
+            ):
+                lookup = f"{arch}{suffix}"
+                if lookup in reader.fields:
+                    raw = reader.fields[lookup].parts[-1]
+                    arr = raw.tolist() if hasattr(raw, "tolist") else None
+                    if isinstance(arr, list) and len(arr) == 1:
+                        raw = arr[0]
+                    try:
+                        meta[field_name] = int(raw)
+                    except (TypeError, ValueError):
+                        meta[field_name] = None
             mtp_key = f"{arch}.nextn_predict_layers"
             if mtp_key in reader.fields:
                 raw = reader.fields[mtp_key].parts[-1]

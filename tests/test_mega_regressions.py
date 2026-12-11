@@ -110,3 +110,16 @@ def test_the_chat_prompt_delivers_a_page_as_a_block_even_when_it_names_a_file():
     assert 'even when the request says "in one HTML file"' in en
     assert "«в одном HTML-файле»" in ru
     assert "three@0.164.0" in en and "three@0.164.0" in ru
+    # Only the person names the file; a name the model invents is not a save.
+    assert "A name you invent yourself is not such a request" in en
+    assert "Имя, которое придумал ты сам, такой просьбой не является" in ru
+
+
+def test_the_kernel_does_not_treat_an_html_page_as_a_drawing():
+    """Measured 2026-12-11: a 3D HTML page request named the svg-graphics skill."""
+    from pathlib import Path
+
+    kernel = Path("prompts/en/kernel.template").read_text(encoding="utf-8")
+
+    assert "An HTML page, a web interface or a 3D scene written as code is not a drawing" in kernel
+    assert "never name the\n  svg-graphics skill for it" in kernel

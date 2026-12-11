@@ -1126,7 +1126,7 @@ def get_document(doc_id, user_id):
         c = conn.cursor()
         c.execute(
             """
-        SELECT id, filename, file_size, file_ext, file_path, index_status, indexed_at, uploaded_at,
+        SELECT id, user_id, filename, file_size, file_ext, file_path, index_status, indexed_at, uploaded_at,
                embedding_model, blob_sha256, stored_bytes, source
         FROM documents
         WHERE id = %s AND user_id = %s

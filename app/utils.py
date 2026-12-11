@@ -1742,6 +1742,8 @@ def init_gguf_cache_db():
                 # v12.7: the model's own name, used to tell a reranker from a
                 # plain encoder (both are "bert"-architecture).
                 "general_name VARCHAR(255)",
+                # v13.9: hybrid attention keeps a KV cache on every Nth block only
+                "full_attention_interval INTEGER",
             ]:
                 try:
                     c.execute(f"ALTER TABLE gguf_models_cache ADD COLUMN IF NOT EXISTS {col}")
@@ -1769,7 +1771,7 @@ def get_gguf_models_from_cache() -> dict[str, Any]:
         with get_db() as conn:
             c = conn.cursor()
             c.execute(
-                "SELECT model_name, context_length, embedding_length, architecture, general_name, block_count, expert_count, file_size_mb, head_count, head_count_kv, key_length, value_length, parameter_count, supports_mtp FROM gguf_models_cache"
+                "SELECT model_name, context_length, embedding_length, architecture, general_name, block_count, expert_count, file_size_mb, head_count, head_count_kv, key_length, value_length, parameter_count, supports_mtp, full_attention_interval FROM gguf_models_cache"
             )
             for row in c.fetchall():
                 arch = row["architecture"]
@@ -1794,6 +1796,7 @@ def get_gguf_models_from_cache() -> dict[str, Any]:
                     "value_length": row["value_length"],
                     "parameter_count": row["parameter_count"],
                     "supports_mtp": row["supports_mtp"],
+                    "full_attention_interval": row["full_attention_interval"],
                 }
     except Exception:
         pass
@@ -1814,8 +1817,8 @@ def save_gguf_model_to_cache(model_name: str, metadata: dict[str, Any]):
             c = conn.cursor()
             c.execute(
                 """
-                INSERT INTO gguf_models_cache (model_name, context_length, embedding_length, architecture, general_name, block_count, expert_count, file_size_mb, head_count, head_count_kv, key_length, value_length, parameter_count, supports_mtp, updated_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                INSERT INTO gguf_models_cache (model_name, context_length, embedding_length, architecture, general_name, block_count, expert_count, file_size_mb, head_count, head_count_kv, key_length, value_length, parameter_count, supports_mtp, full_attention_interval, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
                 ON CONFLICT (model_name) DO UPDATE SET
                     context_length = EXCLUDED.context_length,
                     embedding_length = EXCLUDED.embedding_length,
@@ -1830,6 +1833,7 @@ def save_gguf_model_to_cache(model_name: str, metadata: dict[str, Any]):
                     value_length = EXCLUDED.value_length,
                     parameter_count = EXCLUDED.parameter_count,
                     supports_mtp = EXCLUDED.supports_mtp,
+                    full_attention_interval = EXCLUDED.full_attention_interval,
                     updated_at = CURRENT_TIMESTAMP
             """,
                 (
@@ -1847,6 +1851,7 @@ def save_gguf_model_to_cache(model_name: str, metadata: dict[str, Any]):
                     metadata.get("value_length"),
                     metadata.get("parameter_count"),
                     metadata.get("supports_mtp", False),
+                    metadata.get("full_attention_interval"),
                 ),
             )
             conn.commit()
@@ -1932,6 +1937,7 @@ def sync_gguf_models_cache(models_dir: str = "/models") -> dict[str, Any]:
                             "value_length": None,
                             "parameter_count": None,
                             "supports_mtp": False,
+                            "full_attention_interval": None,
                             "file_size_mb": os.path.getsize(f) / (1024 * 1024),
                         }
                         try:
@@ -2005,6 +2011,7 @@ def sync_gguf_models_cache(models_dir: str = "/models") -> dict[str, Any]:
                                         (".attention.head_count_kv", "head_count_kv"),
                                         (".attention.key_length", "key_length"),
                                         (".attention.value_length", "value_length"),
+                                        (".full_attention_interval", "full_attention_interval"),
                                     ]:
                                         lookup = f"{arch_prefix}{suffix}"
                                         if lookup in fields and scanned[field_name] is None:

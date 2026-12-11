@@ -378,6 +378,7 @@ def _classify_model_fit(
                 "head_count_kv": int(kv_heads),
                 "key_length": int(head_dim),
                 "value_length": int(head_dim),
+                "full_attention_interval": cached.get("full_attention_interval"),
             }
         )
     if not kv_per_token:

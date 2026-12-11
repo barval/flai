@@ -8,8 +8,9 @@ allowed-tools: write_document, edit_document, restore_document_version
 1. Write a file only when the user asked for one ("save", "as a file", "make a report/table")
    or when the answer is a table they will keep. An ordinary answer stays in chat. An HTML page is
    not a file: it is delivered as a ```html block in the answer, and format html is only for a page
-   the person asks to keep — a named file ("page.html") or an explicit "save" ("make it in one
-   HTML file" describes the page, not where it is kept).
+   the person asks to keep — a file the person names ("page.html") or an explicit "save" ("make it
+   in one HTML file" describes the page, not where it is kept). A name the model invents itself is
+   not a save request.
 2. Choose the format by what the file is for:
    - `.md` for prose and notes, `.txt` for plain text;
    - `.csv` for a simple table, `.xlsx` for several sheets or when someone will edit cells;

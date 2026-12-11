@@ -82,39 +82,6 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.9
 
-- **An attached picture becomes an editable SVG.** Unlimited-SVG (MIT) runs as an
-  optional CPU sidecar: a diagram, chart or screenshot is redrawn as vector markup
-  with the text kept as `<text>`, validated and stored as an SVG document you can
-  preview, read and edit. → [SVG_TRACE.md](docs/SVG_TRACE.md)
-
-- **A page you want to keep becomes a document.** An HTML answer stays a block in
-  the chat even when the request calls it "one HTML file"; a file you name, or
-  "save the page", stores `page.html`. Its ▶ tab runs the page for the account that
-  generated it, while a page shared by another account opens without scripts, and
-  `read_document`/`edit_document` work on it like any file.
-  → [DOCUMENTS.md](docs/DOCUMENTS.md)
-
-- **A song comes with timed lyrics for karaoke.** When the song has lyrics, an
-  `.lrc` file is linked under the player (proportional timing, not a forced
-  alignment); with `separate_stems` you get the instrumental too.
-  → [MUSIC.md](docs/MUSIC.md)
-
-- **Every account can have its own scheduler webhook.** Set in the profile with its
-  own secret, so one person's reminders no longer go to a shared receiver; a
-  delivery retries with backoff, carries a signed timestamp and lands in a bounded
-  dead-letter list when it never arrives. → [SCHEDULER.md](docs/SCHEDULER.md)
-
-- **Stem separation works, and its time is measured.** The duration probe answered
-  405 on every call, so `separate_stems` never started; the route accepts the
-  client's POST now. A 180-second track separates in 83.5 s, and the estimate is
-  built from that measurement. → [VOICE.md](docs/VOICE.md)
-
-- **A tool call that arrived half-written no longer loses the document.** A model
-  that runs out of tokens before closing its Hermes markup has the call split into
-  the right arguments; an `index.html` request now reaches the proper refusal
-  ("answer it as a block") instead of "the body goes in content".
-  → [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
-
 Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🖼 Demo

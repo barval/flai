@@ -117,6 +117,16 @@
 
 ### Fixed
 
+- **An animated page is answered in the chat, not by the reasoning path.** The
+  kernel rule and the marker template's category 8 sent "create a 3D animation in
+  one HTML file" to `[-REASONING-]`. There the model spent 56 717 characters of
+  thinking against a 16 384-token budget, then returned five incomplete drafts
+  and an apology instead of a page (25 628 characters, 264 s; the preview opened
+  a 3.6 KB draft with `pineTree(){return null;}`). Both routers now answer
+  `none`: thinking is off in the chat, the page rules apply and
+  `app/code_check.py` repairs the markup. Verified with `flask kernel-eval` on
+  the exact request — intent `none`, accuracy 1.000 in kernel and marker modes.
+
 - **The Qwen4 placement flag does not break the config file.** llama.cpp b13186
   needs the full tensor name, so the override became
   `per_layer_token_embd.weight=CPU`; written as `per_layer_token_embd\.weight=CPU`

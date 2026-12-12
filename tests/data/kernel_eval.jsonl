@@ -274,3 +274,4 @@
 {"message": "привет, как дела", "lang": "ru", "expected_intent": "none"}
 {"message": "ладно, забудь", "lang": "ru", "expected_intent": "none"}
 {"message": "в следующий раз формулируй короче", "lang": "ru", "expected_intent": "none"}
+{"message": "Создай в одном HTML-файле 3D-анимацию (управление мышкой): зимняя поляна в лесу, новогодняя ёлка (с мигающими огнями) в центре поляны, а вокруг неё танцуют снеговики.", "lang": "ru", "expected_intent": "none", "expected_tools": [], "expected_skills": [], "note": "an animated page is chat, not reasoning (2026-12-12)"}

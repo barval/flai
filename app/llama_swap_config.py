@@ -128,8 +128,18 @@ class LlamaSwapConfigGenerator:
                 possible_dir = os.path.join(MODELS_DIR, model_name)
                 gguf_patterns = [os.path.join(possible_dir, "*.gguf")]
                 for gp in gguf_patterns:
-                    matches = glob.glob(gp)
+                    # glob() returns readdir order, not a sorted one: a projector
+                    # sitting next to the shards was picked as the model (measured
+                    # 2026-12-12, GSQ-RCO: `-m mmproj-...gguf` and 156 layers).
+                    # Skip projectors and start from the first shard, never a
+                    # second one.
+                    matches = [
+                        m
+                        for m in glob.glob(gp)
+                        if not os.path.basename(m).lower().startswith("mmproj")
+                    ]
                     if matches:
+                        matches.sort()
                         self.logger.info(f"Found model file for {module}: {matches[0]}")
                         return matches[0]
 

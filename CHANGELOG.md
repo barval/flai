@@ -117,6 +117,28 @@
 
 ### Fixed
 
+- **A MoE that does not fit offloads expert layers, not "experts".**
+  `--n-cpu-moe` takes a *layer* count, but `compute_llamacpp_config()`
+  multiplied the expert count (256) by the offloaded fraction and passed the
+  result on — 20–50 layers on a Qwen4 instead of the 2–19 the deficit needs —
+  while also reducing `n_gpu_layers`, so whole layers and experts were both
+  moved to the CPU and Flash Attention was switched off. A MoE now keeps every
+  attention layer and the KV cache on the card and offloads only the routed
+  experts of the first N layers (`_moe_cpu_layers()`), counting against the
+  ~93 % of weights the experts hold. Qwen4 also carries ~1.5–1.8 GB the
+  analytic footprint misses (MTP draft resources, compute buffers, a hybrid KV
+  ~1.85× the sparse-attention formula); that charge applies only to `qwen4exp`,
+  so a Qwen3.6 that fits is not degraded. Measured on GSQ-RCO IQ3_XXS:
+  12 expert layers at 131 072 (102.5 t/s), 19 at 262 144 (35.9 t/s on a
+  160-token answer). The CPU-RAM gate no longer counts the mmap-backed n-gram
+  table, which refused a load the host can serve.
+
+- **A model directory with a projector no longer loads the projector as the
+  model.** `get_model_path()` returned `glob()`'s first hit, which is readdir
+  order: in the GSQ-RCO directory it picked `mmproj-...gguf` and started a
+  server with `-m mmproj` and 156 GPU layers. Projectors are excluded and the
+  shards sorted now, so the first shard is the model.
+
 - **A debug follow-up on a page stays in the chat, and its status clears.** "Пустой
   экран и нет анимации" was classified as reasoning because the kernel saw the page
   in the recent context; the reasoning path spent 60 915 characters of thinking and

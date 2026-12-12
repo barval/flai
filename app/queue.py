@@ -89,6 +89,11 @@ _DOCUMENT_NOT_SAVED_NOTICE = N_(
 _DOCUMENT_LEAKED_CALL_NOTICE = N_(
     "The file was not created: the answer printed the tool call as text. The text above is not a saved document."
 )
+# Retrieval tools return evidence, never an answer. A turn that ends without
+# prose must not present their raw output as the reply: measured 2026-12-12,
+# five rag_search rounds exhausted the loop, the model printed another call as
+# text, and the chat showed five spreadsheet fragments as the "report".
+_RETRIEVAL_TOOLS = frozenset({"rag_search", "web_search", "read_page", "history_search", "list_documents"})
 
 
 _INSTRUCTION_SHINGLE = 8
@@ -7897,6 +7902,40 @@ class RedisRequestQueue:
                 rounds=loop_result.rounds,
                 tools_used=loop_result.tools_used,
             )
+        # The last round withdrew the tools and the model still tried to call
+        # one — printed as text, or returned no content at all. One answer-only
+        # call turns that into a reply built from the material already collected
+        # (measured 2026-12-12: five rag_search rounds ended with a leaked call,
+        # and the raw fragments were shown as the finished report).
+        if (
+            not loop_result.error
+            and not loop_result.cancelled
+            and not str(loop_result.text or "").strip()
+            and executed_calls
+        ):
+            self.logger.info("chat: the tool rounds ended without an answer — one answer-only call")
+            session.messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        "The tool rounds are over. Answer the user's request now from the results "
+                        "already collected above. Do not call another tool and do not print a tool call."
+                    ),
+                }
+            )
+            final_turn = generate("none")
+            if final_turn.text and not final_turn.error:
+                loop_result = LoopResult(
+                    text=final_turn.text,
+                    last_tool_result=loop_result.last_tool_result,
+                    rounds=loop_result.rounds + 1,
+                    tools_used=loop_result.tools_used,
+                )
+            else:
+                self.logger.warning(
+                    "chat: the answer-only call after the tool rounds produced nothing: "
+                    f"{str(final_turn.error or final_turn.text)[:200] or 'empty'}"
+                )
         # A file name in the request is a promise: the loop twice ended with "the
         # data is ready" and nothing in the library (measured 2026-11-27). One
         # corrective round names the missing call explicitly; it costs a model call
@@ -8035,7 +8074,11 @@ class RedisRequestQueue:
                 # A turn that ends on the skill loader's own result must not show it:
                 # the body is instructions, and the model produced no answer of its
                 # own (measured 2026-11-28: the person received the skill body).
-                if _is_instructions_result(last_tool_result):
+                # A retrieval result is evidence as well: showing the fragments as
+                # the answer passed five spreadsheets off as a finished report
+                # (measured 2026-12-12).
+                last_tool_name = executed_calls[-1][0] if executed_calls else ""
+                if _is_instructions_result(last_tool_result) or last_tool_name in _RETRIEVAL_TOOLS:
                     base = self.app.modules.get("base")
                     full_response = "⚠️ " + (
                         str(base._("Could not form an answer. Please rephrase the request.", lang))

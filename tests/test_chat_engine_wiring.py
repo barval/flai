@@ -113,3 +113,50 @@ def test_a_tool_call_printed_as_text_is_still_executed(queue):
 
     assert executed.call_count == 1
     assert queue._save_and_respond.call_args[0][1] == "the answer is 4"
+
+
+@pytest.mark.unit
+def test_a_retrieval_result_is_never_the_answer(queue):
+    """Raw rag_search fragments are evidence, not a reply.
+
+    Measured 2026-12-12: five search rounds exhausted the loop, the model
+    printed another call as text, and the chat showed five spreadsheet
+    fragments as the finished report.
+    """
+    queue.app.modules["base"].llamacpp.chat.side_effect = [
+        {"content": "", "tool_calls": [{"id": "c1", "function": {"name": "rag_search", "arguments": "{}"}}]},
+        "",
+        "",
+    ]
+
+    with (
+        patch("app.queue.MAX_TOOL_ITERATIONS", 2),
+        patch("app.queue.execute_tool", return_value="[1. work.xlsx] fragment"),
+    ):
+        _run(queue)
+
+    answer = queue._save_and_respond.call_args[0][1]
+    assert answer.startswith("⚠️ ")
+    assert "fragment" not in answer
+
+
+@pytest.mark.unit
+def test_a_silent_final_round_gets_one_answer_only_call(queue):
+    """The tools are already withdrawn; one more call turns the collected
+    results into an answer instead of an error."""
+    chat = queue.app.modules["base"].llamacpp.chat
+    chat.side_effect = [
+        {"content": "", "tool_calls": [{"id": "c1", "function": {"name": "rag_search", "arguments": "{}"}}]},
+        "",
+        "The report is ready.",
+    ]
+
+    with (
+        patch("app.queue.MAX_TOOL_ITERATIONS", 2),
+        patch("app.queue.execute_tool", return_value="fragments"),
+    ):
+        _run(queue)
+
+    assert chat.call_count == 3
+    assert chat.call_args.kwargs.get("tool_choice") == "none"
+    assert queue._save_and_respond.call_args[0][1] == "The report is ready."

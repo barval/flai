@@ -117,6 +117,18 @@
 
 ### Fixed
 
+- **Raw search results are no longer passed off as the answer.** A request to
+  collect a report from the documents made the model run five `rag_search`
+  rounds; on the last one, with the tools already withdrawn, it printed another
+  call as text, the leaked-call parser recovered nothing, and the existing
+  "silent model" fallback saved the last search result — five spreadsheet
+  fragments — as the finished report (measured 2026-12-12). A retrieval result
+  (`rag_search`, `web_search`, `read_page`, `history_search`, `list_documents`)
+  can no longer become the answer; the turn ends with a localized
+  "could not form an answer" notice instead. Before that fallback, a turn whose
+  tool rounds produced no prose now gets one answer-only call with the tools
+  withdrawn and an instruction to answer from the results already collected, so
+  the user usually gets a reply rather than an error.
 - **The context badge reports the prompt, not the bill.** It read
   `prompt_tokens`, which sums every LLM call of a request — the router prompt
   and each tool round send the same history again — so five plain answers all

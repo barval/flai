@@ -525,7 +525,7 @@ class LlamaSwapConfigGenerator:
             # The tensor is `per_layer_token_embd.weight`: llama.cpp b13186 matches
             # the full name, so the bare prefix moved nothing and the 11.5 GB table
             # stayed on the card, OOM-ing the vision projector (measured 2026-12-12).
-            cmd_parts.extend(["-ot", r"per_layer_token_embd\.weight=CPU"])
+            cmd_parts.extend(["-ot", r"per_layer_token_embd.weight=CPU"])
             self.logger.info(f"Qwen4 model: n-gram table pinned to CPU ({ple_table_mb(os.path.basename(model_path))} MB)")
 
         # Add ctx-size only if valid (for non-embedding models)

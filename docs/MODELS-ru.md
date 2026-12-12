@@ -173,7 +173,7 @@ universal в панели не требует второй загрузки на
 ```bash
 llama-server -m Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf \
     -ngl 999 -fa on --jinja -c 24576 -ctk q4_0 -ctv q4_0 \
-    -ot per_layer_token_embd\.weight=CPU
+    -ot per_layer_token_embd.weight=CPU
 ```
 
 Измерено на RTX 5060 Ti 16 ГБ: **13 123 МБ VRAM** (трансформер) и 11,5 ГБ таблицы в RAM,

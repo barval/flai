@@ -117,6 +117,17 @@
 
 ### Fixed
 
+- **The Qwen4 placement flag does not break the config file.** llama.cpp b13186
+  needs the full tensor name, so the override became
+  `per_layer_token_embd.weight=CPU`; written as `per_layer_token_embd\.weight=CPU`
+  inside the generator's double-quoted YAML scalar it was an invalid escape, and
+  llama-swap refused the whole file ("found unknown escape character"). It kept
+  the previous model, every chat answered 404 "no router for requested model",
+  and the circuit breaker opened. The dot is a regex wildcard and matches the
+  tensor without the backslash; a test now parses the generated command as YAML.
+  Measured at 65 535 tokens: Qwen4 IQ2_XS loads with the table in RAM, the MTP
+  head and the projector (15 559 MiB); 131 072 still does not fit.
+
 - **A silent tool round no longer looks frozen, and the output budget follows the
   window.** A 24 KB three.js page was composed inside `write_document` arguments:
   the chat showed "Generating… (0.2 tok/s)" for seven minutes because tool-call

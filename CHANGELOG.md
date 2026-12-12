@@ -117,6 +117,23 @@
 
 ### Fixed
 
+- **A page pasted after a sentence no longer styles the chat.** A reply that began
+  "Документ: rubik (2).html" and then carried the whole page was parsed as markup:
+  `wrapBareHtmlDocument()` only looked at the start, so the page's `<style>`
+  applied `#scene { position: fixed }` and `#ui { position: fixed; bottom: 0 }`
+  to the interface, covering every click until a reload — and the message is
+  stored, so it came back on every load. The wrapper now finds the first document
+  marker anywhere (outside a fence), and DOMPurify forbids
+  `style`/`html`/`head`/`body` in message content. The stored message renders as
+  a ```html block; the ▶ preview finds the page after the prefix.
+- **An invented HTML file is a chat page, not a document.** `write_document` saves
+  with format html only when the person names a `.html` file or says save/keep;
+  "in one HTML file" is not such a request. Measured 2026-12-12: a request to
+  create a Rubik's-cube page was saved as `rubik (2).html`, and the next fix
+  request worked on the document instead of the chat. The tool boundary now
+  refuses an invented page and tells the model to answer with a ```html block;
+  the prompt and the documents skill say the same.
+
 - **A MoE that does not fit offloads expert layers, not "experts".**
   `--n-cpu-moe` takes a *layer* count, but `compute_llamacpp_config()`
   multiplied the expert count (256) by the offloaded fraction and passed the

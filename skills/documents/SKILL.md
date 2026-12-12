@@ -10,7 +10,8 @@ allowed-tools: write_document, edit_document, restore_document_version
    not a file: it is delivered as a ```html block in the answer, and format html is only for a page
    the person asks to keep — a file the person names ("page.html") or an explicit "save" ("make it
    in one HTML file" describes the page, not where it is kept). A name the model invents itself is
-   not a save request.
+   not a save request. A document tool result is not the answer: never paste its body into the
+   reply; if the person needs to see a page, answer with a ```html block.
 2. Choose the format by what the file is for:
    - `.md` for prose and notes, `.txt` for plain text;
    - `.csv` for a simple table, `.xlsx` for several sheets or when someone will edit cells;

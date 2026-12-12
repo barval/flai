@@ -586,6 +586,20 @@ _SEPARATE_STEMS_DEFINITION: dict[str, Any] = {
 
 WRITE_DOCUMENT_TOOL = "write_document"
 
+# A page is a chat answer unless the person asked to keep it. The rule is in the
+# prompt and the documents skill, but a 3-bit model still invented "rubik.html"
+# for "создай в одном HTML-файле" (measured 2026-12-12), so the tool boundary
+# enforces it: a dot-name or an explicit save/keep verb, nothing else.
+_HTML_FILE_NAME_RE = re.compile(r"[A-Za-z\u0400-\u04ff0-9_.-]+\.html?\b", re.IGNORECASE)
+_HTML_SAVE_MARKERS = ("сохран", "остав", "запиш", "save", "keep", "в файл")
+
+
+def _html_save_requested(text: str) -> bool:
+    if _HTML_FILE_NAME_RE.search(text or ""):
+        return True
+    lowered = (text or "").lower()
+    return any(marker in lowered for marker in _HTML_SAVE_MARKERS)
+
 _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
     "type": "function",
     "function": {
@@ -601,7 +615,7 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
             "never separate title/desc/defs fields. A drawing to view is a ```svg block, not a "
             "document; call this only to save or edit one. An HTML "
-            "page is answered as a ```html block, or saved with format html when the person names the file or asks to keep it; a name you invent is not a save request. 'допиши/append to X' means "
+            "page is answered as a ```html block, or saved with format html when the person names the file or asks to keep it; a name you invent is not a save request. NEVER call this for a page the person only asked to see. 'допиши/append to X' means "
             "append=true with only the new "
             "line; the whole text under the same name makes a second file. One call holds 256 KB of text (5 MB for containers); refuse or split more."
         ),
@@ -2412,6 +2426,17 @@ def _exec_write_document(ctx: dict[str, Any], **kw: Any) -> str:
                     "Pass the whole document (the SVG markup for an SVG) as one content string."
                 )
             ).format(fields=", ".join(sorted(unknown)))
+    fmt = str(kw.get("format") or "").strip().lower().lstrip(".")
+    name = str(kw.get("name") or "").strip().lower()
+    request_text = str(ctx.get("message_text") or "")
+    if (fmt == "html" or name.endswith((".html", ".htm"))) and request_text and not _html_save_requested(
+        request_text
+    ):
+        return (
+            "This page was not saved. An HTML page is answered as a ```html block in the chat; "
+            "save it only when the person names the file (for example page.html) or asks to keep it. "
+            "Answer with the page as a ```html block now."
+        )
     try:
         written = documents_write.write_document_file(
             login,

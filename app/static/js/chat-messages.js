@@ -345,10 +345,18 @@ function getModelEmoji(modelType) {
  */
 function wrapBareHtmlDocument(text) {
     if (!text) return text;
-    const head = text.replace(/^\s+/, '').slice(0, 64).toLowerCase();
-    if (!head.startsWith('<!doctype html') && !head.startsWith('<html')) return text;
+    // The document may follow a sentence ("Документ: page.html" then the page).
+    // Only a leading doctype used to be wrapped, so the page after such a prefix
+    // was parsed as markup: its <style> positioned #scene/#ui over the whole
+    // interface and its fixed bar swallowed every click (measured 2026-12-12).
+    // Find the first marker anywhere, but never one already inside a fence.
+    const match = /<!doctype\s+html|<html[\s>]/i.exec(text);
+    if (!match) return text;
+    const before = text.slice(0, match.index);
+    const fenceCount = (before.match(/```/g) || []).length;
+    if (fenceCount % 2 === 1) return text;
     const fence = '```';
-    return fence + 'html\n' + text.trim() + '\n' + fence;
+    return before.replace(/\s+$/, '') + '\n\n' + fence + 'html\n' + text.slice(match.index).trim() + '\n' + fence;
 }
 
 function extractCleanMessageText(content) {
@@ -718,7 +726,9 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     // Use DOM methods instead of innerHTML for security
     const contentDiv = document.createElement('div');
     contentDiv.className = 'message-content';
-    contentDiv.innerHTML = DOMPurify.sanitize(contentHTML.replace('<div class="message-content">', '').replace('</div>', ''));
+    contentDiv.innerHTML = DOMPurify.sanitize(contentHTML.replace('<div class="message-content">', '').replace('</div>', ''), {
+        FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'],
+    });
     msgDiv.appendChild(contentDiv);
     // After the append: the viewer looks up the message header to put the
     // drawing's download link beside the attachment ones, and a detached

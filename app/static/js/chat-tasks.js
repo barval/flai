@@ -974,7 +974,10 @@ function renderTaskMessage(m, task) {
         // heading line so it renders on its own row; DOMPurify keeps harmless
         // <span> tags.
         body = body.replace(/^\[([^\]]+)\]\n/gm, '<span class="task-search-header">[$1]</span>\n');
-        content.innerHTML = DOMPurify.sanitize(marked.parse(body));
+        content.innerHTML = DOMPurify.sanitize(
+            typeof wrapBareHtmlDocument === 'function' ? marked.parse(wrapBareHtmlDocument(body)) : marked.parse(body),
+            { FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'] }
+        );
         if (typeof window.enhanceSvgBlocks === 'function') window.enhanceSvgBlocks(content);
     }
     div.appendChild(content);

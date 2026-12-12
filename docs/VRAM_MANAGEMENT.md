@@ -462,7 +462,7 @@ split: its **second shard is a 20.5-billion-value per-layer n-gram table**
 lookup, so it can live in system memory while the transformer stays on the card:
 
 ```
--ngl 999 -ot per_layer_token_embd=CPU
+-ngl 999 -ot per_layer_token_embd\.weight=CPU
 ```
 
 Measured on the 16 GB reference card: the transformer takes **13 123 MB** and

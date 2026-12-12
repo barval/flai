@@ -683,7 +683,7 @@ def music_vram_mb(duration_s: int = 30) -> int:
 
 # Qwen4's second GGUF shard is not transformer weights: it holds only the
 # per-layer n-gram table (`per_layer_token_embd`, 20.5 billion values). Llama.cpp
-# keeps it in system RAM with `-ot per_layer_token_embd=CPU`, and the transformer
+# keeps it in system RAM with `-ot per_layer_token_embd\.weight=CPU`, and the transformer
 # stays on the card. Treating the shard as weights doubles the VRAM estimate and
 # makes the fitter offload real layers; treating it as nothing hides 11.5 GB of
 # RAM. These helpers keep both numbers honest.

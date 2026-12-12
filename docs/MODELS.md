@@ -175,7 +175,7 @@ move only the table to the CPU.
 ```bash
 llama-server -m Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf \
     -ngl 999 -fa on --jinja -c 24576 -ctk q4_0 -ctv q4_0 \
-    -ot per_layer_token_embd=CPU
+    -ot per_layer_token_embd\.weight=CPU
 ```
 
 Measured on the RTX 5060 Ti 16 GB: **13 123 MB of VRAM** (the transformer) and the

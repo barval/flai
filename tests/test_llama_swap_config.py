@@ -298,7 +298,7 @@ class TestBuildCmd:
         mock_get_rm.return_value = mock_rm
         gen = LlamaSwapConfigGenerator()
         cmd = gen.build_cmd("universal", "/models/qwen4-00001-of-00002.gguf")
-        assert "-ot per_layer_token_embd=CPU" in cmd
+        assert "-ot per_layer_token_embd\\.weight=CPU" in cmd
         assert "--ple" not in cmd
 
     @patch("app.vram_estimate.split_siblings", return_value=["/models/qwen4-00001-of-00002.gguf"])
@@ -333,7 +333,7 @@ class TestBuildCmd:
         gen = LlamaSwapConfigGenerator()
         cmd = gen.build_cmd("universal", "/models/qwen4-00001-of-00002.gguf", mmproj="/models/mmproj-F16.gguf")
         assert "--mmproj /models/mmproj-F16.gguf" in cmd
-        assert "-ot per_layer_token_embd=CPU" in cmd
+        assert "-ot per_layer_token_embd\\.weight=CPU" in cmd
 
     @patch("app.vram_estimate.is_qwen4_model", return_value=False)
     @patch("app.resource_manager.get_resource_manager")

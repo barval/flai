@@ -74,7 +74,7 @@ sidecars, localisation and the UI — the way a person meets it.
    `--offload-kqv`); 8 GB → the pair (Qwen3VL-4B + Qwen3.6 Q2); CPU → `UD-Q2_K_XL`
    with an 8 192 / 16 384 / 32 768 window by RAM (15 / 22 / 30 GB). `VRAM_FIT_PERCENT`
    must be 95, otherwise a 131 072 window is judged an offload. Qwen4 `IQ2_XS` remains
-   a panel option: only then the command must carry `-ot per_layer_token_embd=CPU` and
+   a panel option: only then the command must carry `-ot per_layer_token_embd\.weight=CPU` and
    `--spec-type draft-mtp`, with ~11.5 GB of the n-gram table in RAM; a missing `-ot`
    means the fitter offloaded transformer layers and every timing in the report is
    wrong. A model or window that does not match the seed is a finding, not a fixture

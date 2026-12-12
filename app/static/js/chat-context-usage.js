@@ -1,9 +1,11 @@
 // app/static/js/chat-context-usage.js
 // Fill of the context window above the composer: "24K (18%)" — the first number
 // is what is used, the second its share of the window. The used amount is the
-// real prompt_tokens of the last answer in the open conversation (the server
-// already counted them); the draft being typed is estimated on top, because it
-// is about to become part of that prompt.
+// real prompt size of the last answer's final model call (messages.context_tokens),
+// not the billed sum of every call in the request: the router prompt and each
+// tool round would count the same history again. An older answer has no
+// context_tokens, so prompt_tokens is the fallback. The draft being typed is
+// estimated on top, because it is about to become part of that prompt.
 
 (function () {
     'use strict';

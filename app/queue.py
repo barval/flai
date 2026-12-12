@@ -2248,6 +2248,10 @@ class RedisRequestQueue:
         # time, the reported duration is the FULL request time (queue wait +
         # load + generation), matching the seconds shown in the live header.
         usage = finish_usage_account() if consume_usage else None
+        # prompt_tokens is the billed sum of every LLM call in the request;
+        # context_tokens is the newest call's prompt — what the context badge
+        # reports. They differ whenever the router or a tool round ran.
+        context_tokens = int((usage or {}).get("last_prompt_tokens") or 0) or None
         if usage and usage.get("completion_tokens"):
             completion_tokens = usage["completion_tokens"]
             prompt_tokens = usage["prompt_tokens"] or 0
@@ -2271,6 +2275,7 @@ class RedisRequestQueue:
             user_id=user_id,
             completion_tokens=completion_tokens,
             prompt_tokens=prompt_tokens,
+            context_tokens=context_tokens,
             model_type=answer_model_type((extra or {}).get("model_type")),
         )
         result = self._build_success_response(
@@ -2282,11 +2287,13 @@ class RedisRequestQueue:
             result.pop("response_style", None)
             result.pop("completion_tokens", None)
             result.pop("prompt_tokens", None)
+            result.pop("context_tokens", None)
             result.pop("response_time", None)
         else:
             result["response_style"] = response_style
             result["completion_tokens"] = completion_tokens
             result["prompt_tokens"] = prompt_tokens
+            result["context_tokens"] = context_tokens
         return result
 
     # ── VRAM guard & GPU management ──────────────────────────────────────
@@ -3864,6 +3871,9 @@ class RedisRequestQueue:
                 ensure_vram=(attempt == 0),
                 status_callback=_on_generation_started,
                 user_name=self._user_name_for_task(task),
+                on_prompt_ready=lambda tokens: self._publish_stream_event(
+                    task, "context_usage", {"tokens": tokens}
+                ),
             ):
                 full_response += token
                 if not error_detected:
@@ -7655,6 +7665,7 @@ class RedisRequestQueue:
         # the transport cannot fail. Measured: asked to call the tool on its own,
         # the small model answers with a plain search instead.
         loaded_skills: list[str] = self._preload_skills(messages, skills, lang)
+        self._publish_context_estimate(task, messages, tools, lang)
 
         session = ChatSession(
             messages=messages,
@@ -10497,6 +10508,37 @@ class RedisRequestQueue:
                 "token": token,
             },
         )
+
+    def _publish_context_estimate(
+        self, task: dict[str, Any] | None, messages: list[dict[str, Any]], tools: Any, lang: str
+    ) -> None:
+        """Announce the assembled prompt's size before the model answers.
+
+        The real prompt_tokens arrive only in the final usage chunk of a
+        streaming response, so the badge sat on the previous turn's value for
+        the whole generation (measured 2026-12-12). The estimate uses the
+        calibrated chars-per-token coefficient and is replaced by the real
+        count when the answer is saved.
+        """
+        if not task or not messages:
+            return
+        parts: list[str] = []
+        for message in messages:
+            content = message.get("content")
+            if isinstance(content, str):
+                parts.append(content)
+            elif isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict) and part.get("text"):
+                        parts.append(str(part["text"]))
+        if tools:
+            parts.append(json.dumps(tools, ensure_ascii=False))
+        text = "\n".join(parts)
+        if not text:
+            return
+        tokens = estimate_tokens(text, "multimodal", lang)
+        if tokens > 0:
+            self._publish_stream_event(task, "context_usage", {"tokens": tokens})
 
     def _save_progress(self, task_id: str, progress_type: str, data: dict[str, Any]) -> None:
         """Persist latest progress state in Redis for restore after reconnect/page reload."""

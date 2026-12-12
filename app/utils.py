@@ -270,7 +270,12 @@ def begin_usage_account(account_id: str, bias: dict[str, Any] | None = None, sub
     with _USAGE_ACCOUNTS_LOCK:
         entry = _USAGE_ACCOUNTS.get(account_id)
         if entry is None:
-            entry = {"prompt_tokens": 0, "completion_tokens": 0, "submitted_at": None}
+            entry = {
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "last_prompt_tokens": 0,
+                "submitted_at": None,
+            }
             _USAGE_ACCOUNTS[account_id] = entry
         if bias:
             entry["prompt_tokens"] += int(bias.get("prompt_tokens") or 0)
@@ -285,7 +290,15 @@ def begin_usage_account(account_id: str, bias: dict[str, Any] | None = None, sub
 
 
 def record_usage_for_current(prompt_tokens: int | None, completion_tokens: int | None) -> None:
-    """Accumulate real usage from one LLM response into the active account."""
+    """Accumulate real usage from one LLM response into the active account.
+
+    ``prompt_tokens`` is a running total for billing (the header shows it).
+    ``last_prompt_tokens`` keeps only the newest call's prompt size: that is
+    the context the model actually read, and the context badge must show it
+    instead of a sum that counts the same history again for every tool round
+    and adds the router prompt (measured 2026-12-12: five plain answers all
+    reported ~12.2K of a ~8K prompt).
+    """
     if not prompt_tokens and not completion_tokens:
         return
     account_id = getattr(_USAGE_CURRENT, "account_id", None)
@@ -297,6 +310,7 @@ def record_usage_for_current(prompt_tokens: int | None, completion_tokens: int |
             return
         if prompt_tokens and prompt_tokens > 0:
             entry["prompt_tokens"] += int(prompt_tokens)
+            entry["last_prompt_tokens"] = int(prompt_tokens)
         if completion_tokens and completion_tokens > 0:
             entry["completion_tokens"] += int(completion_tokens)
 

@@ -1097,6 +1097,20 @@ def _init_postgresql():
         $migrate$
     """)
 
+    # Add context_tokens column to messages table: the real prompt size of the
+    # answer's last LLM call (the context badge). prompt_tokens stays the billed
+    # sum of every call in the request, so the two must not share a column.
+    c.execute("""
+        DO $migrate$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                          WHERE table_name = 'messages' AND column_name = 'context_tokens') THEN
+                ALTER TABLE messages ADD COLUMN context_tokens INTEGER;
+            END IF;
+        END
+        $migrate$
+    """)
+
     # v11.3: rolling session summary columns (chat thread compression)
     c.execute("""
         DO $migrate$

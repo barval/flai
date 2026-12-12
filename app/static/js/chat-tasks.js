@@ -499,7 +499,7 @@ function renderTaskConversation(payload) {
     let lastPromptTokens = 0;
     for (let i = messages.length - 1; i >= 0; i -= 1) {
         const usage = messages[i] && messages[i].usage;
-        const tokens = Number(usage && usage.prompt_tokens);
+        const tokens = Number(usage && (usage.context_tokens || usage.prompt_tokens));
         if (tokens > 0) {
             lastPromptTokens = tokens;
             break;

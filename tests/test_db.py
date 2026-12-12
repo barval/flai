@@ -306,3 +306,27 @@ def test_get_session_recent_history_skips_generation_marker_pairs(test_app):
     ids = [m["id"] for m in result]
     # Pair (4,5) is dropped (assistant answered with [-VIDEO-]); 3 and 2 survive.
     assert ids == [1, 2, 3, 6]
+
+
+@pytest.mark.requires_db
+def test_a_saved_message_keeps_its_context_tokens(test_app):
+    """context_tokens is the newest LLM call's prompt (the context badge), and
+    prompt_tokens stays the billed sum of every call in the request."""
+    from app.db import create_session, get_session_messages, save_message
+
+    with test_app.app_context():
+        session_id = create_session(generate_unique_name("ctx"))
+        save_message(
+            session_id,
+            "assistant",
+            "answer",
+            prompt_tokens=12_204,
+            completion_tokens=900,
+            context_tokens=8_031,
+            model_type="universal",
+        )
+
+        saved = get_session_messages(session_id)
+    row = saved[-1]
+    assert row["prompt_tokens"] == 12_204
+    assert row["context_tokens"] == 8_031

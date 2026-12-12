@@ -125,7 +125,7 @@ function loadMessages(sessionId) {
             // this conversation sent; the composer shows them as its fill.
             let lastPromptTokens = 0;
             for (let i = messages.length - 1; i >= 0; i -= 1) {
-                const tokens = Number(messages[i].prompt_tokens);
+                const tokens = Number(messages[i].context_tokens || messages[i].prompt_tokens);
                 if (tokens > 0) {
                     lastPromptTokens = tokens;
                     break;

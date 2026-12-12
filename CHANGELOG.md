@@ -47,10 +47,10 @@
 
 - **The composer shows how full the context window is.** Right after the Deep
   analysis toggle, `24K (18%)` reads as "24 000 tokens used, 18 % of the window":
-  the used amount is the real `prompt_tokens` of the newest answer in the open
-  conversation (chat or task), the draft being typed is estimated on top, and the
-  window is the answering model's `context_length`. The badge is green up to
-  75 %, yellow from 76 to 95 % and red from 96 %.
+  the used amount is the real prompt size of the newest answer's final model
+  call (`messages.context_tokens`), the draft being typed is estimated on top,
+  and the window is the answering model's `context_length`. The badge is green
+  up to 75 %, yellow from 76 to 95 % and red from 96 %.
 
 - **A song comes with timed lyrics for karaoke.** When a song has lyrics, the task
   writes an `.lrc` document and links it under the player. The lines are spread
@@ -117,6 +117,20 @@
 
 ### Fixed
 
+- **The context badge reports the prompt, not the bill.** It read
+  `prompt_tokens`, which sums every LLM call of a request — the router prompt
+  and each tool round send the same history again — so five plain answers all
+  showed ~12.2K against a final prompt of ~8K and a tool turn jumped to 21.9K
+  (measured 2026-12-12). The badge now reads `context_tokens`, the newest
+  call's real prompt size, stored per message (`messages.context_tokens`,
+  migration `ADD COLUMN IF NOT EXISTS`); an older row falls back to
+  `prompt_tokens`. The number also used to stay on the previous turn for the
+  whole generation, because usage arrives in the final stream chunk: the
+  assembled prompt is measured before the call and published as a
+  `context_usage` event, then corrected by the real count when the answer is
+  saved. The badge therefore changes when the answer starts, and a drop now
+  means the prompt really shrank (history folding, a smaller RAG set), not a
+  different count of calls.
 - **A page pasted after a sentence no longer styles the chat.** A reply that began
   "Документ: rubik (2).html" and then carried the whole page was parsed as markup:
   `wrapBareHtmlDocument()` only looked at the start, so the page's `<style>`

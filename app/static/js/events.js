@@ -188,6 +188,9 @@ function handleEvent(event) {
         case 'task_progress':
             onTaskProgress(event.data);
             break;
+        case 'context_usage':
+            onContextUsage(event.data);
+            break;
         case 'video_step':
             onVideoStep(event.data);
             break;
@@ -222,6 +225,21 @@ function handleEvent(event) {
             break;
         default:
             dlog('SSE unknown event type:', event.type);
+    }
+}
+
+// -- context_usage ---------------------------------------------------
+
+// The server measures the assembled prompt before generation and sends that
+// estimate here, then replaces it with the real count when the answer is
+// saved. Without this the badge sat on the previous turn's value for the
+// whole generation (measured 2026-12-12).
+function onContextUsage(data) {
+    if (!data || !(Number(data.tokens) > 0)) return;
+    if (data.session_id && data.session_id !== currentSessionId) return;
+    if (typeof isTaskViewActive === 'function' && isTaskViewActive()) return;
+    if (typeof window.updateContextUsage === 'function') {
+        window.updateContextUsage(Number(data.tokens));
     }
 }
 
@@ -1008,7 +1026,7 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
         }
         if (data.result && Number(data.result.prompt_tokens) > 0 && resultSessionId === expectedSessionId
             && typeof window.updateContextUsage === 'function') {
-            window.updateContextUsage(data.result.prompt_tokens);
+            window.updateContextUsage(data.result.context_tokens || data.result.prompt_tokens);
         }
     }
 
@@ -1344,7 +1362,7 @@ function handleCompletedResult(result, expectedSessionId) {
         // finalizeStreamedMessage, so this is its only chance to fill the badge.
         if (Number(result.prompt_tokens) > 0 && resultSessionId === currentSessionId
             && typeof window.updateContextUsage === 'function') {
-            window.updateContextUsage(result.prompt_tokens);
+            window.updateContextUsage(result.context_tokens || result.prompt_tokens);
         }
     }
 
@@ -1663,7 +1681,7 @@ function onMessageNew(data) {
                 // through a completion callback; the badge reads the same value.
                 if (Number(msg.prompt_tokens) > 0 && data.session_id === currentSessionId
                     && typeof window.updateContextUsage === 'function') {
-                    window.updateContextUsage(msg.prompt_tokens);
+                    window.updateContextUsage(msg.context_tokens || msg.prompt_tokens);
                 }
             }
             // The message arrived in the current session — mark it visited so the

@@ -117,6 +117,17 @@
 
 ### Fixed
 
+- **A debug follow-up on a page stays in the chat, and its status clears.** "Пустой
+  экран и нет анимации" was classified as reasoning because the kernel saw the page
+  in the recent context; the reasoning path spent 60 915 characters of thinking and
+  answered with an explanation instead of a fixed page, and the "Thinking..." element
+  stayed on screen because a result delivered by the polling fallback was cleaned up
+  only by the new task id. The kernel rule and marker category 8 now treat fixing or
+  debugging an existing page as ordinary chat; `handleCompletedResult` and
+  `handleErrorResult` clear progress by session. A page also must work without
+  internet: a browser library is loaded from a CDN only when the person asks for
+  three.js, otherwise the page is self-contained (canvas/CSS/SVG).
+
 - **An animated page is answered in the chat, not by the reasoning path.** The
   kernel rule and the marker template's category 8 sent "create a 3D animation in
   one HTML file" to `[-REASONING-]`. There the model spent 56 717 characters of

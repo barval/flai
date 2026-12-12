@@ -438,6 +438,20 @@ function _removeProgressElement(taskId) {
     if (el) el.remove();
 }
 
+// A requeued request (text -> reasoning) creates the progress element under the
+// *new* task id; a result delivered by the polling fallback carries only the
+// session, so removing by task id leaves "Thinking..." on screen forever after
+// the answer has arrived (measured 2026-12-12).
+function _removeSessionProgress(sessionId) {
+    if (!sessionId) return;
+    const chatMessages = document.getElementById('chat-messages');
+    if (!chatMessages) return;
+    chatMessages.querySelectorAll('.task-progress[data-session-id="' + sessionId + '"]').forEach((el) => {
+        _stopProgressTimer(el.getAttribute('data-task-id'));
+        el.remove();
+    });
+}
+
 // -- video_step -------------------------------------------------------
 
 function onVideoStep(data) {
@@ -1313,6 +1327,7 @@ function appendRlmTraceBlock(steps) {
 
 function handleCompletedResult(result, expectedSessionId) {
     const resultSessionId = result.session_id || expectedSessionId;
+    _removeSessionProgress(resultSessionId);
 
     // Update sessionsData count to keep sidebar in sync
     if (resultSessionId && sessionsData[resultSessionId]) {
@@ -1515,6 +1530,7 @@ function handleCameraResult(result, resultSessionId) {
 
 function handleErrorResult(data, expectedSessionId) {
     const errorSessionId = data.result?.session_id || expectedSessionId;
+    _removeSessionProgress(errorSessionId);
     if (errorSessionId === currentSessionId
         && !(typeof isTaskViewActive === 'function' && isTaskViewActive())) {
         const errorMsg = data.result?.error || data.error || t('unknown_error');

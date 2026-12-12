@@ -48,6 +48,9 @@ Choose exactly one:
   reasoning: the chat loop answers with the code, and a page stays in the chat as an HTML
   block where the deterministic check can repair it. "A 3D animated snow globe", "a winter
   clearing with dancing snowmen in one HTML file" and "a canvas animation" are chat requests.
+- A request to fix or debug a page or animation already in the conversation — "the screen is
+  empty", "there is no animation", "it does not work" — is none too: the chat holds the page and
+  its code check. Reasoning would only describe the bug instead of rewriting the page.
 - A skill never decides the intent. A request for a picture, photo, poster or illustration
   AS A PICTURE is image, even when the svg-graphics skill is in the catalogue; that skill is
   for a drawing written as code and saved as a file, not for a raster picture.

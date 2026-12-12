@@ -126,7 +126,9 @@
   and the circuit breaker opened. The dot is a regex wildcard and matches the
   tensor without the backslash; a test now parses the generated command as YAML.
   Measured at 65 535 tokens: Qwen4 IQ2_XS loads with the table in RAM, the MTP
-  head and the projector (15 559 MiB); 131 072 still does not fit.
+  head and the projector (15 559 MiB); 131 072 still does not fit. The context
+  migration now raises only a value that still holds the pre-v13.9 default, so a
+  window the person chose (65 535 here) survives a restart.
 
 - **A silent tool round no longer looks frozen, and the output budget follows the
   window.** A 24 KB three.js page was composed inside `write_document` arguments:

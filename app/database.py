@@ -77,6 +77,19 @@ def _pair_reasoning_model(total_vram_mb: int) -> str:
             return name
     return "Qwen3.6-35B-A3B-UD-Q2_K_XL"
 
+
+def _legacy_universal_ctx(total_vram_mb: int) -> int:
+    """Window the pre-v13.9 seed gave the universal row on this tier.
+
+    The context migration raises a row to the new default only when it still
+    holds this value: a window the user picked by hand (65 535 on a 16 GB card
+    measured 2026-12-12) must survive an upgrade.
+    """
+    for min_vram, _multimodal, reasoning in _GPU_CTX_GOALS:
+        if total_vram_mb >= min_vram:
+            return reasoning
+    return _GPU_CTX_FALLBACK[1]
+
 # Context window a fresh universal row starts with. 16 and 24 GB cards hold
 # 131 072 with every layer on the GPU (the 16 GB figure is measured); 12 GB
 # holds 24 576 with a small CPU offload. A 32 GB CPU machine reports ~31 GB
@@ -1413,7 +1426,7 @@ def _init_postgresql():
                 total_ram_mb,
                 _read_gguf_meta(uni["model_name"]),
             )
-            if target > cur_ctx:
+            if target > cur_ctx and cur_ctx == _legacy_universal_ctx(total_vram_mb):
                 c.execute(
                     "UPDATE model_configs SET context_length = %s WHERE module = 'universal'",
                     (target,),

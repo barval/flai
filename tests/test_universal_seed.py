@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from app import database
-from app.database import _universal_ctx_goal, _universal_seed_model
+from app.database import _legacy_universal_ctx, _universal_ctx_goal, _universal_seed_model
 
 pytestmark = pytest.mark.unit
 
@@ -82,3 +82,11 @@ class TestContextGoal:
         assert _universal_ctx_goal(True, 0, 24000) == 16384
         assert _universal_ctx_goal(True, 0, 15500) == 8192
         assert _universal_ctx_goal(True, 0, 8192) == 8192
+
+
+def test_the_migration_only_raises_the_old_default():
+    """A window the user chose (65 535) must survive an upgrade."""
+    assert _legacy_universal_ctx(16311) == 24576
+    assert _legacy_universal_ctx(24564) == 32768
+    assert _legacy_universal_ctx(12288) == 16384
+    assert _legacy_universal_ctx(16311) != 65535

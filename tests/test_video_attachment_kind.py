@@ -42,3 +42,13 @@ def test_the_video_path_gives_the_transcript_a_long_budget():
     source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
     block = source[source.index("def _process_video_frames_task"):][:8000]
     assert "timeout_s=600" in block
+
+
+def test_the_hybrid_path_has_no_wemm_duration_ceiling():
+    """The 120 s cap belongs to the WeMM sidecar, not to the stills path."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "queue.py").read_text(encoding="utf-8")
+    block = source[source.index("def _process_video_frames_task"):][:8000]
+    assert "WEMM_VIDEO_MAX_SECONDS" not in block
+    assert "timeout_s=600" in block

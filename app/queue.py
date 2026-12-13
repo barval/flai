@@ -4648,7 +4648,6 @@ class RedisRequestQueue:
         import tempfile
         from pathlib import Path
 
-        from app import media_probe
         from app.config import setting
 
         data = task.get("data", {})
@@ -4668,18 +4667,10 @@ class RedisRequestQueue:
                 session_id, base._("The attached video could not be read.", lang=lang), 0, lang
             )
 
-        cap = int(setting("WEMM_VIDEO_MAX_SECONDS", 120) or 120)
-        duration = media_probe.video_duration_seconds(str(path))
-        if duration is not None and duration > cap:
-            return self._build_error_response(
-                session_id,
-                base._("The video is longer than {seconds} seconds; attach a shorter clip.", lang=lang).format(
-                    seconds=cap
-                ),
-                0,
-                lang,
-            )
-
+        # No 120 s ceiling here: that is the WeMM sidecar's limit. The hybrid
+        # path takes four stills from anywhere in the clip and gives the audio
+        # transcript a 600 s budget, so a ten-minute cartoon is a normal request
+        # (measured 2026-12-14: the WeMM cap refused it as a video turn).
         count = max(1, min(8, int(setting("VIDEO_FRAMES_COUNT", 4) or 4)))
         question = str(data.get("text") or "").strip() or base._(
             "Describe what happens in the video and summarize the speech.", lang=lang

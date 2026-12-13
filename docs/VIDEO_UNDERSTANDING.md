@@ -63,7 +63,10 @@ seven questions over four clips:
 A 120 s clip at `fps=1` needs 120 frames to cover the whole recording; with the
 default 32 the first part is what the model sees. Raise the frame limit or lower
 the rate for full coverage. A longer clip is refused before the sidecar is
-called.
+called. **These limits are WeMM's.** The hybrid path (stills + Whisper) has no
+duration ceiling: it takes `VIDEO_FRAMES_COUNT` stills from anywhere in the clip
+and gives the transcript a 600 s budget (measured 2026-12-14: the WeMM cap was
+wrongly applied to a 19 MB cartoon and refused it).
 
 ## Measured
 

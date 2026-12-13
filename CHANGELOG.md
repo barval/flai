@@ -160,7 +160,9 @@
   stays a voice note. The audio route's container conversion now sends the rewritten mp3 as
   `audio/mpeg` (it used to keep the original `audio/mp4`, and the ASR answered 200 with no
   segments), and the film transcript gets a 600 s budget instead of the 120 s voice-note
-  timeout. `tests/test_video_attachment_kind.py`.
+  timeout. The hybrid path no longer applies WeMM's 120 s ceiling — it takes the stills
+  and the transcript of any length (measured 2026-12-14: the WeMM cap refused a 19 MB
+  cartoon as a video turn). `tests/test_video_attachment_kind.py`.
 
 - **The public API returns the prose of a media message, not its web envelope.** A
   media handler stores `{"prefix", "text"}` so the web UI can draw a caption; the API

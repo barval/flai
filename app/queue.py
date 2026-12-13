@@ -4684,6 +4684,11 @@ class RedisRequestQueue:
         )
         transcript = ""
         frames_b64: list[str] = []
+        # Whisper's budget is a timeout, not a length: on a CPU host an hour of
+        # audio outlives it and comes back empty. A long clip is transcribed up
+        # to VIDEO_TRANSCRIPT_MAX_SECONDS and the prompt says how far it reached.
+        transcript_window = max(0, int(setting("VIDEO_TRANSCRIPT_MAX_SECONDS", 900) or 0))
+        clip_seconds = 0.0
         try:
             with tempfile.TemporaryDirectory(prefix="video-frames-") as tmp:
                 work = Path(tmp)
@@ -4695,8 +4700,10 @@ class RedisRequestQueue:
                     )
                 if frames and _clip_has_audio(str(path)):
                     audio = work / "soundtrack.mp3"
+                    cut = ["-t", str(transcript_window)] if transcript_window else []
                     made = subprocess.run(
-                        ["ffmpeg", "-y", "-i", str(path), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", str(audio)],
+                        ["ffmpeg", "-y", "-i", str(path), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", *cut,
+                         str(audio)],
                         capture_output=True,
                         timeout=180,
                     )
@@ -4726,11 +4733,19 @@ class RedisRequestQueue:
             )
 
         language_name = {"ru": "Russian", "en": "English"}.get(lang, "the user's language")
-        heard = (
-            f"Transcript of the clip's audio (Whisper): {transcript}"
-            if transcript
-            else "The clip carries no speech to transcribe."
-        )
+        if transcript:
+            from app import media_probe
+
+            clip_seconds = media_probe.video_duration_seconds(str(path)) or 0.0
+        if transcript and transcript_window and clip_seconds > transcript_window + 5:
+            heard = (
+                f"Transcript of the clip's first {transcript_window} seconds (the clip is "
+                f"{int(clip_seconds)} seconds long): {transcript}"
+            )
+        elif transcript:
+            heard = f"Transcript of the clip's audio (Whisper): {transcript}"
+        else:
+            heard = "The clip carries no speech to transcribe."
         prompt = (
             f"{question}\n\n{heard}\n\n"
             f"{len(frames_b64)} still frames of the clip follow in chronological order. "

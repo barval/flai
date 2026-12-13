@@ -204,6 +204,7 @@ def send_message():
     audio_parts: list[dict[str, str | int]] = []
     doc_part: dict[str, str | None] | None = None
     video_part: dict[str, str | None] | None = None
+    prepared_clip = None
 
     if request.content_type and "multipart/form-data" in request.content_type:
         message_text = request.form.get("message", "")
@@ -242,7 +243,10 @@ def send_message():
                     with force_locale(lang_hdr):
                         error_text = _("Multiple documents are not supported in one message")
                     return jsonify({"error": error_text}), 400
-                video_part = {"data": part_data, "type": part_type, "name": part_name, "size": part_size}
+                # Keep the bytes, not their base64: a clip is re-encoded below
+                # before anything is stored, and a 128 MB base64 string is a
+                # second copy of the file in memory for nothing.
+                video_part = {"raw": file_bytes, "type": part_type, "name": part_name, "size": part_size}
             elif current_app.modules["audio"].is_audio_file(part_type, part_name):
                 # Per-part size check: an oversized audio file must not slip
                 # through because another attachment of the message is small.
@@ -268,7 +272,7 @@ def send_message():
                     with force_locale(lang_hdr):
                         error_text = _("Multiple documents are not supported in one message")
                     return jsonify({"error": error_text}), 400
-                video_part = {"data": part_data, "type": part_type, "name": part_name, "size": part_size}
+                video_part = {"raw": file_bytes, "type": part_type, "name": part_name, "size": part_size}
             else:
                 # document (PDF/DOCX/...) — one per message
                 if doc_part is not None:
@@ -310,6 +314,32 @@ def send_message():
                 ):
                     voice_file_type = "audio/" + voice_file_type.split("/", 1)[1]
                 voice_file_name = vfile.filename
+
+        # A clip is stored at a usable size, not at the size the phone recorded:
+        # the stored copy is what the stills and the transcript come from, and
+        # it is what the quota is charged for. The original bytes are only held
+        # in memory here and are not kept.
+        if video_part is not None:
+            from app.video_prepare import prepare_bytes
+
+            raw_clip = video_part.pop("raw", b"")
+            prepared_clip = prepare_bytes(
+                raw_clip,
+                suffix=os.path.splitext(str(video_part.get("name") or "clip.mp4"))[1] or ".mp4",
+                target_mb=int(current_app.config.get("VIDEO_UPLOAD_TARGET_MB", 25) or 25),
+                max_width=int(current_app.config.get("VIDEO_UPLOAD_MAX_WIDTH", 480) or 480),
+                max_seconds=int(current_app.config.get("VIDEO_UPLOAD_MAX_SECONDS", 1800) or 0),
+            )
+            if prepared_clip is not None:
+                video_part["data"] = base64.b64encode(prepared_clip.data).decode("utf-8")
+                if prepared_clip.compressed:
+                    # The stored copy is an mp4 now; an untouched clip keeps the
+                    # container the browser sent.
+                    video_part["type"] = prepared_clip.file_type
+                video_part["size"] = prepared_clip.size
+            else:
+                # The re-encode failed: store what arrived rather than lose it.
+                video_part["data"] = base64.b64encode(raw_clip).decode("utf-8")
 
         # A clip that comes alone is a recording: its sound is what the message
         # asks about ("what does the person say?"). Only a clip that accompanies
@@ -530,6 +560,24 @@ def send_message():
                 # path without a type fell through to a nameless "file" chip
                 # (measured 2026-12-14: a clip was shown as "file").
                 file_type, file_name = video_part["type"], video_part["name"]
+        if prepared_clip is not None and prepared_clip.compressed:
+            # The stored file is not what arrived: say so, the way a resized
+            # image already does, and tell the person how far a long clip was cut.
+            lang = session.get("language", "ru")
+            with force_locale(lang):
+                notice_text = _("The video has been reduced to {width}×{height} to save space.").format(
+                    width=prepared_clip.width or "?", height=prepared_clip.height or "?"
+                )
+                if prepared_clip.trimmed:
+                    limit_minutes = max(1, int(prepared_clip.seconds) // 60)
+                    notice_text += " " + _("It has been cut to the first {minutes} minutes.").format(
+                        minutes=limit_minutes
+                    )
+                notice_id = db.save_message(
+                    session_id, "assistant", notice_text, model_name="system", response_time="0"
+                )
+            resize_notice = f"{resize_notice} {notice_text}" if resize_notice else notice_text
+            resize_notice_id = notice_id
 
     # The chat-attached document is fully indexed into RAG by the doc_chat
     # worker; the saved copy gives history a plain file_path too. A

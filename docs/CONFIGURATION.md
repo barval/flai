@@ -116,6 +116,10 @@ WEMM_VIDEO_HEALTH_TTL_S=60         # how long an availability answer is trusted
 VIDEO_UNDERSTAND_MODE=auto        # auto | hybrid | wemm | off (auto: WeMM only if the card fits both)
 VIDEO_WEMM_MIN_VRAM_MB=24576      # below this card size auto takes stills + a Whisper transcript
 VIDEO_FRAMES_COUNT=8              # stills the hybrid path reads, one per scene
+VIDEO_UPLOAD_TARGET_MB=25         # an uploaded clip heavier than this is re-encoded
+VIDEO_UPLOAD_MAX_WIDTH=480        # ... and so is a clip wider than this
+VIDEO_UPLOAD_MAX_SECONDS=1800     # a longer clip is stored cut to this length
+VIDEO_TRANSCRIPT_MAX_SECONDS=900  # audio handed to Whisper (a long film is cut here)
 ```
 The container peaks at about 7 GB of RSS (one 8-second render chunk) and is limited to 2 CPUs and
 8 GB in compose. On the NVIDIA stack it is built with CUDA and the task evicts the chat model
@@ -356,8 +360,8 @@ server {
     listen 80;
     server_name flai.example.com;
 
-    # Must be >= MAX_CONTENT_LENGTH_MB from .env (default 128 MB)
-    client_max_body_size 200m;
+    # Must be >= MAX_CONTENT_LENGTH_MB from .env (default 256 MB)
+    client_max_body_size 300m;
 
     location / {
         proxy_pass http://127.0.0.1:5000;

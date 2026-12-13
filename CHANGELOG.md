@@ -2,6 +2,17 @@
 
 ### Added
 
+- **An uploaded clip is stored at a usable size.** A phone records at tens of
+  Mbit/s, so the stored copy is re-encoded when it is wider than
+  `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than `VIDEO_UPLOAD_TARGET_MB`
+  (25 MB): an mp4 at 480 px, CRF 30, mono 16 kHz audio, cut at
+  `VIDEO_UPLOAD_MAX_SECONDS` (1800 s), with a system line in the chat and no
+  kept original — the policy an uploaded picture already follows
+  (`app/video_prepare.py`). The transcript gets its own cap,
+  `VIDEO_TRANSCRIPT_MAX_SECONDS` (900 s), because Whisper's budget is a timeout,
+  not a length, and the prompt now says how far the transcript reached. The
+  request body rose to 256 MB so a phone clip reaches the converter at all.
+
 - **The public API accepts a clip.** `POST /v1/chat/completions` (and the async
   variant) now takes a FLAI extension content part, `video_url` with an inline
   base64 `video/*` data URL — one clip per request, never together with images,

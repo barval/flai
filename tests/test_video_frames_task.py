@@ -39,8 +39,10 @@ def test_the_task_reads_the_clip_and_does_not_apply_the_wemm_cap():
     block = queue.split("def _process_video_frames_task(", 1)[1].split("\n    def ", 1)[0]
     # The 120 s ceiling belongs to the WeMM sidecar: the stills path takes frames
     # from anywhere in the clip (measured 2026-12-14: it refused a 9-minute cartoon).
-    assert "media_probe.video_duration_seconds" not in block
+    # The duration is still read, but only to say how far the transcript reached.
     assert "WEMM_VIDEO_MAX_SECONDS" not in block
+    assert 'setting("VIDEO_TRANSCRIPT_MAX_SECONDS"' in block
+    assert 'base._("The video is longer than' not in block
     assert 'setting("VIDEO_FRAMES_COUNT", 8)' in block
     assert "_extract_clip_frames" in block
     assert "_clip_has_audio" in block

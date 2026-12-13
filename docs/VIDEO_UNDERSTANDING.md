@@ -36,6 +36,17 @@ soundtrack with Whisper and lets the resident chat model answer from both. A cli
 without a soundtrack is answered from the stills alone. On a host without ffmpeg
 the clip falls back to the text turn.
 
+**An uploaded clip is stored at a usable size.** A phone records at tens of
+Mbit/s, so the received file is re-encoded before anything else sees it: wider
+than `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than `VIDEO_UPLOAD_TARGET_MB`
+(25 MB) and the stored copy becomes an mp4 at 480 px, CRF 30, mono 16 kHz audio;
+longer than `VIDEO_UPLOAD_MAX_SECONDS` (1800 s) and it is cut there. The chat says
+so with a system line, like a resized image. The original bytes are not kept —
+the same policy an uploaded picture follows. The transcript is capped separately
+at `VIDEO_TRANSCRIPT_MAX_SECONDS` (900 s), because Whisper's budget is a timeout,
+not a length: on a CPU host an hour of audio outlives it and comes back empty.
+The prompt states how far the transcript reached, so the answer can say it.
+
 The stills are taken **one per scene**. ffmpeg's scene score gives the hard cuts,
 the timeline is split into `VIDEO_FRAMES_COUNT` equal buckets, and each bucket
 contributes the middle of the scene it overlaps most, never a scene already used —

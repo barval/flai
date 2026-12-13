@@ -68,6 +68,14 @@ CLAIMS: tuple[Claim, ...] = (
         note="a generated file is indexed by the panel switch, never by the write call",
     ),
     Claim(
+        id="an-uploaded-clip-is-stored-smaller",
+        doc="docs/VIDEO_UNDERSTANDING.md",
+        doc_pattern=r"stored at a usable size",
+        code="app/video_prepare.py",
+        code_must=r"def prepare_bytes",
+        note="a phone clip is re-encoded and cut before it is stored or analysed",
+    ),
+    Claim(
         id="stills-are-one-per-scene",
         doc="docs/VIDEO_UNDERSTANDING.md",
         doc_pattern=r"one per scene",

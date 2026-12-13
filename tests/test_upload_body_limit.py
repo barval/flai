@@ -17,15 +17,15 @@ def _read(path: str) -> str:
 
 def test_the_body_limit_covers_a_document_and_a_clip():
     config = _read("app/config.py")
-    assert 'os.getenv("MAX_CONTENT_LENGTH_MB", "128")' in config
+    assert 'os.getenv("MAX_CONTENT_LENGTH_MB", "256")' in config
     assert 'os.getenv("MAX_DOCUMENT_SIZE_MB", 50)' in config
     document_mb = 50
     clip_mb = 50
-    assert document_mb + clip_mb <= 128, "the two heaviest parts must fit in one body"
+    assert document_mb + clip_mb <= 256, "the two heaviest parts must fit in one body"
 
 
 def test_the_environment_example_matches_the_default():
-    assert "MAX_CONTENT_LENGTH_MB=128" in _read(".env.example")
+    assert "MAX_CONTENT_LENGTH_MB=256" in _read(".env.example")
 
 
 def test_a_too_large_body_answers_in_the_shape_the_caller_reads():

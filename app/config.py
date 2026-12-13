@@ -82,7 +82,7 @@ def load_config(app):
     app.config["JSON_AS_ASCII"] = False
     # Kept in MB (what the panel shows) AND in bytes (what Flask reads), so a
     # value saved in the panel reaches Flask through refresh_derived().
-    app.config["MAX_CONTENT_LENGTH_MB"] = int(os.getenv("MAX_CONTENT_LENGTH_MB", "128"))
+    app.config["MAX_CONTENT_LENGTH_MB"] = int(os.getenv("MAX_CONTENT_LENGTH_MB", "256"))
     app.config["MAX_CONTENT_LENGTH"] = app.config["MAX_CONTENT_LENGTH_MB"] * 1024 * 1024
     app.config["TIMEZONE_STR"] = os.getenv("TIMEZONE")
     app.config["REDIS_URL"] = os.getenv("REDIS_URL", "redis://localhost:6379/0")
@@ -182,6 +182,13 @@ def load_config(app):
     app.config["VIDEO_UNDERSTAND_MODE"] = os.getenv("VIDEO_UNDERSTAND_MODE", "auto").strip().lower() or "auto"
     app.config["VIDEO_WEMM_MIN_VRAM_MB"] = int(os.getenv("VIDEO_WEMM_MIN_VRAM_MB", 24576))
     app.config["VIDEO_FRAMES_COUNT"] = int(os.getenv("VIDEO_FRAMES_COUNT", 8))
+    # An uploaded clip is stored at a usable size, not at phone resolution:
+    # re-encoded when it is wider than the cap or heavier than the target, and
+    # cut at the seconds ceiling (app/video_prepare.py).
+    app.config["VIDEO_UPLOAD_TARGET_MB"] = int(os.getenv("VIDEO_UPLOAD_TARGET_MB", 25))
+    app.config["VIDEO_UPLOAD_MAX_WIDTH"] = int(os.getenv("VIDEO_UPLOAD_MAX_WIDTH", 480))
+    app.config["VIDEO_UPLOAD_MAX_SECONDS"] = int(os.getenv("VIDEO_UPLOAD_MAX_SECONDS", 1800))
+    app.config["VIDEO_TRANSCRIPT_MAX_SECONDS"] = int(os.getenv("VIDEO_TRANSCRIPT_MAX_SECONDS", 900))
     app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
         "1", "true", "yes", "on"
     )

@@ -265,6 +265,10 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
             "VIDEO_UNDERSTAND_MODE",
             "VIDEO_WEMM_MIN_VRAM_MB",
             "VIDEO_FRAMES_COUNT",
+            "VIDEO_UPLOAD_TARGET_MB",
+            "VIDEO_UPLOAD_MAX_WIDTH",
+            "VIDEO_UPLOAD_MAX_SECONDS",
+            "VIDEO_TRANSCRIPT_MAX_SECONDS",
         ],
     ),
     "rlm": (

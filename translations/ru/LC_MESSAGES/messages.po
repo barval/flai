@@ -2247,6 +2247,14 @@ msgstr "Загруженный файл слишком большой"
 msgid "The request is larger than {max} MB; attach smaller files."
 msgstr "Запрос больше {max} МБ; приложите файлы меньшего размера."
 
+#: app/routes/messages.py
+msgid "The video has been reduced to {width}×{height} to save space."
+msgstr "Видео уменьшено до {width}×{height}, чтобы сэкономить место."
+
+#: app/routes/messages.py
+msgid "It has been cut to the first {minutes} minutes."
+msgstr "Оно обрезано до первых {minutes} минут."
+
 #: app/routes/api_v1.py:342
 msgid "'limit' must be an integer"
 msgstr "Параметр 'limit' должен быть целым числом"

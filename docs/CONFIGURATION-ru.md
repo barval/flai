@@ -116,6 +116,10 @@ WEMM_VIDEO_HEALTH_TTL_S=60        # сколько доверять ответу
 VIDEO_UNDERSTAND_MODE=auto        # auto | hybrid | wemm | off (auto: WeMM, только если карта держит обе модели)
 VIDEO_WEMM_MIN_VRAM_MB=24576      # ниже этого размера карты auto берёт кадры + транскрипт Whisper
 VIDEO_FRAMES_COUNT=8              # сколько кадров читает гибридный путь, по одному на сцену
+VIDEO_UPLOAD_TARGET_MB=25         # клип тяжелее этого пережимается при загрузке
+VIDEO_UPLOAD_MAX_WIDTH=480        # ... и клип шире этого тоже
+VIDEO_UPLOAD_MAX_SECONDS=1800     # более длинный клип хранится обрезанным до этой длины
+VIDEO_TRANSCRIPT_MAX_SECONDS=900  # звук, отдаваемый Whisper (длинный фильм режется тут)
 ```
 Контейнер занимает около 7 ГБ RSS в пике (один восьмисекундный блок рендера), в compose ограничен
 2 ядрами и 8 ГБ. В NVIDIA-стеке он собирается с CUDA, и задача выгружает модель чата перед
@@ -360,8 +364,8 @@ server {
     listen 80;
     server_name flai.example.com;
 
-    # Must be >= MAX_CONTENT_LENGTH_MB from .env (default 128 MB)
-    client_max_body_size 200m;
+    # Must be >= MAX_CONTENT_LENGTH_MB from .env (default 256 MB)
+    client_max_body_size 300m;
 
     location / {
         proxy_pass http://127.0.0.1:5000;

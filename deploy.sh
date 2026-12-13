@@ -343,6 +343,46 @@ download_qwen36_universal() {
     fi
 }
 
+# Refuse a deployment the host cannot hold, before a byte is downloaded. The
+# README's tiers are a contract; nothing used to check them, so an ENOSPC
+# halfway through a 15 GB model left a truncated file and a failed build.
+# Returns 0 always for warnings; a disk shortfall is fatal because the download
+# cannot succeed and the failure would be opaque.
+check_resources() {
+    local cpu cores ram_gb disk_gb need_gb vram_mb=0
+    cores=$(nproc 2>/dev/null || echo 1)
+    ram_gb=$(awk '/MemTotal/{printf "%.0f", $2/1048576}' /proc/meminfo 2>/dev/null || echo 0)
+    disk_gb=$(df -Pk . 2>/dev/null | awk 'NR==2{printf "%.0f", $4/1048576}')
+    if command -v nvidia-smi &>/dev/null; then
+        vram_mb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
+    fi
+
+    need_gb=40
+    [[ "$WITH_IMAGE_GEN" == "true" ]] && need_gb=$((need_gb + 35))
+    [[ "$WITH_VIDEO" == "true" ]] && need_gb=$((need_gb + 30))
+    [[ "$WITH_MUSIC" == "true" ]] && need_gb=$((need_gb + 35))
+    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 5))
+    [[ "$WITH_CRAWLER" == "true" ]] && need_gb=$((need_gb + 5))
+
+    info "Resources: ${cores} CPU cores, ${ram_gb} GB RAM, ${disk_gb} GB free disk, ${vram_mb} MB VRAM; need ~${need_gb} GB disk."
+    if [[ "${disk_gb:-0}" -lt "$need_gb" ]]; then
+        error "Not enough free disk: ${disk_gb} GB free, ~${need_gb} GB needed for this stack (models + Docker images). Free space or drop a --with-* profile."
+        exit 1
+    fi
+    if [[ "${cores:-1}" -lt 4 ]]; then
+        warn "Only ${cores} CPU cores: the README asks for 4+ (6+ recommended). OCR, CPU video and Whisper will be slow."
+    fi
+    if [[ "${ram_gb:-0}" -lt 16 ]]; then
+        warn "Only ${ram_gb} GB of RAM: the README minimum is 16 GB; the pair and media profiles may swap."
+    fi
+    if [[ "${vram_mb:-0}" -gt 0 && "${vram_mb:-0}" -lt 8000 ]]; then
+        warn "Only ${vram_mb} MB of VRAM: the README minimum is 8 GB; the default pair needs about that much."
+    fi
+    if [[ "${vram_mb:-0}" -ge 15000 && "${ram_gb:-0}" -lt 30 ]]; then
+        warn "GPU tier with ${ram_gb} GB of RAM: Qwen4 needs 32 GB for its n-gram table, so the Qwen3.6 tier will be used."
+    fi
+}
+
 download_qwen4_gsq_universal() {
     local MODEL_DIR="$1"
     local MODEL="Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
@@ -1238,6 +1278,7 @@ main() {
     enable_env_features
     resolve_stack
     resolve_models_mode
+    check_resources
     generate_llama_swap_config
 
     show_start_hints

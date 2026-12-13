@@ -148,6 +148,37 @@
   saved. The badge therefore changes when the answer starts, and a drop now
   means the prompt really shrank (history folding, a smaller RAG set), not a
   different count of calls.
+- **A media sidecar that is rendering is busy, not down.** The health check
+  gives every sidecar 5 s to answer; SD and LTX block their own web server for
+  the length of a render, so the panel logged `ERROR ... Read timed out` every
+  ~35 s for minutes (measured 2026-12-13) — noise that would bury a real outage.
+  While `ResourceManager.is_gpu_busy()` is true the service is reported `busy`
+  and logged at debug; an idle sidecar that times out is still an error.
+- **The deploy script checks the host before it downloads anything.** The README
+  tiers were prose only: a short disk or two cores were never checked, and an
+  ENOSPC halfway through a 15 GB model left a truncated file. `check_resources()`
+  now computes the free disk this stack needs (40 GB base, +35 image generation,
+  +30 video, +35 music, +5 SLM, +5 crawler), refuses the deployment below it,
+  and warns about fewer than 4 cores, less than 16 GB of RAM, a card under 8 GB,
+  or a 16+ GB card with less than 32 GB of RAM (where Qwen4's table does not
+  fit). The storage row in both READMEs now says 60 / 100 / 150 / 200 GB,
+  matching the measured model directories (LLM 29 GB, SD 31 GB, LTX 25 GB,
+  music 30 GB).
+- **The transcription API accepts a plain `curl -F` upload.** A client that sends
+  `application/octet-stream` (curl's default) had its valid mp3 refused by the
+  ASR, while the same bytes worked as wav (measured 2026-12-13). The route now
+  derives the audio type from the filename when the MIME is generic. Whisper's
+  imperfective credit line («Субтитры создавал …») is filtered too.
+- **The first answer after a restart keeps long-term memory.** The first SLM
+  recall exceeded the 15 s request timeout, so that one answer ran without
+  facts. The background warm-up now performs one recall with a 90 s budget.
+- **An empty spreadsheet sheet is no longer accepted as a table.** The writer's
+  description states that every sheet needs at least one row (a header counts);
+  measured 2026-12-13, "an Excel table with two sheets" produced two empty
+  sheets. The kernel and the marker router also gained the two routing rules
+  measured in that sweep: "is X a real city / does X exist" is a web search in
+  every language, and "explain a concept" is reasoning, not plain chat.
+
 - **A page pasted after a sentence no longer styles the chat.** A reply that began
   "Документ: rubik (2).html" and then carried the whole page was parsed as markup:
   `wrapBareHtmlDocument()` only looked at the start, so the page's `<style>`

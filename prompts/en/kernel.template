@@ -59,6 +59,11 @@ Choose exactly one:
   "one HTML file" are pages even when they animate; the word "animated" does not make them
   svg-graphics. Such a request is answered in the chat, and skills is [] unless another skill
   clearly applies.
+- A question about whether something EXISTS in the real world ("is Mglinov a real city?",
+  "does company X exist?", "is this a real place?") is search in every language, even when the
+  answer is likely no: the model must not answer it from memory.
+- A request to EXPLAIN a concept ("explain idempotency", "what is CAP theorem", "how does OAuth
+  work") is reasoning: it composes an explanation and needs no external data. It is not none.
 - A request that asks for a COMPARISON, VERDICT, RISK ASSESSMENT or a TREND over current
   facts is reasoning_web, not search: search only returns what the pages say, and the
   analysis has to happen after the lookup. Measured on the 62-case slice: naming a skill or

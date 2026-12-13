@@ -609,7 +609,7 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "user's library and is not searched until its index switch is ticked. Use it whenever "
             "the answer is meant to be a file. The name is a display name without a path; the "
             "extension follows the format.\n"
-            "csv/xlsx take rows (a list of rows, each a list of cells), never a hand-built string. "
+            "csv/xlsx take rows (a list of rows, each a list of cells), never a hand-built string; every sheet needs at least one row (a header counts) — an empty sheet is a defect. "
             "docx is for a Word document; pdf for a fixed look; "
             "'# ' headings, '- ' bullets and **bold**/*italic* are kept. A '.doc' request is saved "
             "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "

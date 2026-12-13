@@ -713,6 +713,27 @@ def create_app() -> FlaiApp:
         }
         http_status = 200
 
+        # A media sidecar stops answering /health for the length of its own
+        # render (SD ~30 s, LTX minutes). It is busy, not down: reporting it as
+        # an error logged an ERROR every 30 s for the whole render (measured
+        # 2026-12-13) and would drown a real outage in the same noise.
+        gpu_busy = False
+        try:
+            from .resource_manager import get_resource_manager
+
+            manager = get_resource_manager()
+            gpu_busy = bool(manager and manager.is_gpu_busy())
+        except Exception:
+            gpu_busy = False
+
+        def _sidecar_down(name: str, exc: Exception) -> None:
+            if gpu_busy:
+                status["services"][name] = "busy"
+                app.logger.debug(f"Health check - {name} busy during a GPU task: {exc}")
+            else:
+                status["services"][name] = "error"
+                app.logger.error(f"Health check - {name} error: {exc}")
+
         # Check database
         try:
             with get_db() as conn:
@@ -798,8 +819,7 @@ def create_app() -> FlaiApp:
                 response = requests.get(f"{sd_url.rstrip('/')}/health", timeout=5)
                 status["services"]["sd_wrapper"] = "ok" if response.status_code == 200 else "error"
             except Exception as e:
-                status["services"]["sd_wrapper"] = "error"
-                app.logger.error(f"Health check - sd-wrapper error: {e}")
+                _sidecar_down("sd_wrapper", e)
 
         # Check ltx-wrapper (video generation)
         ltx_video_url = app.config.get("LTX_VIDEO_WRAPPER_URL")
@@ -808,8 +828,7 @@ def create_app() -> FlaiApp:
                 response = requests.get(f"{ltx_video_url.rstrip('/')}/health", timeout=5)
                 status["services"]["ltx_video"] = "ok" if response.status_code == 200 else "error"
             except Exception as e:
-                status["services"]["ltx_video"] = "error"
-                app.logger.error(f"Health check - ltx-video error: {e}")
+                _sidecar_down("ltx_video", e)
 
         # Check the music sidecar (ACE-Step 1.5)
         music_url = app.config.get("MUSIC_URL")
@@ -818,8 +837,7 @@ def create_app() -> FlaiApp:
                 response = requests.get(f"{music_url.rstrip('/')}/health", timeout=5)
                 status["services"]["music"] = "ok" if response.status_code == 200 else "error"
             except Exception as e:
-                status["services"]["music"] = "error"
-                app.logger.error(f"Health check - music error: {e}")
+                _sidecar_down("music", e)
 
         # Check Whisper ASR
         whisper_url = app.config.get("WHISPER_API_URL")
@@ -828,8 +846,8 @@ def create_app() -> FlaiApp:
                 base_url = whisper_url.replace("/asr", "").rstrip("/")
                 response = requests.get(f"{base_url}/docs", timeout=5)
                 status["services"]["whisper"] = "ok" if response.status_code == 200 else "error"
-            except Exception:
-                status["services"]["whisper"] = "error"
+            except Exception as e:
+                _sidecar_down("whisper", e)
 
         # Check Qdrant (RAG)
         qdrant_url = app.config.get("QDRANT_URL")

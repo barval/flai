@@ -230,6 +230,20 @@ FLAI is a self-hosted multimodal AI assistant running on a **single consumer NVI
 
 ## 🚨 CRITICAL RULES — NEVER VIOLATE
 
+# 0. Back up before every destructive action
+  - **Before ANY cleanup, artifact removal, file deletion or overwrite under a user-data
+    directory (`data/uploads`, `data/documents`, `data/branding`, `data/slm`,
+    `data/db_backups`), and before ANY database write (even a single `UPDATE`): take a
+    backup first.** Database: `docker exec flai-postgres pg_dump -U flai -d flai > backups/pre-work_<timestamp>.sql`.
+    Files: `tar czf backups/<area>_<timestamp>.tar.gz -C data <area>`. Verify both are non-empty.
+    No exceptions, no matter how trivial the change looks.
+  - **Delete only the concrete paths an operation created or listed. NEVER run
+    `find … | rm -rf` over a user-data root.** `find data/uploads -maxdepth 1 -type d` matched
+    `data/uploads` itself and deleted every user's attachments (incident 2026-12-13).
+    Before `rm -rf`, print the targets and check that each is not a root directory.
+  - A missing backup is a stop condition: report it and ask, do not proceed.
+
+
 # 1. GPU Queue — Strict Serialization
   - **Tasks run strictly sequentially on GPU.** Both fast and slow workers MUST acquire `_gpu_lock` for any GPU task (chat, multimodal, embedding, reasoning).
   - **NEVER allow two GPU tasks to run concurrently.**

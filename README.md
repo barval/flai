@@ -282,7 +282,7 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | **RAM (minimum)** | 16 GB | 24 GB | 32 GB | 32 GB | 16 GB (24 GB with media) |
 | **RAM (recommended)** | 24 GB | 32 GB | 32 GB | 48 GB | 48 GB |
 | **CPU** | 4+ cores | 6+ cores | 6+ cores | 8+ cores (12 recommended) |
-| **Storage** | 60 GB | 80+ GB SSD | 100+ GB SSD NVMe | 100+ GB SSD NVMe |
+| **Storage** | 60 GB | 100+ GB SSD | 150+ GB SSD NVMe | 200+ GB SSD NVMe |
 
 > **Qwen4 and RAM.** The default universal model on 16 and 24+ GB cards is Qwen4 GSQ-RCO IQ3_XXS. It keeps its **10.7 GiB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd.weight=CPU`), so those tiers bring **32 GB of RAM**. The 14.5 GiB transformer is what leaves room for 128K on a 16 GB card (twelve expert layers offloaded, measured 15 392 MiB at 102.5 t/s) and 256K on a 24 GB card (every layer on the GPU). A GPU host with only 24 GB of RAM keeps the Qwen3.6 tier; a 12 GB card keeps Qwen3.6 Q2_K_XL at 24K, because Qwen4 there would need nineteen expert layers in RAM plus the table.
 

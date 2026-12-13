@@ -229,8 +229,14 @@ a script, a malformed tool call, two uploads with one name, a cancelled task.
 ### 9. Cleanup and report
 
 Delete every generated document through the application's own delete path, remove the
-uploaded files, rebuild the lexical statistics once, revoke the test API key, restore
-the language. Then produce the report.
+uploaded files **by the exact paths this sweep created**, rebuild the lexical statistics
+once, revoke the test API key, restore the language. Then produce the report.
+
+**Before deleting anything: back up.** `docker exec flai-postgres pg_dump -U flai -d flai >
+backups/pre-work_<ts>.sql` and `tar czf backups/uploads_<ts>.tar.gz -C data uploads`. Never run
+`find … | rm -rf` over `data/uploads` or any user-data root: the pattern matches the root
+itself (incident 2026-12-13, the whole uploads directory was lost). Enumerate the paths from
+the sweep's own results and delete those only, after printing and checking each one.
 
 The document delete path is not complete: on 2026-12-10 a deletion left its
 `<stem>.recognized_text` companion on disk (a session deletion was checked and did remove

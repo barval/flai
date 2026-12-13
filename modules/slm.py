@@ -121,6 +121,26 @@ class SlmModule(TranslationMixin):
             self.logger.warning(f"SLM recall failed: {e}")
             return []
 
+    def warmup(self) -> bool:
+        """One recall to load the daemon's index before the first real question.
+
+        Measured 2026-12-13: the first recall after a restart took longer than
+        the 15 s request timeout, so that one answer ran without long-term
+        memory. The warm-up runs in the background with a generous timeout.
+        """
+        if not self.available and not self.check_availability():
+            return False
+        try:
+            resp = requests.post(
+                f"{self.url}/recall",
+                json={"query": "warmup", "limit": 1, "profile": "__warmup__"},
+                timeout=90,
+            )
+            return resp.status_code == 200
+        except Exception as e:
+            self.logger.debug(f"SLM warm-up failed: {e}")
+            return False
+
     def forget(self, query: str, profile: str | None = None) -> bool:
         """Delete memories matching a query (fuzzy delete).
 

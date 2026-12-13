@@ -345,6 +345,45 @@ download_qwen36_universal() {
     fi
 }
 
+# Отказать до скачивания, если хост не выдержит развёртывание: уровни из README
+# были только текстом, и ENOSPC посреди 15-ГБ модели оставлял обрезанный файл.
+# Предупреждения не фатальны; нехватка диска — фатальна, скачивание всё равно
+# не удастся, а ошибка будет непонятной.
+check_resources() {
+    local cores ram_gb disk_gb need_gb vram_mb=0
+    cores=$(nproc 2>/dev/null || echo 1)
+    ram_gb=$(awk '/MemTotal/{printf "%.0f", $2/1048576}' /proc/meminfo 2>/dev/null || echo 0)
+    disk_gb=$(df -Pk . 2>/dev/null | awk 'NR==2{printf "%.0f", $4/1048576}')
+    if command -v nvidia-smi &>/dev/null; then
+        vram_mb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
+    fi
+
+    need_gb=40
+    [[ "$WITH_IMAGE_GEN" == "true" ]] && need_gb=$((need_gb + 35))
+    [[ "$WITH_VIDEO" == "true" ]] && need_gb=$((need_gb + 30))
+    [[ "$WITH_MUSIC" == "true" ]] && need_gb=$((need_gb + 35))
+    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 5))
+    [[ "$WITH_CRAWLER" == "true" ]] && need_gb=$((need_gb + 5))
+
+    info "Ресурсы: ${cores} ядер CPU, ${ram_gb} ГБ RAM, ${disk_gb} ГБ свободно на диске, ${vram_mb} МБ VRAM; нужно ~${need_gb} ГБ диска."
+    if [[ "${disk_gb:-0}" -lt "$need_gb" ]]; then
+        error "Мало свободного диска: ${disk_gb} ГБ, нужно ~${need_gb} ГБ для этого стека (модели + образы Docker). Освободите место или уберите профиль --with-*."
+        exit 1
+    fi
+    if [[ "${cores:-1}" -lt 4 ]]; then
+        warn "Всего ${cores} ядер CPU: README просит 4+ (рекомендуется 6+). OCR, видео на CPU и Whisper будут медленными."
+    fi
+    if [[ "${ram_gb:-0}" -lt 16 ]]; then
+        warn "Всего ${ram_gb} ГБ RAM: минимум по README — 16 ГБ; пара и медиа-профили будут уходить в swap."
+    fi
+    if [[ "${vram_mb:-0}" -gt 0 && "${vram_mb:-0}" -lt 8000 ]]; then
+        warn "Всего ${vram_mb} МБ VRAM: минимум по README — 8 ГБ; паре по умолчанию нужно примерно столько."
+    fi
+    if [[ "${vram_mb:-0}" -ge 15000 && "${ram_gb:-0}" -lt 30 ]]; then
+        warn "GPU-уровень с ${ram_gb} ГБ RAM: Qwen4 требует 32 ГБ под таблицу n-gram, поэтому будет использован уровень Qwen3.6."
+    fi
+}
+
 download_qwen4_gsq_universal() {
     local MODEL_DIR="$1"
     local MODEL="Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
@@ -1249,6 +1288,7 @@ main() {
     enable_env_features
     resolve_stack
     resolve_models_mode
+    check_resources
     generate_llama_swap_config
 
     show_start_hints

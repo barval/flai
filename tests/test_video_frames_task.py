@@ -34,12 +34,14 @@ def test_the_task_is_slow_and_locks_the_resident_model_on_a_cuda_host():
     assert 'if task_type == "video_frames":\n            return self._process_video_frames_task(task)' in queue
 
 
-def test_the_task_reads_the_clip_limits_frames_and_survives_silence():
+def test_the_task_reads_the_clip_and_does_not_apply_the_wemm_cap():
     queue = _read("app/queue.py")
     block = queue.split("def _process_video_frames_task(", 1)[1].split("\n    def ", 1)[0]
-    assert "media_probe.video_duration_seconds" in block
-    assert 'setting("WEMM_VIDEO_MAX_SECONDS", 120)' in block
-    assert 'setting("VIDEO_FRAMES_COUNT", 4)' in block
+    # The 120 s ceiling belongs to the WeMM sidecar: the stills path takes frames
+    # from anywhere in the clip (measured 2026-12-14: it refused a 9-minute cartoon).
+    assert "media_probe.video_duration_seconds" not in block
+    assert "WEMM_VIDEO_MAX_SECONDS" not in block
+    assert 'setting("VIDEO_FRAMES_COUNT", 8)' in block
     assert "_extract_clip_frames" in block
     assert "_clip_has_audio" in block
     assert 'chat_with_images(prompt, frames_b64, model_type="multimodal"' in block

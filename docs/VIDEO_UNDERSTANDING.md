@@ -31,10 +31,25 @@ Two mechanisms answer a clip, and `VIDEO_UNDERSTAND_MODE` decides between them:
 | `hybrid` | stills + transcript, whatever the card |
 | `off` | the old text turn: the model is told a clip is attached and cannot see it |
 
-The hybrid path extracts `VIDEO_FRAMES_COUNT` stills (4) at 768 px, transcribes the
+The hybrid path extracts `VIDEO_FRAMES_COUNT` stills (8) at 768 px, transcribes the
 soundtrack with Whisper and lets the resident chat model answer from both. A clip
 without a soundtrack is answered from the stills alone. On a host without ffmpeg
 the clip falls back to the text turn.
+
+The stills are taken **one per scene**. ffmpeg's scene score gives the hard cuts,
+the timeline is split into `VIDEO_FRAMES_COUNT` equal buckets, and each bucket
+contributes the middle of the scene it overlaps most, never a scene already used —
+so every still is a different shot instead of a second frame of the same one. A
+clip with fewer scenes than frames keeps the equidistant midpoints, which is what
+every clip used before. The scan decodes the clip once: measured 1.2 s for the
+9-minute cartoon and 0.5 s for 60 s of 1080p, bounded by a 20 s timeout after
+which the midpoints are used. The count stays `VIDEO_FRAMES_COUNT`; scenes decide
+where the frames come from, never how many are taken. Measured 2026-12-14 on the
+560 s cartoon: with four stills the equidistant midpoints spent two of them on a
+face and an empty snowfield and missed the glowing-flower climax, while four
+scene-aware stills covered four different shots, the climax among them; at six the
+midpoints still missed it and the scene-aware set did not; at eight both were
+readable, and the scene-aware set was eight distinct shots.
 
 `auto` prefers WeMM only from 24 GB because the chat model and the sidecar do not
 fit together on a smaller card: measured on a 16 GB machine, 14.4 GB + 7.3 GB, so
@@ -114,7 +129,7 @@ at a time and is cancellable.
 | `WEMM_VIDEO_HEALTH_TTL_S` | 60 | how long an availability answer is trusted |
 | `VIDEO_UNDERSTAND_MODE` | auto | wemm, hybrid, off, or auto (see above) |
 | `VIDEO_WEMM_MIN_VRAM_MB` | 24576 | card size at which auto prefers WeMM |
-| `VIDEO_FRAMES_COUNT` | 4 | stills the hybrid reads |
+| `VIDEO_FRAMES_COUNT` | 8 | stills the hybrid reads, one per scene |
 
 ## When the sidecar is off
 

@@ -68,6 +68,14 @@ CLAIMS: tuple[Claim, ...] = (
         note="a generated file is indexed by the panel switch, never by the write call",
     ),
     Claim(
+        id="stills-are-one-per-scene",
+        doc="docs/VIDEO_UNDERSTANDING.md",
+        doc_pattern=r"one per scene",
+        code="app/video_frames.py",
+        code_must=r"def select_frame_times",
+        note="measured 2026-12-14: the equidistant set missed the climax that eight scene-aware stills caught",
+    ),
+    Claim(
         id="a-lone-video-file-is-a-clip",
         doc=".opencode/skills/mega-test/SKILL.md",
         doc_pattern=r"video-first file",

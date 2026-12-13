@@ -22,6 +22,23 @@
   without a soundtrack is answered from the stills; `off`, `wemm` and a host without
   ffmpeg keep the old text turn.
 
+- **A clip's stills are one per scene.** The hybrid path used to take the midpoint
+  of each equal segment, so a cut that had just started a new shot was missed while
+  a close-up and an empty landscape could take half the frames. ffmpeg's scene score
+  now gives the hard cuts; the timeline is split into `VIDEO_FRAMES_COUNT` equal
+  buckets and each contributes the middle of the scene it overlaps most, never a
+  scene already used. The count does not change — scenes decide where the frames
+  come from, never how many — and a clip with fewer scenes than frames keeps the
+  equidistant midpoints. Measured on the 560 s cartoon (2026-12-14): with four
+  stills the midpoints spent two of them on a face and an empty snowfield and
+  missed the glowing-flower climax, while four scene-aware stills covered four
+  different shots including it; at six the midpoints still missed it; at eight both
+  were readable, the scene-aware set as eight distinct shots. The scan costs 1.2 s
+  on that clip (0.5 s for 60 s of 1080p). `VIDEO_FRAMES_COUNT` now defaults to 8
+  instead of 4, because eight scene stills cost one extra second of scanning and
+  keep the climax in view. `app/video_frames.py`,
+  `tests/test_video_frame_selection.py`.
+
 - **A photo asked into SVG is vectorized in under a second.** The image
   classifier gained a second pair, `[-SVG-VECTOR-]`/`[-SVG-VECTOR-SAVE-]`, for
   photographs, illustrations and logos: `vtracer` (MIT OR Apache-2.0, Rust, no

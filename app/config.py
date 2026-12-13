@@ -181,7 +181,7 @@ def load_config(app):
     # keeps the plain text turn. See app/video_mode.py.
     app.config["VIDEO_UNDERSTAND_MODE"] = os.getenv("VIDEO_UNDERSTAND_MODE", "auto").strip().lower() or "auto"
     app.config["VIDEO_WEMM_MIN_VRAM_MB"] = int(os.getenv("VIDEO_WEMM_MIN_VRAM_MB", 24576))
-    app.config["VIDEO_FRAMES_COUNT"] = int(os.getenv("VIDEO_FRAMES_COUNT", 4))
+    app.config["VIDEO_FRAMES_COUNT"] = int(os.getenv("VIDEO_FRAMES_COUNT", 8))
     app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
         "1", "true", "yes", "on"
     )

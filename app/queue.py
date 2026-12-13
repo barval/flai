@@ -229,8 +229,15 @@ def _clip_has_audio(path: str) -> bool:
 
 
 def _extract_clip_frames(path: str, count: int, work: Path) -> list[Path]:
-    """``count`` stills spread evenly across the clip, scaled to 768 px wide."""
+    """``count`` stills, one per scene when the clip has that many, scaled to 768 px.
+
+    A cut is where the picture changes, so a still taken there shows the new shot
+    instead of the middle of the old one. The fallback is equidistant midpoints,
+    which is all that could be done before scene detection existed.
+    """
     import subprocess
+
+    from app.video_frames import scene_cuts, select_frame_times
 
     frames: list[Path] = []
     length = 0.0
@@ -244,8 +251,8 @@ def _extract_clip_frames(path: str, count: int, work: Path) -> list[Path]:
         length = float(out.stdout.strip() or 0) if out.returncode == 0 else 0.0
     except (OSError, ValueError, subprocess.SubprocessError):
         length = 0.0
-    for index in range(max(1, count)):
-        moment = length * (index + 0.5) / max(1, count)
+    moments = select_frame_times(length, scene_cuts(path) if length > 0 else [], count) or [0.0]
+    for index, moment in enumerate(moments):
         frame = Path(work) / f"frame-{index:02d}.jpg"
         try:
             result = subprocess.run(
@@ -4671,7 +4678,7 @@ class RedisRequestQueue:
         # path takes four stills from anywhere in the clip and gives the audio
         # transcript a 600 s budget, so a ten-minute cartoon is a normal request
         # (measured 2026-12-14: the WeMM cap refused it as a video turn).
-        count = max(1, min(8, int(setting("VIDEO_FRAMES_COUNT", 4) or 4)))
+        count = max(1, min(8, int(setting("VIDEO_FRAMES_COUNT", 8) or 8)))
         question = str(data.get("text") or "").strip() or base._(
             "Describe what happens in the video and summarize the speech.", lang=lang
         )

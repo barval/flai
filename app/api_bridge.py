@@ -615,7 +615,7 @@ def normalize_chat_messages(messages: Any) -> tuple[str, list[dict[str, str]], l
                 if not isinstance(url, str):
                     raise ApiImageRejectedError("Only data: URLs are supported for video content parts")
                 file_data, file_type, file_name = parse_video_data_url(url)
-                limit_mb = int(current_app.config.get("MAX_DOCUMENT_SIZE_MB", 25) or 0)
+                limit_mb = int(current_app.config.get("MAX_DOCUMENT_SIZE_MB", 50) or 0)
                 size = len(file_data) * 3 // 4
                 if limit_mb and size > limit_mb * 1024 * 1024:
                     raise ApiImageRejectedError("max_video_size_reached", max=str(limit_mb))

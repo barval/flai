@@ -1151,7 +1151,7 @@ def audio_isolations():
     if upload is None or not upload.filename:
         return api_error(400, "invalid_request_error", "invalid_request", _("'file' is required"))
     raw = upload.read()
-    limit_mb = int(current_app.config.get("MAX_DOCUMENT_SIZE_MB", 25))
+    limit_mb = int(current_app.config.get("MAX_DOCUMENT_SIZE_MB", 50))
     if len(raw) > limit_mb * 1024 * 1024:
         return api_error(
             413,

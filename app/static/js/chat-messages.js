@@ -345,7 +345,7 @@ function getModelEmoji(modelType) {
  */
 function wrapBareHtmlDocument(text) {
     if (!text) return text;
-    // The document may follow a sentence ("Документ: page.html" then the page).
+    // The document may follow a sentence ("Document: page.html" then the page).
     // Only a leading doctype used to be wrapped, so the page after such a prefix
     // was parsed as markup: its <style> positioned #scene/#ui over the whole
     // interface and its fixed bar swallowed every click (measured 2026-12-12).
@@ -682,7 +682,8 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                 const contentAttachments = [];
                 parts.forEach(part => {
                     if (part.type === 'text') textContent += part.text + '\n';
-                    else if ((part.type === 'image' || part.type === 'audio' || part.type === 'file')
+                    else if ((part.type === 'image' || part.type === 'audio' || part.type === 'file'
+                        || part.type === 'video')
                         && (part.file_data || part.file_path)) {
                         // Render the legacy first attachment via the fileData
                         // parameters (below); the rest become inline chips.
@@ -839,6 +840,16 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                 audio.style.width = '100%';
                 audio.style.minWidth = '100%';
                 extraRow.appendChild(audio);
+            } else if (part.type === 'video' || (part.file_type && part.file_type.startsWith('video/'))) {
+                // An attached clip is a player, like a generated video — the
+                // generic branch below drew it as a 📄 "file" chip.
+                const video = document.createElement('video');
+                video.controls = true;
+                video.preload = 'metadata';
+                video.src = partUrl;
+                video.style.maxWidth = '100%';
+                video.style.borderRadius = '8px';
+                extraRow.appendChild(video);
             } else {
                 const fileDiv = document.createElement('div');
                 fileDiv.className = 'attached-file';

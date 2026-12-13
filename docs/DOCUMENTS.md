@@ -65,7 +65,7 @@ are stored once); a generated file is stored in full. If that ever matters, it i
 
 | What | Limit | Variable |
 |------|-------|----------|
-| One document | 25 MB | `MAX_DOCUMENT_SIZE_MB` |
+| One document | 50 MB | `MAX_DOCUMENT_SIZE_MB` |
 | Documents per user | 500 | `MAX_DOCUMENTS_PER_USER` |
 | Documents storage per user | 500 MB | `MAX_DOCUMENTS_STORAGE_MB` |
 | Folders per user | 500 (same as the documents limit) | `MAX_DOCUMENTS_PER_USER` |

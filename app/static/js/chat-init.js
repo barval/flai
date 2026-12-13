@@ -583,6 +583,7 @@ async function sendMessage() {
             let type = "file";
             if (fileType && fileType.startsWith('image/')) type = "image";
             else if (fileType && fileType.startsWith('audio/')) type = "audio";
+            else if (fileType && fileType.startsWith('video/')) type = "video";
             userContent.push({ "type": type, "file_data": fileData, "file_type": fileType, "file_name": fileName, "file_path": filePath });
         }
         for (const p of (extraParts || [])) {

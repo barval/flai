@@ -185,6 +185,37 @@ def _strip_content_attachment_payload(content: str | None, row_file_path: str | 
     return json.dumps(parsed, ensure_ascii=False)
 
 
+def _fill_primary_attachment_meta(msg: dict[str, Any]) -> dict[str, Any]:
+    """Copy the type and name of the primary attachment out of the content JSON.
+
+    A row whose only attachment is a clip or a document stored its path in
+    ``file_path`` but left ``file_type``/``file_name`` empty — the type and name
+    lived only in the content part. The chat builds its primary attachment from
+    the row columns, so such a message drew a nameless "file" chip instead of
+    the video player (measured 2026-12-14). Rows written from now on carry the
+    columns themselves; this keeps the older ones readable.
+    """
+    content = msg.get("content")
+    path = msg.get("file_path")
+    if (msg.get("file_type") and msg.get("file_name")) or not content or not path:
+        return msg
+    try:
+        parts = json.loads(content)
+    except (TypeError, ValueError):
+        return msg
+    if not isinstance(parts, list):
+        return msg
+    for part in parts:
+        if not isinstance(part, dict) or part.get("file_path") != path:
+            continue
+        if not msg.get("file_type"):
+            msg["file_type"] = part.get("file_type") or ""
+        if not msg.get("file_name"):
+            msg["file_name"] = part.get("file_name") or ""
+        break
+    return msg
+
+
 def get_session_messages(
     session_id: str, since: str | None = None, limit: int = 100, offset: int = 0
 ) -> list[dict[str, Any]]:
@@ -243,6 +274,7 @@ def get_session_messages(
             # file_path for legacy first attachment parts that lack a path of
             # their own (old chat images). See _strip_content_attachment_payload.
             msg_dict["content"] = _strip_content_attachment_payload(msg_dict.get("content"), msg_dict.get("file_path"))
+            _fill_primary_attachment_meta(msg_dict)
             messages.append(msg_dict)
 
         # Read file sizes from disk for messages with file_path
@@ -363,6 +395,7 @@ def _publish_message_event(session_id, message_id, role, user_id=None):
                     msg_data["content"] = _strip_content_attachment_payload(
                         msg_data.get("content"), msg_data.get("file_path")
                     )
+                    _fill_primary_attachment_meta(msg_data)
                     # The live chip shows the size only when the event carries it;
                     # the history loader computed it from disk, the event did not.
                     if msg_data.get("file_path"):

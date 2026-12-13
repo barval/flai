@@ -71,7 +71,7 @@ class TestAttachmentChips:
         # lost image #1 from every optimistic multi-image render — 4 attached,
         # 3 shown — and the HTML export mirrors the live DOM, so it dropped it too.
         start = CHAT_MESSAGES.index("const contentAttachments = []")
-        block = CHAT_MESSAGES[start : start + 1600]
+        block = CHAT_MESSAGES[start : start + 2200]
         assert "fileData || filePath" in block, (
             "extras must be gated on the legacy render: without the "
             "fileData/filePath parameters nothing renders the first attachment"

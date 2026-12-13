@@ -525,6 +525,11 @@ def send_message():
         )
         if not file_path:
             file_path = video_part["path"]
+            if not file_type:
+                # The chat draws its primary attachment from the row columns. A
+                # path without a type fell through to a nameless "file" chip
+                # (measured 2026-12-14: a clip was shown as "file").
+                file_type, file_name = video_part["type"], video_part["name"]
 
     # The chat-attached document is fully indexed into RAG by the doc_chat
     # worker; the saved copy gives history a plain file_path too. A

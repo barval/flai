@@ -96,6 +96,13 @@
 
 ### Changed
 
+- **A document or a clip may be 50 MB, not 25.** `MAX_DOCUMENT_SIZE_MB` now
+  defaults to 50. It is the same key the chat's clip upload and `/v1` video
+  content part use, so an attached video also goes up to 50 MB; the whole POST
+  stays at `MAX_CONTENT_LENGTH_MB` (75 MB). The API reference no longer claims a
+  120 s clip limit: that ceiling belongs to the WeMM-Video sidecar, and the stills
+  path has no duration limit at all.
+
 - **The default model and window are chosen per card.** The project default is now
   **Qwen4 GSQ-RCO IQ3_XXS** wherever the host brings 32 GB of RAM: 256K on a 24+ GB
   card with every layer on the GPU, 128K on a 16 GB card with twelve expert layers
@@ -138,6 +145,18 @@
   indexing job, not to a read.
 
 ### Fixed
+
+- **An attached clip is a video player, not a nameless "file" chip.** A message
+  whose only attachment was a clip stored its path in `file_path` but left
+  `file_type`/`file_name` empty — those lived only inside the content JSON — and
+  the chat, which builds the primary attachment from the row columns, fell
+  through to the generic "file" chip (measured 2026-12-14). New rows store the
+  type and name themselves; `_fill_primary_attachment_meta()` copies them out of
+  the content JSON for the rows already written, so reloading the chat turns the
+  existing chip into a player; and the extra-attachment renderer now knows
+  `type: "video"` parts, which used to be dropped from a message that carried a
+  picture as well. The same fix gives a chat-attached document its real name in
+  the chip instead of "file".
 
 - **Raw search results are no longer passed off as the answer.** A request to
   collect a report from the documents made the model run five `rag_search`

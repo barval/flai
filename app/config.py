@@ -280,7 +280,7 @@ def load_config(app):
     app.config["MAX_IMAGE_SIZE_MULTI"] = int(os.getenv("MAX_IMAGE_SIZE_MULTI", 1024))
 
     # Document upload settings
-    app.config["MAX_DOCUMENT_SIZE_MB"] = int(os.getenv("MAX_DOCUMENT_SIZE_MB", 25))
+    app.config["MAX_DOCUMENT_SIZE_MB"] = int(os.getenv("MAX_DOCUMENT_SIZE_MB", 50))
     app.config["MAX_VOICE_SIZE_MB"] = int(os.getenv("MAX_VOICE_SIZE_MB", 5))
     app.config["MAX_AUDIO_SIZE_MB"] = int(os.getenv("MAX_AUDIO_SIZE_MB", 4))
     # A soundtrack attached to a message is not a voice note: 300 s of mp3

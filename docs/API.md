@@ -265,10 +265,12 @@ URL — the OpenAI shape has no video part:
 ```
 
 One clip per request, never together with images, at most
-`MAX_DOCUMENT_SIZE_MB` (25 MB) and `WEMM_VIDEO_MAX_SECONDS` (120 s). The answer
-takes the same path the web chat takes: the WeMM-Video sidecar when it is
-configured and the card can hold it, otherwise stills plus a Whisper transcript
-on the resident chat model. A host that can run neither answers as text, and a
+`MAX_DOCUMENT_SIZE_MB` (50 MB by default). The stills path has no duration
+limit; the WeMM-Video sidecar refuses a clip longer than
+`WEMM_VIDEO_MAX_SECONDS` (120 s) and is the only path that cares about the
+length. The answer takes the same path the web chat takes: the WeMM-Video
+sidecar when it is configured and the card can hold it, otherwise stills plus a
+Whisper transcript on the resident chat model. A host that can run neither answers as text, and a
 request with a clip is answered without streaming (the clip task returns one
 message), even when `stream: true` was asked for.
 

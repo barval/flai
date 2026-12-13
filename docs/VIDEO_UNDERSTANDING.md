@@ -69,7 +69,7 @@ seven questions over four clips:
 
 | | |
 |---|---|
-| File size | the document upload limit, 25 MB |
+| File size | the document upload limit, 50 MB |
 | Duration | `WEMM_VIDEO_MAX_SECONDS`, 120 s |
 | Frames | `WEMM_VIDEO_MAX_FRAMES`, 32 by default, 128 maximum |
 | Sampling | `WEMM_VIDEO_FPS`, 1 frame per second by default |

@@ -181,3 +181,29 @@ class TestWhisperHallucinations:
         from modules.audio import strip_whisper_hallucinations
 
         assert strip_whisper_hallucinations("Субтитры создавал DimaTorzok") == ""
+
+
+def test_a_converted_container_is_sent_as_mpeg():
+    """Measured 2026-12-13: an mp4 rewritten as audio.mp3 went with audio/mp4 and the ASR returned empty."""
+    import base64
+    from unittest.mock import Mock, patch
+
+    from modules.audio import AudioModule
+
+    module = AudioModule.__new__(AudioModule)
+    module.whisper_api_url = "http://asr/asr"
+    module.available = True
+    module.timeout = 120
+    module.logger = Mock()
+    module.check_availability = Mock()
+    response = Mock(status_code=200, headers={"content-type": "application/json"}, text="{}")
+    response.json.return_value = {"text": "проверка"}
+    with (
+        patch.object(module, "_normalize_container", return_value=(b"mp3-bytes", "audio.mp3")),
+        patch("modules.audio.requests.post", return_value=response) as post,
+    ):
+        module.transcribe(base64.b64encode(b"mp4-bytes").decode(), "audio/mp4", "cartoon.mp4", "ru")
+    files = post.call_args.kwargs["files"]
+    assert files["audio_file"][2] == "audio/mpeg"
+    # The film transcript gets a longer budget than a voice note.
+    assert post.call_args.kwargs["timeout"] == 120

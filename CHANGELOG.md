@@ -148,6 +148,20 @@
   saved. The badge therefore changes when the answer starts, and a drop now
   means the prompt really shrank (history folding, a smaller RAG set), not a
   different count of calls.
+- **A lone video file is analysed, not transcribed as a voice note.** A phone sent a
+  19 MB `.mp4` cartoon with the MIME `audio/mp4`; the ffprobe answer was unavailable, the
+  fallback trusted the MIME, and the clip was stored as audio — the turn queued
+  `transcribe_audio`, Whisper could not read the 19 MB file, and the answer was
+  "⚠️ Не удалось распознать речь" with no frames (measured 2026-12-14). Video-first
+  extensions (`.mp4`, `.mov`, `.mkv`, …) now count as a clip when the probe is silent,
+  and a lone video file is no longer demoted to a recording; with no text it takes the
+  `video_frames`/`video_understand` path, which describes the stills and transcribes the
+  sound. Only a browser recording (`webm`/`ogg`, or a container without a video stream)
+  stays a voice note. The audio route's container conversion now sends the rewritten mp3 as
+  `audio/mpeg` (it used to keep the original `audio/mp4`, and the ASR answered 200 with no
+  segments), and the film transcript gets a 600 s budget instead of the 120 s voice-note
+  timeout. `tests/test_video_attachment_kind.py`.
+
 - **The public API returns the prose of a media message, not its web envelope.** A
   media handler stores `{"prefix", "text"}` so the web UI can draw a caption; the API
   sent that JSON verbatim, e.g. an image request answered with the envelope instead of

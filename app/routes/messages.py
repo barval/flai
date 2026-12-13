@@ -2,6 +2,7 @@
 import base64
 import json
 import mimetypes
+import os
 import re
 
 from flask import Blueprint, current_app, jsonify, request, session
@@ -21,6 +22,16 @@ bp = Blueprint("messages", __name__, url_prefix="/api")
 
 
 
+# Extensions a person's video file carries. A browser voice recording is webm/
+# ogg, or an audio-only mp4 (Safari); a real .mp4/.mov/.mkv is a video even when
+# the OS labelled it audio/mp4. Measured 2026-12-14: a 19 MB cartoon sent from a
+# phone was stored as audio and only transcribed, because the probe returned no
+# answer and the fallback trusted the audio MIME.
+VIDEO_FIRST_EXTENSIONS = frozenset(
+    {".mp4", ".m4v", ".mov", ".mkv", ".avi", ".mpg", ".mpeg", ".3gp", ".ts", ".flv", ".wmv"}
+)
+
+
 def _is_video_attachment(file_type: str, file_name: str, data: bytes) -> bool:
     """Is this part a clip rather than an audio file?
 
@@ -34,8 +45,24 @@ def _is_video_attachment(file_type: str, file_name: str, data: bytes) -> bool:
         return False
     probed = has_video_stream(data, file_name)
     if probed is None:
-        return file_type.startswith("video/")
+        ext = os.path.splitext(file_name or "")[1].lower()
+        return file_type.startswith("video/") or ext in VIDEO_FIRST_EXTENSIONS
     return probed
+
+
+def _lone_clip_stays_video(video_part: dict[str, str | None]) -> bool:
+    """A lone video file is analysed, not demoted to a voice note.
+
+    Only a browser recording (webm/ogg, or an audio-only container) is a voice
+    message when it arrives alone. Measured 2026-12-14: a 19 MB .mp4 cartoon was
+    demoted to audio and only transcribed, so the frames were never looked at.
+    """
+    from app.media_probe import has_video_stream
+
+    ext = os.path.splitext(str(video_part.get("name") or ""))[1].lower()
+    if ext not in VIDEO_FIRST_EXTENSIONS:
+        return False
+    return has_video_stream(str(video_part.get("data")), str(video_part.get("name"))) is not False
 
 
 def _corpus_doc_ids(raw, user_id: str) -> list[str]:
@@ -295,18 +322,23 @@ def send_message():
         if lone_clip and current_app.modules["audio"].is_audio_file(video_part["type"], video_part["name"]):
             from app.media_probe import has_audio_stream
 
-            soundless = has_audio_stream(video_part["data"], video_part["name"]) is False
-            if not soundless:
-                demoted = dict(video_part)
-                demoted["role"] = "file"
-                if str(demoted["type"]).startswith("video/"):
-                    demoted["type"] = "audio/" + str(demoted["type"]).split("/", 1)[1]
-                audio_parts.append(demoted)
-                if file_data is None:
-                    file_data = demoted["data"]
-                    file_type = demoted["type"]
-                    file_name = demoted["name"]
-                video_part = None
+            if _lone_clip_stays_video(video_part):
+                # Keep the picture: the stills path transcribes the sound too.
+                if str(video_part["type"]).startswith("audio/"):
+                    video_part["type"] = "video/" + str(video_part["type"]).split("/", 1)[1]
+            else:
+                soundless = has_audio_stream(video_part["data"], video_part["name"]) is False
+                if not soundless:
+                    demoted = dict(video_part)
+                    demoted["role"] = "file"
+                    if str(demoted["type"]).startswith("video/"):
+                        demoted["type"] = "audio/" + str(demoted["type"]).split("/", 1)[1]
+                    audio_parts.append(demoted)
+                    if file_data is None:
+                        file_data = demoted["data"]
+                        file_type = demoted["type"]
+                        file_name = demoted["name"]
+                    video_part = None
 
         # One voice message plus audio files, this many audio items in total:
         # beyond the cap the message is refused instead of silently dropping a

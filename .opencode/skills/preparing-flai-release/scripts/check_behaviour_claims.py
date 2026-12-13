@@ -68,6 +68,14 @@ CLAIMS: tuple[Claim, ...] = (
         note="a generated file is indexed by the panel switch, never by the write call",
     ),
     Claim(
+        id="a-lone-video-file-is-a-clip",
+        doc=".opencode/skills/mega-test/SKILL.md",
+        doc_pattern=r"video-first file",
+        code="app/routes/messages.py",
+        code_must=r"VIDEO_FIRST_EXTENSIONS",
+        note="measured 2026-12-14: a 19 MB .mp4 labelled audio/mp4 was demoted to a voice note",
+    ),
+    Claim(
         id="a-shared-page-runs-sandboxed",
         doc="docs/DOCUMENTS.md",
         doc_pattern=r"served `sandbox`",

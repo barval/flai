@@ -4711,6 +4711,9 @@ class RedisRequestQueue:
                                     "audio/mp3",
                                     "soundtrack.mp3",
                                     lang,
+                                    # A cartoon can be ten minutes; the 120 s
+                                    # default covers a voice note, not a film.
+                                    timeout_s=600,
                                 )
                                 or ""
                             )

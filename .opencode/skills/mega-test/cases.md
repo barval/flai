@@ -183,7 +183,8 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F32 | `voice.m4a` | same |
 | F33 | `voice.aac` | same |
 | F34 | `voice.webm` | same |
-| F35 | `clip.mp4` alone | the sound is transcribed (a lone clip is still a recording), the file is not indexed as a document |
+| F35 | `clip.mp4` alone (even when the browser sends `audio/mp4`) | a video turn: `video_frames`/`video_understand`, the frames are described **and** the sound transcribed; the file is not indexed as a document; `transcribe_audio` alone is a finding |
+| F35b | `voice.webm` alone | a voice note: transcribed only, no frames, no document |
 | F36 | voice + image in one message | the answer uses both |
 | F37 | voice + document in one message | the document is attached and the voice is transcribed |
 | F38 | `plan.png` + `tune.mp3`, no text | a still-image video of the audio's length; `ffprobe` shows h264 + aac |

@@ -168,9 +168,14 @@ the clip), and the chat name must be readable (`clip-audio-<date>.mp4`, `music-<
 never a UUID — including in the browser's "Save link as…" dialog.
 
 What a part **is** comes from its streams, not its MIME type: a browser may send an
-`.mp4` as `audio/mp4`. A clip that comes alone is still a recording (F35), and a clip
-that arrives with an audio file is the visual half of a mux (F39, F48) — check that the
-song was not transcribed (`🎤 Распознано` absent) and that no LTX generation ran. A
+`.mp4` as `audio/mp4`. A **video-first file** (`.mp4`, `.mov`, `.mkv`, …) that arrives
+alone is a clip: the stills path (or WeMM) must transcribe the sound **and** describe the
+frames (F35). Only a browser recording (`webm`/`ogg`, or a container with no video
+stream) is a voice note. Measured 2026-12-14: a 19 MB `.mp4` cartoon came as
+`audio/mp4`, was demoted to a voice note and only transcribed — a transcribe-only turn
+for a video-first file is a finding. A clip that arrives with an audio file is the visual
+half of a mux (F39, F48) — check that the song was not transcribed (`🎤 Распознано`
+absent) and that no LTX generation ran. A
 typed request that is not about video must answer the question, transcribe the file and
 build nothing (F41, F49). Check `docker logs flai-web` for `media_mux` on the fast
 lane — a mux that loaded a model or waited for `_gpu_lock` is a finding — and for

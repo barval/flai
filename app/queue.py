@@ -346,7 +346,13 @@ _PROMISE_ACTION_RE = re.compile(
     # A bare first-person future at the start of the answer: measured
     # 2026-12-03, "Проверю план:" opened the reply and nothing was performed.
     r"(?:^|[.!?]\s*)(?:проверю|найду|сохраню|создам|запишу|посмотрю|запущу|"
-    r"выполню|оформлю|сгенерирую|переведу|сделаю)\b)"
+    r"выполню|оформлю|сгенерирую|переведу|сделаю)\b|"
+    # A background task announced as done is the same empty promise: measured
+    # 2026-12-13, "Фоновая задача поставлена на 16:35" while no task existed.
+    r"(?:задач\w*\s+(?:поставлен|создан|запущен|запланирован)\w*)|"
+    r"(?:(?:поставил|создал|запустил|запланировал)\w*\s+(?:фонов\w*\s+)?задач\w*)|"
+    r"(?:background\s+task\s+(?:has\s+been\s+)?(?:created|scheduled|started|queued))|"
+    r"(?:(?:created|scheduled|started|queued)\s+(?:a\s+)?background\s+task))"
 )
 
 

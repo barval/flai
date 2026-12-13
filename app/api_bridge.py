@@ -251,6 +251,8 @@ def sanitize_api_task_result(result: dict[str, Any]) -> dict[str, Any]:
     usage = safe.get("usage")
     if isinstance(usage, dict):
         safe["usage"] = {key: value for key, value in usage.items() if key in ("prompt_tokens", "completion_tokens")}
+    if "response" in safe:
+        safe["response"] = unwrap_message_text(safe["response"])
     error = result.get("error")
     if isinstance(error, str) and error.startswith("⚠️ "):
         safe["error"] = error
@@ -938,6 +940,30 @@ def _int_or_zero(value: Any) -> int:
     return value if isinstance(value, int) and value > 0 else 0
 
 
+# Media handlers save their message as this envelope so the web UI can render a
+# prefix ("Image generated for: ...") above the request. The API spoke the same
+# envelope verbatim (measured 2026-12-13: an image request answered with
+# {"prefix": "\U0001f3a8 \u0418\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435 ...", "text": "..."}).
+_ENVELOPE_KEYS = {"prefix", "text", "lyrics"}
+
+
+def unwrap_message_text(text: Any) -> str:
+    """Return the prose of a stored message, unwrapping the media envelope."""
+    if not isinstance(text, str) or not text:
+        return ""
+    stripped = text.lstrip()
+    if not stripped.startswith("{"):
+        return text
+    try:
+        data = json.loads(stripped)
+    except (ValueError, TypeError):
+        return text
+    if not isinstance(data, dict) or "prefix" not in data or not set(data) <= _ENVELOPE_KEYS:
+        return text
+    joined = f"{data.get('prefix') or ''}{data.get('text') or ''}".strip()
+    return joined or text
+
+
 def result_text(result: dict[str, Any]) -> str:
     """The answer text of a queue result, whatever shape the handler returned.
 
@@ -948,14 +974,15 @@ def result_text(result: dict[str, Any]) -> str:
     as "the model returned no answer". The last message that carries text is
     the answer.
     """
-    text = result.get("response")
-    if isinstance(text, str) and text:
+    text = unwrap_message_text(result.get("response"))
+    if text:
         return text
     messages = result.get("messages")
     if isinstance(messages, list):
         for message in reversed(messages):
             candidate = message.get("response") if isinstance(message, dict) else None
-            if isinstance(candidate, str) and candidate:
+            candidate = unwrap_message_text(candidate)
+            if candidate:
                 return candidate
     return ""
 

@@ -148,6 +148,16 @@
   saved. The badge therefore changes when the answer starts, and a drop now
   means the prompt really shrank (history folding, a smaller RAG set), not a
   different count of calls.
+- **The public API returns the prose of a media message, not its web envelope.** A
+  media handler stores `{"prefix", "text"}` so the web UI can draw a caption; the API
+  sent that JSON verbatim, e.g. an image request answered with the envelope instead of
+  the sentence (measured 2026-12-13). `result_text()` and the task-result sanitizer now
+  unwrap it, so `/v1/chat/completions` and `/v1/flai/tasks` answer in words.
+- **A claimed background task is a promise.** An answer that said the background task
+  was scheduled passed the promise guard while no task existed (measured 2026-12-13);
+  the guard now recognises the Russian and English "task created/scheduled/started"
+  forms and asks the model to perform the action or say it is unavailable.
+
 - **A media sidecar that is rendering is busy, not down.** The health check
   gives every sidecar 5 s to answer; SD and LTX block their own web server for
   the length of a render, so the panel logged `ERROR ... Read timed out` every

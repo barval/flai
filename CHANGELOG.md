@@ -79,10 +79,15 @@
 
 ### Changed
 
-- **The default model and window are chosen per card.** A fresh install now runs
-  IQ3_XXS on 16 GB (measured 15 005 MiB at 131 072, 97–98 t/s), Q2_K_XL with a
-  ~10 % CPU offload on 12 GB at 24 576, Q4_K_M on 24 GB, and the universal Q2 on
-  a CPU host from 15 GB of RAM (8K / 16K / 32K window by RAM). `VRAM_FIT_PERCENT`
+- **The default model and window are chosen per card.** The project default is now
+  **Qwen4 GSQ-RCO IQ3_XXS** wherever the host brings 32 GB of RAM: 256K on a 24+ GB
+  card with every layer on the GPU, 128K on a 16 GB card with twelve expert layers
+  in RAM (measured 15 392 MiB, 102.5 t/s). A GPU host with 24 GB of RAM keeps the
+  Qwen3.6 tier (Q4_K_M on 24+ GB, IQ3_XXS on 16 GB), the 12 GB card keeps Q2_K_XL
+  with a ~10 % CPU offload at 24 576, and the universal Q2 stays for a CPU host
+  from 15 GB of RAM (8K / 16K / 32K window by RAM). The reference 16 GB installation
+  moved from 256K to 128K: seven fewer expert layers in RAM and 102.5 t/s against
+  35.9. `VRAM_FIT_PERCENT`
   defaults to 95, which is what makes the 131 072 windows fit — at 85 the same
   loads miss by 129–383 MB and the fitter offloads a layer for nothing. The 8–16 GB
   context override no longer pins a 12 GB card to 4096. `deploy.sh` offers

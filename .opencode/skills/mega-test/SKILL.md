@@ -67,17 +67,19 @@ sidecars, localisation and the UI — the way a person meets it.
 4. Record the user whose language and libraries will be used, and their current
    language — it must be restored at the end.
 5. Confirm which model actually serves chat: `/v1/models` lists `universal`, and the
-   running command in llama-swap's `/running` matches the tier. Since v13.9 the seeds
-   are: 24+ GB → Qwen3.6 `UD-Q4_K_M`; 16 GB → `UD-IQ3_XXS` (`--n-gpu-layers -1`,
-   131 072-token window, ~15 005 MiB of the card, 97–98 t/s); 12 GB → `UD-Q2_K_XL`
-   at 24 576 with ~10 % of the layers in RAM (`--n-gpu-layers` below the block count,
-   `--offload-kqv`); 8 GB → the pair (Qwen3VL-4B + Qwen3.6 Q2); CPU → `UD-Q2_K_XL`
-   with an 8 192 / 16 384 / 32 768 window by RAM (15 / 22 / 30 GB). `VRAM_FIT_PERCENT`
-   must be 95, otherwise a 131 072 window is judged an offload. Qwen4 `IQ2_XS` remains
-   a panel option: only then the command must carry `-ot per_layer_token_embd.weight=CPU` and
-   `--spec-type draft-mtp`, with ~11.5 GB of the n-gram table in RAM; a missing `-ot`
-   means the fitter offloaded transformer layers and every timing in the report is
-   wrong. A model or window that does not match the seed is a finding, not a fixture
+   running command in llama-swap's `/running` matches the tier. Since v13.9 the default
+   is **Qwen4 GSQ-RCO IQ3_XXS** (3.25 bpw, 14.5 GiB transformer) wherever the host
+   brings 32 GB of RAM: 24+ GB VRAM → 262 144 tokens with **every layer on the GPU**;
+   16 GB VRAM → 131 072 tokens with `--n-cpu-moe 12` (measured 15 392 MiB, 102.5 t/s);
+   the command carries `-ot per_layer_token_embd.weight=CPU`, `--spec-type draft-mtp`
+   and the 10.7 GiB n-gram table (second GGUF shard) in RAM. Without 32 GB: 24+ GB →
+   Qwen3.6 `UD-Q4_K_M` at 131 072; 16 GB → `UD-IQ3_XXS` at 131 072; 12 GB → `UD-Q2_K_XL`
+   at 24 576 with ~10 % of the layers in RAM (`--offload-kqv`); 8 GB → the pair
+   (Qwen3VL-4B + Qwen3.6 Q2); CPU → `UD-Q2_K_XL` with an 8 192 / 16 384 / 32 768 window
+   by RAM (15 / 22 / 30 GB). `VRAM_FIT_PERCENT` must be 95, otherwise a 131 072 or
+   262 144 window is judged an offload; a missing `-ot` on Qwen4 means the fitter
+   offloaded transformer layers and every timing in the report is wrong. A model or
+   window that does not match the seed is a finding, not a fixture
    detail.
 
 ## The fixture

@@ -279,14 +279,14 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Component | Minimal | Moderate | Full | Workstation | CPU-only |
 |-----------|---------|----------|------|-------------|----------|
 | **GPU VRAM** | 8 GB | 12 GB | 16 GB | 24+ GB | — |
-| **RAM (minimum)** | 16 GB | 24 GB | 24 GB | 32 GB | 16 GB (24 GB with media) |
+| **RAM (minimum)** | 16 GB | 24 GB | 32 GB | 32 GB | 16 GB (24 GB with media) |
 | **RAM (recommended)** | 24 GB | 32 GB | 32 GB | 48 GB | 48 GB |
 | **CPU** | 4+ cores | 6+ cores | 6+ cores | 8+ cores (12 recommended) |
 | **Storage** | 60 GB | 80+ GB SSD | 100+ GB SSD NVMe | 100+ GB SSD NVMe |
 
-> **Qwen4 and RAM (optional).** If you pick Qwen4 IQ2_XS, it keeps its **11.5 GB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd=CPU`), which is why it wants 24 GB of RAM and why the 16 GB tier ships Qwen3.6 IQ3_XXS instead: that table also caps the window near 32K. A host with 16 GB of RAM should keep the 8 GB pair or use the CPU profile.
+> **Qwen4 and RAM.** The default universal model on 16 and 24+ GB cards is Qwen4 GSQ-RCO IQ3_XXS. It keeps its **10.7 GiB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd.weight=CPU`), so those tiers bring **32 GB of RAM**. The 14.5 GiB transformer is what leaves room for 128K on a 16 GB card (twelve expert layers offloaded, measured 15 392 MiB at 102.5 t/s) and 256K on a 24 GB card (every layer on the GPU). A GPU host with only 24 GB of RAM keeps the Qwen3.6 tier; a 12 GB card keeps Qwen3.6 Q2_K_XL at 24K, because Qwen4 there would need nineteen expert layers in RAM plus the table.
 
-> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** The defaults are 128K on 16 and 24+ GB cards (the 16 GB figure is measured at 15 005 MiB), 24K on 12 GB, where about 10 % of the layers stay in RAM, and 4K on 8 GB. `VRAM_FIT_PERCENT=95` is what makes the 128K windows fit; a host with a desktop on the same card can lower it in Admin → Settings.
+> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** The defaults are 256K on 24+ GB cards (Qwen4, every layer on the GPU), 128K on 16 GB (Qwen4 with twelve expert layers in RAM, 15 392 MiB measured), 24K on 12 GB, where about 10 % of the layers stay in RAM, and 4K on 8 GB. `VRAM_FIT_PERCENT=95` is what makes the 128K and 256K windows fit; a host with a desktop on the same card can lower it in Admin → Settings.
 
 > **Tip: for coding and complex tasks use a model quantization no lower than Q2_K_XL (Q4_K_M and above recommended).** The window can be widened in the panel at any time; a quant cannot be recovered at runtime.
 
@@ -302,17 +302,18 @@ that model (the projector included):
 
 | Hardware | Default mode | Model | Measured |
 |---|---|---|---|
-| 24+ GB VRAM | one model | Qwen3.6-35B-A3B UD-Q4_K_M + mmproj | ~21 GB weights, 128K default |
-| 16 GB VRAM | one model | Qwen3.6-35B-A3B UD-IQ3_XXS + mmproj | 15 005 MiB at 131 072, 97–98 t/s |
-| 12 GB VRAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 24 576 tokens, ~10 % of the layers in RAM, 35B quality |
+| 24+ GB VRAM, 32+ GB RAM | one model | Qwen4-35B-A3B GSQ-RCO IQ3_XXS + mmproj | 256K, every layer on the GPU (~21 GB VRAM), ~120 t/s (estimate) |
+| 16 GB VRAM, 32 GB RAM | one model | Qwen4-35B-A3B GSQ-RCO IQ3_XXS + mmproj | 15 392 MiB at 131 072 with 12 expert layers in RAM, 102.5 t/s |
+| 12 GB VRAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 24 576 tokens, ~10 % of the layers in RAM (Qwen4 there needs 32 GB of RAM and 19 layers) |
 | 8 GB VRAM | two models | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | 4 096 tokens (offload-heavy); 72.6 t/s small / 31 t/s unified |
 | CPU, 15+ GB RAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 17.6 t/s, 8K / 16K / 32K window by RAM (15 / 22 / 30 GB) |
 | CPU, under 15 GB RAM | two models | Qwen3VL-4B + gpt-oss-20b-mxfp4 | 15.4 t/s for the reasoning model |
 
 **Why the split.** A single model removes the swap the pair pays on 16 GB: the two models cannot be
 resident together (8 642 + 13 048 MB on a 16 311 MB card), so every reasoning answer reloads 11.7 GB
-— measured at 14 s. The 16 GB default is IQ3_XXS: one quant step above Q2_K_XL for ~10 % less
-throughput, with the same projector. On 8 GB the unified model has to keep part of its weights in RAM and runs at
+— measured at 14 s. The 16 GB default is Qwen4 GSQ-RCO IQ3_XXS: one 14.5 GiB transformer holds
+128K with twelve expert layers in RAM at 102.5 t/s (and 256K on a 24 GB card with every layer on the
+GPU), while Qwen3.6 remains the fallback where the 10.7 GiB table does not fit in RAM. On 8 GB the unified model has to keep part of its weights in RAM and runs at
 31 t/s against 72.6 t/s for the small model, which is why the pair stays there. On CPU the single
 35B is faster than both models of the pair (17.6 t/s against 15.4) and uses less RAM (11.3 GB
 against 12.9 GB).

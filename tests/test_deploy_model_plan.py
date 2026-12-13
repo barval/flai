@@ -27,7 +27,9 @@ def _function_text(script: str) -> str:
     return text[start:end]
 
 
-def _plan(tmp_path: Path, script: str, vram: str, two_models: bool = False) -> list[str]:
+def _plan(
+    tmp_path: Path, script: str, vram: str, ram: str = "32768", two_models: bool = False
+) -> list[str]:
     models = tmp_path / "services" / "llamacpp" / "models"
     models.mkdir(parents=True)
     (tmp_path / "fn.sh").write_text(_function_text(script), encoding="utf-8")
@@ -36,6 +38,10 @@ def _plan(tmp_path: Path, script: str, vram: str, two_models: bool = False) -> l
     fake = gh_bin / "nvidia-smi"
     fake.write_text('#!/bin/sh\necho "$FAKE_VRAM"\n', encoding="utf-8")
     fake.chmod(fake.stat().st_mode | 0o111)
+    # The Qwen4 branch reads MemTotal; the host's own RAM must not decide the test.
+    fake_awk = gh_bin / "awk"
+    fake_awk.write_text('#!/bin/sh\necho "$FAKE_RAM_MB"\n', encoding="utf-8")
+    fake_awk.chmod(fake_awk.stat().st_mode | 0o111)
     runner = tmp_path / "run.sh"
     runner.write_text(
         "info() { :; }\n"
@@ -50,6 +56,7 @@ def _plan(tmp_path: Path, script: str, vram: str, two_models: bool = False) -> l
         **os.environ,
         "PATH": f"{gh_bin}:{os.environ['PATH']}",
         "FAKE_VRAM": vram,
+        "FAKE_RAM_MB": ram,
         "COMPOSE_FILE": "docker-compose.gpu.yml",
         "TWO_MODELS": "true" if two_models else "false",
     }
@@ -61,22 +68,30 @@ def _plan(tmp_path: Path, script: str, vram: str, two_models: bool = False) -> l
 
 @pytest.mark.parametrize("script", SCRIPTS)
 class TestGpuPlan:
-    def test_24gb_gets_q4_only(self, tmp_path, script):
+    def test_24gb_with_32gb_ram_gets_qwen4(self, tmp_path, script):
         got = _plan(tmp_path, script, "24564")
 
-        assert "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf" in got
-        assert "mmproj-F16.gguf" in got
+        assert "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" in got
+        assert "mmproj-Qwen4-35B-A3B-BF16.gguf" in got
+        assert any("00002-of-00002.gguf" in name for name in got)  # the n-gram table
         assert not any("Qwen3VL" in name or "gemma" in name or "gpt-oss" in name for name in got)
 
-    def test_16gb_gets_iq3_only(self, tmp_path, script):
+    def test_16gb_with_32gb_ram_gets_qwen4(self, tmp_path, script):
         got = _plan(tmp_path, script, "16311")
 
-        assert "Qwen3.6-35B-A3B-UD-IQ3_XXS.gguf" in got
-        assert "mmproj-F16.gguf" in got
+        assert "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" in got
+        assert "mmproj-Qwen4-35B-A3B-BF16.gguf" in got
         assert not any("Qwen3VL" in name or "gemma" in name for name in got)
+
+    def test_16gb_with_24gb_ram_keeps_qwen36(self, tmp_path, script):
+        got = _plan(tmp_path, script, "16311", ram="24000")
+
+        assert "Qwen3.6-35B-A3B-UD-IQ3_XXS.gguf" in got
+        assert not any("Qwen4" in name for name in got)
 
     def test_12gb_gets_q2_with_offload(self, tmp_path, script):
         got = _plan(tmp_path, script, "12288")
+
 
         assert "Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf" in got
         assert not any("Qwen3VL" in name or "gemma" in name for name in got)

@@ -15,8 +15,9 @@ from app.database import _legacy_universal_ctx, _universal_ctx_goal, _universal_
 pytestmark = pytest.mark.unit
 
 
-def _seed_for(vram_mb: int, monkeypatch) -> str | None:
+def _seed_for(vram_mb: int, monkeypatch, ram_mb: int = 32768) -> str | None:
     monkeypatch.setattr(database, "_gpu_total_vram_mb", lambda: vram_mb)
+    monkeypatch.setattr(database, "_total_ram_mb", lambda: ram_mb)
     monkeypatch.setattr(
         database, "_find_gguf_file", lambda name: name if name else None
     )
@@ -38,11 +39,18 @@ def _cpu_seed_for(ram_mb: int, monkeypatch) -> str | None:
 
 
 class TestSeedModel:
-    def test_24gb_gets_q4(self, monkeypatch):
-        assert _seed_for(24564, monkeypatch) == "Qwen3.6-35B-A3B-UD-Q4_K_M"
+    def test_24gb_with_32gb_ram_gets_qwen4(self, monkeypatch):
+        """Qwen4 at 256K fits a 24 GB card with every layer on the GPU."""
+        assert _seed_for(24564, monkeypatch) == "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
 
-    def test_16gb_gets_iq3_xxs(self, monkeypatch):
-        assert _seed_for(16311, monkeypatch) == "Qwen3.6-35B-A3B-UD-IQ3_XXS"
+    def test_16gb_with_32gb_ram_gets_qwen4(self, monkeypatch):
+        """The live reference: 12 expert layers in RAM, 102.5 t/s at 128K."""
+        assert _seed_for(16311, monkeypatch) == "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
+
+    def test_a_gpu_host_with_24gb_ram_keeps_qwen36(self, monkeypatch):
+        """Qwen4 needs its 10.7 GiB table resident; below 32 GB the tier holds."""
+        assert _seed_for(16311, monkeypatch, ram_mb=24000) == "Qwen3.6-35B-A3B-UD-IQ3_XXS"
+        assert _seed_for(24564, monkeypatch, ram_mb=24000) == "Qwen3.6-35B-A3B-UD-Q4_K_M"
 
     def test_12gb_gets_q2_with_offload(self, monkeypatch):
         assert _seed_for(12288, monkeypatch) == "Qwen3.6-35B-A3B-UD-Q2_K_XL"
@@ -67,9 +75,13 @@ class TestSeedModel:
 
 
 class TestContextGoal:
-    def test_16_and_24gb_get_128k(self):
-        assert _universal_ctx_goal(False, 16311, 32768) == 131072
-        assert _universal_ctx_goal(False, 24564, 32768) == 131072
+    def test_qwen4_gets_256k_on_24gb_and_128k_on_16gb(self):
+        assert _universal_ctx_goal(False, 24564, 32768, "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS") == 262144
+        assert _universal_ctx_goal(False, 16311, 32768, "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS") == 131072
+
+    def test_qwen36_keeps_128k_on_both(self):
+        assert _universal_ctx_goal(False, 16311, 32768, "Qwen3.6-35B-A3B-UD-IQ3_XXS") == 131072
+        assert _universal_ctx_goal(False, 24564, 32768, "Qwen3.6-35B-A3B-UD-Q4_K_M") == 131072
 
     def test_12gb_gets_24k(self):
         assert _universal_ctx_goal(False, 12288, 32768) == 24576

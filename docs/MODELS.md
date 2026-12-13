@@ -121,18 +121,20 @@ plus the projector:
 
 | Hardware | Mode | Model | Projector file | Measured |
 |---|---|---|---|---|
-| 24+ GB VRAM | single | Qwen3.6-35B-A3B-UD-Q4_K_M | `mmproj-Qwen3.6-35B-A3B-UD-Q4_K_M-F16.gguf` | ~21 GB weights |
-| 16 GB VRAM | single | Qwen3.6-35B-A3B-UD-IQ3_XXS | `mmproj-Qwen3.6-35B-A3B-UD-IQ3_XXS-F16.gguf` | 15 005 MiB at 131 072, 97–98 t/s |
+| 24+ GB VRAM, 32+ GB RAM | single | Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS | `mmproj-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-F16.gguf` | 256K, every layer on the GPU (~21 GB VRAM) |
+| 16 GB VRAM, 32 GB RAM | single | Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS | `mmproj-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-F16.gguf` | 15 392 MiB at 131 072, 12 expert layers in RAM, 102.5 t/s |
 | 12 GB VRAM | single | Qwen3.6-35B-A3B-UD-Q2_K_XL | `mmproj-Qwen3.6-35B-A3B-UD-Q2_K_XL-F16.gguf` | 24 576 tokens, ~10 % of the layers in RAM |
 | 8 GB VRAM | pair | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | — | 4 096 tokens; 72.6 t/s (small) / 31 t/s (unified) |
 | CPU, 15+ GB RAM | single | Qwen3.6-35B-A3B-UD-Q2_K_XL | `mmproj-Qwen3.6-35B-A3B-UD-Q2_K_XL-F16.gguf` | 17.6 t/s, 11.3 GB RAM, 8K/16K/32K window by RAM |
 | CPU, under 15 GB RAM | pair | Qwen3VL-4B + gpt-oss-20b-mxfp4 | — | 15.4 t/s (reasoning) |
 
-Since v13.9 the 16 GB seed is Qwen3.6 IQ3_XXS: one quant step above Q2_K_XL for ~10 % less
-throughput, and the same projector serves both. The 12 GB tier keeps Q2_K_XL on purpose — the
-35B quality is worth ~10 % of the layers in RAM — and its window is 24 576. Qwen4 IQ2_XS remains
-selectable — measured 122 t/s with its built-in MTP head — but its 11.5 GB n-gram table lives in
-RAM and the 16 GB fit caps the window near 32K.
+Since v13.9 the project default is Qwen4 GSQ-RCO IQ3_XXS wherever its 10.7 GiB n-gram table fits in
+RAM (16 GB and 24+ GB cards with 32 GB of system RAM). The 14.5 GiB transformer holds 128K on a 16 GB
+card with twelve expert layers in RAM and 256K on a 24 GB card with every layer on the GPU; measured
+102.5 t/s at 128K. The 12 GB tier keeps Qwen3.6 Q2_K_XL on purpose — Qwen4 there would need nineteen
+expert layers plus the table — and its window is 24 576. A GPU host with only 24 GB of RAM keeps the
+Qwen3.6 tier as well: the second GGUF file is the per-layer n-gram table (Engram) and must stay
+resident.
 
 The pair rows of a universal install reuse the same model file, so switching universal off in
 the panel does not require a second 12–21 GB download; the admin can point them at other models
@@ -182,8 +184,9 @@ Measured on the RTX 5060 Ti 16 GB: **13 123 MB of VRAM** (the transformer) and t
 11.5 GB table in RAM, **1 935 t/s prompt and 122.0 t/s generation** — the last figure needs Qwen4's built-in MTP head, which llama.cpp enables with `--spec-type draft-mtp` and which costs no measurable VRAM. Without the
 override both files compete for the card and llama.cpp offloads transformer layers
 instead, which is the slower split. The table is why choosing Qwen4 on a 16 GB tier wants
-**24 GB of system RAM**: the card holds the transformer, the table lives beside
-the OS and the other services.
+**32 GB of system RAM** for the universal tier: the card holds the transformer, the
+10.7 GiB table lives beside the OS and the other services (24 GB is the bare minimum
+for a host that runs nothing else).
 
 `--ple <table.gguf>` loads a table from any path and lets the precision be swapped
 independently of the quant (BF16 for lossless, Q8_0, Q5_1, IQ4_NL); the quant's own
@@ -364,9 +367,9 @@ services/llamacpp/models/
 | **Reasoning** | Qwen3.6-35B-A3B Q2_K_XL (~12 GB) | gpt-oss-20b-mxfp4 (~11.3 GB, default in CPU-only mode) | MoE architecture: ~3B active params, ~106 tok/s. GPU mode: Qwen3.6-35B on all tiers (8 GB uses partial CPU offload). CPU-only mode: gpt-oss-20b-mxfp4 (native MXFP4, CPU-friendly) |
 | **Embedding** | bge-m3 Q8_0 (~0.6 GB) | — | Single model for all tiers |
 
-> **Context windows:** defaults are auto-fitted at deployment (`app/database.py:_autofit_context`). The universal row starts at 131 072 on 16 and 24+ GB cards, 24 576 on 12 GB, and 8 192 / 16 384 / 32 768 on CPU by RAM (15 / 22 / 30 GB). The pair keeps 32768 (multimodal) and 32768/24576 reasoning on 24/16 GB, 16384 on 8 GB, 8192 in CPU-only mode. The admin panel enforces the bounds (512 … GGUF architecture max) and — also for context-only changes — fit-checks every save against the RAM/VRAM budget, rejecting values that cannot fit, then plans a background test load (dry-load) of the new config and automatically rolls the change back (restoring `context_length`) if the backend fails to load it.
+> **Context windows:** defaults are auto-fitted at deployment (`app/database.py:_autofit_context`). The universal row starts at 131 072 on a 16 GB card and at 262 144 on 24+ GB with Qwen4 (131 072 for Qwen3.6), 24 576 on 12 GB, and 8 192 / 16 384 / 32 768 on CPU by RAM (15 / 22 / 30 GB). The pair keeps 32768 (multimodal) and 32768/24576 reasoning on 24/16 GB, 16384 on 8 GB, 8192 in CPU-only mode. The admin panel enforces the bounds (512 … GGUF architecture max) and — also for context-only changes — fit-checks every save against the RAM/VRAM budget, rejecting values that cannot fit, then plans a background test load (dry-load) of the new config and automatically rolls the change back (restoring `context_length`) if the backend fails to load it.
 
-> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** The defaults are 131 072 on 16 and 24 GB cards (the 16 GB figure is measured at 15 005 MiB) and 24 576 on 12 GB, which holds ~10 % of the layers in RAM. They fit because `VRAM_FIT_PERCENT` defaults to 95; at 85 the same loads miss by 129–383 MB and the fitter offloads a layer for nothing.
+> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** The defaults are 262 144 on 24+ GB cards and 131 072 on a 16 GB card (the 16 GB figure is measured at 15 392 MiB with Qwen4) and 24 576 on 12 GB, which holds ~10 % of the layers in RAM. They fit because `VRAM_FIT_PERCENT` defaults to 95; at 85 the same loads miss by 129–383 MB and the fitter offloads a layer for nothing.
 
 > **Tip: for coding and complex tasks use a model quantization no lower than Q2_K_XL (Q4_K_M and above recommended).** The window can be widened in the panel at any time; a quant cannot be recovered at runtime.
 

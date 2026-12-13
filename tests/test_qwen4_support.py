@@ -103,12 +103,18 @@ def test_hub_vram_size_excludes_the_ngram_table():
     assert other == pytest.approx(23360.0)
 
 
-def test_the_16gb_universal_seed_is_qwen36_iq3_xxs():
-    """The reference 16 GB card holds IQ3_XXS at 131 072 (measured 15 005 MiB)."""
-    from app.database import _UNIVERSAL_SEED
+def test_the_16gb_universal_seed_is_qwen4_gsq():
+    """The reference 16 GB / 32 GB host runs Qwen4 GSQ-RCO at 128K.
 
-    assert _UNIVERSAL_SEED[15000] == "Qwen3.6-35B-A3B-UD-IQ3_XXS"
-    assert _UNIVERSAL_SEED[11000] == "Qwen3.6-35B-A3B-UD-Q2_K_XL"
+    Measured 2026-12-12: 12 expert layers in RAM, 15 392 MiB, 102.5 t/s. The
+    Qwen3.6 tier stays for a GPU host that does not bring 32 GB of RAM.
+    """
+    from app.database import _UNIVERSAL_SEED, _UNIVERSAL_SEED_QWEN36
+
+    assert _UNIVERSAL_SEED[15000] == "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
+    assert _UNIVERSAL_SEED[24000] == "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
+    assert _UNIVERSAL_SEED_QWEN36[15000] == "Qwen3.6-35B-A3B-UD-IQ3_XXS"
+    assert _UNIVERSAL_SEED_QWEN36[11000] == "Qwen3.6-35B-A3B-UD-Q2_K_XL"
 
 
 def test_ensure_vram_releases_sidecars_before_the_fit_decision():

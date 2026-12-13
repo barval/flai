@@ -343,6 +343,37 @@ download_qwen36_universal() {
     fi
 }
 
+download_qwen4_gsq_universal() {
+    local MODEL_DIR="$1"
+    local MODEL="Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
+    local REPO="ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+    local DIR="$MODEL_DIR/$MODEL"
+    mkdir -p "$DIR"
+    if [[ ! -f "$DIR/$MODEL-00001-of-00002.gguf" ]]; then
+        info "Downloading $MODEL (3.25 bpw, ~15 GB)..."
+        HF_DOWNLOAD "$REPO" "$MODEL-00001-of-00002.gguf" "$DIR/$MODEL-00001-of-00002.gguf"
+    else
+        warn "$MODEL-00001-of-00002.gguf already exists — skipping."
+    fi
+    if [[ ! -f "$DIR/mmproj-$MODEL-F16.gguf" ]]; then
+        info "Downloading the vision projector for $MODEL..."
+        HF_DOWNLOAD "$REPO" "mmproj-Qwen4-35B-A3B-BF16.gguf" "$DIR/mmproj-$MODEL-F16.gguf"
+    else
+        warn "mmproj-$MODEL-F16.gguf already exists — skipping."
+    fi
+    if [[ ! -f "$DIR/$MODEL-00002-of-00002.gguf" ]]; then
+        # The second shard is the per-layer n-gram table (Engram), the same
+        # file in every Qwen4 build: take it from the Unsloth repo. llama.cpp
+        # finds it by the -00002-of-00002 name next to the first shard.
+        info "Downloading the Qwen4 n-gram table (~11 GB)..."
+        HF_DOWNLOAD "unsloth/Qwen4-35B-A3B-GGUF" \
+            "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf" \
+            "$DIR/$MODEL-00002-of-00002.gguf"
+    else
+        warn "$MODEL-00002-of-00002.gguf already exists — skipping."
+    fi
+}
+
 download_qwen3vl() {
     local model="$1" repo="$2" MODEL_DIR="$3"
     if [[ ! -f "$MODEL_DIR/$model/$model.gguf" ]]; then
@@ -398,6 +429,9 @@ download_llamacpp_models() {
             REASONING="Qwen3.6-35B-A3B-UD-Q2_K_XL"
         fi
         download_qwen36_universal "$REASONING" "$MODEL_DIR" "false"
+    elif (( VRAM_MB >= 15000 && RAM_MB >= 30000 )); then
+        # Qwen4 is the project default where its 10.7 GiB table fits in RAM.
+        download_qwen4_gsq_universal "$MODEL_DIR"
     elif (( VRAM_MB >= 24000 )); then
         download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q4_K_M" "$MODEL_DIR"
     elif (( VRAM_MB >= 15000 )); then

@@ -345,6 +345,37 @@ download_qwen36_universal() {
     fi
 }
 
+download_qwen4_gsq_universal() {
+    local MODEL_DIR="$1"
+    local MODEL="Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
+    local REPO="ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+    local DIR="$MODEL_DIR/$MODEL"
+    mkdir -p "$DIR"
+    if [[ ! -f "$DIR/$MODEL-00001-of-00002.gguf" ]]; then
+        info "Скачиваю $MODEL (3,25 bpw, ~15 ГБ)..."
+        HF_DOWNLOAD "$REPO" "$MODEL-00001-of-00002.gguf" "$DIR/$MODEL-00001-of-00002.gguf"
+    else
+        warn "$MODEL-00001-of-00002.gguf уже есть — пропускаю."
+    fi
+    if [[ ! -f "$DIR/mmproj-$MODEL-F16.gguf" ]]; then
+        info "Скачиваю визуальный проектор для $MODEL..."
+        HF_DOWNLOAD "$REPO" "mmproj-Qwen4-35B-A3B-BF16.gguf" "$DIR/mmproj-$MODEL-F16.gguf"
+    else
+        warn "mmproj-$MODEL-F16.gguf уже есть — пропускаю."
+    fi
+    if [[ ! -f "$DIR/$MODEL-00002-of-00002.gguf" ]]; then
+        # Второй шард — таблица n-грамм (Engram), одинаковая во всех сборках
+        # Qwen4: берём её из репозитория Unsloth. llama.cpp находит её по имени
+        # -00002-of-00002 рядом с первым шардом.
+        info "Скачиваю таблицу n-грамм Qwen4 (~11 ГБ)..."
+        HF_DOWNLOAD "unsloth/Qwen4-35B-A3B-GGUF" \
+            "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf" \
+            "$DIR/$MODEL-00002-of-00002.gguf"
+    else
+        warn "$MODEL-00002-of-00002.gguf уже есть — пропускаю."
+    fi
+}
+
 download_qwen3vl() {
     local model="$1" repo="$2" MODEL_DIR="$3"
     if [[ ! -f "$MODEL_DIR/$model/$model.gguf" ]]; then
@@ -400,6 +431,9 @@ download_llamacpp_models() {
             REASONING="Qwen3.6-35B-A3B-UD-Q2_K_XL"
         fi
         download_qwen36_universal "$REASONING" "$MODEL_DIR" "false"
+    elif (( VRAM_MB >= 15000 && RAM_MB >= 30000 )); then
+        # Qwen4 — умолчание проекта там, где его таблица 10,7 ГиБ влезает в RAM.
+        download_qwen4_gsq_universal "$MODEL_DIR"
     elif (( VRAM_MB >= 24000 )); then
         download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q4_K_M" "$MODEL_DIR"
     elif (( VRAM_MB >= 15000 )); then

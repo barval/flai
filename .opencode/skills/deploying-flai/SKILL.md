@@ -135,8 +135,8 @@ the multimodal+reasoning pair below that:
 
 | Hardware | Mode | Model to download (+ projector) |
 |---|---|---|
-| 24+ GB VRAM | one model | `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` + `mmproj-…-F16.gguf`, 131 072 tokens |
-| 16 GB VRAM | one model | `Qwen3.6-35B-A3B-UD-IQ3_XXS.gguf` + projector (15 005 MiB at 131 072, 97–98 t/s) |
+| 24+ GB VRAM, 32+ GB RAM | one model | `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS` + projector, 262 144 tokens (every layer on the GPU) |
+| 16 GB VRAM, 32 GB RAM | one model | `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS` + projector (15 392 MiB at 131 072, 12 expert layers in RAM, 102.5 t/s) |
 | 12 GB VRAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector (24 576 tokens, ~10 % of the layers in RAM) |
 | 8 GB VRAM | pair (4 096 tokens) | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 |
 | CPU 15+ GB RAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector (8K / 16K / 32K window by RAM) |
@@ -147,7 +147,9 @@ the multimodal+reasoning pair below that:
 Admin → Model Hub. A non-interactive run defaults to `none`; a TTY run asks.
 `--two-models` keeps the pair on a fresh install even where one model would fit (the
 reasoning model is then fetched without a projector, so the app does not enable
-universal). The 131 072 windows need `VRAM_FIT_PERCENT=95`, the default. **The projector name must contain the
+universal). The Qwen4 tier needs 32 GB of system RAM for its 10.7 GiB n-gram table; a GPU
+host with 24 GB keeps the Qwen3.6 tier (Q4_K_M on 24+ GB, IQ3_XXS on 16 GB). The 131 072 and
+262 144 windows need `VRAM_FIT_PERCENT=95`, the default. **The projector name must contain the
 model's own name** (`mmproj-<model>-F16.gguf`) unless it sits alone inside the
 model's own subdirectory — the app matches it that way and will not offer a model
 without one.

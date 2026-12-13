@@ -126,11 +126,16 @@ system-RAM note** in both READMEs, and the 24 GB RAM sentence in MODELS. Measure
 2026-12-07: MODELS and UPGRADES said `b12977` while the image pinned `b12973`, and the
 README's 16 GB tier asked for 24 GB of RAM without saying the Qwen4 n-gram table is why.
 Since v13.9 it must also agree with the tier seeds in `app/database.py`
-(`_UNIVERSAL_SEED`: 24 GB → Q4_K_M, 16 GB → IQ3_XXS, 12 GB → Q2_K_XL; CPU Q2 from
-15 GB RAM) and with the windows in `_UNIVERSAL_CTX_GOALS` / `_CPU_CTX_BY_RAM` (131 072
-on 16/24 GB, 24 576 on 12 GB, 8K/16K/32K on CPU). Those windows are what
+(`_UNIVERSAL_SEED`: Qwen4 GSQ-RCO IQ3_XXS on 24 and 16 GB when the host has 32 GB of
+RAM; `_UNIVERSAL_SEED_QWEN36` keeps Q4_K_M / IQ3_XXS / Q2_K_XL for a RAM-limited GPU
+host and the 12 GB tier; CPU Q2 from 15 GB RAM) and with the windows in
+`_UNIVERSAL_CTX_GOALS` / `_QWEN4_CTX_GOALS` / `_CPU_CTX_BY_RAM` (262 144 on 24+ GB with
+Qwen4, 131 072 on 16 GB, 24 576 on 12 GB, 8K/16K/32K on CPU). Those windows are what
 `VRAM_FIT_PERCENT=95` buys: at 85 the same loads miss by 129–383 MB, so a release that
-reverts the default silently turns 128K into an offload.
+reverts the default silently turns 128K or 256K into an offload.
+`check_default_model.py` compares the 16 GB seed, the deploy branch and the tier rows;
+it must see the Qwen4 downloader (`download_qwen4_gsq_universal`) and the
+`RAM_MB >= 30000` guard, not the old Qwen3.6 call.
 
 `check_env_parity.py` compares the keys `app/config.py` reads with `.env.example`,
 excluding panel settings (they live in the database, so the template correctly omits

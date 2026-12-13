@@ -54,13 +54,25 @@ _GPU_CTX_STEPS = (32768, 24576, 16384, 8192)
 # The 12 GB tier keeps Q2_K_XL and accepts the partial offload — the user chose
 # the 35B quality over the gemma model that fits fully. The 24 GB tier keeps
 # Qwen3.6 at Q4: Qwen4 has no published quant that both fits and beats it there.
+# The project default is Qwen4 GSQ-RCO IQ3_XXS wherever it can hold the tier's
+# window. Its 14.5 GiB transformer fits a 16 GB card at 128K with twelve expert
+# layers in RAM (measured 15 392 MiB, 102.5 t/s) and a 24 GB card at 256K with
+# every layer on the GPU (20.5 GiB estimated). The per-layer n-gram table stays
+# in system RAM and costs 10.7 GiB, so a Qwen4 tier brings 32 GB of RAM; below
+# that the Qwen3.6 row stays (it has no table).
 _UNIVERSAL_SEED = {
+    24000: "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+    15000: "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+}
+_UNIVERSAL_SEED_QWEN36 = {
     24000: "Qwen3.6-35B-A3B-UD-Q4_K_M",
     15000: "Qwen3.6-35B-A3B-UD-IQ3_XXS",
     11000: "Qwen3.6-35B-A3B-UD-Q2_K_XL",
 }
 _CPU_UNIVERSAL_SEED = "Qwen3.6-35B-A3B-UD-Q2_K_XL"
 _CPU_UNIVERSAL_MIN_RAM_MB = 15000
+# Qwen4 keeps its 10.7 GiB n-gram table in RAM; 32 GB is the tier's guarantee.
+_QWEN4_MIN_RAM_MB = 30000
 # The reasoning model of the pair follows the same VRAM tier, so a two-model
 # install (--two-models, or a host that cannot run universal) points its fallback
 # rows at the file the deploy script actually downloaded.
@@ -99,6 +111,13 @@ _UNIVERSAL_CTX_GOALS: tuple[tuple[int, int], ...] = (
     (15000, 131072),
     (11000, 24576),
 )
+# Qwen4's smaller transformer leaves the room for 256K on a 24 GB card with
+# every layer on the GPU; the 16 GB tier keeps 128K.
+_QWEN4_CTX_GOALS: tuple[tuple[int, int], ...] = (
+    (24000, 262144),
+    (15000, 131072),
+    (11000, 24576),
+)
 _UNIVERSAL_CTX_FALLBACK = 16384
 _CPU_CTX_BY_RAM: tuple[tuple[int, int], ...] = (
     (30000, 32768),
@@ -107,9 +126,16 @@ _CPU_CTX_BY_RAM: tuple[tuple[int, int], ...] = (
 )
 
 
-def _universal_ctx_goal(is_cpu: bool, total_vram_mb: int, total_ram_mb: int) -> int:
-    """Default window for the universal row on this hardware."""
-    goals = _CPU_CTX_BY_RAM if is_cpu else _UNIVERSAL_CTX_GOALS
+def _universal_ctx_goal(
+    is_cpu: bool, total_vram_mb: int, total_ram_mb: int, model_name: str = ""
+) -> int:
+    """Default window for the universal row on this hardware and model."""
+    if is_cpu:
+        goals = _CPU_CTX_BY_RAM
+    elif "Qwen4" in (model_name or ""):
+        goals = _QWEN4_CTX_GOALS
+    else:
+        goals = _UNIVERSAL_CTX_GOALS
     value = total_ram_mb if is_cpu else total_vram_mb
     for threshold, goal in goals:
         if value >= threshold:
@@ -132,9 +158,11 @@ def _universal_seed_model(is_cpu: bool) -> str | None:
         candidates = [_CPU_UNIVERSAL_SEED]
     else:
         vram = _gpu_total_vram_mb()
-        candidates = [
-            name for min_vram, name in sorted(_UNIVERSAL_SEED.items(), reverse=True) if vram >= min_vram
-        ]
+        # Qwen4 needs its 10.7 GiB n-gram table in system RAM; a host that does
+        # not bring 32 GB keeps the Qwen3.6 tier instead of swapping the table.
+        qwen4_ok = _total_ram_mb() >= _QWEN4_MIN_RAM_MB and vram >= 15000
+        table = _UNIVERSAL_SEED if qwen4_ok else _UNIVERSAL_SEED_QWEN36
+        candidates = [name for min_vram, name in sorted(table.items(), reverse=True) if vram >= min_vram]
 
     for name in candidates:
         path = _find_gguf_file(name)
@@ -937,7 +965,7 @@ def _init_postgresql():
         # Single-model mode is the default wherever one model fits: it removes
         # the measured 14 s swap between the pair on a 16 GB card.
         if universal_model:
-            universal_goal = _universal_ctx_goal(is_cpu, total_vram_mb, total_ram_mb)
+            universal_goal = _universal_ctx_goal(is_cpu, total_vram_mb, total_ram_mb, universal_model)
             u_ctx = _autofit_context(
                 "universal",
                 universal_model,
@@ -1431,7 +1459,7 @@ def _init_postgresql():
         uni = c.fetchone()
         if uni and uni["model_name"]:
             cur_ctx = uni["context_length"] or 0
-            goal = _universal_ctx_goal(False, total_vram_mb, total_ram_mb)
+            goal = _universal_ctx_goal(False, total_vram_mb, total_ram_mb, str(uni["model_name"]))
             target = _autofit_context(
                 "universal",
                 uni["model_name"],

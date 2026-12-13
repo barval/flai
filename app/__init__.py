@@ -690,6 +690,25 @@ def create_app() -> FlaiApp:
             return jsonify({"error": gettext("Not found")}), 404
         return error
 
+    @app.errorhandler(413)
+    def payload_too_large(error):
+        """A body over MAX_CONTENT_LENGTH_MB, in the shape the caller reads.
+
+        The chat used to get Flask's HTML page here and reported a generic
+        "invalid server response" instead of the size it had exceeded. The
+        parts are legally allowed to sum past the old 75 MB body: a 50 MB
+        document and a 50 MB clip in one message (measured 2026-12-14).
+        """
+        from .routes.api_v1 import api_error
+
+        limit_mb = app.config.get("MAX_CONTENT_LENGTH_MB", 128)
+        message = gettext("The request is larger than {max} MB; attach smaller files.").format(max=limit_mb)
+        if request.path.startswith("/v1"):
+            return api_error(413, "invalid_request_error", "request_too_large", message)
+        if request.path.startswith("/api/"):
+            return jsonify({"error": f"⚠️ {message}"}), 413
+        return error
+
     # Comprehensive health check endpoint
     @app.route("/health")
     def health_check():

@@ -356,7 +356,7 @@ server {
     listen 80;
     server_name flai.example.com;
 
-    # Must be >= MAX_CONTENT_LENGTH_MB from .env (default 75 MB)
+    # Must be >= MAX_CONTENT_LENGTH_MB from .env (default 128 MB)
     client_max_body_size 200m;
 
     location / {

@@ -98,8 +98,10 @@
 
 - **A document or a clip may be 50 MB, not 25.** `MAX_DOCUMENT_SIZE_MB` now
   defaults to 50. It is the same key the chat's clip upload and `/v1` video
-  content part use, so an attached video also goes up to 50 MB; the whole POST
-  stays at `MAX_CONTENT_LENGTH_MB` (75 MB). The API reference no longer claims a
+  content part use, so an attached video also goes up to 50 MB. The body cap rose
+  with it to `MAX_CONTENT_LENGTH_MB` = 128 MB: a 50 MB document and a 50 MB clip in
+  one message are both legal parts, and only the old 75 MB body refused them. The
+  API reference no longer claims a
   120 s clip limit: that ceiling belongs to the WeMM-Video sidecar, and the stills
   path has no duration limit at all.
 
@@ -145,6 +147,12 @@
   indexing job, not to a read.
 
 ### Fixed
+
+- **A body over the limit answers with the limit, not an HTML page.** The web
+  routes had no 413 handler (only `/v1` did), so an oversized upload reached the
+  chat as Flask's HTML page and was reported as "invalid server response". A new
+  handler returns `{"error": "⚠️ The request is larger than N MB; attach smaller
+  files."}` for the web chat and the OpenAI envelope for `/v1`.
 
 - **An attached clip is a video player, not a nameless "file" chip.** A message
   whose only attachment was a clip stored its path in `file_path` but left

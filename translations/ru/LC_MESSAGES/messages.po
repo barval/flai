@@ -2243,6 +2243,10 @@ msgstr "«Метод не поддерживается»"
 msgid "Uploaded file is too large"
 msgstr "Загруженный файл слишком большой"
 
+#: app/__init__.py
+msgid "The request is larger than {max} MB; attach smaller files."
+msgstr "Запрос больше {max} МБ; приложите файлы меньшего размера."
+
 #: app/routes/api_v1.py:342
 msgid "'limit' must be an integer"
 msgstr "Параметр 'limit' должен быть целым числом"

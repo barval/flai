@@ -523,6 +523,9 @@ services:
     environment:
       - KOKORO_MODEL_DIR=/app/models
       - KOKORO_VOICES_DIR=/app/voices
+      - KOKORO_WARMUP_G2P=${KOKORO_WARMUP_G2P:-1}
+      - KOKORO_G2P_IDLE_TIMEOUT=${KOKORO_G2P_IDLE_TIMEOUT:-300}
+      - KOKORO_WORKER_IDLE_TIMEOUT=${KOKORO_WORKER_IDLE_TIMEOUT:-600}
     networks:
       - flai_network
     restart: unless-stopped

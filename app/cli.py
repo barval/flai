@@ -1670,8 +1670,9 @@ def rag_stats_rebuild(user):
         logins = [user]
     else:
         with get_db() as conn:
-            conn.cursor().execute("SELECT DISTINCT user_id FROM rag_chunks")
-            logins = [row["user_id"] for row in conn.cursor().fetchall()]
+            cursor = conn.cursor()
+            cursor.execute("SELECT DISTINCT user_id FROM rag_chunks")
+            logins = [row["user_id"] for row in cursor.fetchall()]
     for login in logins:
         rebuild_lexical_stats(login)
     click.echo(f"Rebuilt BM25 statistics for {len(logins)} user(s)")

@@ -913,7 +913,7 @@ def chat_async():
         return api_error(400, "invalid_request_error", "invalid_body", _("Request body must be a JSON object"))
 
     try:
-        text, images = normalize_chat_messages(payload.get("messages"))
+        text, images, videos = normalize_chat_messages(payload.get("messages"))
     except ApiImageRejectedError as exc:
         return api_error(400, "invalid_request_error", "invalid_request", exc.localized(_))
 
@@ -921,7 +921,7 @@ def chat_async():
     if isinstance(session_id, tuple):
         return session_id
 
-    task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images)
+    task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images, videos)
     register_api_task(g.api_user, task_id, session_id, "/v1/flai/chat/async")
     return _async_task_response(task_id, f"/v1/flai/tasks/{task_id}")
 
@@ -942,7 +942,7 @@ def chat_completions():
         return api_error(400, "invalid_request_error", "invalid_body", _("Request body must be a JSON object"))
 
     try:
-        text, images = normalize_chat_messages(payload.get("messages"))
+        text, images, videos = normalize_chat_messages(payload.get("messages"))
     except ApiImageRejectedError as exc:
         return api_error(400, "invalid_request_error", "invalid_request", exc.localized(_))
 
@@ -958,7 +958,7 @@ def chat_completions():
 
     timeout_s = current_app.config.get("API_SYNC_MAX_WAIT", 600)
     if stream:
-        task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images)
+        task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images, videos)
         register_api_task(g.api_user, task_id, session_id, "/v1/chat/completions")
         generator = stream_chat(
             g.api_user["login"],
@@ -978,7 +978,7 @@ def chat_completions():
     if shed is not None:
         return shed
     try:
-        task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images)
+        task_id, _queue_info = enqueue_chat(g.api_user, session_id, text, images, videos)
         register_api_task(g.api_user, task_id, session_id, "/v1/chat/completions")
         result = wait_for_result(g.api_user["login"], task_id, timeout_s)
     except ApiTaskTimeoutError:
@@ -1151,7 +1151,7 @@ def audio_isolations():
     if upload is None or not upload.filename:
         return api_error(400, "invalid_request_error", "invalid_request", _("'file' is required"))
     raw = upload.read()
-    limit_mb = int(current_app.config.get("MAX_DOCUMENT_SIZE_MB", 25))
+    limit_mb = int(current_app.config.get("MAX_DOCUMENT_SIZE_MB", 50))
     if len(raw) > limit_mb * 1024 * 1024:
         return api_error(
             413,
@@ -1230,7 +1230,16 @@ def audio_transcriptions():
     audio_module = current_app.modules.get("audio")
     if audio_module is None or not audio_module.available:
         return api_error(503, "service_unavailable", "audio_unavailable", _("Audio service unavailable"))
-    if not audio_module.is_audio_file(f.mimetype, f.filename):
+    # A plain curl -F sends application/octet-stream whatever the extension is;
+    # passing that through made the ASR return no text for a valid mp3
+    # (measured 2026-12-13: 502 on the same bytes that worked as wav). The
+    # filename decides when the client did not send a real audio type.
+    audio_type = f.mimetype if f.mimetype and f.mimetype != "application/octet-stream" else None
+    if not audio_type:
+        import mimetypes
+
+        audio_type = mimetypes.guess_type(f.filename or "")[0] or f.mimetype
+    if not audio_module.is_audio_file(audio_type, f.filename):
         return api_error(400, "invalid_request_error", "invalid_input", _("Unsupported audio format"))
 
     file_bytes = f.read()
@@ -1246,7 +1255,7 @@ def audio_transcriptions():
     if shed is not None:
         return shed
     try:
-        task_id = enqueue_transcription(g.api_user, file_data, f.mimetype, f.filename, language)
+        task_id = enqueue_transcription(g.api_user, file_data, audio_type, f.filename, language)
         register_api_task(g.api_user, task_id, "api", "/v1/audio/transcriptions")
         result = wait_for_result(g.api_user["login"], task_id, timeout_s)
     except ApiTaskTimeoutError:

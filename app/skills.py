@@ -124,6 +124,24 @@ def classify_allowed_tools(allowed: tuple[str, ...], offered: set[str]) -> list[
     return marks
 
 
+_QUOTE_CHARS = ('"', "'")
+
+
+def _unquote(value: str) -> str:
+    """Strip one pair of YAML-style quotes around a frontmatter value.
+
+    The reader below is not a YAML parser, but a quoted value is exactly what the
+    upload button receives: Claude Code writes ``description: "…"``, and keeping
+    the quotes showed them in the panel and in the prompt catalogue.
+    """
+    if len(value) < 2 or value[0] != value[-1] or value[0] not in _QUOTE_CHARS:
+        return value
+    inner = value[1:-1]
+    if value[0] == '"':
+        return inner.replace('\\"', '"').replace("\\\\", "\\")
+    return inner.replace("''", "'")
+
+
 def _parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
     if not text.startswith("---"):
         raise SkillError("no frontmatter")
@@ -139,7 +157,7 @@ def _parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
         if ":" not in line:
             raise SkillError(f"frontmatter line is not key: value: {line!r}")
         key, value = line.split(":", 1)
-        fields[key.strip()] = value.strip()
+        fields[key.strip()] = _unquote(value.strip())
     return fields, body
 
 

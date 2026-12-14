@@ -126,6 +126,30 @@ def test_kv_per_token_without_shapes_is_unknown():
     assert kv_per_token_from_metadata({"block_count": 40}) is None
 
 
+def test_kv_per_token_of_a_hybrid_model_counts_only_full_attention_layers():
+    """Qwen4 and Qwen3.6 keep a KV cache on every 4th layer, not on all 41 blocks.
+
+    Measured 2026-12-11 on the live card: raising Qwen4 from 32K to 64K added
+    about 0.3 GB, while the 41-block arithmetic predicted 5.2 GB — a 4x
+    overestimate that made the config generator offload 12 expert layers.
+    """
+    meta = {
+        "block_count": 41,
+        "head_count_kv": 2,
+        "key_length": 256,
+        "value_length": 256,
+        "full_attention_interval": 4,
+    }
+
+    assert kv_per_token_from_metadata(meta) == pytest.approx(0.0055, abs=0.0002)
+
+
+def test_kv_per_token_without_an_interval_keeps_every_block():
+    meta = {"block_count": 40, "head_count_kv": 2, "key_length": 256, "value_length": 256}
+
+    assert kv_per_token_from_metadata(meta) == pytest.approx(0.022, abs=0.0005)
+
+
 def test_measured_total_is_used_when_model_and_window_match():
     from unittest.mock import patch
 

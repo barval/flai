@@ -2,6 +2,7 @@
 import base64
 import json
 import mimetypes
+import os
 import re
 
 from flask import Blueprint, current_app, jsonify, request, session
@@ -19,11 +20,16 @@ from app.utils import (
 bp = Blueprint("messages", __name__, url_prefix="/api")
 
 
-def _wemm_configured() -> bool:
-    """True when the video-understanding sidecar is switched on."""
-    from app.config import setting
 
-    return bool(str(setting("WEMM_VIDEO_URL", "") or "").strip()) and bool(setting("WEMM_VIDEO_ENABLED", True))
+
+# Extensions a person's video file carries. A browser voice recording is webm/
+# ogg, or an audio-only mp4 (Safari); a real .mp4/.mov/.mkv is a video even when
+# the OS labelled it audio/mp4. Measured 2026-12-14: a 19 MB cartoon sent from a
+# phone was stored as audio and only transcribed, because the probe returned no
+# answer and the fallback trusted the audio MIME.
+VIDEO_FIRST_EXTENSIONS = frozenset(
+    {".mp4", ".m4v", ".mov", ".mkv", ".avi", ".mpg", ".mpeg", ".3gp", ".ts", ".flv", ".wmv"}
+)
 
 
 def _is_video_attachment(file_type: str, file_name: str, data: bytes) -> bool:
@@ -39,8 +45,24 @@ def _is_video_attachment(file_type: str, file_name: str, data: bytes) -> bool:
         return False
     probed = has_video_stream(data, file_name)
     if probed is None:
-        return file_type.startswith("video/")
+        ext = os.path.splitext(file_name or "")[1].lower()
+        return file_type.startswith("video/") or ext in VIDEO_FIRST_EXTENSIONS
     return probed
+
+
+def _lone_clip_stays_video(video_part: dict[str, str | None]) -> bool:
+    """A lone video file is analysed, not demoted to a voice note.
+
+    Only a browser recording (webm/ogg, or an audio-only container) is a voice
+    message when it arrives alone. Measured 2026-12-14: a 19 MB .mp4 cartoon was
+    demoted to audio and only transcribed, so the frames were never looked at.
+    """
+    from app.media_probe import has_video_stream
+
+    ext = os.path.splitext(str(video_part.get("name") or ""))[1].lower()
+    if ext not in VIDEO_FIRST_EXTENSIONS:
+        return False
+    return has_video_stream(str(video_part.get("data")), str(video_part.get("name"))) is not False
 
 
 def _corpus_doc_ids(raw, user_id: str) -> list[str]:
@@ -182,6 +204,7 @@ def send_message():
     audio_parts: list[dict[str, str | int]] = []
     doc_part: dict[str, str | None] | None = None
     video_part: dict[str, str | None] | None = None
+    prepared_clip = None
 
     if request.content_type and "multipart/form-data" in request.content_type:
         message_text = request.form.get("message", "")
@@ -220,7 +243,10 @@ def send_message():
                     with force_locale(lang_hdr):
                         error_text = _("Multiple documents are not supported in one message")
                     return jsonify({"error": error_text}), 400
-                video_part = {"data": part_data, "type": part_type, "name": part_name, "size": part_size}
+                # Keep the bytes, not their base64: a clip is re-encoded below
+                # before anything is stored, and a 128 MB base64 string is a
+                # second copy of the file in memory for nothing.
+                video_part = {"raw": file_bytes, "type": part_type, "name": part_name, "size": part_size}
             elif current_app.modules["audio"].is_audio_file(part_type, part_name):
                 # Per-part size check: an oversized audio file must not slip
                 # through because another attachment of the message is small.
@@ -246,7 +272,7 @@ def send_message():
                     with force_locale(lang_hdr):
                         error_text = _("Multiple documents are not supported in one message")
                     return jsonify({"error": error_text}), 400
-                video_part = {"data": part_data, "type": part_type, "name": part_name, "size": part_size}
+                video_part = {"raw": file_bytes, "type": part_type, "name": part_name, "size": part_size}
             else:
                 # document (PDF/DOCX/...) — one per message
                 if doc_part is not None:
@@ -289,22 +315,61 @@ def send_message():
                     voice_file_type = "audio/" + voice_file_type.split("/", 1)[1]
                 voice_file_name = vfile.filename
 
+        # A clip is stored at a usable size, not at the size the phone recorded:
+        # the stored copy is what the stills and the transcript come from, and
+        # it is what the quota is charged for. The original bytes are only held
+        # in memory here and are not kept.
+        if video_part is not None:
+            from app.video_prepare import prepare_bytes
+
+            raw_clip = video_part.pop("raw", b"")
+            prepared_clip = prepare_bytes(
+                raw_clip,
+                suffix=os.path.splitext(str(video_part.get("name") or "clip.mp4"))[1] or ".mp4",
+                target_mb=int(current_app.config.get("VIDEO_UPLOAD_TARGET_MB", 25) or 25),
+                max_width=int(current_app.config.get("VIDEO_UPLOAD_MAX_WIDTH", 480) or 480),
+                max_seconds=int(current_app.config.get("VIDEO_UPLOAD_MAX_SECONDS", 1800) or 0),
+            )
+            if prepared_clip is not None:
+                video_part["data"] = base64.b64encode(prepared_clip.data).decode("utf-8")
+                if prepared_clip.compressed:
+                    # The stored copy is an mp4 now; an untouched clip keeps the
+                    # container the browser sent.
+                    video_part["type"] = prepared_clip.file_type
+                    video_part["name"] = os.path.splitext(str(video_part["name"]))[0] + ".mp4"
+                video_part["size"] = prepared_clip.size
+            else:
+                # The re-encode failed: store what arrived rather than lose it.
+                video_part["data"] = base64.b64encode(raw_clip).decode("utf-8")
+
         # A clip that comes alone is a recording: its sound is what the message
         # asks about ("what does the person say?"). Only a clip that accompanies
         # an audio file is the visual half of a mux, so a lone one keeps the
-        # historical transcription route.
+        # historical transcription route. The MIME type cannot decide this: a
+        # generated clip is an `.mp4` with no soundtrack at all (measured
+        # 2026-12-11), so the demotion asks the file, and a soundless clip stays
+        # a clip for the stills path.
         lone_clip = video_part is not None and not audio_parts and not voice_file_data
         if lone_clip and current_app.modules["audio"].is_audio_file(video_part["type"], video_part["name"]):
-            demoted = dict(video_part)
-            demoted["role"] = "file"
-            if str(demoted["type"]).startswith("video/"):
-                demoted["type"] = "audio/" + str(demoted["type"]).split("/", 1)[1]
-            audio_parts.append(demoted)
-            if file_data is None:
-                file_data = demoted["data"]
-                file_type = demoted["type"]
-                file_name = demoted["name"]
-            video_part = None
+            from app.media_probe import has_audio_stream
+
+            if _lone_clip_stays_video(video_part):
+                # Keep the picture: the stills path transcribes the sound too.
+                if str(video_part["type"]).startswith("audio/"):
+                    video_part["type"] = "video/" + str(video_part["type"]).split("/", 1)[1]
+            else:
+                soundless = has_audio_stream(video_part["data"], video_part["name"]) is False
+                if not soundless:
+                    demoted = dict(video_part)
+                    demoted["role"] = "file"
+                    if str(demoted["type"]).startswith("video/"):
+                        demoted["type"] = "audio/" + str(demoted["type"]).split("/", 1)[1]
+                    audio_parts.append(demoted)
+                    if file_data is None:
+                        file_data = demoted["data"]
+                        file_type = demoted["type"]
+                        file_name = demoted["name"]
+                    video_part = None
 
         # One voice message plus audio files, this many audio items in total:
         # beyond the cap the message is refused instead of silently dropping a
@@ -320,6 +385,41 @@ def send_message():
             data = request.get_json()
             if data:
                 message_text = data.get("message", "")
+                upload_id = str(data.get("upload_id") or "").strip()
+                if upload_id:
+                    # A clip too large for one body arrived in 8 MB pieces. Only
+                    # its prepared (480 px, cut) copy is stored and charged.
+                    from app.chunked_upload import discard_upload, finish_upload
+                    from app.utils import check_upload_quota
+                    from app.video_prepare import prepare_clip
+
+                    upload_folder = current_app.config["UPLOAD_FOLDER"]
+                    finished = finish_upload(upload_folder, upload_id, user_id)
+                    if finished is None:
+                        return jsonify(
+                            {"error": _("The upload has expired; attach the clip again.")}
+                        ), 400
+                    assembled, clip_name, clip_type = finished
+                    prepared_clip = prepare_clip(
+                        str(assembled),
+                        target_mb=int(current_app.config.get("VIDEO_UPLOAD_TARGET_MB", 25) or 25),
+                        max_width=int(current_app.config.get("VIDEO_UPLOAD_MAX_WIDTH", 480) or 480),
+                        max_seconds=int(current_app.config.get("VIDEO_UPLOAD_MAX_SECONDS", 1800) or 0),
+                    )
+                    discard_upload(upload_folder, upload_id, user_id)
+                    if prepared_clip is None:
+                        return jsonify({"error": _("The attached video could not be read.")}), 400
+                    quota_error = check_upload_quota(user_id, prepared_clip.size)
+                    if quota_error:
+                        return jsonify({"error": quota_error}), 413
+                    video_part = {
+                        "data": base64.b64encode(prepared_clip.data).decode("utf-8"),
+                        "type": prepared_clip.file_type if prepared_clip.compressed else clip_type,
+                        "name": (
+                            os.path.splitext(clip_name)[0] + ".mp4" if prepared_clip.compressed else clip_name
+                        ),
+                        "size": prepared_clip.size,
+                    }
         except (json.JSONDecodeError, TypeError):
             # Fallback to form data if JSON parsing fails
             message_text = request.form.get("message", "")
@@ -376,15 +476,27 @@ def send_message():
         # question over it (images, if any, provide the visual context).
         request_type = "doc_chat"
     elif video_part is not None:
-        # A clip is the subject of the message. With the WeMM sidecar configured
-        # it is analysed directly; with the sidecar off the old text turn is
-        # kept, so the model is told a clip is attached and cannot see it.
-        request_type = "video_understand" if _wemm_configured() else "text"
+        # A clip is the subject of the message. WeMM reads it when the card holds
+        # both models; otherwise the stills-and-transcript path does, and only a
+        # host without ffmpeg keeps the old text turn (app/video_mode.py).
+        from app.video_mode import mode_for_request
+
+        video_mode = mode_for_request()
+        if video_mode == "wemm":
+            request_type = "video_understand"
+        elif video_mode == "hybrid":
+            request_type = "video_frames"
+        else:
+            request_type = "text"
     elif file_data and file_type and file_type.startswith("image/"):
         request_type = "image"
 
     resize_notice = None
     resize_notice_id = None
+    # A "reduced" notice is written AFTER the user's own message: a row saved
+    # first is ordered above it in the chat and in every reloaded history
+    # (measured 2026-12-14: the notice stood before the message it described).
+    pending_notice = None
     file_path = None
 
     # A primary attachment image when the legacy single slot holds image bytes
@@ -404,12 +516,7 @@ def send_message():
             with force_locale(lang):
                 resolution_msg = _("Maximum resolution {max_size}px on the longest side").format(max_size=max_size)
                 reduced_msg = _("The image has been reduced.")
-                notice_text = f"{resolution_msg}. {reduced_msg}"
-                notice_id = db.save_message(
-                    session_id, "assistant", notice_text, model_name="system", response_time="0"
-                )
-                resize_notice = notice_text
-                resize_notice_id = notice_id
+                pending_notice = f"{resolution_msg}. {reduced_msg}"
             file_data = new_file_data
             file_type = new_file_type
             file_name = new_file_name
@@ -483,6 +590,25 @@ def send_message():
         )
         if not file_path:
             file_path = video_part["path"]
+            if not file_type:
+                # The chat draws its primary attachment from the row columns. A
+                # path without a type fell through to a nameless "file" chip
+                # (measured 2026-12-14: a clip was shown as "file").
+                file_type, file_name = video_part["type"], video_part["name"]
+        if prepared_clip is not None and prepared_clip.compressed:
+            # The stored file is not what arrived: say so, the way a resized
+            # image already does, and tell the person how far a long clip was cut.
+            lang = session.get("language", "ru")
+            with force_locale(lang):
+                notice_text = _("The video has been reduced to {width}×{height} to save space.").format(
+                    width=prepared_clip.width or "?", height=prepared_clip.height or "?"
+                )
+                if prepared_clip.trimmed:
+                    limit_minutes = max(1, int(prepared_clip.seconds) // 60)
+                    notice_text += " " + _("It has been cut to the first {minutes} minutes.").format(
+                        minutes=limit_minutes
+                    )
+            pending_notice = f"{pending_notice} {notice_text}" if pending_notice else notice_text
 
     # The chat-attached document is fully indexed into RAG by the doc_chat
     # worker; the saved copy gives history a plain file_path too. A
@@ -558,6 +684,13 @@ def send_message():
 
     user_content_json = json.dumps(user_content, ensure_ascii=False)
     user_message_id = db.save_message(session_id, "user", user_content_json, file_data, file_type, file_name, file_path)
+
+    if pending_notice:
+        # After the message, so the chat reads "you -> reduced notice -> answer".
+        resize_notice_id = db.save_message(
+            session_id, "assistant", pending_notice, model_name="system", response_time="0"
+        )
+        resize_notice = pending_notice
 
     # Mark session as visited when user sends a message (prevents "unread" bug)
     db.update_session_visit(user_id, session_id)
@@ -725,6 +858,18 @@ def send_message():
         }
         if extra_images:
             request_data["images"] = [file_data] + [p["data"] for p in extra_images]
+    elif request_type == "video_frames":
+        request_data = {
+            "type": "video_frames",
+            "text": message_text,
+            "video_path": video_part["path"],
+            "video_type": video_part["type"],
+            "video_name": video_part["name"],
+            "current_message_id": user_message_id,
+            "preview": (message_text[:50] + "...") if message_text else (video_part["name"] or _("Video")),
+            "response_style": response_style,
+            "stream": False,
+        }
     elif request_type == "video_understand":
         request_data = {
             "type": "video_understand",
@@ -855,6 +1000,15 @@ def _extract_html_code_block(content: str, index: int | None = None) -> str | No
             return documents[0]
         return max(blocks, key=len)
 
+    # A model sometimes prefixes the page with a sentence ("Document: page.html"
+    # then the page). The browser fences it from the marker (measured
+    # 2026-12-12: the old start-only check let its <style> cover the interface),
+    # and the preview must find the same page.
+    marker = re.search(r"<!doctype\s+html|<html[\s>]", content, re.IGNORECASE)
+    if marker and content[: marker.start()].count("```") % 2 == 0:
+        candidate = content[marker.start():].strip()
+        if _looks_like_html_document(candidate):
+            return candidate
     stripped = content.strip()
     if _looks_like_html_document(stripped):
         return stripped or None

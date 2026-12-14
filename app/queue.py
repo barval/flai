@@ -13,6 +13,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -21,6 +22,7 @@ from flask_babel import force_locale
 
 from app import db
 
+from .code_check import check_answer
 from .db import (
     INDEX_STATUS_FAILED,
     INDEX_STATUS_INDEXED,
@@ -87,6 +89,11 @@ _DOCUMENT_NOT_SAVED_NOTICE = N_(
 _DOCUMENT_LEAKED_CALL_NOTICE = N_(
     "The file was not created: the answer printed the tool call as text. The text above is not a saved document."
 )
+# Retrieval tools return evidence, never an answer. A turn that ends without
+# prose must not present their raw output as the reply: measured 2026-12-12,
+# five rag_search rounds exhausted the loop, the model printed another call as
+# text, and the chat showed five spreadsheet fragments as the "report".
+_RETRIEVAL_TOOLS = frozenset({"rag_search", "web_search", "read_page", "history_search", "list_documents"})
 
 
 _INSTRUCTION_SHINGLE = 8
@@ -153,6 +160,112 @@ def _needs_file_round(
     if file_named and "write_document" not in tools_used:
         return True
     return _file_not_saved(executed_calls)
+
+
+# A tool call whose arguments were left out of the next round. It is valid JSON on
+# purpose: llama-server re-parses every call in the history, and a string cut as
+# text is not JSON any more (see RedisRequestQueue._bound_tool_context).
+_OMITTED_ARGUMENTS = json.dumps({"_omitted": "the arguments were left out to fit the context window"})
+
+# String fields of a call whose value is replaced with a note (a written page, a
+# table body): the small fields stay, so the model still sees what it called.
+_ARGUMENT_VALUE_MAX_CHARS = 2000
+
+
+def _bounded_arguments(arguments: str) -> str:
+    """A call's arguments that fit the budget and still parse.
+
+    Cutting the JSON string as text broke it, and llama-server refused the whole
+    next request in 3 ms (measured 2026-12-10: a 14 KB page in one
+    write_document call). The long values are replaced with a note instead and the
+    call is serialized back: the name, the format and the shape survive, so the
+    model does not read its own call as one it never made.
+    """
+    try:
+        parsed = json.loads(arguments)
+    except ValueError:
+        return _OMITTED_ARGUMENTS
+    if not isinstance(parsed, dict):
+        return _OMITTED_ARGUMENTS
+    shortened: dict[str, Any] = {}
+    replaced = False
+    for key, value in parsed.items():
+        if isinstance(value, str) and len(value) > _ARGUMENT_VALUE_MAX_CHARS:
+            shortened[key] = f"[left out to fit the context window: {len(value)} characters]"
+            replaced = True
+        else:
+            shortened[key] = value
+    return json.dumps(shortened, ensure_ascii=False) if replaced else _OMITTED_ARGUMENTS
+
+
+def _saved_file_answer(executed_calls: list[tuple[str, str]]) -> str:
+    """The writer's own result, for a round that failed after a file was written.
+
+    Measured 2026-12-10: the model wrote a 14 KB page, the follow-up round was
+    refused by llama-server, and the answer told the person the file was not
+    created — while it sat in the library. The writer's result is the truthful
+    answer when nothing else arrived.
+    """
+    for name, result in reversed(executed_calls):
+        if name in _FILE_WRITING_TOOLS and not str(result).startswith("⚠️ "):
+            return str(result).strip()
+    return ""
+
+
+def _clip_has_audio(path: str) -> bool:
+    """Whether a clip carries a soundtrack at all — a silent clip is a valid case."""
+    import subprocess
+
+    try:
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", path],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return probe.returncode == 0 and bool(probe.stdout.strip())
+
+
+def _extract_clip_frames(path: str, count: int, work: Path) -> list[Path]:
+    """``count`` stills, one per scene when the clip has that many, scaled to 768 px.
+
+    A cut is where the picture changes, so a still taken there shows the new shot
+    instead of the middle of the old one. The fallback is equidistant midpoints,
+    which is all that could be done before scene detection existed.
+    """
+    import subprocess
+
+    from app.video_frames import scene_cuts, select_frame_times
+
+    frames: list[Path] = []
+    length = 0.0
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        length = float(out.stdout.strip() or 0) if out.returncode == 0 else 0.0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        length = 0.0
+    moments = select_frame_times(length, scene_cuts(path) if length > 0 else [], count) or [0.0]
+    for index, moment in enumerate(moments):
+        frame = Path(work) / f"frame-{index:02d}.jpg"
+        try:
+            result = subprocess.run(
+                ["ffmpeg", "-y", "-ss", f"{moment:.3f}", "-i", path, "-frames:v", "1",
+                 "-vf", "scale='min(768,iw)':-2", "-q:v", "2", str(frame)],
+                capture_output=True,
+                timeout=120,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if result.returncode == 0 and frame.is_file() and frame.stat().st_size:
+            frames.append(frame)
+    return frames
 
 
 def _file_not_saved(executed_calls: list[tuple[str, str]]) -> bool:
@@ -228,8 +341,9 @@ _FILE_CLAIM_RE = re.compile(
 # A promise of an action that has not happened: "Now I'll ping the first one".
 # Measured 2026-11-29 (D02): the loop accepted that sentence as the answer and
 # ended the turn after the search, with no ping and no report. Measured again
-# 2026-12-03: "Теперь создам PDF-документ с штрафом:" — "Теперь" was missing from
-# the verb markers, so the corrective round never fired. The verb list is
+# 2026-12-03: an answer that opened with the Russian "Now I will create the
+# penalty PDF:" was accepted because the word for "now" was missing from the
+# verb markers, so the corrective round never fired. The verb list is
 # deliberately small and paired with a first-person future marker, so an answer
 # that merely says "I'll explain" does not trigger a round.
 _PROMISE_ACTION_RE = re.compile(
@@ -238,9 +352,17 @@ _PROMISE_ACTION_RE = re.compile(
     r"\b(?:сейчас|теперь|далее|затем|следом)\b.{0,80}?"
     r"\b(?:провер|найд|сохран|созда|запиш|посмотр|запущ|выполн)\w*\b|"
     # A bare first-person future at the start of the answer: measured
-    # 2026-12-03, "Проверю план:" opened the reply and nothing was performed.
+    # 2026-12-03, a reply opened with the Russian "I will check the plan:" and
+    # nothing was performed.
     r"(?:^|[.!?]\s*)(?:проверю|найду|сохраню|создам|запишу|посмотрю|запущу|"
-    r"выполню|оформлю|сгенерирую|переведу|сделаю)\b)"
+    r"выполню|оформлю|сгенерирую|переведу|сделаю)\b|"
+    # A background task announced as done is the same empty promise: measured
+    # 2026-12-13, a reply announced a background task scheduled for 16:35 while
+    # no task existed.
+    r"(?:задач\w*\s+(?:поставлен|создан|запущен|запланирован)\w*)|"
+    r"(?:(?:поставил|создал|запустил|запланировал)\w*\s+(?:фонов\w*\s+)?задач\w*)|"
+    r"(?:background\s+task\s+(?:has\s+been\s+)?(?:created|scheduled|started|queued))|"
+    r"(?:(?:created|scheduled|started|queued)\s+(?:a\s+)?background\s+task))"
 )
 
 
@@ -261,10 +383,24 @@ _SAVE_FILE_ASK_RE = re.compile(
 )
 
 
+# An HTML page is answered as a ```html block, so "make it in one HTML file" is a
+# format instruction, not a request for a document (v13.9). Without this carve-out
+# the missing-writer round demanded write_document for a finished page and the
+# turn ended on a stray tool call instead of the page (measured 2026-12-11).
+_PAGE_ASK_RE = re.compile(r"(?i)(?:\bhtml\b|веб-?страниц|\bweb\s*page\b|страниц\w*\s+в\s+браузер)")
+# The same words plus "save/keep" are a real document request ("save the page in
+# your documents") and keep the writer round.
+_PAGE_KEEP_RE = re.compile(r"(?i)(?:сохран|save|keep|остав).{0,40}(?:страниц|\bpage\b|\bhtml\b)")
+
+
 def _file_asked(text: str) -> bool:
     """Does the request ask for a written artifact, with or without a file name?"""
     body = str(text or "")
-    return bool(_FILE_REQUEST.search(body)) or bool(_SAVE_FILE_ASK_RE.search(body))
+    if _FILE_REQUEST.search(body):
+        return True
+    if not _SAVE_FILE_ASK_RE.search(body):
+        return False
+    return not (_PAGE_ASK_RE.search(body) and not _PAGE_KEEP_RE.search(body))
 
 
 def _answer_claims_file(text: str) -> bool:
@@ -950,8 +1086,8 @@ class RedisRequestQueue:
             return "crawl"  # Dedicated crawl executor — CPU-only, no GPU lock
         if task_type == "api_image_edit":
             return "slow"
-        if task_type == "video_understand":
-            return "slow"  # a clip and the WeMM sidecar; the task gates the card itself
+        if task_type in ("video_understand", "video_frames"):
+            return "slow"  # a clip: the sidecar, or stills on the resident model
         if task_type in ("index_document", "reindex_all_embeddings"):
             return "slow"  # Indexing can be slow
         if task_type == "service_run":
@@ -1192,6 +1328,10 @@ class RedisRequestQueue:
         if task_type == "video_understand":
             # The sidecar needs the card on a CUDA host and nothing on a CPU one.
             return "wemm_video" if self._wemm_needs_gpu() else "none"
+        if task_type == "video_frames":
+            # The resident multimodal model reads the stills; on a CPU host there
+            # is no card to lock.
+            return "multimodal" if self._wemm_needs_gpu() else "none"
         if task_type == "crawl_task" or req_type == "crawl_task":
             return "none"  # Crawler is CPU-only; the reasoning answer is re-queued separately
         if task_type in ("memory_extract_task", "session_summary_task", "graph_extract_task"):
@@ -2129,6 +2269,10 @@ class RedisRequestQueue:
         # time, the reported duration is the FULL request time (queue wait +
         # load + generation), matching the seconds shown in the live header.
         usage = finish_usage_account() if consume_usage else None
+        # prompt_tokens is the billed sum of every LLM call in the request;
+        # context_tokens is the newest call's prompt — what the context badge
+        # reports. They differ whenever the router or a tool round ran.
+        context_tokens = int((usage or {}).get("last_prompt_tokens") or 0) or None
         if usage and usage.get("completion_tokens"):
             completion_tokens = usage["completion_tokens"]
             prompt_tokens = usage["prompt_tokens"] or 0
@@ -2152,6 +2296,7 @@ class RedisRequestQueue:
             user_id=user_id,
             completion_tokens=completion_tokens,
             prompt_tokens=prompt_tokens,
+            context_tokens=context_tokens,
             model_type=answer_model_type((extra or {}).get("model_type")),
         )
         result = self._build_success_response(
@@ -2163,11 +2308,13 @@ class RedisRequestQueue:
             result.pop("response_style", None)
             result.pop("completion_tokens", None)
             result.pop("prompt_tokens", None)
+            result.pop("context_tokens", None)
             result.pop("response_time", None)
         else:
             result["response_style"] = response_style
             result["completion_tokens"] = completion_tokens
             result["prompt_tokens"] = prompt_tokens
+            result["context_tokens"] = context_tokens
         return result
 
     # ── VRAM guard & GPU management ──────────────────────────────────────
@@ -3745,6 +3892,9 @@ class RedisRequestQueue:
                 ensure_vram=(attempt == 0),
                 status_callback=_on_generation_started,
                 user_name=self._user_name_for_task(task),
+                on_prompt_ready=lambda tokens: self._publish_stream_event(
+                    task, "context_usage", {"tokens": tokens}
+                ),
             ):
                 full_response += token
                 if not error_detected:
@@ -4493,6 +4643,143 @@ class RedisRequestQueue:
                 "task_id": task.get("id"),
                 "model_type": "video",
                 "video_seconds": result.get("seconds"),
+            },
+        )
+
+    def _process_video_frames_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Answer a clip from stills and a Whisper transcript, on the resident model.
+
+        The path a host takes when WeMM is absent or does not fit beside the chat
+        model. Measured 2026-12-10 on the reference host: 5.4 s against 24.9 s for
+        WeMM on the CPU, with equal or better answers on the same seven questions.
+        """
+        import base64
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        from app.config import setting
+
+        data = task.get("data", {})
+        session_id = task["session_id"]
+        lang = task.get("lang", "ru")
+        base = self.app.modules["base"]
+        started = time.time()
+
+        self._publish_stream_event(task, "task_progress", {"stage": "watching_video"})
+        if self._is_task_cancelled(str(task.get("id"))):
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+
+        relative = str(data.get("video_path") or "")
+        path = Path(self.app.config["UPLOAD_FOLDER"]) / relative if relative else None
+        if not path or not path.is_file():
+            return self._build_error_response(
+                session_id, base._("The attached video could not be read.", lang=lang), 0, lang
+            )
+
+        # No 120 s ceiling here: that is the WeMM sidecar's limit. The hybrid
+        # path takes four stills from anywhere in the clip and gives the audio
+        # transcript a 600 s budget, so a ten-minute cartoon is a normal request
+        # (measured 2026-12-14: the WeMM cap refused it as a video turn).
+        count = max(1, min(8, int(setting("VIDEO_FRAMES_COUNT", 8) or 8)))
+        question = str(data.get("text") or "").strip() or base._(
+            "Describe what happens in the video and summarize the speech.", lang=lang
+        )
+        transcript = ""
+        frames_b64: list[str] = []
+        # Whisper's budget is a timeout, not a length: on a CPU host an hour of
+        # audio outlives it and comes back empty. A long clip is transcribed up
+        # to VIDEO_TRANSCRIPT_MAX_SECONDS and the prompt says how far it reached.
+        transcript_window = max(0, int(setting("VIDEO_TRANSCRIPT_MAX_SECONDS", 900) or 0))
+        clip_seconds = 0.0
+        try:
+            with tempfile.TemporaryDirectory(prefix="video-frames-") as tmp:
+                work = Path(tmp)
+                frames = _extract_clip_frames(str(path), count, work)
+                frames_b64 = [base64.b64encode(frame.read_bytes()).decode() for frame in frames]
+                if self._is_task_cancelled(str(task.get("id"))):
+                    return self._build_error_response(
+                        session_id, base._("Task cancelled", lang=lang), time.time() - started, lang
+                    )
+                if frames and _clip_has_audio(str(path)):
+                    audio = work / "soundtrack.mp3"
+                    cut = ["-t", str(transcript_window)] if transcript_window else []
+                    made = subprocess.run(
+                        ["ffmpeg", "-y", "-i", str(path), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", *cut,
+                         str(audio)],
+                        capture_output=True,
+                        timeout=180,
+                    )
+                    module = self.app.modules.get("audio")
+                    if made.returncode == 0 and audio.is_file() and module is not None:
+                        try:
+                            transcript = str(
+                                module.transcribe(
+                                    base64.b64encode(audio.read_bytes()).decode(),
+                                    "audio/mp3",
+                                    "soundtrack.mp3",
+                                    lang,
+                                    # A cartoon can be ten minutes; the 120 s
+                                    # default covers a voice note, not a film.
+                                    timeout_s=600,
+                                )
+                                or ""
+                            )
+                        except Exception as exc:  # noqa: BLE001 - stills alone are a valid answer
+                            self.logger.warning(f"video_frames: transcript failed: {exc}")
+        except Exception as exc:  # noqa: BLE001 - a broken clip is a localized answer
+            self.logger.warning(f"video_frames: {exc}")
+
+        if not frames_b64:
+            return self._build_error_response(
+                session_id, base._("The video could not be analysed.", lang=lang), time.time() - started, lang
+            )
+
+        language_name = {"ru": "Russian", "en": "English"}.get(lang, "the user's language")
+        if transcript:
+            from app import media_probe
+
+            clip_seconds = media_probe.video_duration_seconds(str(path)) or 0.0
+        if transcript and transcript_window and clip_seconds > transcript_window + 5:
+            heard = (
+                f"Transcript of the clip's first {transcript_window} seconds (the clip is "
+                f"{int(clip_seconds)} seconds long): {transcript}"
+            )
+        elif transcript:
+            heard = f"Transcript of the clip's audio (Whisper): {transcript}"
+        else:
+            heard = "The clip carries no speech to transcribe."
+        prompt = (
+            f"{question}\n\n{heard}\n\n"
+            f"{len(frames_b64)} still frames of the clip follow in chronological order. "
+            f"Answer in {language_name}."
+        )
+        try:
+            answer = base.llamacpp.chat_with_images(prompt, frames_b64, model_type="multimodal", lang=lang)
+        except Exception as exc:  # noqa: BLE001 - reported as the localized failure below
+            self.logger.warning(f"video_frames: model call failed: {exc}")
+            answer = ""
+
+        text = str(answer or "").strip()
+        if not text or self._is_llm_error_string(text):
+            return self._build_error_response(
+                session_id,
+                text or base._("The video could not be analysed.", lang=lang),
+                time.time() - started,
+                lang,
+            )
+
+        elapsed = round(time.time() - started, 1)
+        return self._save_and_respond(
+            session_id,
+            text,
+            self._get_model_name("multimodal") or "multimodal",
+            {"gen_time": elapsed},
+            response_style=data.get("response_style") or "neutral",
+            extra={
+                "task_id": task.get("id"),
+                "model_type": "video",
+                "video_frames": len(frames_b64),
             },
         )
 
@@ -7184,9 +7471,16 @@ class RedisRequestQueue:
             for call in message.get("tool_calls") or []:
                 function = call.get("function") or {}
                 arguments = function.get("arguments")
-                if isinstance(arguments, str):
-                    function["arguments"] = shorten(arguments)
-                    total += estimate_tokens(function["arguments"], "multimodal", lang)
+                if not isinstance(arguments, str) or len(arguments) <= self.TOOL_MESSAGE_MAX_CHARS:
+                    continue
+                # The arguments are a JSON string and llama-server re-parses every
+                # call in the history: cutting them as text left a broken string and
+                # the next request was refused with "Failed to parse tool call
+                # arguments as JSON" in 3 ms (measured 2026-12-10, a 14 KB page in
+                # one write_document call). The long values are replaced instead, so
+                # what the call was stays readable and the JSON stays valid.
+                function["arguments"] = _bounded_arguments(arguments)
+                total += estimate_tokens(function["arguments"], "multimodal", lang)
 
         # Oldest tool results first: the newest one is what the answer stands on,
         # so it is never the one dropped.
@@ -7219,6 +7513,7 @@ class RedisRequestQueue:
         loop_guard: ToolCallLoopGuard | None = None,
         session: ChatSession | None = None,
         outcomes: list[tuple[str, str]] | None = None,
+        truncated: bool = False,
     ) -> str:
         """Execute tool calls and append assistant/tool messages to history.
 
@@ -7259,8 +7554,9 @@ class RedisRequestQueue:
                 # An unparsable call used to run with {} — a search with an empty
                 # query, which teaches the model nothing about what went wrong.
                 self.logger.warning(f"{log_label}: {tool_name} arguments are not valid JSON, rejecting the call")
-                session.append_tool(tc_id, invalid_arguments_message(lang, tool_name))
-                session.report_tool_result(tool_name, invalid_arguments_message(lang, tool_name))
+                rejection = invalid_arguments_message(lang, tool_name, truncated)
+                session.append_tool(tc_id, rejection)
+                session.report_tool_result(tool_name, rejection)
                 continue
             if loop_guard is not None and not loop_guard.check(tool_name, arguments, schemas.get(tool_name)):
                 self.logger.warning(f"{log_label}: {tool_name} repeated with the same arguments, refusing the call")
@@ -7399,6 +7695,7 @@ class RedisRequestQueue:
         # the transport cannot fail. Measured: asked to call the tool on its own,
         # the small model answers with a plain search instead.
         loaded_skills: list[str] = self._preload_skills(messages, skills, lang)
+        self._publish_context_estimate(task, messages, tools, lang)
 
         session = ChatSession(
             messages=messages,
@@ -7492,6 +7789,7 @@ class RedisRequestQueue:
                 if isinstance(chunk, dict):
                     if chunk.get("type") == "tool_calls":
                         stream_tool_calls = chunk["tool_calls"]
+                        round_meta["truncated"] = chunk.get("finish_reason") == "length"
                     break
                 iteration_text += chunk
                 if not error_detected:
@@ -7556,6 +7854,9 @@ class RedisRequestQueue:
         # A refused HTML write already holds the page; deliver it as a block
         # instead of letting the model retry a call llama-server cannot parse.
         recovered_page: dict[str, Any] = {"content": "", "served": False}
+        # True when the round that produced the tool calls stopped at the output
+        # limit — the call's JSON is cut, and repeating it cannot succeed.
+        round_meta: dict[str, bool] = {"truncated": False}
 
         def execute(tool_calls: list[dict[str, Any]], assistant_content: str) -> str:
             label = current_label["value"]
@@ -7571,6 +7872,7 @@ class RedisRequestQueue:
                 loop_guard=tool_guard,
                 session=session,
                 outcomes=executed_calls,
+                truncated=round_meta["truncated"],
             )
             page = _refused_html_page(tool_calls, result)
             if page and not recovered_page["content"]:
@@ -7592,7 +7894,8 @@ class RedisRequestQueue:
 
         # The kernel may narrow the catalogue to a single tool; the model still
         # sometimes answers in prose instead of calling it (measured 2026-12-02:
-        # "Музыка создаётся" with no generate_music call and no task queued).
+        # the reply said the music was being created, with no generate_music
+        # call and no task queued).
         force_tool = tools[0]["function"]["name"] if tools and len(tools) == 1 else None
         loop_result = run_tool_loop(
             max_iterations=MAX_TOOL_ITERATIONS,
@@ -7604,13 +7907,61 @@ class RedisRequestQueue:
             force_tool=force_tool,
         )
         if loop_result.error:
-            return self._build_error_response(
-                session_id,
-                loop_result.error,
-                round(time.time() - stream_start, 1),
-                lang,
-                http_status=self._request_error_status(str(loop_result.error), lang),
+            saved_answer = _saved_file_answer(executed_calls)
+            if not saved_answer:
+                return self._build_error_response(
+                    session_id,
+                    loop_result.error,
+                    round(time.time() - stream_start, 1),
+                    lang,
+                    http_status=self._request_error_status(str(loop_result.error), lang),
+                )
+            # The file reached the library before the round failed: saying it was
+            # not created would be false, so the writer's own result is the answer.
+            self.logger.warning(
+                f"chat: the round failed after a file was written — answering with the writer's result "
+                f"({str(loop_result.error)[:200]})"
             )
+            loop_result = LoopResult(
+                text=saved_answer,
+                last_tool_result=loop_result.last_tool_result,
+                rounds=loop_result.rounds,
+                tools_used=loop_result.tools_used,
+            )
+        # The last round withdrew the tools and the model still tried to call
+        # one — printed as text, or returned no content at all. One answer-only
+        # call turns that into a reply built from the material already collected
+        # (measured 2026-12-12: five rag_search rounds ended with a leaked call,
+        # and the raw fragments were shown as the finished report).
+        if (
+            not loop_result.error
+            and not loop_result.cancelled
+            and not str(loop_result.text or "").strip()
+            and executed_calls
+        ):
+            self.logger.info("chat: the tool rounds ended without an answer — one answer-only call")
+            session.messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        "The tool rounds are over. Answer the user's request now from the results "
+                        "already collected above. Do not call another tool and do not print a tool call."
+                    ),
+                }
+            )
+            final_turn = generate("none")
+            if final_turn.text and not final_turn.error:
+                loop_result = LoopResult(
+                    text=final_turn.text,
+                    last_tool_result=loop_result.last_tool_result,
+                    rounds=loop_result.rounds + 1,
+                    tools_used=loop_result.tools_used,
+                )
+            else:
+                self.logger.warning(
+                    "chat: the answer-only call after the tool rounds produced nothing: "
+                    f"{str(final_turn.error or final_turn.text)[:200] or 'empty'}"
+                )
         # A file name in the request is a promise: the loop twice ended with "the
         # data is ready" and nothing in the library (measured 2026-11-27). One
         # corrective round names the missing call explicitly; it costs a model call
@@ -7684,8 +8035,8 @@ class RedisRequestQueue:
             session.messages.append({"role": "system", "content": instruction})
             # A file was asked for and the turn ended without one: force the
             # writer instead of hoping the model chooses it. Measured 2026-12-03:
-            # the corrective round ran three times for "оформи штраф.pdf" and
-            # only one of the three actually wrote the file.
+            # the corrective round ran three times for a request to produce a
+            # penalty PDF and only one of the three actually wrote the file.
             force_file = file_named and not write_refused
             correction = generate(
                 {"type": "function", "function": {"name": "write_document"}} if force_file else None
@@ -7749,7 +8100,11 @@ class RedisRequestQueue:
                 # A turn that ends on the skill loader's own result must not show it:
                 # the body is instructions, and the model produced no answer of its
                 # own (measured 2026-11-28: the person received the skill body).
-                if _is_instructions_result(last_tool_result):
+                # A retrieval result is evidence as well: showing the fragments as
+                # the answer passed five spreadsheets off as a finished report
+                # (measured 2026-12-12).
+                last_tool_name = executed_calls[-1][0] if executed_calls else ""
+                if _is_instructions_result(last_tool_result) or last_tool_name in _RETRIEVAL_TOOLS:
                     base = self.app.modules.get("base")
                     full_response = "⚠️ " + (
                         str(base._("Could not form an answer. Please rephrase the request.", lang))
@@ -7803,6 +8158,38 @@ class RedisRequestQueue:
                         if base
                         else "Could not form an answer."
                     )
+
+        # Deterministic code check: a prompt cannot make the model run its own
+        # page. A clean answer costs nothing; a broken one gets one hidden repair
+        # round, and the client repaints the message from the saved answer.
+        if not loop_result.error and not loop_result.cancelled and full_response.strip():
+            issues = check_answer(full_response)
+            if issues:
+                self.logger.warning("chat: code check found: %s", "; ".join(issues)[:300])
+                instruction = (
+                    "The previous answer failed deterministic checks: "
+                    + "; ".join(issues)
+                    + ". Rewrite the complete answer, fixing these defects and keeping everything else "
+                    "unchanged. Return the full answer, not a diff."
+                )
+                session.messages.append({"role": "assistant", "content": full_response})
+                session.messages.append({"role": "system", "content": instruction})
+                original_on_token = session.on_token
+                session.on_token = lambda _text: None  # type: ignore[assignment]
+                try:
+                    retry = generate(None)
+                finally:
+                    session.on_token = original_on_token  # type: ignore[assignment]
+                if retry.text and not retry.error:
+                    repaired = _strip_generic_reasoning(strip_repetition_loop(retry.text))
+                    remaining = check_answer(repaired)
+                    if repaired.strip() and not remaining:
+                        full_response = repaired
+                        self.logger.info("chat: code check repaired the answer (%d issue(s))", len(issues))
+                    else:
+                        self.logger.warning(
+                            "chat: the repair still fails the check: %s", "; ".join(remaining)[:200]
+                        )
 
         full_response = self._sanitize_tool_service_text(full_response)
 
@@ -8518,6 +8905,8 @@ class RedisRequestQueue:
             return self._process_media_mux_task(task)
         if task_type == "video_understand":
             return self._process_video_understand_task(task)
+        if task_type == "video_frames":
+            return self._process_video_frames_task(task)
         if task_type == "voice_isolate":
             return self._process_voice_isolate_task(task)
         if task_type == "stem_separate":
@@ -9364,8 +9753,10 @@ class RedisRequestQueue:
         audio_module = self.app.modules.get("audio")
         if not audio_module:
             error_msg = self.app.modules["base"]._("Audio service unavailable", lang)
-            save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
-            return {"error": error_msg, "session_id": session_id, "is_error": True}
+            message_id = save_message(
+                session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
+            )
+            return {"error": error_msg, "session_id": session_id, "is_error": True, "message_id": message_id}
 
         # A CPU transcription loads ~1.7 GB of model; the GPU profile needs the
         # card. Both go through the guards so the wait is explicit, not a swap
@@ -9378,8 +9769,10 @@ class RedisRequestQueue:
             if config.get("WHISPER_GPU"):
                 if not rm.ensure_vram_for("whisper"):
                     error_msg = self._gpu_refusal_message(lang, "GPU memory unavailable. Try again in a moment.")
-                    save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
-                    return {"error": error_msg, "session_id": session_id, "is_error": True}
+                    message_id = save_message(
+                        session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
+                    )
+                    return {"error": error_msg, "session_id": session_id, "is_error": True, "message_id": message_id}
                 rm._model_last_used["whisper"] = time.time()
             elif not rm.ensure_ram_for("whisper"):
                 refusal = rm.last_refusal or {}
@@ -9391,8 +9784,10 @@ class RedisRequestQueue:
                     needed=refusal.get("needed_mb"),
                     available=refusal.get("available_mb"),
                 )
-                save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
-                return {"error": error_msg, "session_id": session_id, "is_error": True}
+                message_id = save_message(
+                    session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
+                )
+                return {"error": error_msg, "session_id": session_id, "is_error": True, "message_id": message_id}
 
         # Every audio item of the message in attachment order (the route puts a
         # voice recording first); a legacy single-audio payload — a requeued
@@ -9413,8 +9808,8 @@ class RedisRequestQueue:
         # router decides the role of the file (design 2026-12-02): when the text
         # asks for a video or a song, Whisper is not spent on the file and no
         # transcript of it appears as the question. Measured 2026-12-02: a song
-        # attached to "сделай видео со звуком" was transcribed into a Whisper
-        # credit line while the clip was never muxed.
+        # attached to a request to make a video with sound was transcribed into
+        # a Whisper credit line while the clip was never muxed.
         typed_text = str(request_data.get("text") or "").strip()
         has_voice_item = any(str(item.get("role") or "") == "voice" for item in audios)
         asks_for_media = False
@@ -9466,8 +9861,10 @@ class RedisRequestQueue:
         # 2026-12-07, F41/F49 — the turn ended with "Failed to recognize speech").
         if not transcribed and not file_is_soundtrack and not str(request_data.get("text") or "").strip():
             error_msg = self.app.modules["base"]._("Failed to recognize speech", lang)
-            save_message(session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0")
-            return {"error": error_msg, "session_id": session_id, "is_error": True}
+            message_id = save_message(
+                session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
+            )
+            return {"error": error_msg, "session_id": session_id, "is_error": True, "message_id": message_id}
 
         transcribed_text = "\n\n".join(transcribed)
         process_time = round(process_time, 1)
@@ -10180,6 +10577,37 @@ class RedisRequestQueue:
                 "token": token,
             },
         )
+
+    def _publish_context_estimate(
+        self, task: dict[str, Any] | None, messages: list[dict[str, Any]], tools: Any, lang: str
+    ) -> None:
+        """Announce the assembled prompt's size before the model answers.
+
+        The real prompt_tokens arrive only in the final usage chunk of a
+        streaming response, so the badge sat on the previous turn's value for
+        the whole generation (measured 2026-12-12). The estimate uses the
+        calibrated chars-per-token coefficient and is replaced by the real
+        count when the answer is saved.
+        """
+        if not task or not messages:
+            return
+        parts: list[str] = []
+        for message in messages:
+            content = message.get("content")
+            if isinstance(content, str):
+                parts.append(content)
+            elif isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict) and part.get("text"):
+                        parts.append(str(part["text"]))
+        if tools:
+            parts.append(json.dumps(tools, ensure_ascii=False))
+        text = "\n".join(parts)
+        if not text:
+            return
+        tokens = estimate_tokens(text, "multimodal", lang)
+        if tokens > 0:
+            self._publish_stream_event(task, "context_usage", {"tokens": tokens})
 
     def _save_progress(self, task_id: str, progress_type: str, data: dict[str, Any]) -> None:
         """Persist latest progress state in Redis for restore after reconnect/page reload."""

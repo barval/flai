@@ -37,3 +37,52 @@ one a user waits for on upload; the per-chunk figure next to it is what scales.
 and milliseconds per chunk. A change is accepted on a number from this output,
 not on an argument about complexity: run the same subcommand before and after
 and put both lines in the changelog.
+
+## `python -m bench.video_understanding run --clips M.json`
+
+Answers the same question about the same clip two ways and scores both:
+
+- **wemm** — the optional WeMM-Video 2B sidecar reads frames and the soundtrack
+  together in one pass (its own ~5 GB of weights, roughly 7 GB of the card);
+- **hybrid** — ffmpeg takes N stills and the soundtrack, Whisper turns the
+  soundtrack into text, and the resident chat model answers from both. No extra
+  weights: the chat model is loaded anyway.
+
+This bench imports no Flask app; it speaks HTTP, so run it from a container on
+the compose network:
+
+```bash
+docker run --rm --gpus all --network flai_network \
+  -v "$PWD/bench:/app/bench:ro" -v "$PWD/bench/out:/out" -v "$PWD:/repo:ro" \
+  flai-web python -m bench.video_understanding run --clips /out/clips.json --out /out
+```
+
+`--gpus all` is for the VRAM sampler only; without it the arm still runs and
+`peak` prints `n/a` instead of a number. `--peak` is card-wide, so it counts the
+chat model the card already holds: compare the arms with each other, not with a
+budget.
+
+Each manifest entry names a clip, its ground-truth `script` (optional, used for
+the transcript WER) and its questions, with `expect` terms a correct answer must
+contain and `forbid` terms it must not:
+
+```json
+{"clips": [{"name": "kitchen", "path": "/out/kitchen.mp4",
+            "script": "Я поставил чайник на плиту и выключил свет.",
+            "questions": [{"q": "Что человек сделал?",
+                           "expect": ["чайник", "свет"], "forbid": ["микроволновка"]}]}]}
+```
+
+`sample` builds one synthetic clip from Piper speech over one or two stills and
+writes the matching manifest; it validates the harness, not the quality — real
+numbers need real footage with a known answer.
+
+Per arm the report holds `seconds`, `peak_vram_mb` (card-wide, sampled every
+200 ms), `expect_hit`, `expect_missing`, `forbidden_hits`, and `wer` when a
+script is given. `report.json` keeps the answers so a disputed row can be read.
+
+**How the number decides.** The hybrid is the better default when its
+`expect_hit` is not lower than WeMM's and it uses less of the card. WeMM keeps
+the job when the question needs what was said *and* what was shown at the same
+moment, or when the clip has no usable soundtrack. A run with WeMM unavailable
+is a hybrid-only measurement, not a comparison — say so in the changelog.

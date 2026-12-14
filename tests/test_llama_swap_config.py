@@ -298,8 +298,32 @@ class TestBuildCmd:
         mock_get_rm.return_value = mock_rm
         gen = LlamaSwapConfigGenerator()
         cmd = gen.build_cmd("universal", "/models/qwen4-00001-of-00002.gguf")
-        assert "-ot per_layer_token_embd=CPU" in cmd
+        assert "-ot per_layer_token_embd.weight=CPU" in cmd
         assert "--ple" not in cmd
+
+    @patch("app.vram_estimate.split_siblings", return_value=["/models/qwen4-00001-of-00002.gguf"])
+    @patch("app.vram_estimate.ple_table_mb", return_value=10986)
+    @patch("app.vram_estimate.is_qwen4_model", return_value=True)
+    @patch("app.resource_manager.get_resource_manager")
+    @patch("app.llama_swap_config.get_model_config")
+    def test_qwen4_command_is_valid_yaml(self, mock_get_config, mock_get_rm, *_patches):
+        r"""The cmd is emitted as a double-quoted YAML scalar: a backslash is fatal.
+
+        Measured 2026-12-12: `per_layer_token_embd\.weight=CPU` made llama-swap
+        refuse the whole file ("found unknown escape character"), so it kept the
+        previous model and every chat returned 404.
+        """
+        import yaml
+
+        mock_get_config.return_value = {"context_length": 8192}
+        mock_rm = MagicMock()
+        mock_rm.compute_llamacpp_config.return_value = {"flash_attn": True, "n_gpu_layers": -1, "offload_kqv": False}
+        mock_get_rm.return_value = mock_rm
+        cmd = LlamaSwapConfigGenerator().build_cmd("universal", "/models/qwen4-00001-of-00002.gguf")
+        parsed = yaml.safe_load('models:\n  universal:\n    cmd: "' + cmd + '"\n')
+
+        assert parsed["models"]["universal"]["cmd"] == cmd
+        assert "per_layer_token_embd.weight=CPU" in cmd
 
     @patch("app.vram_estimate.split_siblings", return_value=["/models/qwen4-00001-of-00002.gguf"])
     @patch("app.vram_estimate.ple_table_mb", return_value=10986)
@@ -333,7 +357,7 @@ class TestBuildCmd:
         gen = LlamaSwapConfigGenerator()
         cmd = gen.build_cmd("universal", "/models/qwen4-00001-of-00002.gguf", mmproj="/models/mmproj-F16.gguf")
         assert "--mmproj /models/mmproj-F16.gguf" in cmd
-        assert "-ot per_layer_token_embd=CPU" in cmd
+        assert "-ot per_layer_token_embd.weight=CPU" in cmd
 
     @patch("app.vram_estimate.is_qwen4_model", return_value=False)
     @patch("app.resource_manager.get_resource_manager")

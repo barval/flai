@@ -19,7 +19,12 @@ def test_the_reply_reserve_scales_with_the_window_and_is_bounded():
     assert answer_reserve(4096) == MIN_ANSWER_TOKENS
     assert answer_reserve(8192) == int(8192 * 0.10)
     assert answer_reserve(32768) == int(32768 * 0.10)
-    assert answer_reserve(200000) == MAX_ANSWER_TOKENS
+    # 10 % of a 64k/128k window is larger than the old flat 4 096 cap; a long
+    # page answer was measured at 6 776 completion tokens.
+    assert answer_reserve(65536) == 6144
+    assert answer_reserve(131072) == 8192
+    assert answer_reserve(200000) == 8192
+    assert MAX_ANSWER_TOKENS == 4096
 
 
 @pytest.mark.unit

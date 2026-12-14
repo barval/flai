@@ -586,6 +586,20 @@ _SEPARATE_STEMS_DEFINITION: dict[str, Any] = {
 
 WRITE_DOCUMENT_TOOL = "write_document"
 
+# A page is a chat answer unless the person asked to keep it. The rule is in the
+# prompt and the documents skill, but a 3-bit model still invented "rubik.html"
+# for a request to create one HTML file (measured 2026-12-12), so the tool boundary
+# enforces it: a dot-name or an explicit save/keep verb, nothing else.
+_HTML_FILE_NAME_RE = re.compile(r"[A-Za-z\u0400-\u04ff0-9_.-]+\.html?\b", re.IGNORECASE)
+_HTML_SAVE_MARKERS = ("сохран", "остав", "запиш", "save", "keep", "в файл")
+
+
+def _html_save_requested(text: str) -> bool:
+    if _HTML_FILE_NAME_RE.search(text or ""):
+        return True
+    lowered = (text or "").lower()
+    return any(marker in lowered for marker in _HTML_SAVE_MARKERS)
+
 _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
     "type": "function",
     "function": {
@@ -595,13 +609,13 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
             "user's library and is not searched until its index switch is ticked. Use it whenever "
             "the answer is meant to be a file. The name is a display name without a path; the "
             "extension follows the format.\n"
-            "csv/xlsx take rows (a list of rows, each a list of cells), never a hand-built string. "
+            "csv/xlsx take rows (a list of rows, each a list of cells), never a hand-built string; every sheet needs at least one row (a header counts) — an empty sheet is a defect. "
             "docx is for a Word document; pdf for a fixed look; "
             "'# ' headings, '- ' bullets and **bold**/*italic* are kept. A '.doc' request is saved "
             "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
             "never separate title/desc/defs fields. A drawing to view is a ```svg block, not a "
             "document; call this only to save or edit one. An HTML "
-            "page is answered as a ```html block, or saved with format html when the person asks to keep it. 'допиши/append to X' means "
+            "page is answered as a ```html block, or saved with format html when the person names the file or asks to keep it; a name you invent is not a save request. NEVER call this for a page the person only asked to see. 'допиши/append to X' means "
             "append=true with only the new "
             "line; the whole text under the same name makes a second file. One call holds 256 KB of text (5 MB for containers); refuse or split more."
         ),
@@ -612,12 +626,12 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
                 "content": {"type": "string", "description": "The whole text of the document"},
                 "format": {
                     "type": "string",
-                    "enum": ["md", "csv", "json", "txt", "svg", "docx", "xlsx", "pdf"],
+                    "enum": ["md", "csv", "json", "txt", "svg", "html", "docx", "xlsx", "pdf"],
                     "description": (
                         "md for prose, csv with rows, json (must parse), txt plain, svg vector "
                         "graphics (diagrams, charts, icons), docx a Word document (text with "
                         "headings and bullets), xlsx a spreadsheet (rows or sheets), pdf a "
-                        "fixed-layout document"
+                        "fixed-layout document, html a page the person asked to keep"
                     ),
                 },
                 "rows": {
@@ -2317,7 +2331,7 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
     with force_locale(lang):
         messages = {
             "empty": _("There is nothing to write: the content is empty"),
-            "format": _("Unsupported document format: {detail}. Use md, csv, json, txt, svg, docx, xlsx or pdf"),
+            "format": _("Unsupported document format: {detail}. Use md, csv, json, txt, svg, html, docx, xlsx or pdf"),
             "html_page": _(
                 "That content is an HTML page. Save it with format html when the person asked to keep it, "
                 "or answer it in the chat as a ```html block."
@@ -2412,6 +2426,17 @@ def _exec_write_document(ctx: dict[str, Any], **kw: Any) -> str:
                     "Pass the whole document (the SVG markup for an SVG) as one content string."
                 )
             ).format(fields=", ".join(sorted(unknown)))
+    fmt = str(kw.get("format") or "").strip().lower().lstrip(".")
+    name = str(kw.get("name") or "").strip().lower()
+    request_text = str(ctx.get("message_text") or "")
+    if (fmt == "html" or name.endswith((".html", ".htm"))) and request_text and not _html_save_requested(
+        request_text
+    ):
+        return (
+            "This page was not saved. An HTML page is answered as a ```html block in the chat; "
+            "save it only when the person names the file (for example page.html) or asks to keep it. "
+            "Answer with the page as a ```html block now."
+        )
     try:
         written = documents_write.write_document_file(
             login,
@@ -2921,15 +2946,36 @@ def repeated_call_message(lang: str = "ru") -> str:
         return str(_("The tool call was refused: it repeats a call made with the same arguments, whose result is above."))
 
 
-def invalid_arguments_message(lang: str = "ru", tool_name: str = "") -> str:
+def invalid_arguments_message(lang: str = "ru", tool_name: str = "", truncated: bool = False) -> str:
     """What the model is told when its tool call could not be parsed.
 
     A document call is the one case with a known cause: its content is larger
     than the request parser accepts, so the JSON arrives truncated. Name the
     writer's limit and the need to split, instead of a generic syntax error
     (measured 2026-12-07, E14: the model then called the calculator).
+
+    ``truncated`` is set when the server stopped at the output limit: repeating
+    the same payload only produces the same cut (measured 2026-12-12: three
+    attempts of a 24 KB page, ~100 s each, then a corrective round). The model is
+    told plainly to stop repeating and to answer a page in the chat instead.
     """
     with force_locale(lang):
+        if truncated and tool_name in ("write_document", "edit_document"):
+            return str(
+                _(
+                    "The tool call was cut off at the output limit before its arguments ended, "
+                    "so it cannot be parsed. Do not send the same payload again. If the result "
+                    "is an HTML page, answer with it as a ```html block in the chat; otherwise "
+                    "shorten the document so one call fits the limit."
+                )
+            )
+        if truncated:
+            return str(
+                _(
+                    "The tool call was cut off at the output limit before its arguments ended. "
+                    "Do not repeat the same payload — shorten it so one call fits."
+                )
+            )
         if tool_name in ("write_document", "edit_document"):
             return str(
                 _(

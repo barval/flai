@@ -131,3 +131,21 @@ def test_save_and_respond_consume_usage_flag(q):
     assert kwargs["completion_tokens"] == 110  # 20 + 90 merged
     assert second["completion_tokens"] == 110
     assert current_usage_account_id() is None
+
+
+def test_the_assembled_prompt_is_announced_before_the_call(q):
+    """The real usage chunk arrives after generation, so the badge would sit on
+    the previous turn for the whole answer. The estimate goes out first."""
+    published: list[tuple[str, dict]] = []
+    q._publish_stream_event = lambda task, event, extra=None: published.append((event, extra or {}))
+    q._publish_context_estimate(
+        {"id": "t1", "user_id": "u1"},
+        [
+            {"role": "system", "content": "x" * 4000},
+            {"role": "user", "content": "привет, как дела?"},
+        ],
+        [{"type": "function", "function": {"name": "web_search"}}],
+        "ru",
+    )
+    assert published[0][0] == "context_usage"
+    assert published[0][1]["tokens"] > 1000

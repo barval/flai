@@ -655,7 +655,7 @@ class TestNormalizeChatMessages:
             yield app
 
     def test_plain_string_content_is_joined(self):
-        text, images = normalize_chat_messages(
+        text, images, videos = normalize_chat_messages(
             [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hello"}]
         )
 
@@ -666,7 +666,7 @@ class TestNormalizeChatMessages:
         monkeypatch.setattr(
             "app.utils.resize_image_if_needed", lambda data, ftype, name, size: (data, ftype, name, False, None, None)
         )
-        text, images = normalize_chat_messages(
+        text, images, videos = normalize_chat_messages(
             [
                 {
                     "role": "user",
@@ -685,7 +685,7 @@ class TestNormalizeChatMessages:
         monkeypatch.setattr(
             "app.utils.resize_image_if_needed", lambda data, ftype, name, size: (data, ftype, name, False, None, None)
         )
-        _, images = normalize_chat_messages([{"role": "user", "content": [IMAGE_URL_PART]}])
+        _, images, videos = normalize_chat_messages([{"role": "user", "content": [IMAGE_URL_PART]}])
 
         assert images[0]["file_type"] == "image/png"
         assert images[0]["file_name"] == "image.png"
@@ -701,7 +701,7 @@ class TestNormalizeChatMessages:
         monkeypatch.setattr("app.utils.resize_image_if_needed", fake_resize)
         _app_context.config["MAX_IMAGE_SIZE"] = 999
 
-        _, images = normalize_chat_messages([{"role": "user", "content": [IMAGE_URL_PART]}])
+        _, images, videos = normalize_chat_messages([{"role": "user", "content": [IMAGE_URL_PART]}])
 
         assert seen["max_size"] == 999
         assert images[0]["file_data"] == "RESIZED"
@@ -712,7 +712,7 @@ class TestNormalizeChatMessages:
         )
         second = {"type": "image_url", "image_url": {"url": "data:image/png;base64,BBBB"}}
         third = {"type": "image_url", "image_url": {"url": "data:image/png;base64,CCCC"}}
-        _, images = normalize_chat_messages([{"role": "user", "content": [IMAGE_URL_PART, second, third]}])
+        _, images, videos = normalize_chat_messages([{"role": "user", "content": [IMAGE_URL_PART, second, third]}])
 
         assert [img["file_data"] for img in images] == ["AAAA", "BBBB", "CCCC"]
 
@@ -745,7 +745,7 @@ class TestNormalizeChatMessages:
         monkeypatch.setattr(
             "app.utils.resize_image_if_needed", lambda data, ftype, name, size: (data, ftype, name, False, None, None)
         )
-        text, images = normalize_chat_messages([{"role": "user", "content": [IMAGE_URL_PART]}])
+        text, images, videos = normalize_chat_messages([{"role": "user", "content": [IMAGE_URL_PART]}])
 
         assert text == ""
         assert images == [PARSED_IMAGE]

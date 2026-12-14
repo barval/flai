@@ -125,6 +125,17 @@ UPGRADES, BENCHMARKS and AGENTS, the Qwen4 build requirement, the **11.5 GB
 system-RAM note** in both READMEs, and the 24 GB RAM sentence in MODELS. Measured
 2026-12-07: MODELS and UPGRADES said `b12977` while the image pinned `b12973`, and the
 README's 16 GB tier asked for 24 GB of RAM without saying the Qwen4 n-gram table is why.
+Since v13.9 it must also agree with the tier seeds in `app/database.py`
+(`_UNIVERSAL_SEED`: Qwen4 GSQ-RCO IQ3_XXS on 24 and 16 GB when the host has 32 GB of
+RAM; `_UNIVERSAL_SEED_QWEN36` keeps Q4_K_M / IQ3_XXS / Q2_K_XL for a RAM-limited GPU
+host and the 12 GB tier; CPU Q2 from 15 GB RAM) and with the windows in
+`_UNIVERSAL_CTX_GOALS` / `_QWEN4_CTX_GOALS` / `_CPU_CTX_BY_RAM` (262 144 on 24+ GB with
+Qwen4, 131 072 on 16 GB, 24 576 on 12 GB, 8K/16K/32K on CPU). Those windows are what
+`VRAM_FIT_PERCENT=95` buys: at 85 the same loads miss by 129–383 MB, so a release that
+reverts the default silently turns 128K or 256K into an offload.
+`check_default_model.py` compares the 16 GB seed, the deploy branch and the tier rows;
+it must see the Qwen4 downloader (`download_qwen4_gsq_universal`) and the
+`RAM_MB >= 30000` guard, not the old Qwen3.6 call.
 
 `check_env_parity.py` compares the keys `app/config.py` reads with `.env.example`,
 excluding panel settings (they live in the database, so the template correctly omits
@@ -612,7 +623,7 @@ touched against the code, and check each claim type at its source:
 | A CLI command and its flags | `@click.command` in `app/cli.py` and the option decorators |
 | An endpoint, method or payload | `app/routes/`, `docs/openapi-v1.yaml`, `docs/API.md` |
 | A compose profile or service | `docker-compose*.yml` |
-| A model name, size or hardware tier | `docs/MODELS.md`, `docs/BENCHMARKS.md`, the GGUF files on disk |
+| A model name, size or hardware tier | `docs/MODELS.md`, `docs/BENCHMARKS.md`, `app/database.py` (`_UNIVERSAL_SEED`, `_UNIVERSAL_CTX_GOALS`), the GGUF files on disk |
 | "One command", "no cloud", "everything local" | the code path that would contradict it |
 
 ### Behaviour claims
@@ -620,7 +631,13 @@ touched against the code, and check each claim type at its source:
 A path can be correct while the sentence around it is wrong. The class that survives every
 mechanical check is the claim about **what happens**: a document says a call queues a task,
 publishes an event, indexes a file or cancels a run, and the call was renamed, moved or
-never existed. `check_behaviour_claims.py` covers the claims already registered; the rest is
+never existed. A code answer is part of that class: `app/code_check.py` compiles Python, balances a
+full HTML page, runs `bash -n`, parses JavaScript with tree-sitter and validates three.js
+addon paths and the published version range; one hidden repair round follows a defect and
+the client repaints the saved answer. A release that touches the chat tool loop must keep
+`tests/test_code_check.py` and `tests/test_stream_token_budget.py` green, and the READMEs
+must not promise a checked answer while the hook is absent.
+`check_behaviour_claims.py` covers the claims already registered; the rest is
 a reading task:
 
 1. Collect the sentences with `--list` (and read the release diff for the ones it misses).
@@ -768,12 +785,21 @@ release is a separate question, and no test answers it:
   running, lists any `flai-*` container it did not start, never passes `-v` (it would
   delete the database and uploads) and never rewrites `.env`.
   `tests/test_deploy_down.py` pins all of it; the READMEs document the command.
+- **the deploy script downloads only the tier's defaults.** `--models=auto` (the
+  interactive default on a TTY, and `--download-models`) fetches one set for the detected
+  VRAM/RAM — Q4 on 24 GB, IQ3_XXS on 16 GB, Q2 on 12 GB, the pair on 8 GB, Q2 on CPU
+  from 15 GB RAM — plus the embedding and reranker. `--models=none` (the default of a
+  non-interactive run) downloads nothing and points at Admin → Model Hub. A "spare"
+  Qwen3VL-8B/gemma/Q2 download is a release defect: it costs 5–12 GB on hosts that
+  will never use it, and the pair rows reuse the universal file. Mirror `deploy.sh` and
+  `deploy-ru.sh`; `bash -n` both.
 - **both operating modes must generate a valid llama-swap config.** The mode is a
   `model_configs` row (`module='universal'`): non-empty runs one model, empty runs the
-  pair. `tests/test_llama_swap_config_mode.py` pins one entry against two, and
-  `tests/test_universal_mode.py` pins the projector filter and the role redirect. A
-  release that touches model selection, the projector search or the config generator
-  runs both files.
+  pair. `tests/test_llama_swap_config_mode.py` pins one entry against two,
+  `tests/test_universal_mode.py` pins the projector filter and the role redirect, and
+  `tests/test_universal_seed.py` pins the seed and the window per VRAM/RAM tier. A
+  release that touches model selection, the seeds, the projector search or the config
+  generator runs all three files.
 
 **A restart is not a deploy for a baked-in service.** `./app`, `./modules` and
 `./prompts` are bind-mounted; `services/*` and the wrapper beside them are not.
@@ -910,6 +936,7 @@ Check and record evidence:
 | Baked-in services rebuilt and verified | `docker compose build <svc>`, then the change observed live | PASS / NOT VERIFIED |
 | Media task hands the card back | short video → an immediate chat question; no `TIMEOUT after 120s`, no `Force-restarting LTX-Video` | PASS / NOT VERIFIED |
 | Music sidecar answers its lifecycle contract | `docker exec flai-music curl -s localhost:8001/v1/vram_info` → `models_loaded`; `POST /v1/unload` then `nvidia-smi` shows the card returned | PASS / NOT VERIFIED |
+| Video-understanding sidecar reads a clip | `docker exec flai-wemm curl -s localhost:8020/health` → 200; one short clip through chat answers with a scene and a quote, `docker logs flai-wemm` has no OOM, and `nvidia-smi` shows the card back after the task | PASS / NOT VERIFIED |
 | The mux routes answer without a GPU | `tests/test_media_mux.py`, `tests/test_media_mux_video.py`, `tests/test_video_attached_audio.py`, `tests/test_audio_attachment_route.py` | PASS / NOT VERIFIED |
 | `--down` stops every profile and the camera | `tests/test_deploy_down.py`, plus one live run on the test host (it leaves `flai-*` outsiders named) | PASS / NOT VERIFIED |
 | Generated media and documents carry readable names | the chat name equals the download name and is not a UUID (video, song, mux, document) | PASS / NOT VERIFIED |

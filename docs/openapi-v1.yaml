@@ -149,6 +149,11 @@ paths:
         URL; the URL must be base64 `image/*`, and a remote URL is rejected with
         `400` because FLAI is offline.
 
+        **A clip** is sent as a FLAI extension part, `video_url`, with an inline
+        base64 `video/*` data URL — one per request, never with images, at most
+        25 MB and 120 s. It takes the same WeMM-or-frames path as the web chat and
+        is answered without streaming.
+
         `model`, `tools`, `response_format` and the sampling parameters are
         accepted and ignored; the response always reports `flai-chat`.
       operationId: createChatCompletion

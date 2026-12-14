@@ -97,6 +97,21 @@ def placement_is_degraded(expected_mb: int, used_vram_mb: int | None) -> bool:
     return used_vram_mb < expected_mb * PLACEMENT_FLOOR
 
 
+def _moe_cpu_layers(deficit_mb: float, weights_full_mb: float, block_count: int) -> int:
+    """How many layers' routed experts go to the CPU (``--n-cpu-moe N``).
+
+    The flag takes a *layer* count. Routed experts are ~93 % of a Qwen MoE's
+    weights (Qwen4: 32.2B of 34.5B), so one layer's share is
+    ``weights_full_mb * 0.93 / block_count``. The earlier code multiplied the
+    expert count (256) by the offloaded fraction, which asked llama.cpp to keep
+    the experts of 20-50 layers in RAM where 2-12 cover the deficit.
+    """
+    if block_count <= 0 or weights_full_mb <= 0 or deficit_mb <= 0:
+        return 0
+    per_layer_mb = max(1.0, weights_full_mb * 0.93 / block_count)
+    return max(1, min(block_count, int(deficit_mb / per_layer_mb) + 1))
+
+
 class ResourceManager:
     """Manages GPU/CPU/RAM resources and computes optimal model configurations.
 
@@ -325,7 +340,9 @@ class ResourceManager:
             meta = get_gguf_models_cached("/models").get(model_name, {})
             file_mb = float(meta.get("file_size_mb") or 0)
             blocks = int(meta.get("block_count") or 0)
-            ngl = self.compute_llamacpp_config(model_type).get("n_gpu_layers", -1)
+            cfg = self.compute_llamacpp_config(model_type)
+            ngl = cfg.get("n_gpu_layers", -1)
+            ncm = int(cfg.get("n_cpu_moe", 0) or 0)
             from app.vram_estimate import is_qwen4_model, ple_table_mb
 
             # Qwen4 with every layer on the GPU still needs its n-gram table in
@@ -333,6 +350,12 @@ class ResourceManager:
             # actually resident, and the gate lets the host run out of memory.
             table_mb = ple_table_mb(model_name) if is_qwen4_model(model_name) else 0
 
+            if ncm > 0 and blocks:
+                # Only the routed experts are anonymous memory that must fit.
+                # The n-gram table is mmap-backed and reclaimable, so charging it
+                # against free RAM refused a load the host can serve (measured
+                # 2026-12-12: 17 772 MB estimated against 14 728 MB available).
+                return int(file_mb * 0.93 * (ncm / blocks)) + 400
             if ngl == -1 or not file_mb or not blocks:
                 return table_mb
             ratio = min(1.0, max(0, int(ngl)) / blocks)
@@ -582,8 +605,17 @@ class ResourceManager:
 
         mmproj_mb = get_mmproj_size_mb(model_name) if (model_type in ("multimodal", "universal") and model_name) else 0
 
-        # How much VRAM to reserve for other operations (sd-cli, overhead)
-        reserve = 2000  # 2GB safety margin
+        # How much VRAM to reserve for other operations (sd-cli, overhead).
+        # The 2 GB default matches the historical 85% share. A host that raises
+        # VRAM_FIT_PERCENT (it only runs FLAI) gets the difference back: the share
+        # is the policy, the reserve is its arithmetic.
+        try:
+            from app.vram_estimate import vram_fit_ratio
+
+            fit_ratio = vram_fit_ratio()
+        except Exception:  # noqa: BLE001 — a settings read must not break the config
+            fit_ratio = 0.95
+        reserve = 2000 if fit_ratio <= 0.85 else max(400, int(total_vram * (1.0 - fit_ratio)))
 
         # What the model actually occupies: the weights (scaled by the share of
         # layers kept on the GPU), the KV cache at this window and the compute
@@ -608,6 +640,21 @@ class ResourceManager:
         kv_mb = ctx_size * kv_per_token
         overhead_mb = max(400, int((file_size_mb or 0) * 0.05 + ctx_size * 0.002))
         model_total_mb = weights_full_mb + kv_mb + overhead_mb
+
+        # Qwen4's analytic footprint is ~1.2-1.7 GB short of the card: the MTP
+        # draft context keeps its own KV and compute buffers, and the hybrid KV
+        # is ~1.85x what kv_per_token_from_metadata() derives from the
+        # sparse-attention shapes. Measured 2026-12-12 with GSQ-RCO IQ3_XXS:
+        # 15 392 MiB at 131 072 with 12 expert layers on the CPU, while the
+        # unadjusted formula saw 15 592 MiB *without* any offload. Charged only
+        # for qwen4exp, so a model that fits (Qwen3.6) is not degraded.
+        if is_qwen4:
+            kv_mb *= 1.85
+            model_total_mb = (
+                weights_full_mb + kv_mb + overhead_mb + 1500 + int(0.004 * ctx_size)
+            )
+
+        is_moe = expert_count > 0
 
         flash_attn_default = hw.cuda_detected
 
@@ -638,6 +685,14 @@ class ResourceManager:
         if block_count is not None and block_count > 0 and weights_full_mb > 0:
             if model_total_mb <= available_for_model:
                 result["n_gpu_layers"] = -1  # the whole model fits, KV and buffers included
+            elif is_moe:
+                # Keep every attention layer on the GPU and move routed experts
+                # only: `--n-cpu-moe N` takes a layer count, not an expert count,
+                # and whole-layer offload costs far more (measured 46.8 t/s
+                # against 102.5 at 128K on GSQ-RCO IQ3_XXS).
+                deficit_mb = max(0.0, model_total_mb - available_for_model)
+                result["n_cpu_moe"] = _moe_cpu_layers(deficit_mb, weights_full_mb, block_count)
+                result["warning"] = f"{result['n_cpu_moe']}/{block_count} expert layers on CPU"
             else:
                 # Only the weights scale with the layer count; KV and buffers stay.
                 room_mb = max(0.0, available_for_model - kv_mb - overhead_mb)
@@ -661,17 +716,24 @@ class ResourceManager:
             result["cache_capacity"] = 8192
         elif total_vram >= 16000:
             # 16GB (RTX 4060 Ti / 4070) — tight
-            if result["n_gpu_layers"] == -1 and model_total_mb > available_for_model:
+            if (
+                result["n_gpu_layers"] == -1
+                and result["n_cpu_moe"] == 0
+                and model_total_mb > available_for_model
+            ):
                 # Override if we didn't catch it above
                 result["n_gpu_layers"] = max(10, int(available_for_model / max(model_total_mb, 1) * 32))
                 result["offload_kqv"] = True
                 result["cache_capacity"] = 2048
         elif total_vram >= 8000:
-            # 8GB — most models need CPU offloading
-            if result["n_gpu_layers"] == -1:
+            # 8 GB — most models need CPU offloading. Only this tier trades the
+            # context for speed: the 12 GB tier keeps its 24 576 window now that
+            # the 35B runs there with a small, deliberate CPU offload.
+            if result["n_gpu_layers"] == -1 and result["n_cpu_moe"] == 0:
                 result["n_gpu_layers"] = 10
             result["offload_kqv"] = True
-            result["ctx_size"] = 4096
+            if total_vram < 10000:
+                result["ctx_size"] = 4096
             result["cache_capacity"] = 1024
             result["warning"] = f"Limited VRAM ({total_vram}MB) — heavy CPU offloading"
         else:
@@ -687,7 +749,7 @@ class ResourceManager:
 
         # Degradation: ensure model fits in available VRAM BEFORE loading
         # Iteratively reduce n_gpu_layers if estimated VRAM exceeds capacity
-        if result["n_gpu_layers"] != 0 and block_count:
+        if result["n_gpu_layers"] != 0 and block_count and result["n_cpu_moe"] == 0:
             effective_ngl: int = result["n_gpu_layers"]  # type: ignore[assignment]
             if effective_ngl == -1:
                 effective_ngl = block_count
@@ -708,18 +770,6 @@ class ResourceManager:
                         f"to fit VRAM ({est_total + mmproj_mb:.0f}MB model + {reserve}MB reserve "
                         f"> {total_vram}MB)"
                     )
-
-        # n_cpu_moe: for MoE models that don't fully fit — offload experts proportionally
-        is_moe = expert_count > 0
-        ngl: int = result["n_gpu_layers"]  # type: ignore[assignment]
-        if is_moe and ngl != -1 and ngl > 0:
-            # Model is MoE and partially offloaded — offload some experts to CPU
-            partial_ratio = 1.0 - (ngl / block_count) if (block_count and block_count > 0) else 0.5
-            result["n_cpu_moe"] = max(1, int(expert_count * partial_ratio))
-            if "warning" in result and result["warning"]:
-                result["warning"] = f"{result['warning']}; {result['n_cpu_moe']}/{expert_count} experts on CPU"
-            else:
-                result["warning"] = f"{result['n_cpu_moe']}/{expert_count} experts on CPU"
 
         # Partial offload keeps the remaining layers in RAM (read on every
         # forward pass). Say so before the model is ever loaded — the admin
@@ -771,8 +821,10 @@ class ResourceManager:
         try:
             rm_config = self.compute_llamacpp_config(model_type)
             ngl = rm_config.get("n_gpu_layers", -1)
+            ncm = int(rm_config.get("n_cpu_moe", 0) or 0)
         except Exception:
             ngl = -1
+            ncm = 0
         if ngl == -1 and block_count:
             ngl = block_count
         elif ngl is None:
@@ -783,6 +835,8 @@ class ResourceManager:
         mtp_factor = 1.15 if supports_mtp and not qwen4_arch else 1.0
         ratio = min(1.0, ngl / block_count) if (block_count or 0) > 0 else 1.0
         weights_mb = (file_size_mb or 0) * ratio * moe_factor * mtp_factor
+        if ncm and block_count:
+            weights_mb *= 1.0 - 0.93 * min(1.0, ncm / block_count)
 
         # mmproj (vision encoder) is resident in VRAM regardless of n_gpu_layers.
         mmproj_mb = get_mmproj_size_mb(model_name) if (model_type in ("multimodal", "universal") and model_name) else 0

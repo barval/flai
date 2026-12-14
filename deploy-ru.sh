@@ -323,177 +323,183 @@ HF_DOWNLOAD() {
 }
 
 # ── Модели llama.cpp ──
-download_llamacpp_models() {
-    info "Скачиваю модели llama.cpp..."
-    local MODEL_DIR="services/llamacpp/models"
-    local VRAM_MB=0
-
-    if command -v nvidia-smi &>/dev/null; then
-        VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
-    fi
-
-    # v11.4: CPU-режим — лёгкие модели: Qwen3VL-4B (vision + mmproj) + gpt-oss-20b-mxfp4 (native MXFP4, работает на CPU)
-    if [[ "$COMPOSE_FILE" == "docker-compose.cpu.yml" ]]; then
-        # Модель рассуждений — gpt-oss-20b-mxfp4 (native MXFP4)
-        if [[ ! -f "$MODEL_DIR/gpt-oss-20b-mxfp4.gguf" ]]; then
-            info "Скачиваю gpt-oss-20b-mxfp4.gguf (рассуждения, CPU)..."
-            HF_DOWNLOAD "ggml-org/gpt-oss-20b-GGUF" \
-                "gpt-oss-20b-mxfp4.gguf" \
-                "$MODEL_DIR/gpt-oss-20b-mxfp4.gguf"
-        else
-            warn "gpt-oss-20b-mxfp4.gguf уже есть — пропускаю."
-        fi
-
-        # Мультимодальная — лёгкая Qwen3VL-4B (~2.5 GB)
-        if [[ ! -d "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M" ]]; then
-            mkdir -p "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-4B-Instruct-GGUF" \
-                "Qwen3VL-4B-Instruct-Q4_K_M.gguf" \
-                "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/Qwen3VL-4B-Instruct-Q4_K_M.gguf" || \
-            warn "Не удалось скачать лёгкую мультимодальную. Запасной вариант: 8B."
-            HF_DOWNLOAD "Qwen/Qwen3-VL-4B-Instruct-GGUF" \
-                "mmproj-Qwen3VL-4B-Instruct-F16.gguf" \
-                "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/mmproj-F16.gguf" || true
-            if [[ ! -f "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/Qwen3VL-4B-Instruct-Q4_K_M.gguf" ]]; then
-                warn "Qwen3VL-4B недоступна на HuggingFace, скачиваю 8B вместо..."
-                rm -rf "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M"
-                mkdir -p "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "Qwen3VL-8B-Instruct-Q4_K_M.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/Qwen3VL-8B-Instruct-Q4_K_M.gguf"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "mmproj-Qwen3VL-8B-Instruct-F16.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf"
-            fi
-        else
-            warn "Qwen3VL-4B-Instruct-Q4_K_M уже есть — пропускаю."
-        fi
+# Скачиваются только модели по умолчанию для ЭТОГО оборудования (режим auto).
+# Пара скачивается лишь там, где она и есть умолчание (GPU 8 ГБ, CPU с RAM ниже
+# 15 ГБ), либо когда явно задан --two-models. Запасные модели не качаются.
+download_qwen36_universal() {
+    local model="$1" MODEL_DIR="$2" with_projector="${3:-true}"
+    if [[ ! -f "$MODEL_DIR/$model.gguf" ]]; then
+        info "Скачиваю $model.gguf (чат, зрение и рассуждения в одной модели)..."
+        HF_DOWNLOAD "unsloth/Qwen3.6-35B-A3B-GGUF" "$model.gguf" "$MODEL_DIR/$model.gguf"
     else
-    # Модель рассуждений — Qwen3.6-35B-A3B на всех уровнях (8 ГБ — частичный CPU offload)
-    if [[ ! -f "$MODEL_DIR/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf" ]]; then
-        info "Скачиваю Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf (рассуждения)..."
-        HF_DOWNLOAD "unsloth/Qwen3.6-35B-A3B-GGUF" \
-            "Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf" \
-            "$MODEL_DIR/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf"
-    else
-        warn "Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf уже есть — пропускаю."
+        warn "$model.gguf уже есть — пропускаю."
     fi
-
-    # Мультимодальная модель — выбор по VRAM
-    if [[ "$VRAM_MB" -ge 12000 ]]; then
-        if [[ ! -d "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M" ]]; then
-            info "Скачиваю Qwen3VL-8B-Instruct-Q4_K_M (мультимодальная, уровень 12GB+)..."
-            mkdir -p "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                "Qwen3VL-8B-Instruct-Q4_K_M.gguf" \
-                "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/Qwen3VL-8B-Instruct-Q4_K_M.gguf"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                "mmproj-Qwen3VL-8B-Instruct-F16.gguf" \
-                "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf"
-        else
-            warn "Qwen3VL-8B-Instruct-Q4_K_M уже есть — пропускаю."
-        fi
-    elif [[ "$VRAM_MB" -ge 8000 ]]; then
-        info "VRAM ${VRAM_MB}MB: скачиваю лёгкую мультимодальную (Qwen3VL-4B)..."
-        if [[ ! -d "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M" ]]; then
-            mkdir -p "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-4B-Instruct-GGUF" \
-                "Qwen3VL-4B-Instruct-Q4_K_M.gguf" \
-                "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/Qwen3VL-4B-Instruct-Q4_K_M.gguf" || \
-            warn "Не удалось скачать лёгкую мультимодальную. Запасной вариант: 8B."
-            HF_DOWNLOAD "Qwen/Qwen3-VL-4B-Instruct-GGUF" \
-                "mmproj-Qwen3VL-4B-Instruct-F16.gguf" \
-                "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/mmproj-F16.gguf" || true
-            if [[ ! -f "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/Qwen3VL-4B-Instruct-Q4_K_M.gguf" ]]; then
-                warn "Qwen3VL-4B недоступна на HuggingFace, скачиваю 8B вместо..."
-                rm -rf "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M"
-                mkdir -p "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "Qwen3VL-8B-Instruct-Q4_K_M.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/Qwen3VL-8B-Instruct-Q4_K_M.gguf"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "mmproj-Qwen3VL-8B-Instruct-F16.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf"
-            fi
-        fi
-    else
-        if [[ ! -d "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M" ]]; then
-            info "VRAM неизвестна: скачиваю Qwen3VL-8B-Instruct-Q4_K_M..."
-            mkdir -p "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                "Qwen3VL-8B-Instruct-Q4_K_M.gguf" \
-                "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/Qwen3VL-8B-Instruct-Q4_K_M.gguf"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                "mmproj-Qwen3VL-8B-Instruct-F16.gguf" \
-                "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf"
-        fi
-    fi
-    fi
-
-    # Модель эмбеддингов — подходит для всех уровней
-    if [[ ! -f "$MODEL_DIR/bge-m3-Q8_0.gguf" ]]; then
-        info "Скачиваю bge-m3-Q8_0.gguf (эмбеддинги)..."
-        HF_DOWNLOAD "gpustack/bge-m3-GGUF" \
-            "bge-m3-Q8_0.gguf" \
-            "$MODEL_DIR/bge-m3-Q8_0.gguf"
-    else
-        warn "bge-m3-Q8_0.gguf уже есть — пропускаю."
-    fi
-
-    download_universal_model
-}
-# ── Универсальная модель (одномодельный режим) ──
-# Свежая установка запускает одну модель для чата, зрения и рассуждений там, где
-# она помещается: это убирает замеренный своп в 14 с, который пара платит на карте
-# 16 ГБ. Тариф совпадает с сидом приложения — 24 ГБ+ Q4, 16 ГБ Q2, 12 ГБ
-# gemma-4-26B, CPU 35B Q2 при достаточной RAM. Ниже остаётся пара: там единая
-# модель в 2.3 раза медленнее малой мультимодальной, которую она заменила бы.
-download_universal_model() {
-    if [[ "$TWO_MODELS" == "true" ]]; then
-        info "Запрошен двухмодельный режим — универсальную модель не скачиваю."
+    if [[ "$with_projector" != "true" ]]; then
         return 0
     fi
+    if [[ ! -f "$MODEL_DIR/mmproj-$model-F16.gguf" ]]; then
+        info "Скачиваю визуальный проектор для $model..."
+        HF_DOWNLOAD "unsloth/Qwen3.6-35B-A3B-GGUF" "mmproj-F16.gguf" "$MODEL_DIR/mmproj-$model-F16.gguf"
+    else
+        warn "mmproj-$model-F16.gguf уже есть — пропускаю."
+    fi
+}
+
+# Отказать до скачивания, если хост не выдержит развёртывание: уровни из README
+# были только текстом, и ENOSPC посреди 15-ГБ модели оставлял обрезанный файл.
+# Предупреждения не фатальны; нехватка диска — фатальна, скачивание всё равно
+# не удастся, а ошибка будет непонятной.
+check_resources() {
+    local cores ram_gb disk_gb need_gb vram_mb=0
+    cores=$(nproc 2>/dev/null || echo 1)
+    ram_gb=$(awk '/MemTotal/{printf "%.0f", $2/1048576}' /proc/meminfo 2>/dev/null || echo 0)
+    disk_gb=$(df -Pk . 2>/dev/null | awk 'NR==2{printf "%.0f", $4/1048576}')
+    if command -v nvidia-smi &>/dev/null; then
+        vram_mb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
+    fi
+
+    need_gb=40
+    [[ "$WITH_IMAGE_GEN" == "true" ]] && need_gb=$((need_gb + 35))
+    [[ "$WITH_VIDEO" == "true" ]] && need_gb=$((need_gb + 30))
+    [[ "$WITH_MUSIC" == "true" ]] && need_gb=$((need_gb + 35))
+    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 5))
+    [[ "$WITH_CRAWLER" == "true" ]] && need_gb=$((need_gb + 5))
+
+    info "Ресурсы: ${cores} ядер CPU, ${ram_gb} ГБ RAM, ${disk_gb} ГБ свободно на диске, ${vram_mb} МБ VRAM; нужно ~${need_gb} ГБ диска."
+    if [[ "${disk_gb:-0}" -lt "$need_gb" ]]; then
+        error "Мало свободного диска: ${disk_gb} ГБ, нужно ~${need_gb} ГБ для этого стека (модели + образы Docker). Освободите место или уберите профиль --with-*."
+        exit 1
+    fi
+    if [[ "${cores:-1}" -lt 4 ]]; then
+        warn "Всего ${cores} ядер CPU: README просит 4+ (рекомендуется 6+). OCR, видео на CPU и Whisper будут медленными."
+    fi
+    if [[ "${ram_gb:-0}" -lt 16 ]]; then
+        warn "Всего ${ram_gb} ГБ RAM: минимум по README — 16 ГБ; пара и медиа-профили будут уходить в swap."
+    fi
+    if [[ "${vram_mb:-0}" -gt 0 && "${vram_mb:-0}" -lt 8000 ]]; then
+        warn "Всего ${vram_mb} МБ VRAM: минимум по README — 8 ГБ; паре по умолчанию нужно примерно столько."
+    fi
+    if [[ "${vram_mb:-0}" -ge 15000 && "${ram_gb:-0}" -lt 30 ]]; then
+        warn "GPU-уровень с ${ram_gb} ГБ RAM: Qwen4 требует 32 ГБ под таблицу n-gram, поэтому будет использован уровень Qwen3.6."
+    fi
+}
+
+download_qwen4_gsq_universal() {
+    local MODEL_DIR="$1"
+    local MODEL="Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
+    local REPO="ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+    local DIR="$MODEL_DIR/$MODEL"
+    mkdir -p "$DIR"
+    if [[ ! -f "$DIR/$MODEL-00001-of-00002.gguf" ]]; then
+        info "Скачиваю $MODEL (3,25 bpw, ~15 ГБ)..."
+        HF_DOWNLOAD "$REPO" "$MODEL-00001-of-00002.gguf" "$DIR/$MODEL-00001-of-00002.gguf"
+    else
+        warn "$MODEL-00001-of-00002.gguf уже есть — пропускаю."
+    fi
+    if [[ ! -f "$DIR/mmproj-$MODEL-F16.gguf" ]]; then
+        info "Скачиваю визуальный проектор для $MODEL..."
+        HF_DOWNLOAD "$REPO" "mmproj-Qwen4-35B-A3B-BF16.gguf" "$DIR/mmproj-$MODEL-F16.gguf"
+    else
+        warn "mmproj-$MODEL-F16.gguf уже есть — пропускаю."
+    fi
+    if [[ ! -f "$DIR/$MODEL-00002-of-00002.gguf" ]]; then
+        # Второй шард — таблица n-грамм (Engram), одинаковая во всех сборках
+        # Qwen4: берём её из репозитория Unsloth. llama.cpp находит её по имени
+        # -00002-of-00002 рядом с первым шардом.
+        info "Скачиваю таблицу n-грамм Qwen4 (~11 ГБ)..."
+        HF_DOWNLOAD "unsloth/Qwen4-35B-A3B-GGUF" \
+            "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf" \
+            "$DIR/$MODEL-00002-of-00002.gguf"
+    else
+        warn "$MODEL-00002-of-00002.gguf уже есть — пропускаю."
+    fi
+}
+
+download_qwen3vl() {
+    local model="$1" repo="$2" MODEL_DIR="$3"
+    if [[ ! -f "$MODEL_DIR/$model/$model.gguf" ]]; then
+        info "Скачиваю $model (мультимодальная)..."
+        mkdir -p "$MODEL_DIR/$model"
+        HF_DOWNLOAD "$repo" "$model.gguf" "$MODEL_DIR/$model/$model.gguf"
+        # The projector drops the quant suffix: Qwen3VL-4B-Instruct-F16, not ...-Q4_K_M-F16.
+        HF_DOWNLOAD "$repo" "mmproj-${model%-Q4_K_M}-F16.gguf" "$MODEL_DIR/$model/mmproj-F16.gguf"
+    else
+        warn "$model уже есть — пропускаю."
+    fi
+}
+
+download_llamacpp_models() {
+    info "Скачиваю модели llama.cpp (auto: только умолчания для этого оборудования)..."
     local MODEL_DIR="services/llamacpp/models"
-    local VRAM_MB=0 RAM_MB=0 MODEL="" REPO=""
+    local VRAM_MB=0 RAM_MB=0 REASONING="" MULTIMODAL=""
+
     if command -v nvidia-smi &>/dev/null; then
         VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
     fi
     RAM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)
 
     if [[ "$COMPOSE_FILE" == "docker-compose.cpu.yml" ]]; then
-        if (( RAM_MB >= 16384 )); then
-            MODEL="Qwen3.6-35B-A3B-UD-Q2_K_XL"
+        # CPU: универсальная Q2, если хватает RAM; иначе — лёгкая пара.
+        if (( RAM_MB >= 15000 )); then
+            download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q2_K_XL" "$MODEL_DIR"
         else
-            info "RAM ${RAM_MB}MB: двухмодельный режим (универсальная модель не помещается)."
-            return 0
+            info "RAM ${RAM_MB}MB: по умолчанию — лёгкая пара."
+            download_qwen3vl "Qwen3VL-4B-Instruct-Q4_K_M" "Qwen/Qwen3-VL-4B-Instruct-GGUF" "$MODEL_DIR"
+            if [[ ! -f "$MODEL_DIR/gpt-oss-20b-mxfp4.gguf" ]]; then
+                info "Скачиваю gpt-oss-20b-mxfp4.gguf (рассуждения)..."
+                HF_DOWNLOAD "ggml-org/gpt-oss-20b-GGUF" "gpt-oss-20b-mxfp4.gguf" "$MODEL_DIR/gpt-oss-20b-mxfp4.gguf"
+            else
+                warn "gpt-oss-20b-mxfp4.gguf уже есть — пропускаю."
+            fi
         fi
+    elif [[ "$TWO_MODELS" == "true" ]]; then
+        # Пользователь явно выбрал пару: качаем именно её.
+        info "Режим двух моделей: скачиваю пару мультимодальная + рассуждающая."
+        if (( VRAM_MB >= 12000 )); then
+            MULTIMODAL="Qwen3VL-8B-Instruct-Q4_K_M"
+            download_qwen3vl "$MULTIMODAL" "Qwen/Qwen3-VL-8B-Instruct-GGUF" "$MODEL_DIR"
+        else
+            MULTIMODAL="Qwen3VL-4B-Instruct-Q4_K_M"
+            download_qwen3vl "$MULTIMODAL" "Qwen/Qwen3-VL-4B-Instruct-GGUF" "$MODEL_DIR"
+        fi
+        if (( VRAM_MB >= 24000 )); then
+            REASONING="Qwen3.6-35B-A3B-UD-Q4_K_M"
+        elif (( VRAM_MB >= 15000 )); then
+            REASONING="Qwen3.6-35B-A3B-UD-IQ3_XXS"
+        else
+            REASONING="Qwen3.6-35B-A3B-UD-Q2_K_XL"
+        fi
+        download_qwen36_universal "$REASONING" "$MODEL_DIR" "false"
+    elif (( VRAM_MB >= 15000 && RAM_MB >= 30000 )); then
+        # Qwen4 — умолчание проекта там, где его таблица 10,7 ГиБ влезает в RAM.
+        download_qwen4_gsq_universal "$MODEL_DIR"
     elif (( VRAM_MB >= 24000 )); then
-        MODEL="Qwen3.6-35B-A3B-UD-Q4_K_M"
-    elif (( VRAM_MB >= 14000 )); then
-        MODEL="Qwen3.6-35B-A3B-UD-Q2_K_XL"
+        download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q4_K_M" "$MODEL_DIR"
+    elif (( VRAM_MB >= 15000 )); then
+        download_qwen36_universal "Qwen3.6-35B-A3B-UD-IQ3_XXS" "$MODEL_DIR"
     elif (( VRAM_MB >= 11000 )); then
-        MODEL="gemma-4-26B-A4B-it-UD-Q2_K_XL"
+        download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q2_K_XL" "$MODEL_DIR"
     else
-        info "VRAM ${VRAM_MB}MB: двухмодельный режим (универсальная модель не помещается)."
-        return 0
+        # 8 ГБ (или нечитаемая карта): по умолчанию — пара.
+        info "VRAM ${VRAM_MB}MB: по умолчанию — лёгкая пара."
+        download_qwen3vl "Qwen3VL-4B-Instruct-Q4_K_M" "Qwen/Qwen3-VL-4B-Instruct-GGUF" "$MODEL_DIR"
+        download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q2_K_XL" "$MODEL_DIR" "false"
     fi
 
-    case "$MODEL" in
-        *gemma*) REPO="unsloth/gemma-4-26B-A4B-it-GGUF" ;;
-        *)       REPO="unsloth/Qwen3.6-35B-A3B-GGUF" ;;
-    esac
-
-    if [[ -f "$MODEL_DIR/$MODEL.gguf" && -f "$MODEL_DIR/mmproj-$MODEL-F16.gguf" ]]; then
-        warn "$MODEL (универсальная) уже есть — пропускаю."
-        return 0
+    # Модель эмбеддингов — подходит всем уровням.
+    if [[ ! -f "$MODEL_DIR/bge-m3-Q8_0.gguf" ]]; then
+        info "Скачиваю bge-m3-Q8_0.gguf (эмбеддинги)..."
+        HF_DOWNLOAD "gpustack/bge-m3-GGUF" "bge-m3-Q8_0.gguf" "$MODEL_DIR/bge-m3-Q8_0.gguf"
+    else
+        warn "bge-m3-Q8_0.gguf уже есть — пропускаю."
     fi
 
-    info "Универсальная модель: $MODEL (чат, зрение и рассуждения одной моделью)."
-    if [[ ! -f "$MODEL_DIR/$MODEL.gguf" ]]; then
-        HF_DOWNLOAD "$REPO" "$MODEL.gguf" "$MODEL_DIR/$MODEL.gguf"
-    fi
-    if [[ ! -f "$MODEL_DIR/mmproj-$MODEL-F16.gguf" ]]; then
-        HF_DOWNLOAD "$REPO" "mmproj-F16.gguf" "$MODEL_DIR/mmproj-$MODEL-F16.gguf"
+    # CPU-кросс-энкодер для переранжирования RAG (маленький, без GPU).
+    if [[ ! -f "$MODEL_DIR/bge-reranker-v2-m3-Q4_K_M.gguf" ]]; then
+        info "Скачиваю bge-reranker-v2-m3-Q4_K_M.gguf (CPU-реранкер, ~0.4 ГБ)..."
+        HF_DOWNLOAD "gpustack/bge-reranker-v2-m3-GGUF" "bge-reranker-v2-m3-Q4_K_M.gguf" "$MODEL_DIR/bge-reranker-v2-m3-Q4_K_M.gguf"
+    else
+        warn "bge-reranker-v2-m3-Q4_K_M.gguf уже есть — пропускаю."
     fi
 }
 
@@ -1129,7 +1135,10 @@ FLAI v13.9 — Скрипт развёртывания
 тегируются по бэкенду (flai-sd_cpp:cuda/cpu, flai-ltxvideo:cuda/cpu) и
 сосуществуют локально. Просто повторно запустите ./deploy-ru.sh (GPU) или
 ./deploy-ru.sh --cpu (CPU) для переключения.
-  --download-models   Скачать GGUF/safetensors модели из HuggingFace
+  --models=auto       Скачать только модели по умолчанию для ЭТОГО оборудования
+  --models=none       Не скачивать модели; выбрать их в Admin -> Model Hub
+                      (также принимается как --no-models)
+  --download-models   Синоним --models=auto
   --run-tests         Запустить тесты после развёртывания
   --down              Остановить стек и выйти (основной compose-проект и сайдкар
                       камеры); сообщает о контейнерах flai-*, запущенных не отсюда
@@ -1141,11 +1150,15 @@ FLAI v13.9 — Скрипт развёртывания
   --help, -h          Показать эту справку
 
 Размеры скачиваемых моделей (примерно):
-  llama.cpp:
-    Qwen3VL-8B-Instruct Q4_K_M (мультимодальная=чат, 12GB+) ~5,5 ГБ
-    Qwen3VL-4B-Instruct Q4_K_M (мультимодальная=чат, 8GB)    ~2,5 ГБ
-    Qwen3.6-35B-A3B UD-Q2_K_XL (рассуждения, все уровни)      ~12 ГБ
-    bge-m3 Q8_0 (эмбеддинги)                                  ~1,5 ГБ
+  llama.cpp (auto скачивает ОДИН набор по умолчанию):
+    24+ ГБ VRAM  Qwen3.6-35B UD-Q4_K_M + mmproj           ~21 ГБ + 0,9 ГБ
+    16 ГБ VRAM   Qwen3.6-35B UD-IQ3_XXS + mmproj          ~13 ГБ + 0,9 ГБ
+    12 ГБ VRAM   Qwen3.6-35B UD-Q2_K_XL + mmproj          ~12 ГБ + 0,9 ГБ
+    8 ГБ VRAM    Qwen3VL-4B + Qwen3.6 Q2 + проекторы     ~2,5 + 12 + 1,5 ГБ
+    CPU >=15 ГБ RAM  Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 ГБ + 0,9 ГБ
+    CPU <15 ГБ RAM   Qwen3VL-4B + gpt-oss-20b             ~2,5 + 12 ГБ
+    bge-m3 Q8_0 (эмбеддинги)                               ~1,5 ГБ
+    bge-reranker-v2-m3 Q4_K_M                              ~0,4 ГБ
   Генерация изображений (Z-Image Turbo) ~6,5 ГБ
   Редактирование (Flux.2 Klein 4B)    ~5 ГБ
   Видео (LTX-Video 2B)                ~5,9 ГБ
@@ -1173,6 +1186,7 @@ WITH_SEARCH=false
 WITH_CRAWLER=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
+MODELS_MODE="ask"
 RUN_TESTS=false
 DOWN=false
 TWO_MODELS=false
@@ -1202,7 +1216,9 @@ for arg in "$@"; do
         --gpu-amd)                       FLAI_PLATFORM=amd ;;
         --gpu-intel)                     FLAI_PLATFORM=intel ;;
         --platform=*)                    FLAI_PLATFORM="${arg#*=}" ;;
-        --download-models)               DOWNLOAD_MODELS=true ;;
+        --download-models)               MODELS_MODE=auto ;;
+        --models=auto)                   MODELS_MODE=auto ;;
+        --models=none|--no-models)       MODELS_MODE=none ;;
         --run-tests)                     RUN_TESTS=true ;;
         --down)                          DOWN=true ;;
         --two-models)                    TWO_MODELS=true ;;
@@ -1229,6 +1245,30 @@ VOICE_BACKEND=""
 [[ "$VOICE_KOKORO" == "true" ]] && VOICE_BACKEND="kokoro"
 
 # ── Основной запуск ──
+resolve_models_mode() {
+    if [[ "$MODELS_MODE" == "ask" ]]; then
+        if [[ -t 0 ]]; then
+            echo ""
+            echo "Скачать модели по умолчанию для этого оборудования?"
+            echo "  auto: только умолчания этого уровня (12-23 ГБ). Позже можно в Admin -> Model Hub."
+            read -r -p "Скачивать модели? [Y/n] " answer
+            case "$answer" in
+                [nN]*) MODELS_MODE="none" ;;
+                *)     MODELS_MODE="auto" ;;
+            esac
+        else
+            MODELS_MODE="none"
+        fi
+    fi
+    if [[ "$MODELS_MODE" == "auto" ]]; then
+        DOWNLOAD_MODELS=true
+        info "Модели: auto (только умолчания для этого оборудования)."
+    else
+        DOWNLOAD_MODELS=false
+        info "Модели не скачиваются. Выберите их позже в Admin -> Model Hub."
+    fi
+}
+
 main() {
     echo "============================================"
     echo "  FLAI v13.9 — Скрипт развёртывания"
@@ -1248,6 +1288,8 @@ main() {
     validate_env
     enable_env_features
     resolve_stack
+    resolve_models_mode
+    check_resources
     generate_llama_swap_config
 
     show_start_hints

@@ -251,6 +251,8 @@ def sanitize_api_task_result(result: dict[str, Any]) -> dict[str, Any]:
     usage = safe.get("usage")
     if isinstance(usage, dict):
         safe["usage"] = {key: value for key, value in usage.items() if key in ("prompt_tokens", "completion_tokens")}
+    if "response" in safe:
+        safe["response"] = unwrap_message_text(safe["response"])
     error = result.get("error")
     if isinstance(error, str) and error.startswith("⚠️ "):
         safe["error"] = error
@@ -531,18 +533,42 @@ def parse_data_url(url: str) -> tuple[str, str, str]:
     return new_data, new_type, new_name
 
 
-def normalize_chat_messages(messages: Any) -> tuple[str, list[dict[str, str]]]:
-    """Return the concatenated user text and the images of an OpenAI request.
+def parse_video_data_url(url: str) -> tuple[str, str, str]:
+    """Split a FLAI ``data:video/...`` URL into (file_data, file_type, file_name).
+
+    Unlike an image, a clip is never resized on the way in: it is written to disk
+    and handed to the queue, and the frame extraction decides the pixels.
+    """
+    if not isinstance(url, str) or not url.startswith("data:"):
+        raise ApiImageRejectedError("Only data: URLs are supported for video content parts")
+    header, separator, payload = url.partition(",")
+    if not separator or "base64" not in header:
+        raise ApiImageRejectedError("The video data URL must be base64 encoded")
+    file_type = header[len("data:") :].split(";", 1)[0].strip()
+    if not file_type.startswith("video/"):
+        raise ApiImageRejectedError("The video part must carry a video/* data: URL")
+    file_data = payload.strip()
+    if not file_data:
+        raise ApiImageRejectedError("The video data URL is empty")
+    extension = (file_type.split("/", 1)[1] or "mp4").strip() or "mp4"
+    return file_data, file_type, f"video.{extension}"
+
+
+def normalize_chat_messages(messages: Any) -> tuple[str, list[dict[str, str]], list[dict[str, str]]]:
+    """Return the user text, the images and the clip of an OpenAI request.
 
     Up to ``MAX_CHAT_IMAGES`` image parts are kept (parity with the web
     multi-attachment chat); parts beyond the cap are rejected with a
-    localized error instead of being silently mis-attached.
+    localized error instead of being silently mis-attached. A clip arrives as a
+    FLAI extension part, ``{"type": "video_url", "video_url": {"url": "data:video/mp4;base64,…"}}``,
+    one per request and never together with images.
     """
     if not isinstance(messages, list) or not messages:
         raise ApiImageRejectedError("'messages' must be a non-empty array")
 
     texts: list[str] = []
     images: list[dict[str, str]] = []
+    videos: list[dict[str, str]] = []
     max_images = current_app.config.get("MAX_CHAT_IMAGES", 4)
     for message in messages:
         if not isinstance(message, dict):
@@ -579,16 +605,33 @@ def normalize_chat_messages(messages: Any) -> tuple[str, list[dict[str, str]]]:
                     raise ApiImageRejectedError("Only data: URLs are supported for image content parts")
                 file_data, file_type, file_name = parse_data_url(url)
                 images.append({"file_data": file_data, "file_type": file_type, "file_name": file_name})
+            elif part_type in ("video_url", "video"):
+                if videos:
+                    raise ApiImageRejectedError("Only one video per message is supported")
+                if images:
+                    raise ApiImageRejectedError("A video cannot be combined with images")
+                video_url = part.get("video_url") or part.get("video") or {}
+                url = video_url.get("url") if isinstance(video_url, dict) else video_url
+                if not isinstance(url, str):
+                    raise ApiImageRejectedError("Only data: URLs are supported for video content parts")
+                file_data, file_type, file_name = parse_video_data_url(url)
+                limit_mb = int(current_app.config.get("MAX_DOCUMENT_SIZE_MB", 50) or 0)
+                size = len(file_data) * 3 // 4
+                if limit_mb and size > limit_mb * 1024 * 1024:
+                    raise ApiImageRejectedError("max_video_size_reached", max=str(limit_mb))
+                videos.append({"file_data": file_data, "file_type": file_type, "file_name": file_name})
             else:
                 raise ApiImageRejectedError("Unsupported content part type: %s", part_type)
 
     text = "\n".join(texts).strip()
-    if not text and not images:
-        raise ApiImageRejectedError("'messages' contains no text or image content")
-    return text, images
+    if not text and not images and not videos:
+        raise ApiImageRejectedError("'messages' contains no text, image or video content")
+    return text, images, videos
 
 
-def _build_user_content(text: str, images: list[dict[str, Any]] | None) -> str:
+def _build_user_content(
+    text: str, images: list[dict[str, Any]] | None, videos: list[dict[str, Any]] | None = None
+) -> str:
     """Serialize a user turn the way the web route stores it.
 
     Attachment parts carry their disk ``file_path`` (never the raw base64), so
@@ -605,6 +648,12 @@ def _build_user_content(text: str, images: list[dict[str, Any]] | None) -> str:
                 part[key] = img[key]
         if not part.get("file_path") and img.get("file_data"):
             part["file_data"] = img["file_data"]
+        content.append(part)
+    for clip in videos or []:
+        part = {"type": "video"}
+        for key in ("file_type", "file_name", "file_path"):
+            if clip.get(key):
+                part[key] = clip[key]
         content.append(part)
     return json.dumps(content, ensure_ascii=False)
 
@@ -654,13 +703,16 @@ def enqueue_chat(
     session_id: str,
     text: str,
     images: list[dict[str, str]] | None = None,
+    videos: list[dict[str, str]] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Persist an API user turn and submit it to the normal chat queue.
 
     Returns the queue task id and position info. The task is always a web-shaped
-    text or image task, so the LLM router — not the API — decides what happens.
+    text, image or clip task, so the LLM router — not the API — decides what
+    happens; a clip takes the same WeMM-or-frames path the web chat does.
     """
     images = images or []
+    videos = videos or []
     login = api_user["login"]
     lang = api_user.get("language", "ru")
     response_style = api_user.get("response_style", DEFAULT_RESPONSE_STYLE)
@@ -688,10 +740,23 @@ def enqueue_chat(
         file_name = images[0]["file_name"]
         file_path = images[0].get("file_path")
 
+    uploaded_videos: list[dict[str, Any]] = []
+    for clip in videos:
+        path = save_uploaded_file(
+            file_data=clip["file_data"],
+            filename=clip["file_name"],
+            session_id=session_id,
+            upload_folder=current_app.config["UPLOAD_FOLDER"],
+            user_id=login,
+        )
+        if path:
+            clip["file_path"] = path
+        uploaded_videos.append(clip)
+
     message_id = save_message(
         session_id,
         "user",
-        _build_user_content(text, uploaded),
+        _build_user_content(text, uploaded, uploaded_videos),
         file_data,
         file_type,
         file_name,
@@ -702,14 +767,38 @@ def enqueue_chat(
     update_session_visit(login, session_id)
 
     preview = text[:PREVIEW_CHARS] if text else (file_name or "")
-    if images:
+    if uploaded_videos:
+        from app.video_mode import mode_for_request
+
+        clip = uploaded_videos[0]
+        mode = mode_for_request()
+        request_type = {"wemm": "video_understand", "hybrid": "video_frames"}.get(mode, "text")
+        preview = f"{text[:PREVIEW_CHARS]}..." if text else (clip["file_name"] or "Video")
+        request_data = {
+            "type": request_type,
+            "text": text,
+            "current_message_id": message_id,
+            "preview": preview,
+            "response_style": response_style,
+            "stream": False,
+            "api_request": True,
+        }
+        if request_type != "text":
+            request_data.update(
+                {
+                    "video_path": clip.get("file_path"),
+                    "video_type": clip["file_type"],
+                    "video_name": clip["file_name"],
+                }
+            )
+    elif images:
         preview = f"{preview}..." if text else (file_name or "Image")
         request_type = "image"
+        request_data = _enqueue_chat_data(text, images, request_type, message_id, preview, response_style)
     else:
         preview = f"{preview}..." if text else "Text request"
         request_type = "text"
-
-    request_data = _enqueue_chat_data(text, images, request_type, message_id, preview, response_style)
+        request_data = _enqueue_chat_data(text, images, request_type, message_id, preview, response_style)
 
     task_id, queue_info = get_request_queue().add_request(login, session_id, request_data, service_class, lang)
     return str(task_id), dict(queue_info)
@@ -851,6 +940,30 @@ def _int_or_zero(value: Any) -> int:
     return value if isinstance(value, int) and value > 0 else 0
 
 
+# Media handlers save their message as this envelope so the web UI can render a
+# prefix ("Image generated for: ...") above the request. The API spoke the same
+# envelope verbatim (measured 2026-12-13: an image request answered with
+# {"prefix": "\U0001f3a8 \u0418\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435 ...", "text": "..."}).
+_ENVELOPE_KEYS = {"prefix", "text", "lyrics"}
+
+
+def unwrap_message_text(text: Any) -> str:
+    """Return the prose of a stored message, unwrapping the media envelope."""
+    if not isinstance(text, str) or not text:
+        return ""
+    stripped = text.lstrip()
+    if not stripped.startswith("{"):
+        return text
+    try:
+        data = json.loads(stripped)
+    except (ValueError, TypeError):
+        return text
+    if not isinstance(data, dict) or "prefix" not in data or not set(data) <= _ENVELOPE_KEYS:
+        return text
+    joined = f"{data.get('prefix') or ''}{data.get('text') or ''}".strip()
+    return joined or text
+
+
 def result_text(result: dict[str, Any]) -> str:
     """The answer text of a queue result, whatever shape the handler returned.
 
@@ -861,14 +974,15 @@ def result_text(result: dict[str, Any]) -> str:
     as "the model returned no answer". The last message that carries text is
     the answer.
     """
-    text = result.get("response")
-    if isinstance(text, str) and text:
+    text = unwrap_message_text(result.get("response"))
+    if text:
         return text
     messages = result.get("messages")
     if isinstance(messages, list):
         for message in reversed(messages):
             candidate = message.get("response") if isinstance(message, dict) else None
-            if isinstance(candidate, str) and candidate:
+            candidate = unwrap_message_text(candidate)
+            if candidate:
                 return candidate
     return ""
 

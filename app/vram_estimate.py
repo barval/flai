@@ -262,7 +262,22 @@ def _largest_fitting_ctx(
     return largest if largest >= floor else None
 
 
-TIER_VRAM_GOOD_PCT = 0.85  # vram_needed / total_vram <= this => good
+DEFAULT_VRAM_FIT_PERCENT = 95
+# vram_needed / total_vram <= this share => good. The share is a setting because
+# a host that only runs FLAI can give the model more of the card than one with a
+# desktop on it; measured 2026-12-11, a 128k Qwen3.6 window fits at 14 831 MiB of
+# 16 311 but the fixed 85% budget called it a CPU offload. 95 is the default: the
+# 16 GB IQ3_XXS at 131 072 and the 24 GB Q4_K_M at 131 072 both miss an 85 %
+# budget by 129–383 MB and would offload a layer for nothing.
+def vram_fit_ratio() -> float:
+    """The share of total VRAM a full-GPU load may use, as a fraction."""
+    from app.config import setting
+
+    try:
+        percent = float(setting("VRAM_FIT_PERCENT", DEFAULT_VRAM_FIT_PERCENT) or DEFAULT_VRAM_FIT_PERCENT)
+    except (TypeError, ValueError):
+        percent = DEFAULT_VRAM_FIT_PERCENT
+    return max(0.5, min(1.0, percent / 100.0))
 TIER_RAM_HEADROOM_MB = 2048  # 2GB OS/other reserved
 
 
@@ -378,6 +393,7 @@ def _classify_model_fit(
                 "head_count_kv": int(kv_heads),
                 "key_length": int(head_dim),
                 "value_length": int(head_dim),
+                "full_attention_interval": cached.get("full_attention_interval"),
             }
         )
     if not kv_per_token:
@@ -472,7 +488,7 @@ def _classify_model_fit(
             "message": message,
         }
 
-    vram_budget = total_vram * TIER_VRAM_GOOD_PCT
+    vram_budget = total_vram * vram_fit_ratio()
     ram_budget = max(0, free_ram_mb - TIER_RAM_HEADROOM_MB)
 
     # Qwen4's n-gram table is resident in RAM even when every layer is on the
@@ -667,7 +683,7 @@ def music_vram_mb(duration_s: int = 30) -> int:
 
 # Qwen4's second GGUF shard is not transformer weights: it holds only the
 # per-layer n-gram table (`per_layer_token_embd`, 20.5 billion values). Llama.cpp
-# keeps it in system RAM with `-ot per_layer_token_embd=CPU`, and the transformer
+# keeps it in system RAM with `-ot per_layer_token_embd\.weight=CPU`, and the transformer
 # stays on the card. Treating the shard as weights doubles the VRAM estimate and
 # makes the fitter offload real layers; treating it as nothing hides 11.5 GB of
 # RAM. These helpers keep both numbers honest.

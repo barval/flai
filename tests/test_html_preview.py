@@ -236,6 +236,12 @@ class TestBareDocumentIsPreviewable:
 
         assert _extract_html_code_block(self.BARE) == self.BARE
 
+    def test_a_page_after_a_sentence_is_found_for_the_preview(self):
+        from app.routes.messages import _extract_html_code_block
+
+        text = "Документ: rubik (2).html (версия 1, HTML)  " + self.BARE
+        assert _extract_html_code_block(text) == self.BARE
+
     def test_a_fenced_block_still_wins(self):
         from app.routes.messages import _extract_html_code_block
 

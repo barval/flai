@@ -82,3 +82,23 @@ def test_a_tool_call_on_the_first_round_is_not_retried():
 
     assert len(calls) == 2
     assert executed
+
+
+def test_a_fenced_deliverable_is_not_replaced_by_the_forced_call():
+    """The model may answer a narrowed tool request with the deliverable itself.
+
+    Measured 2026-12-11: a finished ```html 3D scene was written in the first
+    round, the forced music call replaced it, and the person received a note
+    about music instead of the page.
+    """
+    page = "```html\n<html><body>scene</body></html>\n```"
+    calls = []
+
+    def generate(tool_choice):
+        calls.append(tool_choice)
+        return Turn(text=page)
+
+    result = _loop(generate, [])
+
+    assert len(calls) == 1
+    assert result.text == page

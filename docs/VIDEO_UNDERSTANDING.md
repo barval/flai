@@ -20,11 +20,72 @@ The request goes to the `video_understand` queue type on the slow worker. On a
 CUDA host the task takes the GPU gate and evicts the chat model for the measured
 budget; on a CPU-only host it runs without the GPU lock.
 
+## Which path runs
+
+Two mechanisms answer a clip, and `VIDEO_UNDERSTAND_MODE` decides between them:
+
+| Value | Behaviour |
+|---|---|
+| `auto` (default) | WeMM when the sidecar is configured **and** the card can hold it beside the chat model (at least `VIDEO_WEMM_MIN_VRAM_MB`, 24 576 MB); otherwise stills + a Whisper transcript |
+| `wemm` | the sidecar only; a host without it keeps the old text turn |
+| `hybrid` | stills + transcript, whatever the card |
+| `off` | the old text turn: the model is told a clip is attached and cannot see it |
+
+The hybrid path extracts `VIDEO_FRAMES_COUNT` stills (8) at 768 px, transcribes the
+soundtrack with Whisper and lets the resident chat model answer from both. A clip
+without a soundtrack is answered from the stills alone. On a host without ffmpeg
+the clip falls back to the text turn.
+
+A clip bigger than one request body (256 MB) is sent in 8 MB pieces by the
+browser (`/api/uploads/init`, `…/chunk`, then a message carrying `upload_id`; up
+to `MAX_CHUNKED_UPLOAD_MB`, 2048) and prepared from the assembled temporary file
+— only the small copy is stored, so the quota is charged for the result.
+
+**An uploaded clip is stored at a usable size.** A phone records at tens of
+Mbit/s, so the received file is re-encoded before anything else sees it: wider
+than `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than `VIDEO_UPLOAD_TARGET_MB`
+(25 MB) and the stored copy becomes an mp4 at 480 px, CRF 30, mono 16 kHz audio;
+longer than `VIDEO_UPLOAD_MAX_SECONDS` (1800 s) and it is cut there. The chat says
+so with a system line, like a resized image. The original bytes are not kept —
+the same policy an uploaded picture follows. The transcript is capped separately
+at `VIDEO_TRANSCRIPT_MAX_SECONDS` (900 s), because Whisper's budget is a timeout,
+not a length: on a CPU host an hour of audio outlives it and comes back empty.
+The prompt states how far the transcript reached, so the answer can say it.
+
+The stills are taken **one per scene**. ffmpeg's scene score gives the hard cuts,
+the timeline is split into `VIDEO_FRAMES_COUNT` equal buckets, and each bucket
+contributes the middle of the scene it overlaps most, never a scene already used —
+so every still is a different shot instead of a second frame of the same one. A
+clip with fewer scenes than frames keeps the equidistant midpoints, which is what
+every clip used before. The scan decodes the clip once: measured 1.2 s for the
+9-minute cartoon and 0.5 s for 60 s of 1080p, bounded by a 20 s timeout after
+which the midpoints are used. The count stays `VIDEO_FRAMES_COUNT`; scenes decide
+where the frames come from, never how many are taken. Measured 2026-12-14 on the
+560 s cartoon: with four stills the equidistant midpoints spent two of them on a
+face and an empty snowfield and missed the glowing-flower climax, while four
+scene-aware stills covered four different shots, the climax among them; at six the
+midpoints still missed it and the scene-aware set did not; at eight both were
+readable, and the scene-aware set was eight distinct shots.
+
+`auto` prefers WeMM only from 24 GB because the chat model and the sidecar do not
+fit together on a smaller card: measured on a 16 GB machine, 14.4 GB + 7.3 GB, so
+every clip evicted the chat model and the next message waited 29–64 s for its
+reload.
+
+Measured on the reference host (2026-12-10, `bench/video_understanding.py`),
+seven questions over four clips:
+
+| Path | Mean time | Answers | Card |
+|---|---|---|---|
+| hybrid | 5.4 s | 0.95 | the chat model only |
+| WeMM, GPU | 4.2 s | 0.88 | 7 341 MB more |
+| WeMM, CPU | 24.9 s | 0.88 | none |
+
 ## Limits
 
 | | |
 |---|---|
-| File size | the document upload limit, 25 MB |
+| File size | the document upload limit, 50 MB |
 | Duration | `WEMM_VIDEO_MAX_SECONDS`, 120 s |
 | Frames | `WEMM_VIDEO_MAX_FRAMES`, 32 by default, 128 maximum |
 | Sampling | `WEMM_VIDEO_FPS`, 1 frame per second by default |
@@ -33,7 +94,10 @@ budget; on a CPU-only host it runs without the GPU lock.
 A 120 s clip at `fps=1` needs 120 frames to cover the whole recording; with the
 default 32 the first part is what the model sees. Raise the frame limit or lower
 the rate for full coverage. A longer clip is refused before the sidecar is
-called.
+called. **These limits are WeMM's.** The hybrid path (stills + Whisper) has no
+duration ceiling: it takes `VIDEO_FRAMES_COUNT` stills from anywhere in the clip
+and gives the transcript a 600 s budget (measured 2026-12-14: the WeMM cap was
+wrongly applied to a 19 MB cartoon and refused it).
 
 ## Measured
 
@@ -79,10 +143,15 @@ at a time and is cancellable.
 | `WEMM_VIDEO_THREADS` | 0 | CPU threads (0 = runtime default) |
 | `WEMM_VIDEO_VRAM_MB` | 7200 | budget on a GPU host |
 | `WEMM_VIDEO_HEALTH_TTL_S` | 60 | how long an availability answer is trusted |
+| `VIDEO_UNDERSTAND_MODE` | auto | wemm, hybrid, off, or auto (see above) |
+| `VIDEO_WEMM_MIN_VRAM_MB` | 24576 | card size at which auto prefers WeMM |
+| `VIDEO_FRAMES_COUNT` | 8 | stills the hybrid reads, one per scene |
 
 ## When the sidecar is off
 
-Without `WEMM_VIDEO_URL` a clip keeps the old behaviour: the message is answered
-as text and the model is told a clip is attached, which it cannot see. Nothing
-is queued and no model is loaded. The video MIME type stays accepted because a
-clip attached with a soundtrack is still used by the mux.
+Without `WEMM_VIDEO_URL` the clip is answered by the hybrid path when ffmpeg is
+available: stills plus a Whisper transcript on the resident chat model. The text
+turn — the message says a clip is attached and nothing reads it — appears only
+with `VIDEO_UNDERSTAND_MODE=off`, with `wemm` forced on a host that has no
+sidecar, or on a host without ffmpeg. The video MIME type stays accepted because
+a clip attached with a soundtrack is still used by the mux.

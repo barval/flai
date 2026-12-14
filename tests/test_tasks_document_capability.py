@@ -128,7 +128,7 @@ def test_a_document_name_is_extracted_from_the_instruction():
     """The planner sometimes puts the whole sentence in extra.name.
 
     Measured 2026-12-07 (G03/G08): the file became
-    "Save the penalty result into штраф.xlsx with rows … .xlsx". The goal's
+    "Save the penalty result into penalty.xlsx with rows … .xlsx". The goal's
     file token is the name; the explicit name is the fallback.
     """
     from app.tasks.runner import _document_file_name

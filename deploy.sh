@@ -321,194 +321,184 @@ HF_DOWNLOAD() {
 }
 
 # ── llama.cpp models ──
-download_llamacpp_models() {
-    info "Downloading llama.cpp models..."
-    local MODEL_DIR="services/llamacpp/models"
-    local VRAM_MB=0
-
-    # Detect GPU VRAM for model selection
-    if command -v nvidia-smi &>/dev/null; then
-        VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
-    fi
-
-    # v11.4: CPU mode uses lightweight models — Qwen3VL-4B multimodal
-    # (keeps vision w/ mmproj) and gpt-oss-20b native MXFP4 reasoning
-    # (works on CPU at exceptional performance, per llama.cpp).
-    if [[ "$COMPOSE_FILE" == "docker-compose.cpu.yml" ]]; then
-        # Reasoning — gpt-oss-20b-mxfp4 (native MXFP4, CPU-supported)
-        if [[ ! -f "$MODEL_DIR/gpt-oss-20b-mxfp4.gguf" ]]; then
-            info "Downloading gpt-oss-20b-mxfp4.gguf (reasoning, CPU)..."
-            HF_DOWNLOAD "ggml-org/gpt-oss-20b-GGUF" \
-                "gpt-oss-20b-mxfp4.gguf" \
-                "$MODEL_DIR/gpt-oss-20b-mxfp4.gguf"
-        else
-            warn "gpt-oss-20b-mxfp4.gguf already exists — skipping."
-        fi
-
-        # Multimodal — light Qwen3VL-4B (~2.5 GB)
-        if [[ ! -d "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M" ]]; then
-            mkdir -p "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-4B-Instruct-GGUF" \
-                "Qwen3VL-4B-Instruct-Q4_K_M.gguf" \
-                "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/Qwen3VL-4B-Instruct-Q4_K_M.gguf" || \
-            warn "Light multimodal download failed. Falling back to 8B version."
-            HF_DOWNLOAD "Qwen/Qwen3-VL-4B-Instruct-GGUF" \
-                "mmproj-Qwen3VL-4B-Instruct-F16.gguf" \
-                "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/mmproj-F16.gguf" || true
-            if [[ ! -f "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/Qwen3VL-4B-Instruct-Q4_K_M.gguf" ]]; then
-                warn "Qwen3VL-4B not available on HuggingFace, downloading 8B instead..."
-                rm -rf "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M"
-                mkdir -p "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "Qwen3VL-8B-Instruct-Q4_K_M.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/Qwen3VL-8B-Instruct-Q4_K_M.gguf"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "mmproj-Qwen3VL-8B-Instruct-F16.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf"
-            fi
-        else
-            warn "Qwen3VL-4B-Instruct-Q4_K_M already exists — skipping."
-        fi
+# Only the defaults for THIS hardware are downloaded (auto mode). The pair is
+# provisioned only where it IS the default (8 GB GPU, CPU below 15 GB RAM) or
+# when --two-models explicitly asks for it; nothing is fetched as a spare.
+download_qwen36_universal() {
+    local model="$1" MODEL_DIR="$2" with_projector="${3:-true}"
+    if [[ ! -f "$MODEL_DIR/$model.gguf" ]]; then
+        info "Downloading $model.gguf (chat, vision and reasoning in one model)..."
+        HF_DOWNLOAD "unsloth/Qwen3.6-35B-A3B-GGUF" "$model.gguf" "$MODEL_DIR/$model.gguf"
     else
-    # Reasoning model — Qwen3.6-35B-A3B on all tiers (8 GB uses partial CPU offload)
-    if [[ ! -f "$MODEL_DIR/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf" ]]; then
-        info "Downloading Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf (reasoning)..."
-        HF_DOWNLOAD "unsloth/Qwen3.6-35B-A3B-GGUF" \
-            "Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf" \
-            "$MODEL_DIR/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf"
-    else
-        warn "Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf already exists — skipping."
+        warn "$model.gguf already exists — skipping."
     fi
-
-    # Multimodal model — select based on VRAM
-    if [[ "$VRAM_MB" -ge 12000 ]]; then
-        # 12GB+ — full multimodal (Qwen3VL-8B)
-        if [[ ! -d "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M" ]]; then
-            info "Downloading Qwen3VL-8B-Instruct-Q4_K_M (multimodal, 12GB+ tier)..."
-            mkdir -p "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                "Qwen3VL-8B-Instruct-Q4_K_M.gguf" \
-                "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/Qwen3VL-8B-Instruct-Q4_K_M.gguf"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                "mmproj-Qwen3VL-8B-Instruct-F16.gguf" \
-                "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf"
-        else
-            warn "Qwen3VL-8B-Instruct-Q4_K_M already exists — skipping."
-        fi
-    elif [[ "$VRAM_MB" -ge 8000 ]]; then
-        # 8GB — light multimodal (Qwen3VL-4B, ~2.5GB)
-        info "VRAM ${VRAM_MB}MB: downloading light multimodal (Qwen3VL-4B)..."
-        if [[ ! -d "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M" ]]; then
-            mkdir -p "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M"
-            HF_DOWNLOAD "Qwen/Qwen3-VL-4B-Instruct-GGUF" \
-                "Qwen3VL-4B-Instruct-Q4_K_M.gguf" \
-                "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/Qwen3VL-4B-Instruct-Q4_K_M.gguf" || \
-            warn "Light multimodal download failed. Falling back to 8B version."
-            HF_DOWNLOAD "Qwen/Qwen3-VL-4B-Instruct-GGUF" \
-                "mmproj-Qwen3VL-4B-Instruct-F16.gguf" \
-                "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/mmproj-F16.gguf" || true
-            # Fallback to 8B if 4B not available
-            if [[ ! -f "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M/Qwen3VL-4B-Instruct-Q4_K_M.gguf" ]]; then
-                warn "Qwen3VL-4B not available on HuggingFace, downloading 8B instead..."
-                rm -rf "$MODEL_DIR/Qwen3VL-4B-Instruct-Q4_K_M"
-                mkdir -p "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "Qwen3VL-8B-Instruct-Q4_K_M.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/Qwen3VL-8B-Instruct-Q4_K_M.gguf"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "mmproj-Qwen3VL-8B-Instruct-F16.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf"
-            fi
-        fi
-    else
-        # Unknown — download 8B
-        if [[ ! -d "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M" ]]; then
-                info "VRAM unknown: downloading Qwen3VL-8B-Instruct-Q4_K_M..."
-                mkdir -p "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "Qwen3VL-8B-Instruct-Q4_K_M.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/Qwen3VL-8B-Instruct-Q4_K_M.gguf"
-                HF_DOWNLOAD "Qwen/Qwen3-VL-8B-Instruct-GGUF" \
-                    "mmproj-Qwen3VL-8B-Instruct-F16.gguf" \
-                    "$MODEL_DIR/Qwen3VL-8B-Instruct-Q4_K_M/mmproj-F16.gguf"
-            fi
-        fi
-    fi
-
-    # Embedding model — fits all tiers
-    if [[ ! -f "$MODEL_DIR/bge-m3-Q8_0.gguf" ]]; then
-        info "Downloading bge-m3-Q8_0.gguf (embeddings)..."
-        HF_DOWNLOAD "gpustack/bge-m3-GGUF" \
-            "bge-m3-Q8_0.gguf" \
-            "$MODEL_DIR/bge-m3-Q8_0.gguf"
-    else
-        warn "bge-m3-Q8_0.gguf already exists — skipping."
-    fi
-
-    # CPU cross-encoder for RAG reranking (small, optional, no GPU)
-    if [[ ! -f "$MODEL_DIR/bge-reranker-v2-m3-Q4_K_M.gguf" ]]; then
-        info "Downloading bge-reranker-v2-m3-Q4_K_M.gguf (CPU reranker, ~0.4 GB)..."
-        HF_DOWNLOAD "gpustack/bge-reranker-v2-m3-GGUF" \
-            "bge-reranker-v2-m3-Q4_K_M.gguf" \
-            "$MODEL_DIR/bge-reranker-v2-m3-Q4_K_M.gguf"
-    else
-        warn "bge-reranker-v2-m3-Q4_K_M.gguf already exists — skipping."
-    fi
-
-    download_universal_model
-}
-# ── Universal model (single-model mode) ──
-# A fresh install runs one model for chat, vision and reasoning wherever it fits:
-# it removes the measured 14 s model swap the pair pays on a 16 GB card. The tier
-# matches the app's seed — 24 GB+ Q4, 16 GB Q2, 12 GB gemma-4-26B, CPU 35B Q2 when
-# the RAM holds it. Below that the pair stays, because there the universal model
-# is 2.3x slower than the small multimodal one it would replace.
-download_universal_model() {
-    if [[ "$TWO_MODELS" == "true" ]]; then
-        info "Two-model mode requested — skipping the universal model."
+    if [[ "$with_projector" != "true" ]]; then
         return 0
     fi
+    if [[ ! -f "$MODEL_DIR/mmproj-$model-F16.gguf" ]]; then
+        info "Downloading the vision projector for $model..."
+        HF_DOWNLOAD "unsloth/Qwen3.6-35B-A3B-GGUF" "mmproj-F16.gguf" "$MODEL_DIR/mmproj-$model-F16.gguf"
+    else
+        warn "mmproj-$model-F16.gguf already exists — skipping."
+    fi
+}
+
+# Refuse a deployment the host cannot hold, before a byte is downloaded. The
+# README's tiers are a contract; nothing used to check them, so an ENOSPC
+# halfway through a 15 GB model left a truncated file and a failed build.
+# Returns 0 always for warnings; a disk shortfall is fatal because the download
+# cannot succeed and the failure would be opaque.
+check_resources() {
+    local cpu cores ram_gb disk_gb need_gb vram_mb=0
+    cores=$(nproc 2>/dev/null || echo 1)
+    ram_gb=$(awk '/MemTotal/{printf "%.0f", $2/1048576}' /proc/meminfo 2>/dev/null || echo 0)
+    disk_gb=$(df -Pk . 2>/dev/null | awk 'NR==2{printf "%.0f", $4/1048576}')
+    if command -v nvidia-smi &>/dev/null; then
+        vram_mb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
+    fi
+
+    need_gb=40
+    [[ "$WITH_IMAGE_GEN" == "true" ]] && need_gb=$((need_gb + 35))
+    [[ "$WITH_VIDEO" == "true" ]] && need_gb=$((need_gb + 30))
+    [[ "$WITH_MUSIC" == "true" ]] && need_gb=$((need_gb + 35))
+    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 5))
+    [[ "$WITH_CRAWLER" == "true" ]] && need_gb=$((need_gb + 5))
+
+    info "Resources: ${cores} CPU cores, ${ram_gb} GB RAM, ${disk_gb} GB free disk, ${vram_mb} MB VRAM; need ~${need_gb} GB disk."
+    if [[ "${disk_gb:-0}" -lt "$need_gb" ]]; then
+        error "Not enough free disk: ${disk_gb} GB free, ~${need_gb} GB needed for this stack (models + Docker images). Free space or drop a --with-* profile."
+        exit 1
+    fi
+    if [[ "${cores:-1}" -lt 4 ]]; then
+        warn "Only ${cores} CPU cores: the README asks for 4+ (6+ recommended). OCR, CPU video and Whisper will be slow."
+    fi
+    if [[ "${ram_gb:-0}" -lt 16 ]]; then
+        warn "Only ${ram_gb} GB of RAM: the README minimum is 16 GB; the pair and media profiles may swap."
+    fi
+    if [[ "${vram_mb:-0}" -gt 0 && "${vram_mb:-0}" -lt 8000 ]]; then
+        warn "Only ${vram_mb} MB of VRAM: the README minimum is 8 GB; the default pair needs about that much."
+    fi
+    if [[ "${vram_mb:-0}" -ge 15000 && "${ram_gb:-0}" -lt 30 ]]; then
+        warn "GPU tier with ${ram_gb} GB of RAM: Qwen4 needs 32 GB for its n-gram table, so the Qwen3.6 tier will be used."
+    fi
+}
+
+download_qwen4_gsq_universal() {
+    local MODEL_DIR="$1"
+    local MODEL="Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS"
+    local REPO="ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+    local DIR="$MODEL_DIR/$MODEL"
+    mkdir -p "$DIR"
+    if [[ ! -f "$DIR/$MODEL-00001-of-00002.gguf" ]]; then
+        info "Downloading $MODEL (3.25 bpw, ~15 GB)..."
+        HF_DOWNLOAD "$REPO" "$MODEL-00001-of-00002.gguf" "$DIR/$MODEL-00001-of-00002.gguf"
+    else
+        warn "$MODEL-00001-of-00002.gguf already exists — skipping."
+    fi
+    if [[ ! -f "$DIR/mmproj-$MODEL-F16.gguf" ]]; then
+        info "Downloading the vision projector for $MODEL..."
+        HF_DOWNLOAD "$REPO" "mmproj-Qwen4-35B-A3B-BF16.gguf" "$DIR/mmproj-$MODEL-F16.gguf"
+    else
+        warn "mmproj-$MODEL-F16.gguf already exists — skipping."
+    fi
+    if [[ ! -f "$DIR/$MODEL-00002-of-00002.gguf" ]]; then
+        # The second shard is the per-layer n-gram table (Engram), the same
+        # file in every Qwen4 build: take it from the Unsloth repo. llama.cpp
+        # finds it by the -00002-of-00002 name next to the first shard.
+        info "Downloading the Qwen4 n-gram table (~11 GB)..."
+        HF_DOWNLOAD "unsloth/Qwen4-35B-A3B-GGUF" \
+            "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf" \
+            "$DIR/$MODEL-00002-of-00002.gguf"
+    else
+        warn "$MODEL-00002-of-00002.gguf already exists — skipping."
+    fi
+}
+
+download_qwen3vl() {
+    local model="$1" repo="$2" MODEL_DIR="$3"
+    if [[ ! -f "$MODEL_DIR/$model/$model.gguf" ]]; then
+        info "Downloading $model (multimodal)..."
+        mkdir -p "$MODEL_DIR/$model"
+        HF_DOWNLOAD "$repo" "$model.gguf" "$MODEL_DIR/$model/$model.gguf"
+        # The projector drops the quant suffix: Qwen3VL-4B-Instruct-F16, not ...-Q4_K_M-F16.
+        HF_DOWNLOAD "$repo" "mmproj-${model%-Q4_K_M}-F16.gguf" "$MODEL_DIR/$model/mmproj-F16.gguf"
+    else
+        warn "$model already exists — skipping."
+    fi
+}
+
+download_llamacpp_models() {
+    info "Downloading llama.cpp models (auto: only this tier's defaults)..."
     local MODEL_DIR="services/llamacpp/models"
-    local VRAM_MB=0 RAM_MB=0 MODEL="" REPO=""
+    local VRAM_MB=0 RAM_MB=0 REASONING="" MULTIMODAL=""
+
     if command -v nvidia-smi &>/dev/null; then
         VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
     fi
     RAM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)
 
     if [[ "$COMPOSE_FILE" == "docker-compose.cpu.yml" ]]; then
-        if (( RAM_MB >= 16384 )); then
-            MODEL="Qwen3.6-35B-A3B-UD-Q2_K_XL"
+        # CPU: the universal Q2 when the RAM holds it, the light pair otherwise.
+        if (( RAM_MB >= 15000 )); then
+            download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q2_K_XL" "$MODEL_DIR"
         else
-            info "RAM ${RAM_MB}MB: two-model mode (a universal model does not fit)."
-            return 0
+            info "RAM ${RAM_MB}MB: the default is the light pair."
+            download_qwen3vl "Qwen3VL-4B-Instruct-Q4_K_M" "Qwen/Qwen3-VL-4B-Instruct-GGUF" "$MODEL_DIR"
+            if [[ ! -f "$MODEL_DIR/gpt-oss-20b-mxfp4.gguf" ]]; then
+                info "Downloading gpt-oss-20b-mxfp4.gguf (reasoning)..."
+                HF_DOWNLOAD "ggml-org/gpt-oss-20b-GGUF" "gpt-oss-20b-mxfp4.gguf" "$MODEL_DIR/gpt-oss-20b-mxfp4.gguf"
+            else
+                warn "gpt-oss-20b-mxfp4.gguf already exists — skipping."
+            fi
         fi
+    elif [[ "$TWO_MODELS" == "true" ]]; then
+        # The user asked for the pair: provision exactly that pair.
+        info "Two-model mode: downloading the multimodal + reasoning pair."
+        if (( VRAM_MB >= 12000 )); then
+            MULTIMODAL="Qwen3VL-8B-Instruct-Q4_K_M"
+            download_qwen3vl "$MULTIMODAL" "Qwen/Qwen3-VL-8B-Instruct-GGUF" "$MODEL_DIR"
+        else
+            MULTIMODAL="Qwen3VL-4B-Instruct-Q4_K_M"
+            download_qwen3vl "$MULTIMODAL" "Qwen/Qwen3-VL-4B-Instruct-GGUF" "$MODEL_DIR"
+        fi
+        if (( VRAM_MB >= 24000 )); then
+            REASONING="Qwen3.6-35B-A3B-UD-Q4_K_M"
+        elif (( VRAM_MB >= 15000 )); then
+            REASONING="Qwen3.6-35B-A3B-UD-IQ3_XXS"
+        else
+            REASONING="Qwen3.6-35B-A3B-UD-Q2_K_XL"
+        fi
+        download_qwen36_universal "$REASONING" "$MODEL_DIR" "false"
+    elif (( VRAM_MB >= 15000 && RAM_MB >= 30000 )); then
+        # Qwen4 is the project default where its 10.7 GiB table fits in RAM.
+        download_qwen4_gsq_universal "$MODEL_DIR"
     elif (( VRAM_MB >= 24000 )); then
-        MODEL="Qwen3.6-35B-A3B-UD-Q4_K_M"
-    elif (( VRAM_MB >= 14000 )); then
-        MODEL="Qwen3.6-35B-A3B-UD-Q2_K_XL"
+        download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q4_K_M" "$MODEL_DIR"
+    elif (( VRAM_MB >= 15000 )); then
+        download_qwen36_universal "Qwen3.6-35B-A3B-UD-IQ3_XXS" "$MODEL_DIR"
     elif (( VRAM_MB >= 11000 )); then
-        MODEL="gemma-4-26B-A4B-it-UD-Q2_K_XL"
+        download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q2_K_XL" "$MODEL_DIR"
     else
-        info "VRAM ${VRAM_MB}MB: two-model mode (a universal model does not fit)."
-        return 0
+        # 8 GB (or an unreadable card): the default is the pair.
+        info "VRAM ${VRAM_MB}MB: the default is the light pair."
+        download_qwen3vl "Qwen3VL-4B-Instruct-Q4_K_M" "Qwen/Qwen3-VL-4B-Instruct-GGUF" "$MODEL_DIR"
+        download_qwen36_universal "Qwen3.6-35B-A3B-UD-Q2_K_XL" "$MODEL_DIR" "false"
     fi
 
-    case "$MODEL" in
-        *gemma*) REPO="unsloth/gemma-4-26B-A4B-it-GGUF" ;;
-        *)       REPO="unsloth/Qwen3.6-35B-A3B-GGUF" ;;
-    esac
-
-    if [[ -f "$MODEL_DIR/$MODEL.gguf" && -f "$MODEL_DIR/mmproj-$MODEL-F16.gguf" ]]; then
-        warn "$MODEL (universal) already exists — skipping."
-        return 0
+    # Embedding model — fits all tiers.
+    if [[ ! -f "$MODEL_DIR/bge-m3-Q8_0.gguf" ]]; then
+        info "Downloading bge-m3-Q8_0.gguf (embeddings)..."
+        HF_DOWNLOAD "gpustack/bge-m3-GGUF" "bge-m3-Q8_0.gguf" "$MODEL_DIR/bge-m3-Q8_0.gguf"
+    else
+        warn "bge-m3-Q8_0.gguf already exists — skipping."
     fi
 
-    info "Universal model: $MODEL (chat, vision and reasoning in one model)."
-    if [[ ! -f "$MODEL_DIR/$MODEL.gguf" ]]; then
-        HF_DOWNLOAD "$REPO" "$MODEL.gguf" "$MODEL_DIR/$MODEL.gguf"
-    fi
-    if [[ ! -f "$MODEL_DIR/mmproj-$MODEL-F16.gguf" ]]; then
-        HF_DOWNLOAD "$REPO" "mmproj-F16.gguf" "$MODEL_DIR/mmproj-$MODEL-F16.gguf"
+    # CPU cross-encoder for RAG reranking (small, optional, no GPU).
+    if [[ ! -f "$MODEL_DIR/bge-reranker-v2-m3-Q4_K_M.gguf" ]]; then
+        info "Downloading bge-reranker-v2-m3-Q4_K_M.gguf (CPU reranker, ~0.4 GB)..."
+        HF_DOWNLOAD "gpustack/bge-reranker-v2-m3-GGUF" "bge-reranker-v2-m3-Q4_K_M.gguf" "$MODEL_DIR/bge-reranker-v2-m3-Q4_K_M.gguf"
+    else
+        warn "bge-reranker-v2-m3-Q4_K_M.gguf already exists — skipping."
     fi
 }
 
@@ -1135,7 +1125,10 @@ Options:
 Switching between GPU and CPU is instant (no rebuild): images are tagged per
 backend (flai-sd_cpp:cuda/cpu, flai-ltxvideo:cuda/cpu) and coexist locally.
 Simply re-run ./deploy.sh (GPU) or ./deploy.sh --cpu (CPU) to switch.
-  --download-models   Download GGUF/safetensors models from HuggingFace
+  --models=auto       Download only the default models for THIS hardware (recommended)
+  --models=none       Download no models; pick them in Admin -> Model Hub
+                      (also accepted as --no-models)
+  --download-models   Alias for --models=auto
   --run-tests         Run unit tests after deployment
   --down              Stop the stack and exit (the main compose project and the
                       camera sidecar); reports any flai-* container it did not start
@@ -1147,16 +1140,15 @@ Simply re-run ./deploy.sh (GPU) or ./deploy.sh --cpu (CPU) to switch.
   --help, -h          Show this help message
 
 Model Download Sizes (approximate):
-  llama.cpp:
-    Qwen3VL-8B-Instruct Q4_K_M (multimodal=chat, 12GB+)  ~5.5 GB
-    Qwen3VL-4B-Instruct Q4_K_M (multimodal=chat, 8GB)     ~2.5 GB
-    Qwen3.6-35B-A3B UD-Q2_K_XL (reasoning, all tiers)       ~12 GB
-    gpt-oss-20b-mxfp4 (reasoning, native MXFP4, CPU)        ~12 GB
+  llama.cpp (auto mode downloads ONE default set):
+    24+ GB VRAM  Qwen3.6-35B UD-Q4_K_M + mmproj           ~21 GB + 0.9 GB
+    16 GB VRAM   Qwen3.6-35B UD-IQ3_XXS + mmproj          ~13 GB + 0.9 GB
+    12 GB VRAM   Qwen3.6-35B UD-Q2_K_XL + mmproj          ~12 GB + 0.9 GB
+    8 GB VRAM    Qwen3VL-4B + Qwen3.6 Q2 + projectors     ~2.5 + 12 + 1.5 GB
+    CPU >=15 GB RAM  Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 GB + 0.9 GB
+    CPU <15 GB RAM   Qwen3VL-4B + gpt-oss-20b             ~2.5 + 12 GB
     bge-m3 Q8_0 (embeddings)                               ~1.5 GB
-  CPU mode model set (--cpu):
-    Qwen3VL-4B-Instruct Q4_K_M (multimodal=chat)           ~2.5 GB
-    gpt-oss-20b-mxfp4 (reasoning)                          ~12 GB
-    bge-m3 Q8_0 (embeddings)                               ~1.5 GB
+    bge-reranker-v2-m3 Q4_K_M                              ~0.4 GB
   Image generation (Z-Image Turbo)   ~6.5 GB
   Image editing (Flux.2 Klein 4B)    ~5 GB
   Video generation (LTX-Video 2B)    ~5.9 GB
@@ -1184,6 +1176,7 @@ WITH_SVG_TRACE=false
 WITH_VIDEO_UNDERSTAND=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
+MODELS_MODE="ask"
 RUN_TESTS=false
 DOWN=false
 TWO_MODELS=false
@@ -1213,7 +1206,9 @@ for arg in "$@"; do
         --gpu-amd)                       FLAI_PLATFORM=amd ;;
         --gpu-intel)                     FLAI_PLATFORM=intel ;;
         --platform=*)                    FLAI_PLATFORM="${arg#*=}" ;;
-        --download-models)               DOWNLOAD_MODELS=true ;;
+        --download-models)               MODELS_MODE=auto ;;
+        --models=auto)                   MODELS_MODE=auto ;;
+        --models=none|--no-models)       MODELS_MODE=none ;;
         --run-tests)                     RUN_TESTS=true ;;
         --down)                          DOWN=true ;;
         --two-models)                    TWO_MODELS=true ;;
@@ -1240,6 +1235,30 @@ VOICE_BACKEND=""
 [[ "$VOICE_KOKORO" == "true" ]] && VOICE_BACKEND="kokoro"
 
 # ── Main ──
+resolve_models_mode() {
+    if [[ "$MODELS_MODE" == "ask" ]]; then
+        if [[ -t 0 ]]; then
+            echo ""
+            echo "Download the default models for this hardware now?"
+            echo "  auto: only this tier's defaults (12-23 GB). Admin -> Model Hub can do it later."
+            read -r -p "Download models? [Y/n] " answer
+            case "$answer" in
+                [nN]*) MODELS_MODE="none" ;;
+                *)     MODELS_MODE="auto" ;;
+            esac
+        else
+            MODELS_MODE="none"
+        fi
+    fi
+    if [[ "$MODELS_MODE" == "auto" ]]; then
+        DOWNLOAD_MODELS=true
+        info "Models: auto (only this hardware's defaults)."
+    else
+        DOWNLOAD_MODELS=false
+        info "Models: not downloaded. Choose them later in Admin -> Model Hub."
+    fi
+}
+
 main() {
     echo "============================================"
     echo "  FLAI v13.9 — Deployment Script"
@@ -1259,6 +1278,8 @@ main() {
     validate_env
     enable_env_features
     resolve_stack
+    resolve_models_mode
+    check_resources
     generate_llama_swap_config
 
     show_start_hints

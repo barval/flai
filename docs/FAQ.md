@@ -31,7 +31,7 @@ No, but it is strongly recommended. FLAI has two deployment modes with the same 
 - **GPU mode (NVIDIA, CUDA 12.2+)** — full speed. Recommended.
 - **CPU-only** — everything works, 4–6× slower for media generation. Image and video generation automatically downscale to stay within a wall-clock budget.
 
-On an NVIDIA GPU, 8 GB is the minimum. The 16 GB default is Qwen3.6 Q2_K_XL, which keeps its 11.7 GB transformer on the card and runs on 16–24 GB of system RAM. If you choose Qwen4 IQ2_XS instead, it also needs 24 GB of system RAM for its 11.5 GB table; a host with 16 GB of RAM should keep the 8 GB pair or use CPU mode. See [System Requirements](../README.md#-system-requirements) and [BENCHMARKS.md](BENCHMARKS.md).
+On an NVIDIA GPU, 8 GB is the minimum. The 16 GB default is Qwen4 GSQ-RCO IQ3_XXS, which keeps its 14.5 GiB transformer on the card at 128K with twelve expert layers in RAM — and that needs **32 GB of system RAM** for its 10.7 GiB n-gram table; a GPU host with 24 GB of RAM falls back to Qwen3.6 IQ3_XXS. The 24+ GB default is the same Qwen4 at 256K with every layer on the GPU (32 GB of RAM), and the 12 GB tier keeps Qwen3.6 Q2_K_XL at 24 576. See [System Requirements](../README.md#-system-requirements) and [BENCHMARKS.md](BENCHMARKS.md).
 
 ### What can I do with 8 GB of VRAM?
 
@@ -95,7 +95,7 @@ A reasoning mode for serious work across multiple documents: comparing contracts
 
 ### How many files can I attach to one chat message?
 
-Up to **4 images** plus one document, or up to **4 audio items** — one voice recording and several audio files (1 voice + 3 files, or 4 files; voice + one image is also allowed). Images attach as thumbnails (no taller than the Send button), documents/audio/voice as emoji chips. A chat-attached document is saved to your Documents and indexed through the normal RAG pipeline, so the model answers questions about it; scanned PDFs are OCR-recognized with a 30-minute budget per document (`OCR_TIME_BUDGET_S`). Every audio item is transcribed in order and the transcripts, together with your typed text, form the question — an audio message is always answered. Limits: image 5 MB, audio 4 MB (voice 5 MB), document 25 MB, audio items per message 4 (`MAX_CHAT_AUDIO`), request body 75 MB.
+Up to **4 images** plus one document, or up to **4 audio items** — one voice recording and several audio files (1 voice + 3 files, or 4 files; voice + one image is also allowed). Images attach as thumbnails (no taller than the Send button), documents/audio/voice as emoji chips. A chat-attached document is saved to your Documents and indexed through the normal RAG pipeline, so the model answers questions about it; scanned PDFs are OCR-recognized with a 30-minute budget per document (`OCR_TIME_BUDGET_S`). Every audio item is transcribed in order and the transcripts, together with your typed text, form the question — an audio message is always answered. Limits: image 5 MB, audio 4 MB (voice 5 MB), document 50 MB, audio items per message 4 (`MAX_CHAT_AUDIO`), request body 256 MB (a larger clip is sent in pieces, up to 2 GB).
 
 ### How do I schedule a reminder or an action?
 

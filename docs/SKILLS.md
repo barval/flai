@@ -46,6 +46,12 @@ Three keys are understood:
 | `description` | non-empty, at most 1024 characters — this is the catalogue line |
 | `allowed-tools` | comma-separated tool names, checked when the skill is saved |
 
+A value may be quoted, the way Claude Code writes it (`description: "…"`): one
+matching pair of double or single quotes is stripped when the document is read, so an
+uploaded skill reads the same in the panel and in the catalogue as a hand-written one.
+An unbalanced quote is kept verbatim, because the reader cannot guess where the value
+would end.
+
 The folder name **is** the name: that is what makes a duplicate impossible, and why
 the panel refuses a name another skill already uses.
 

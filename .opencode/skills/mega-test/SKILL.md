@@ -58,23 +58,29 @@ sidecars, localisation and the UI — the way a person meets it.
 
 ## Before the first request
 
-1. `docker ps` — which sidecars are up (sd, ltx, music, whisper, piper, isolator,
-   crawler, netdiag, searxng, slm, camera). A case whose service is down is `blocked`,
-   not `failed`.
+1. `docker ps` — which sidecars are up (sd, ltx, wemm, music, stems, whisper, piper,
+   isolator, svg-trace, crawler, netdiag, searxng, slm, camera). A case whose service is
+   down is `blocked`, not `failed`.
 2. `/health` returns 200; `/v1/models` answers.
 3. Note the switches that change routing: `KERNEL_ENABLED`, `NET_TOOLS_ENABLED`,
    `MCP_ENABLED`, `GRAPH_RAG_ENABLED`, `RLM_ENABLED`, the active video backend.
 4. Record the user whose language and libraries will be used, and their current
    language — it must be restored at the end.
 5. Confirm which model actually serves chat: `/v1/models` lists `universal`, and the
-   running command in llama-swap's `/running` matches it. On the 16 GB default
-   (Qwen3.6 `UD-Q2_K_XL`) the command carries `--n-gpu-layers -1` and a 65 535-token
-   window, the card shows ~13–14 GB and the host keeps well under 2 GB of model RAM.
-   Qwen4 `IQ2_XS` remains a panel option: only then the command must carry
-   `-ot per_layer_token_embd=CPU` and `--spec-type draft-mtp`, with ~11.5 GB of the
-   n-gram table in RAM; a missing `-ot` means the fitter offloaded transformer layers
-   and every timing in the report is wrong. A model that does not match the seed is a
-   finding, not a fixture detail.
+   running command in llama-swap's `/running` matches the tier. Since v13.9 the default
+   is **Qwen4 GSQ-RCO IQ3_XXS** (3.25 bpw, 14.5 GiB transformer) wherever the host
+   brings 32 GB of RAM: 24+ GB VRAM → 262 144 tokens with **every layer on the GPU**;
+   16 GB VRAM → 131 072 tokens with `--n-cpu-moe 12` (measured 15 392 MiB, 102.5 t/s);
+   the command carries `-ot per_layer_token_embd.weight=CPU`, `--spec-type draft-mtp`
+   and the 10.7 GiB n-gram table (second GGUF shard) in RAM. Without 32 GB: 24+ GB →
+   Qwen3.6 `UD-Q4_K_M` at 131 072; 16 GB → `UD-IQ3_XXS` at 131 072; 12 GB → `UD-Q2_K_XL`
+   at 24 576 with ~10 % of the layers in RAM (`--offload-kqv`); 8 GB → the pair
+   (Qwen3VL-4B + Qwen3.6 Q2); CPU → `UD-Q2_K_XL` with an 8 192 / 16 384 / 32 768 window
+   by RAM (15 / 22 / 30 GB). `VRAM_FIT_PERCENT` must be 95, otherwise a 131 072 or
+   262 144 window is judged an offload; a missing `-ot` on Qwen4 means the fitter
+   offloaded transformer layers and every timing in the report is wrong. A model or
+   window that does not match the seed is a finding, not a fixture
+   detail.
 
 ## The fixture
 
@@ -161,10 +167,30 @@ audio capped by `MEDIA_STILL_MAX_SECONDS`, clip = the clip's own length, generat
 the clip), and the chat name must be readable (`clip-audio-<date>.mp4`, `music-<date>.mp3`),
 never a UUID — including in the browser's "Save link as…" dialog.
 
+**An uploaded clip is stored at a usable size, not at the size the phone recorded.**
+Wider than `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than
+`VIDEO_UPLOAD_TARGET_MB` (25 MB) and the stored copy must be a 480 px mp4 (CRF 30,
+mono 16 kHz audio); longer than `VIDEO_UPLOAD_MAX_SECONDS` (1800 s) and it must be
+cut there, with the system line «Видео уменьшено до W×H…» **after** the user's
+message and before the answer (a notice above the message is a finding — measured
+2026-12-14: it was written first). A lone small narrow clip must be stored
+untouched (no second lossy pass). A clip over 24 MB goes up in 8 MB pieces
+(`/api/uploads/init`, `.chunk?index=N`, then a JSON message with `upload_id`): the
+bubble with the player must appear before the pieces finish, the percentage ticks on
+the send button, and after `send_message` the `<upload folder>/.chunks` directory
+must be gone and the quota charged for the re-encoded size (F56–F62). The type of
+the first render is the client's: a `.mp4` must draw `<video>`, never `<audio>`
+(the audio-container list is webm/ogg/oga/m4a only).
+
 What a part **is** comes from its streams, not its MIME type: a browser may send an
-`.mp4` as `audio/mp4`. A clip that comes alone is still a recording (F35), and a clip
-that arrives with an audio file is the visual half of a mux (F39, F48) — check that the
-song was not transcribed (`🎤 Распознано` absent) and that no LTX generation ran. A
+`.mp4` as `audio/mp4`. A **video-first file** (`.mp4`, `.mov`, `.mkv`, …) that arrives
+alone is a clip: the stills path (or WeMM) must transcribe the sound **and** describe the
+frames (F35). Only a browser recording (`webm`/`ogg`, or a container with no video
+stream) is a voice note. Measured 2026-12-14: a 19 MB `.mp4` cartoon came as
+`audio/mp4`, was demoted to a voice note and only transcribed — a transcribe-only turn
+for a video-first file is a finding. A clip that arrives with an audio file is the visual
+half of a mux (F39, F48) — check that the song was not transcribed (`🎤 Распознано`
+absent) and that no LTX generation ran. A
 typed request that is not about video must answer the question, transcribe the file and
 build nothing (F41, F49). Check `docker logs flai-web` for `media_mux` on the fast
 lane — a mux that loaded a model or waited for `_gpu_lock` is a finding — and for
@@ -223,8 +249,14 @@ a script, a malformed tool call, two uploads with one name, a cancelled task.
 ### 9. Cleanup and report
 
 Delete every generated document through the application's own delete path, remove the
-uploaded files, rebuild the lexical statistics once, revoke the test API key, restore
-the language. Then produce the report.
+uploaded files **by the exact paths this sweep created**, rebuild the lexical statistics
+once, revoke the test API key, restore the language. Then produce the report.
+
+**Before deleting anything: back up.** `docker exec flai-postgres pg_dump -U flai -d flai >
+backups/pre-work_<ts>.sql` and `tar czf backups/uploads_<ts>.tar.gz -C data uploads`. Never run
+`find … | rm -rf` over `data/uploads` or any user-data root: the pattern matches the root
+itself (incident 2026-12-13, the whole uploads directory was lost). Enumerate the paths from
+the sweep's own results and delete those only, after printing and checking each one.
 
 The document delete path is not complete: on 2026-12-10 a deletion left its
 `<stem>.recognized_text` companion on disk (a session deletion was checked and did remove
@@ -352,10 +384,26 @@ is listed as a problem with `Next: accept`, not omitted.
   `17 050 + 11 192` and `23 140 + 5 205` tokens against a `24 576` window (measured
   2026-12-06): read the `messages` token columns and the prompt size before blaming the
   model. A turn whose two counters exceed the window is a context-allocation defect.
+- Calling a silent tool round a hang. Tool-call arguments are not streamed: the model
+  composes the whole call and the server delivers it at the end, so a document round can
+  be quiet for a minute or two. The indicator must keep counting elapsed time on its own
+  interval (`events.js:_updateStreamIndicators`); a frozen "Generating… (0.2 tok/s)" is a
+  UI defect, and a card that returns `finish_reason: length` on a call means the page was
+  cut — read the log for the one hidden repair round, not for a dead model (measured
+  2026-12-12: seven minutes, a 24 KB page, three truncated rounds).
+- Assuming a code answer reached the person unchecked. `app/code_check.py` compiles
+  Python, parses full HTML pages for unbalanced tags, runs `bash -n`, parses JavaScript
+  with tree-sitter and compares three.js addon paths with a published version range; a
+  broken answer gets ONE hidden repair round and the client repaints the saved answer.
+  A page that still ships `ORBIT_CONTROLS.JS` or a draft `three@0.163.2` is a finding.
 - Reading "Request too long" as a problem with the typed question. The guard measures the
   assembled prompt; a 43 604-character HTML answer in the session made a 114-character
   question fail before any model call (measured 2026-12-07). Read `Context loaded` and
   `Prompt too large`, and confirm the history copy was folded to a size note.
+- Treating a stored page as runnable for everyone. Only the page the caller generated
+  themselves runs under the chat preview CSP; an upload or a page shared by another
+  account is served `sandbox` with `default-src 'none'` (E27). Reading the owner's tab
+  and calling the CSP correct for a shared file is the mistake.
 - Treating a disabled sidecar as a failed feature.
 - Fixing the first failure and continuing on a half-restarted container.
 - Using a real document "just to check retrieval" — the fixture exists for that.

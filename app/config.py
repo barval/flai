@@ -82,7 +82,10 @@ def load_config(app):
     app.config["JSON_AS_ASCII"] = False
     # Kept in MB (what the panel shows) AND in bytes (what Flask reads), so a
     # value saved in the panel reaches Flask through refresh_derived().
-    app.config["MAX_CONTENT_LENGTH_MB"] = int(os.getenv("MAX_CONTENT_LENGTH_MB", "75"))
+    app.config["MAX_CONTENT_LENGTH_MB"] = int(os.getenv("MAX_CONTENT_LENGTH_MB", "256"))
+    # A clip sent in 8 MB pieces (app/routes/uploads.py) may be far larger than
+    # one request body; only the re-encoded copy is stored.
+    app.config["MAX_CHUNKED_UPLOAD_MB"] = int(os.getenv("MAX_CHUNKED_UPLOAD_MB", 2048))
     app.config["MAX_CONTENT_LENGTH"] = app.config["MAX_CONTENT_LENGTH_MB"] * 1024 * 1024
     app.config["TIMEZONE_STR"] = os.getenv("TIMEZONE")
     app.config["REDIS_URL"] = os.getenv("REDIS_URL", "redis://localhost:6379/0")
@@ -176,6 +179,19 @@ def load_config(app):
     # Measured peak 7 171 MiB at 32K context; the gate evicts the chat model.
     app.config["WEMM_VIDEO_VRAM_MB"] = int(os.getenv("WEMM_VIDEO_VRAM_MB", 7200))
     app.config["WEMM_VIDEO_HEALTH_TTL_S"] = int(os.getenv("WEMM_VIDEO_HEALTH_TTL_S", 60))
+    # Which path answers a clip: auto picks WeMM only when the card can hold it
+    # beside the chat model, hybrid uses stills plus a Whisper transcript, off
+    # keeps the plain text turn. See app/video_mode.py.
+    app.config["VIDEO_UNDERSTAND_MODE"] = os.getenv("VIDEO_UNDERSTAND_MODE", "auto").strip().lower() or "auto"
+    app.config["VIDEO_WEMM_MIN_VRAM_MB"] = int(os.getenv("VIDEO_WEMM_MIN_VRAM_MB", 24576))
+    app.config["VIDEO_FRAMES_COUNT"] = int(os.getenv("VIDEO_FRAMES_COUNT", 8))
+    # An uploaded clip is stored at a usable size, not at phone resolution:
+    # re-encoded when it is wider than the cap or heavier than the target, and
+    # cut at the seconds ceiling (app/video_prepare.py).
+    app.config["VIDEO_UPLOAD_TARGET_MB"] = int(os.getenv("VIDEO_UPLOAD_TARGET_MB", 25))
+    app.config["VIDEO_UPLOAD_MAX_WIDTH"] = int(os.getenv("VIDEO_UPLOAD_MAX_WIDTH", 480))
+    app.config["VIDEO_UPLOAD_MAX_SECONDS"] = int(os.getenv("VIDEO_UPLOAD_MAX_SECONDS", 1800))
+    app.config["VIDEO_TRANSCRIPT_MAX_SECONDS"] = int(os.getenv("VIDEO_TRANSCRIPT_MAX_SECONDS", 900))
     app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
         "1", "true", "yes", "on"
     )
@@ -242,6 +258,10 @@ def load_config(app):
     # panel could not reach them; every reader now goes through ``setting()``.
     app.config["VRAM_CO_RESIDENCY"] = os.getenv("VRAM_CO_RESIDENCY", "auto").strip().lower()
     app.config["VRAM_HEADROOM_MB"] = int(os.getenv("VRAM_HEADROOM_MB", "1200"))
+    # Share of the card a model may fill and still count as "fits in VRAM".
+    # 95 fits the measured 131 072 windows on 16 and 24 GB cards; a host with a
+    # desktop can lower it in Admin → Settings.
+    app.config["VRAM_FIT_PERCENT"] = int(os.getenv("VRAM_FIT_PERCENT", "95"))
     app.config["RAM_RESERVE_MB"] = int(os.getenv("RAM_RESERVE_MB", "1024"))
     app.config["CPU_RAM_RESERVE_MB"] = int(os.getenv("CPU_RAM_RESERVE_MB", "4096"))
     app.config["CPU_REASONING_TTL"] = int(os.getenv("CPU_REASONING_TTL", "60"))
@@ -270,7 +290,7 @@ def load_config(app):
     app.config["MAX_IMAGE_SIZE_MULTI"] = int(os.getenv("MAX_IMAGE_SIZE_MULTI", 1024))
 
     # Document upload settings
-    app.config["MAX_DOCUMENT_SIZE_MB"] = int(os.getenv("MAX_DOCUMENT_SIZE_MB", 25))
+    app.config["MAX_DOCUMENT_SIZE_MB"] = int(os.getenv("MAX_DOCUMENT_SIZE_MB", 50))
     app.config["MAX_VOICE_SIZE_MB"] = int(os.getenv("MAX_VOICE_SIZE_MB", 5))
     app.config["MAX_AUDIO_SIZE_MB"] = int(os.getenv("MAX_AUDIO_SIZE_MB", 4))
     # A soundtrack attached to a message is not a voice note: 300 s of mp3

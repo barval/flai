@@ -1,6 +1,64 @@
-## [v13.9] — 2026-12-09
+## [v13.9] — 2026-12-14
 
 ### Added
+
+- **A clip larger than one request body goes up in pieces.** A phone video of a
+  few minutes is gigabytes while the body is capped at 256 MB, so the browser
+  sends 8 MB pieces to `/api/uploads/init` and `…/chunk?index=N` and then a
+  message carrying `upload_id`; `send_message` assembles the temporary file,
+  re-encodes it like any other clip and deletes the pieces, so only the small
+  copy is stored and charged. A piece that arrives out of order, is oversized or
+  belongs to another account is refused, stale directories are swept after six
+  hours, and the ceiling is `MAX_CHUNKED_UPLOAD_MB` (2048). The send button shows
+  the percentage while the pieces go up.
+
+- **An uploaded clip is stored at a usable size.** A phone records at tens of
+  Mbit/s, so the stored copy is re-encoded when it is wider than
+  `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than `VIDEO_UPLOAD_TARGET_MB`
+  (25 MB): an mp4 at 480 px, CRF 30, mono 16 kHz audio, cut at
+  `VIDEO_UPLOAD_MAX_SECONDS` (1800 s), with a system line in the chat and no
+  kept original — the policy an uploaded picture already follows
+  (`app/video_prepare.py`). The transcript gets its own cap,
+  `VIDEO_TRANSCRIPT_MAX_SECONDS` (900 s), because Whisper's budget is a timeout,
+  not a length, and the prompt now says how far the transcript reached. The
+  request body rose to 256 MB so a phone clip reaches the converter at all.
+
+- **The public API accepts a clip.** `POST /v1/chat/completions` (and the async
+  variant) now takes a FLAI extension content part, `video_url` with an inline
+  base64 `video/*` data URL — one clip per request, never together with images,
+  at most 25 MB and 120 s. It takes the same path the web chat takes: the WeMM
+  sidecar when configured and the card holds it, otherwise stills plus a Whisper
+  transcript. The request is answered without streaming, because the clip task
+  produces one message.
+
+- **A clip is understood on hosts where WeMM does not fit.** With no sidecar (the
+  shipped default and every CPU host) a clip used to fall back to a text turn that
+  answered nothing about it. `VIDEO_UNDERSTAND_MODE` now chooses the path: `auto`
+  keeps WeMM only when the card can hold it beside the chat model (at least
+  `VIDEO_WEMM_MIN_VRAM_MB`, 24 576 MB), otherwise `VIDEO_FRAMES_COUNT` stills plus a
+  Whisper transcript are answered by the resident chat model. Measured on the
+  reference host (7 questions, 4 clips): hybrid 5.4 s and 0.95 correct against
+  WeMM-on-GPU 4.2 s and 0.88, while WeMM needs 7.3 GB the 16 GB card cannot spare
+  (every clip evicted the chat model, and the next message waited 29–64 s). A clip
+  without a soundtrack is answered from the stills; `off`, `wemm` and a host without
+  ffmpeg keep the old text turn.
+
+- **A clip's stills are one per scene.** The hybrid path used to take the midpoint
+  of each equal segment, so a cut that had just started a new shot was missed while
+  a close-up and an empty landscape could take half the frames. ffmpeg's scene score
+  now gives the hard cuts; the timeline is split into `VIDEO_FRAMES_COUNT` equal
+  buckets and each contributes the middle of the scene it overlaps most, never a
+  scene already used. The count does not change — scenes decide where the frames
+  come from, never how many — and a clip with fewer scenes than frames keeps the
+  equidistant midpoints. Measured on the 560 s cartoon (2026-12-14): with four
+  stills the midpoints spent two of them on a face and an empty snowfield and
+  missed the glowing-flower climax, while four scene-aware stills covered four
+  different shots including it; at six the midpoints still missed it; at eight both
+  were readable, the scene-aware set as eight distinct shots. The scan costs 1.2 s
+  on that clip (0.5 s for 60 s of 1080p). `VIDEO_FRAMES_COUNT` now defaults to 8
+  instead of 4, because eight scene stills cost one extra second of scanning and
+  keep the climax in view. `app/video_frames.py`,
+  `tests/test_video_frame_selection.py`.
 
 - **A photo asked into SVG is vectorized in under a second.** The image
   classifier gained a second pair, `[-SVG-VECTOR-]`/`[-SVG-VECTOR-SAVE-]`, for
@@ -27,10 +85,10 @@
 
 - **The composer shows how full the context window is.** Right after the Deep
   analysis toggle, `24K (18%)` reads as "24 000 tokens used, 18 % of the window":
-  the used amount is the real `prompt_tokens` of the newest answer in the open
-  conversation (chat or task), the draft being typed is estimated on top, and the
-  window is the answering model's `context_length`. The badge is green up to
-  75 %, yellow from 76 to 95 % and red from 96 %.
+  the used amount is the real prompt size of the newest answer's final model
+  call (`messages.context_tokens`), the draft being typed is estimated on top,
+  and the window is the answering model's `context_length`. The badge is green
+  up to 75 %, yellow from 76 to 95 % and red from 96 %.
 
 - **A song comes with timed lyrics for karaoke.** When a song has lyrics, the task
   writes an `.lrc` document and links it under the player. The lines are spread
@@ -59,6 +117,31 @@
 
 ### Changed
 
+- **A document or a clip may be 50 MB, not 25.** `MAX_DOCUMENT_SIZE_MB` now
+  defaults to 50. It is the same key the chat's clip upload and `/v1` video
+  content part use, so an attached video also goes up to 50 MB. The body cap rose
+  with it to `MAX_CONTENT_LENGTH_MB` = 256 MB, and a clip larger than one body
+  goes up in 8 MB pieces (see the entry above), so a phone video of a few
+  gigabytes still reaches the same preparation. The
+  API reference no longer claims a
+  120 s clip limit: that ceiling belongs to the WeMM-Video sidecar, and the stills
+  path has no duration limit at all.
+
+- **The default model and window are chosen per card.** The project default is now
+  **Qwen4 GSQ-RCO IQ3_XXS** wherever the host brings 32 GB of RAM: 256K on a 24+ GB
+  card with every layer on the GPU, 128K on a 16 GB card with twelve expert layers
+  in RAM (measured 15 392 MiB, 102.5 t/s). A GPU host with 24 GB of RAM keeps the
+  Qwen3.6 tier (Q4_K_M on 24+ GB, IQ3_XXS on 16 GB), the 12 GB card keeps Q2_K_XL
+  with a ~10 % CPU offload at 24 576, and the universal Q2 stays for a CPU host
+  from 15 GB of RAM (8K / 16K / 32K window by RAM). The reference 16 GB installation
+  moved from 256K to 128K: seven fewer expert layers in RAM and 102.5 t/s against
+  35.9. `VRAM_FIT_PERCENT`
+  defaults to 95, which is what makes the 131 072 windows fit — at 85 the same
+  loads miss by 129–383 MB and the fitter offloads a layer for nothing. The 8–16 GB
+  context override no longer pins a 12 GB card to 4096. `deploy.sh` offers
+  `--models=auto|none`: auto downloads only the tier's defaults (no spare models),
+  none leaves the choice to Admin → Model Hub.
+
 - **A webhook delivery is retried and kept when it never lands.** Three attempts
   with 1 s and 4 s pauses; after the last failure the request goes to
   `scheduler:webhook:dead_letter` (Redis, newest 100). `X-FLAI-Timestamp` is sent
@@ -86,6 +169,287 @@
   indexing job, not to a read.
 
 ### Fixed
+
+- **An attached clip is a video from the first render, and its notice follows
+  it.** `displayFileType()` still carried the old lone-clip demotion: a `.mp4`
+  (and `.mov`, `.mkv`, `.avi`) optimistic render became `audio/mp4`, so the chat
+  showed an audio player until a reload drew the stored `video/mp4` row
+  (measured 2026-12-14). The list now holds only browser recordings (webm, ogg,
+  oga, m4a). The "video has been reduced" notice was also written before the
+  user's message and therefore stood above it; both notices (image and clip) are
+  now saved after the message row.
+
+- **A chunked clip is visible at once, not only after a reload.** The optimistic
+  render of a clip sent in pieces had no bytes to show, and the user-message echo
+  is skipped while the optimistic element is unconfirmed, so the player appeared
+  only after F5 (measured 2026-12-14). The render now paints the picked File
+  through a blob URL, and the extras renderer carries a clip (or any queued file)
+  the same way instead of dropping everything that was not an image. The bubble
+  is now painted before the pieces go up, so a phone upload no longer leaves the
+  chat empty for minutes with only a percentage on the button.
+
+- **A body over the limit answers with the limit, not an HTML page.** The web
+  routes had no 413 handler (only `/v1` did), so an oversized upload reached the
+  chat as Flask's HTML page and was reported as "invalid server response". A new
+  handler returns `{"error": "⚠️ The request is larger than N MB; attach smaller
+  files."}` for the web chat and the OpenAI envelope for `/v1`.
+
+- **An attached clip is a video player, not a nameless "file" chip.** A message
+  whose only attachment was a clip stored its path in `file_path` but left
+  `file_type`/`file_name` empty — those lived only inside the content JSON — and
+  the chat, which builds the primary attachment from the row columns, fell
+  through to the generic "file" chip (measured 2026-12-14). New rows store the
+  type and name themselves; `_fill_primary_attachment_meta()` copies them out of
+  the content JSON for the rows already written, so reloading the chat turns the
+  existing chip into a player; and the extra-attachment renderer now knows
+  `type: "video"` parts, which used to be dropped from a message that carried a
+  picture as well. The same fix gives a chat-attached document its real name in
+  the chip instead of "file".
+
+- **Raw search results are no longer passed off as the answer.** A request to
+  collect a report from the documents made the model run five `rag_search`
+  rounds; on the last one, with the tools already withdrawn, it printed another
+  call as text, the leaked-call parser recovered nothing, and the existing
+  "silent model" fallback saved the last search result — five spreadsheet
+  fragments — as the finished report (measured 2026-12-12). A retrieval result
+  (`rag_search`, `web_search`, `read_page`, `history_search`, `list_documents`)
+  can no longer become the answer; the turn ends with a localized
+  "could not form an answer" notice instead. Before that fallback, a turn whose
+  tool rounds produced no prose now gets one answer-only call with the tools
+  withdrawn and an instruction to answer from the results already collected, so
+  the user usually gets a reply rather than an error.
+- **The context badge reports the prompt, not the bill.** It read
+  `prompt_tokens`, which sums every LLM call of a request — the router prompt
+  and each tool round send the same history again — so five plain answers all
+  showed ~12.2K against a final prompt of ~8K and a tool turn jumped to 21.9K
+  (measured 2026-12-12). The badge now reads `context_tokens`, the newest
+  call's real prompt size, stored per message (`messages.context_tokens`,
+  migration `ADD COLUMN IF NOT EXISTS`); an older row falls back to
+  `prompt_tokens`. The number also used to stay on the previous turn for the
+  whole generation, because usage arrives in the final stream chunk: the
+  assembled prompt is measured before the call and published as a
+  `context_usage` event, then corrected by the real count when the answer is
+  saved. The badge therefore changes when the answer starts, and a drop now
+  means the prompt really shrank (history folding, a smaller RAG set), not a
+  different count of calls.
+- **A lone video file is analysed, not transcribed as a voice note.** A phone sent a
+  19 MB `.mp4` cartoon with the MIME `audio/mp4`; the ffprobe answer was unavailable, the
+  fallback trusted the MIME, and the clip was stored as audio — the turn queued
+  `transcribe_audio`, Whisper could not read the 19 MB file, and the answer was
+  "⚠️ Не удалось распознать речь" with no frames (measured 2026-12-14). Video-first
+  extensions (`.mp4`, `.mov`, `.mkv`, …) now count as a clip when the probe is silent,
+  and a lone video file is no longer demoted to a recording; with no text it takes the
+  `video_frames`/`video_understand` path, which describes the stills and transcribes the
+  sound. Only a browser recording (`webm`/`ogg`, or a container without a video stream)
+  stays a voice note. The audio route's container conversion now sends the rewritten mp3 as
+  `audio/mpeg` (it used to keep the original `audio/mp4`, and the ASR answered 200 with no
+  segments), and the film transcript gets a 600 s budget instead of the 120 s voice-note
+  timeout. The hybrid path no longer applies WeMM's 120 s ceiling — it takes the stills
+  and the transcript of any length (measured 2026-12-14: the WeMM cap refused a 19 MB
+  cartoon as a video turn). `tests/test_video_attachment_kind.py`.
+
+- **The public API returns the prose of a media message, not its web envelope.** A
+  media handler stores `{"prefix", "text"}` so the web UI can draw a caption; the API
+  sent that JSON verbatim, e.g. an image request answered with the envelope instead of
+  the sentence (measured 2026-12-13). `result_text()` and the task-result sanitizer now
+  unwrap it, so `/v1/chat/completions` and `/v1/flai/tasks` answer in words.
+- **A claimed background task is a promise.** An answer that said the background task
+  was scheduled passed the promise guard while no task existed (measured 2026-12-13);
+  the guard now recognises the Russian and English "task created/scheduled/started"
+  forms and asks the model to perform the action or say it is unavailable.
+
+- **A media sidecar that is rendering is busy, not down.** The health check
+  gives every sidecar 5 s to answer; SD and LTX block their own web server for
+  the length of a render, so the panel logged `ERROR ... Read timed out` every
+  ~35 s for minutes (measured 2026-12-13) — noise that would bury a real outage.
+  While `ResourceManager.is_gpu_busy()` is true the service is reported `busy`
+  and logged at debug; an idle sidecar that times out is still an error.
+- **The deploy script checks the host before it downloads anything.** The README
+  tiers were prose only: a short disk or two cores were never checked, and an
+  ENOSPC halfway through a 15 GB model left a truncated file. `check_resources()`
+  now computes the free disk this stack needs (40 GB base, +35 image generation,
+  +30 video, +35 music, +5 SLM, +5 crawler), refuses the deployment below it,
+  and warns about fewer than 4 cores, less than 16 GB of RAM, a card under 8 GB,
+  or a 16+ GB card with less than 32 GB of RAM (where Qwen4's table does not
+  fit). The storage row in both READMEs now says 60 / 100 / 150 / 200 GB,
+  matching the measured model directories (LLM 29 GB, SD 31 GB, LTX 25 GB,
+  music 30 GB).
+- **The transcription API accepts a plain `curl -F` upload.** A client that sends
+  `application/octet-stream` (curl's default) had its valid mp3 refused by the
+  ASR, while the same bytes worked as wav (measured 2026-12-13). The route now
+  derives the audio type from the filename when the MIME is generic. Whisper's
+  imperfective credit line («Субтитры создавал …») is filtered too.
+- **The first answer after a restart keeps long-term memory.** The first SLM
+  recall exceeded the 15 s request timeout, so that one answer ran without
+  facts. The background warm-up now performs one recall with a 90 s budget.
+- **An empty spreadsheet sheet is no longer accepted as a table.** The writer's
+  description states that every sheet needs at least one row (a header counts);
+  measured 2026-12-13, "an Excel table with two sheets" produced two empty
+  sheets. The kernel and the marker router also gained the two routing rules
+  measured in that sweep: "is X a real city / does X exist" is a web search in
+  every language, and "explain a concept" is reasoning, not plain chat.
+
+- **A page pasted after a sentence no longer styles the chat.** A reply that began
+  "Документ: rubik (2).html" and then carried the whole page was parsed as markup:
+  `wrapBareHtmlDocument()` only looked at the start, so the page's `<style>`
+  applied `#scene { position: fixed }` and `#ui { position: fixed; bottom: 0 }`
+  to the interface, covering every click until a reload — and the message is
+  stored, so it came back on every load. The wrapper now finds the first document
+  marker anywhere (outside a fence), and DOMPurify forbids
+  `style`/`html`/`head`/`body` in message content. The stored message renders as
+  a ```html block; the ▶ preview finds the page after the prefix.
+- **An invented HTML file is a chat page, not a document.** `write_document` saves
+  with format html only when the person names a `.html` file or says save/keep;
+  "in one HTML file" is not such a request. Measured 2026-12-12: a request to
+  create a Rubik's-cube page was saved as `rubik (2).html`, and the next fix
+  request worked on the document instead of the chat. The tool boundary now
+  refuses an invented page and tells the model to answer with a ```html block;
+  the prompt and the documents skill say the same.
+
+- **A MoE that does not fit offloads expert layers, not "experts".**
+  `--n-cpu-moe` takes a *layer* count, but `compute_llamacpp_config()`
+  multiplied the expert count (256) by the offloaded fraction and passed the
+  result on — 20–50 layers on a Qwen4 instead of the 2–19 the deficit needs —
+  while also reducing `n_gpu_layers`, so whole layers and experts were both
+  moved to the CPU and Flash Attention was switched off. A MoE now keeps every
+  attention layer and the KV cache on the card and offloads only the routed
+  experts of the first N layers (`_moe_cpu_layers()`), counting against the
+  ~93 % of weights the experts hold. Qwen4 also carries ~1.5–1.8 GB the
+  analytic footprint misses (MTP draft resources, compute buffers, a hybrid KV
+  ~1.85× the sparse-attention formula); that charge applies only to `qwen4exp`,
+  so a Qwen3.6 that fits is not degraded. Measured on GSQ-RCO IQ3_XXS:
+  12 expert layers at 131 072 (102.5 t/s), 19 at 262 144 (35.9 t/s on a
+  160-token answer). The CPU-RAM gate no longer counts the mmap-backed n-gram
+  table, which refused a load the host can serve.
+
+- **A model directory with a projector no longer loads the projector as the
+  model.** `get_model_path()` returned `glob()`'s first hit, which is readdir
+  order: in the GSQ-RCO directory it picked `mmproj-...gguf` and started a
+  server with `-m mmproj` and 156 GPU layers. Projectors are excluded and the
+  shards sorted now, so the first shard is the model.
+
+- **A debug follow-up on a page stays in the chat, and its status clears.** "Пустой
+  экран и нет анимации" was classified as reasoning because the kernel saw the page
+  in the recent context; the reasoning path spent 60 915 characters of thinking and
+  answered with an explanation instead of a fixed page, and the "Thinking..." element
+  stayed on screen because a result delivered by the polling fallback was cleaned up
+  only by the new task id. The kernel rule and marker category 8 now treat fixing or
+  debugging an existing page as ordinary chat; `handleCompletedResult` and
+  `handleErrorResult` clear progress by session. A page also must work without
+  internet: a browser library is loaded from a CDN only when the person asks for
+  three.js, otherwise the page is self-contained (canvas/CSS/SVG).
+
+- **An animated page is answered in the chat, not by the reasoning path.** The
+  kernel rule and the marker template's category 8 sent "create a 3D animation in
+  one HTML file" to `[-REASONING-]`. There the model spent 56 717 characters of
+  thinking against a 16 384-token budget, then returned five incomplete drafts
+  and an apology instead of a page (25 628 characters, 264 s; the preview opened
+  a 3.6 KB draft with `pineTree(){return null;}`). Both routers now answer
+  `none`: thinking is off in the chat, the page rules apply and
+  `app/code_check.py` repairs the markup. Verified with `flask kernel-eval` on
+  the exact request — intent `none`, accuracy 1.000 in kernel and marker modes.
+
+- **The Qwen4 placement flag does not break the config file.** llama.cpp b13186
+  needs the full tensor name, so the override became
+  `per_layer_token_embd.weight=CPU`; written as `per_layer_token_embd\.weight=CPU`
+  inside the generator's double-quoted YAML scalar it was an invalid escape, and
+  llama-swap refused the whole file ("found unknown escape character"). It kept
+  the previous model, every chat answered 404 "no router for requested model",
+  and the circuit breaker opened. The dot is a regex wildcard and matches the
+  tensor without the backslash; a test now parses the generated command as YAML.
+  Measured at 65 535 tokens: Qwen4 IQ2_XS loads with the table in RAM, the MTP
+  head and the projector (15 559 MiB); 131 072 still does not fit. The context
+  migration now raises only a value that still holds the pre-v13.9 default, so a
+  window the person chose (65 535 here) survives a restart.
+
+- **A silent tool round no longer looks frozen, and the output budget follows the
+  window.** A 24 KB three.js page was composed inside `write_document` arguments:
+  the chat showed "Generating… (0.2 tok/s)" for seven minutes because tool-call
+  arguments are not streamed, three rounds were cut at the fixed 8 192-token cap
+  and rejected as invalid JSON, and the page was saved only on the fifth attempt
+  (414 s). The indicator now ticks elapsed time on its own interval, the cap is
+  `min(16 384, window − prompt − 5 %)` with the tool catalogue counted, and a call
+  cut by the output limit is told to stop repeating and answer a page as an HTML
+  block in the chat. The kernel no longer names `svg-graphics` for a 3D scene.
+
+- **A soundless clip is watched instead of transcribed.** A 10 s `.mp4` without a
+  soundtrack arrived labelled `audio/mp4`, so the lone-clip rule demoted it to
+  audio: ffmpeg found no stream, Whisper answered 500, and the question ended with
+  "Failed to recognize speech" instead of being answered from the stills. The
+  demotion now asks the file (`media_probe.has_audio_stream`) rather than the MIME
+  type, and a soundless clip takes the hybrid stills path. Measured 2026-12-11.
+
+- **A failed transcription no longer shows its error twice.** The handler saved
+  the error row (published as `message_new`) and returned the same text in the
+  result without the saved `message_id`, so the tab drew two bubbles: one from the
+  event, one from `result_completed` that had nothing to deduplicate with. The
+  early error returns carry the id now.
+
+- **A refused clip was explained in English only.** Eight sentences of the `/v1`
+  video path — the data-URL refusals, `max_video_size_reached`, "a video cannot be
+  combined with images" and the message-shape sentence — had never reached the
+  catalogs: the API accepted a clip in v13.9, but a Russian account read the reason
+  a rejected one failed in English. Both catalogs now carry them and
+  `check_catalog_drift.py` reports no drift.
+
+- **A stored page shared by another account no longer runs in the panel's
+  origin.** `/api/documents/<id>/preview/html` served every stored page with the
+  chat preview's relaxed CSP — CDN scripts, inline scripts, eval — and the file a
+  shared document resolves to may come from another account, so a page could call
+  `/api/...` as the viewer and post the answer out through an https image. The
+  route now runs only the page the caller generated themselves (the same
+  deliberate action as ▶ in the chat); an upload or a shared page is served
+  `sandbox` with `default-src 'none'`, no scripts and no network. The sandbox test
+  that had been failing since `ea114596` passes again.
+
+- **An HTML page is answered in the chat and is not thrown away.** Three defects
+  broke the page path at once. `write_document`'s schema omitted the `html`
+  format its writer accepts, so the model emitted a value the schema called
+  impossible. The missing-writer round then demanded `write_document` for a
+  request that only says "in one HTML file", although a page is a block by
+  design. And the forced tool call replaced a finished page with its own note.
+  The schema enum and the refusal sentence now name every writable format (a
+  parity test pins the two together), a page request is no longer treated as a
+  document request, and a round that already produced a fenced answer is not
+  overridden. Measured 2026-12-11: the same 3D-scene request that used to end in
+  the library now answers as a ```html block.
+
+- **The generated page itself works.** The chat prompts, the documents skill and
+  the SVG skill now say in one voice that a page is delivered as a ```html block
+  and is not a file, that three.js loads as an ES module with one exact pinned
+  version (`three@0.164.0`, an invented `0.163.2` is a 404) instead of the removed
+  `examples/js` controls, and that the script is plain readable JavaScript with
+  every variable declared. Measured on the same request: a dead `OrbitControls`,
+  then a syntax error, then a rendered scene that animates.
+
+- **The CUDA image of the video-understanding sidecar builds again.** Two defects
+  stopped `docker compose build wemm` on an NVIDIA host: the builder defaulted to
+  plain `ubuntu` without nvcc, and the link failed with `undefined reference to
+  cuMemCreate` because the toolkit image ships the driver stub as `libcuda.so`
+  while llama.cpp links against `libcuda.so.1`. The overlay now passes
+  `BUILDER_IMAGE=nvidia/cuda:13.0.1-devel-ubuntu24.04` and the Dockerfile aliases
+  the stub where the linker expects it. Verified: the image builds through
+  compose, the container reports healthy, and a clip through `/v1` answered in
+  9.4 s.
+
+- **An ongoing turn no longer fails because a tool call was shortened.** A model
+  that put a 14 KB page into one `write_document` call had it written, and then
+  the follow-up round was refused: `_bound_tool_context()` cut the call's
+  `arguments` string as plain text, the JSON stopped parsing, and llama-server
+  rejected the whole request in 3 ms ("Failed to parse tool call arguments as
+  JSON", line 2, column 0). Both retries re-sent the same history, so the person
+  read that the file was not created while it sat in the library. Long argument
+  values are now replaced with a note and the call is serialized back (valid JSON,
+  `name`/`format` kept), and a round that fails after a successful write answers
+  with the writer's own result instead of the error. Measured live: the same
+  request went from 500 with an error to 200 in 58 s with the file delivered.
+
+- **A quoted skill description no longer shows its quotes.** `svg-graphics` carried
+  `description: "…"`, and the three-line frontmatter reader is not a YAML parser: the
+  pair stayed in the value, so the panel and the prompt catalogue both printed
+  `«svg-graphics»: "Создаю векторную графику…"`. One matching pair of quotes is now
+  stripped on read (which is what an uploaded Claude Code skill writes), with tests;
+  the bundled skill itself is unquoted.
 
 - **Deleting a scanned document removes its recognized text.** A picture or a
   scanned PDF is indexed through a `<stem>.recognized_text` companion written

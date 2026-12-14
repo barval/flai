@@ -176,3 +176,43 @@ def test_submitted_at_is_carried_through_bias():
         assert totals["completion_tokens"] == 15
     finally:
         _cleanup()
+
+
+def test_last_prompt_tokens_keeps_only_the_newest_call():
+    """The context badge reads the newest call's prompt, not the billed sum.
+
+    A request runs the router and, when tools are involved, several rounds;
+    each of them sends the same history and the sum double-counts it. Measured
+    2026-12-12: plain answers reported ~12.2K while the final prompt was ~8K.
+    """
+    _cleanup()
+    try:
+        begin_usage_account("req-last")
+        record_usage_for_current(4173, 5)  # router prompt
+        record_usage_for_current(8031, 900)  # generation
+        totals = finish_usage_account("req-last")
+        assert totals["prompt_tokens"] == 12204
+        assert totals["last_prompt_tokens"] == 8031
+    finally:
+        _cleanup()
+
+
+def test_bias_does_not_seed_last_prompt_tokens():
+    """The router totals re-seeded into a re-queued task are billing only: the
+    generation call that follows decides the badge."""
+    _cleanup()
+    try:
+        begin_usage_account("orig-last")
+        record_usage_for_current(1200, 10)
+        carried = finish_usage_account("orig-last")
+
+        begin_usage_account("orig-last", bias=carried)
+        assert finish_usage_account("orig-last")["last_prompt_tokens"] == 0
+
+        begin_usage_account("orig-last", bias=carried)
+        record_usage_for_current(9000, 400)
+        totals = finish_usage_account("orig-last")
+        assert totals["prompt_tokens"] == 10200
+        assert totals["last_prompt_tokens"] == 9000
+    finally:
+        _cleanup()

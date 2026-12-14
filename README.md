@@ -59,7 +59,9 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Reminders, scheduled actions | [SCHEDULER.md](docs/SCHEDULER.md) | [SCHEDULER-ru.md](docs/SCHEDULER-ru.md) |
 | Image generation and editing | [IMAGE_GENERATION.md](docs/IMAGE_GENERATION.md) | [IMAGE_GENERATION-ru.md](docs/IMAGE_GENERATION-ru.md) |
 | Video generation (LTX-Video) | [VIDEO.md](docs/VIDEO.md) | [VIDEO-ru.md](docs/VIDEO-ru.md) |
+| Video understanding, WeMM-Video sidecar | [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md) | [VIDEO_UNDERSTANDING-ru.md](docs/VIDEO_UNDERSTANDING-ru.md) |
 | Voice: Whisper, Piper, Kokoro | [VOICE.md](docs/VOICE.md) | [VOICE-ru.md](docs/VOICE-ru.md) |
+| Image to SVG tracing (Unlimited-SVG) | [SVG_TRACE.md](docs/SVG_TRACE.md) | [SVG_TRACE-ru.md](docs/SVG_TRACE-ru.md) |
 | Camera integration | [CAMERA.md](docs/CAMERA.md) | [CAMERA-ru.md](docs/CAMERA-ru.md) |
 | Long-term memory (SLM) | [MEMORY.md](docs/MEMORY.md) | [MEMORY-ru.md](docs/MEMORY-ru.md) |
 | Documents, RAG, PDF OCR, writing and editing | [DOCUMENTS.md](docs/DOCUMENTS.md) | [DOCUMENTS-ru.md](docs/DOCUMENTS-ru.md) |
@@ -80,38 +82,40 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.9
 
-- **An attached picture becomes an editable SVG.** Unlimited-SVG (MIT) runs as an
-  optional CPU sidecar: a diagram, chart or screenshot is redrawn as vector markup
-  with the text kept as `<text>`, validated and stored as an SVG document you can
-  preview, read and edit. → [SVG_TRACE.md](docs/SVG_TRACE.md)
+- **An attached clip is watched, not guessed at.** Upload a phone video and ask what happens or
+  what is said: the stills are taken one per scene (eight by default), the soundtrack is transcribed
+  up to 900 s, and on a host that can hold WeMM-Video 2B the sidecar reads frames and audio together.
+  A clip wider than 480 px or heavier than 25 MB is stored re-encoded (480 px, CRF 30, mono 16 kHz,
+  cut at 30 minutes), and one larger than the request body goes up in 8 MB pieces with a percentage
+  on the send button; the player appears at once and the reduced notice follows your message.
+  → [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md)
 
-- **A page you want to keep becomes a document.** An HTML answer stays a block in
-  the chat; asking to save it — or the 💾 button beside the ▶ preview — stores
-  `page.html` with a sandboxed preview, and `read_document`/`edit_document` work on
-  it like any file. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **A photograph becomes a vector drawing.** Ask for an SVG of an attached photo or logo and
+  `vtracer` traces it into polygons in about three seconds (a 1536×1024 photo measured 436 802
+  characters and 22.8 dB); a diagram with readable text goes to the Unlimited-SVG GGUF tracer, which
+  keeps editable `<text>`. The drawing is shown inline with enlarge, download and replay, and a
+  drawing the model pastes stays in the answer until you ask to keep it.
+  → [SVG_TRACE.md](docs/SVG_TRACE.md)
 
-- **A song comes with timed lyrics for karaoke.** When the song has lyrics, an
-  `.lrc` file is linked under the player (proportional timing, not a forced
-  alignment); with `separate_stems` you get the instrumental too.
-  → [MUSIC.md](docs/MUSIC.md)
+- **Qwen4 GSQ-RCO is what a fresh install gets.** With 32 GB of RAM the 16 GB card seeds Qwen4
+  GSQ-RCO IQ3_XXS at **131 072 tokens** (measured 15 392 MiB, 102.5 t/s), a 24+ GB card reaches
+  256K with every layer on the GPU, and `deploy.sh --models=auto` downloads only that tier's set.
+  The n-gram table stays in RAM, not on the card. An existing installation keeps its own `.env`:
+  adopt the window in Admin → Models. → [MODELS.md](docs/MODELS.md)
 
-- **Every account can have its own scheduler webhook.** Set in the profile with its
-  own secret, so one person's reminders no longer go to a shared receiver; a
-  delivery retries with backoff, carries a signed timestamp and lands in a bounded
-  dead-letter list when it never arrives. → [SCHEDULER.md](docs/SCHEDULER.md)
+- **Bigger attachments, and a clear refusal.** A document or a clip may be 50 MB (was 25), the
+  request body is 256 MB, and an oversized request answers with a localized JSON message instead of
+  an HTML page. An HTML page the model writes is answered in the chat and saved only when you ask,
+  and `read_document` reads an uploaded file too. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 
-- **Stem separation works, and its time is measured.** The duration probe answered
-  405 on every call, so `separate_stems` never started; the route accepts the
-  client's POST now. A 180-second track separates in 83.5 s, and the estimate is
-  built from that measurement. → [VOICE.md](docs/VOICE.md)
+- **The composer shows how full the context window is.** A badge right after the Deep Analysis
+  toggle turns amber and then red as the prompt grows, computed from real prompt tokens, so a long
+  session is visible before an answer is cut. → [CONTEXT.md](docs/CONTEXT.md)
 
-- **A tool call that arrived half-written no longer loses the document.** A model
-  that runs out of tokens before closing its Hermes markup has the call split into
-  the right arguments; an `index.html` request now reaches the proper refusal
-  ("answer it as a block") instead of "the body goes in content".
-  → [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
-
-Full history: [CHANGELOG.md](CHANGELOG.md).
+- **A scheduler webhook belongs to the account.** Each account sets its own destination and secret
+  in the profile popup; a delivery retries three times with backoff, carries
+  `X-FLAI-Timestamp`, signs `timestamp + "." + body`, and one that never lands goes to a bounded
+  dead-letter list. → [SCHEDULER.md](docs/SCHEDULER.md)
 
 ## 🖼 Demo
 
@@ -144,7 +148,7 @@ on; every button answers with a notice instead of doing anything. → [DEMO.md](
 - **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is an mp3 by default (a panel setting; wav is available) with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. On a song or a dense music mix it can remove part of the voice along with the music. → [VOICE.md](docs/VOICE.md)
 - **Stem separation** — attach a song and ask to split it: Demucs returns one archive with `vocals` and `accompaniment`, each an mp3. It is its own optional `with-stems` CPU sidecar (MIT, ~80 MB of checkpoints), takes no GPU lock, and refuses a recording over `STEM_MAX_MINUTES`. → [VOICE.md](docs/VOICE.md)
 - **Image to SVG (Unlimited-SVG)** — attach a diagram, chart, screenshot or photo and ask to trace it: the model redraws it as editable SVG with the text kept as `<text>` elements, and the result is a new SVG document you can preview, read and edit. It is an optional `with-svg-trace` CPU sidecar (MIT, 3.8 GB of GGUF) that takes no GPU lock; a small diagram measured 9.5 s. → [SVG_TRACE.md](docs/SVG_TRACE.md)
-- **The assistant can watch a clip** — attach a video and ask what happens or what is said: WeMM-Video 2B (Apache-2.0) reads the frames and the soundtrack together and answers in text. It is the optional `with-video-understand` sidecar (5 GB of GGUF): a 55 s clip measured 10.6 s on the GPU and 35.3 s on the CPU, with a 120 s / 25 MB ceiling. → [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md)
+- **The assistant can watch a clip** — attach a video and ask what happens or what is said: WeMM-Video 2B (Apache-2.0) reads the frames and the soundtrack together and answers in text. It is the optional `with-video-understand` sidecar (5 GB of GGUF): a 55 s clip measured 10.6 s on the GPU and 35.3 s on the CPU, with a 120 s ceiling for the sidecar. Without it the stills path answers, and an uploaded clip of up to 2 GB is accepted (sent in pieces and stored re-encoded at 480 px). → [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md)
 
 ### 🧩 Background tasks
 - **Agentic tasks** — a request is planned as steps and executed with checkpoints: web search, document and history search, camera snapshots, image analysis, site study, deep analysis, image/video generation. The planner records its plan as a `write_plan` tool call, a `research` step can search, open pages and refine its own query before answering, and chat always preempts a task. → [TASKS.md](docs/TASKS.md)
@@ -305,17 +309,17 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### Hardware tiers
 
-| Component | Minimal | Moderate | Full | CPU-only |
-|-----------|---------|----------|------|----------|
-| **GPU VRAM** | 8 GB | 12 GB | 16+ GB | — |
-| **RAM (minimum)** | 16 GB | 24 GB | 24 GB | 16 GB (24 GB with media) |
-| **RAM (recommended)** | 24 GB | 32 GB | 32 GB | 48 GB |
+| Component | Minimal | Moderate | Full | Workstation | CPU-only |
+|-----------|---------|----------|------|-------------|----------|
+| **GPU VRAM** | 8 GB | 12 GB | 16 GB | 24+ GB | — |
+| **RAM (minimum)** | 16 GB | 24 GB | 32 GB | 32 GB | 16 GB (24 GB with media) |
+| **RAM (recommended)** | 24 GB | 32 GB | 32 GB | 48 GB | 48 GB |
 | **CPU** | 4+ cores | 6+ cores | 6+ cores | 8+ cores (12 recommended) |
-| **Storage** | 60 GB | 80+ GB SSD | 100+ GB SSD NVMe | 100+ GB SSD NVMe |
+| **Storage** | 60 GB | 100+ GB SSD | 150+ GB SSD NVMe | 200+ GB SSD NVMe |
 
-> **Qwen4 and RAM (optional).** If you pick Qwen4 IQ2_XS, it keeps its **11.5 GB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd=CPU`), which is why it wants 24 GB of RAM and why the 16 GB tier ships Qwen3.6 Q2_K_XL instead: that table also caps the window near 32K. A host with 16 GB of RAM should keep the 8 GB pair or use the CPU profile.
+> **Qwen4 and RAM.** The default universal model on 16 and 24+ GB cards is Qwen4 GSQ-RCO IQ3_XXS. It keeps its **10.7 GiB per-layer n-gram table** in system RAM (`-ot per_layer_token_embd.weight=CPU`), so those tiers bring **32 GB of RAM**. The 14.5 GiB transformer is what leaves room for 128K on a 16 GB card (twelve expert layers offloaded, measured 15 392 MiB at 102.5 t/s) and 256K on a 24 GB card (every layer on the GPU). A GPU host with only 24 GB of RAM keeps the Qwen3.6 tier; a 12 GB card keeps Qwen3.6 Q2_K_XL at 24K, because Qwen4 there would need nineteen expert layers in RAM plus the table.
 
-> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** On a 16 GB card 64K is tight and 128K needs part of the layers (or the KV cache) offloaded to RAM; from 24 GB VRAM 128K is comfortable.
+> **Tip: for long-context and coding tasks use a context window of at least 64K (128K and above recommended).** The defaults are 256K on 24+ GB cards (Qwen4, every layer on the GPU), 128K on 16 GB (Qwen4 with twelve expert layers in RAM, 15 392 MiB measured), 24K on 12 GB, where about 10 % of the layers stay in RAM, and 4K on 8 GB. `VRAM_FIT_PERCENT=95` is what makes the 128K and 256K windows fit; a host with a desktop on the same card can lower it in Admin → Settings.
 
 > **Tip: for coding and complex tasks use a model quantization no lower than Q2_K_XL (Q4_K_M and above recommended).** The window can be widened in the panel at any time; a quant cannot be recovered at runtime.
 
@@ -331,16 +335,18 @@ that model (the projector included):
 
 | Hardware | Default mode | Model | Measured |
 |---|---|---|---|
-| 24+ GB VRAM | one model | Qwen3.6-35B-A3B UD-Q4_K_M + mmproj | ~21 GB weights, fits with ~1 GB spare |
-| 16 GB VRAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 11.7 GB weights on the card, **65 535** tokens, 117 t/s |
-| 12 GB VRAM | one model | gemma-4-26B-A4B-it UD-Q2_K_XL + mmproj | 11 124 MiB at 4k ctx, 108–120 t/s |
-| 8 GB VRAM | two models | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | small model alone: 72.6 t/s; unified 31 t/s |
-| CPU, 16+ GB RAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 17.6 t/s, 11.3 GB RAM |
-| CPU, under 16 GB RAM | two models | Qwen3VL-4B + gpt-oss-20b-mxfp4 | 15.4 t/s for the reasoning model |
+| 24+ GB VRAM, 32+ GB RAM | one model | Qwen4-35B-A3B GSQ-RCO IQ3_XXS + mmproj | 256K, every layer on the GPU (~21 GB VRAM), ~120 t/s (estimate) |
+| 16 GB VRAM, 32 GB RAM | one model | Qwen4-35B-A3B GSQ-RCO IQ3_XXS + mmproj | 15 392 MiB at 131 072 with 12 expert layers in RAM, 102.5 t/s |
+| 12 GB VRAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 24 576 tokens, ~10 % of the layers in RAM (Qwen4 there needs 32 GB of RAM and 19 layers) |
+| 8 GB VRAM | two models | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 | 4 096 tokens (offload-heavy); 72.6 t/s small / 31 t/s unified |
+| CPU, 15+ GB RAM | one model | Qwen3.6-35B-A3B UD-Q2_K_XL + mmproj | 17.6 t/s, 8K / 16K / 32K window by RAM (15 / 22 / 30 GB) |
+| CPU, under 15 GB RAM | two models | Qwen3VL-4B + gpt-oss-20b-mxfp4 | 15.4 t/s for the reasoning model |
 
 **Why the split.** A single model removes the swap the pair pays on 16 GB: the two models cannot be
 resident together (8 642 + 13 048 MB on a 16 311 MB card), so every reasoning answer reloads 11.7 GB
-— measured at 14 s. On 8 GB the unified model has to keep part of its weights in RAM and runs at
+— measured at 14 s. The 16 GB default is Qwen4 GSQ-RCO IQ3_XXS: one 14.5 GiB transformer holds
+128K with twelve expert layers in RAM at 102.5 t/s (and 256K on a 24 GB card with every layer on the
+GPU), while Qwen3.6 remains the fallback where the 10.7 GiB table does not fit in RAM. On 8 GB the unified model has to keep part of its weights in RAM and runs at
 31 t/s against 72.6 t/s for the small model, which is why the pair stays there. On CPU the single
 35B is faster than both models of the pair (17.6 t/s against 15.4) and uses less RAM (11.3 GB
 against 12.9 GB).
@@ -435,6 +441,9 @@ so the same steps work for any agent, not one particular tool.
 ### Option A — automated (recommended)
 
 One script generates `.env` with secure secrets, downloads the models, builds the images and starts everything.
+`--download-models` (alias `--models=auto`) fetches only the default set for the hardware it detects;
+`--models=none` (also accepted as `--no-models`) downloads nothing and leaves the choice to **Admin → Model Hub**. A non-interactive
+run defaults to `none`, an interactive one asks.
 
 ```bash
 git clone https://github.com/barval/flai.git

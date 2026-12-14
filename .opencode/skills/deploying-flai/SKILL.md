@@ -106,7 +106,8 @@ The sidecar is CPU-only and its action is capped at one minute; it is never part
 | `--cpu` | CPU-only mode |
 | `--gpu-nvidia` / `--gpu-amd` / `--gpu-intel` | the platform (AMD and Intel are experimental) |
 | `--platform=NAME` | the same as one option: `auto|nvidia|amd|intel|cpu` |
-| `--download-models` | download the model files for the chosen profiles |
+| `--download-models` | download the model files for the chosen profiles (alias `--models=auto`) |
+| `--models=none` / `--no-models` | download nothing; pick models in Admin -> Model Hub |
 | `--run-tests` | run the test suite after deployment |
 | `--two-models` | keep the multimodal + reasoning pair instead of one universal model |
 | `--strict-stack` | switch off the services the flags do not name (without it an existing `.env` is additive) |
@@ -135,15 +136,21 @@ the multimodal+reasoning pair below that:
 
 | Hardware | Mode | Model to download (+ projector) |
 |---|---|---|
-| 24+ GB VRAM | one model | `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` + `mmproj-…-F16.gguf` |
-| 16 GB VRAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector (11.7 GB weights on the card, 65 535 tokens) |
-| 12 GB VRAM | one model | `gemma-4-26B-A4B-it-UD-Q2_K_XL.gguf` + projector |
-| 8 GB VRAM | pair | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 |
-| CPU 16+ GB RAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector |
-| CPU < 16 GB RAM | pair | Qwen3VL-4B + gpt-oss-20b-mxfp4 |
+| 24+ GB VRAM, 32+ GB RAM | one model | `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS` + projector, 262 144 tokens (every layer on the GPU) |
+| 16 GB VRAM, 32 GB RAM | one model | `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS` + projector (15 392 MiB at 131 072, 12 expert layers in RAM, 102.5 t/s) |
+| 12 GB VRAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector (24 576 tokens, ~10 % of the layers in RAM) |
+| 8 GB VRAM | pair (4 096 tokens) | Qwen3VL-4B + Qwen3.6-35B-A3B Q2 |
+| CPU 15+ GB RAM | one model | `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` + projector (8K / 16K / 32K window by RAM) |
+| CPU < 15 GB RAM | pair | Qwen3VL-4B + gpt-oss-20b-mxfp4 |
 
-`./deploy.sh --download-models` does this itself; `--two-models` keeps the pair on a
-fresh install even where one model would fit. **The projector name must contain the
+`./deploy.sh --models=auto` (alias `--download-models`) does this itself and downloads
+**only** the tier's set; `--models=none` skips the download and leaves the choice to
+Admin → Model Hub. A non-interactive run defaults to `none`; a TTY run asks.
+`--two-models` keeps the pair on a fresh install even where one model would fit (the
+reasoning model is then fetched without a projector, so the app does not enable
+universal). The Qwen4 tier needs 32 GB of system RAM for its 10.7 GiB n-gram table; a GPU
+host with 24 GB keeps the Qwen3.6 tier (Q4_K_M on 24+ GB, IQ3_XXS on 16 GB). The 131 072 and
+262 144 windows need `VRAM_FIT_PERCENT=95`, the default. **The projector name must contain the
 model's own name** (`mmproj-<model>-F16.gguf`) unless it sits alone inside the
 model's own subdirectory — the app matches it that way and will not offer a model
 without one.

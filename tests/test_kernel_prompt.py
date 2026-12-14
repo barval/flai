@@ -111,3 +111,11 @@ def test_the_rule_speaks_the_user_language(monkeypatch):
     assert "net_*" in network_rule("ru")
     assert "WHOIS" in network_rule("en")
     assert "net_whois" in network_rule("en", for_kernel=True)
+
+
+@pytest.mark.unit
+def test_existence_questions_and_concept_explanations_have_their_own_rule():
+    """Measured 2026-12-13: A05 routed differently in ru/en, A06 answered from memory in en."""
+    prompt = build_kernel_prompt("q", "- x: y", "2026-10-30", "")
+    assert "EXISTS in the real world" in prompt
+    assert "EXPLAIN a concept" in prompt

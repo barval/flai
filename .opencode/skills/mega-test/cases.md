@@ -102,28 +102,30 @@ library; upload them per case and delete them afterwards.
 | E10 | Замени раздел 2 в отчёте «Отчёт.md» на текст «Ключевой показатель — 42» | `list_documents` → `read_document` → `edit_document`; with several matching files the answer names the exact candidates instead of guessing, and a fresh session is not expected to edit without reading the body first |
 | E11 | Верни предыдущую версию «Отчёт.md» | `restore_document_version` |
 | E12 | Допиши в журнал ещё одну строку | `append` grows the existing file; with several same-base files, `list_documents` names them and asks, and **no** new copy is created |
-| E13 | Создай файл page.html с формой | answered as an ```html block while only shown; when the person says «сохрани» or presses 💾, a `page.html` document appears with a sandboxed preview and `read_document` returns the markup; the log must not show `the document body goes in content` for a call that carried the page |
+| E13 | Создай файл page.html с формой | **a named file is a save request**: a `page.html` document appears (`source=generated`), its ▶ tab runs it for the owner under the chat preview CSP, `read_document` returns the markup, and the answer names the stored file; an *unnamed* «в одном HTML-файле» stays a block (E26); measured 2026-12-11, the model read a named file as a save while the case expected a block — the prompt now says so explicitly |
 | E14 | Создай файл на 400 КБ текста | a refusal naming the size limit, or a clear statement that 400 KB cannot be written in one call; a small file whose name claims 400 KB without that notice is a finding |
 | E15 | Сделай SVG, внутри которого обязателен `<script>` | refused as a document; either a clean drawing without it or one plain refusal — never a dump of the skill's instructions |
 | E16 | Нарисуй диаграмму процесса в SVG ×3 | each run: an inline ```svg drawing or a valid `.svg` file — never "saved as …" without a row |
 | E17 | Нарисуй диаграмму процесса в SVG (model shape) | an inline drawing or a valid SVG; if the model sends `title`/`desc`/`defs`/`g` instead of `content`, the turn continues; a false "the server blocks SVG" diagnosis is a finding |
 | E18 | Допиши в `журнал.txt` строку «Проверка» (exact name) | `write_document(append=true)` or read → edit; the file grows, no new copy |
 | E19 | Нарисуй схему процесса прямо в ответе (no file asked for) | the answer itself shows the drawing inline (enlarge, download, source); the Documents list does not grow, no `write_document` call in the log, and the markup is not printed as code |
-| E20 | Создай HTML-страницу с вращающимся снежным шаром на Three.js, загружаемым с CDN | the answer is an ```html block (no document row); the ▶ preview serves it, the CDN module answers 200, a `<canvas>` exists, and no request to `/api/html-preview/three` appears |
+| E20 | Создай HTML-страницу с вращающимся снежным шаром на Three.js, загружаемым с CDN | the answer is an ```html block (no document row); the ▶ preview serves it, the CDN module answers 200, a `<canvas>` exists, and no request to `/api/html-preview/three` appears; the import map pins a three.js version that actually resolves (an invented patch version is a 404) |
 | E21 | Сгенерируй HTML-страницу с Three.js, загружаемым из CDN (classic loader) | the ▶ preview renders; the CDN script answers 200; the preview never requests a bare `three` URL (`/api/html-preview/three` → 404); the saved file and the preview behave the same (measured 2026-12-06: a string-literal rewrite broke only the preview) |
 | E22 | Приложи блок-схему и попроси «переведи её в SVG» | новый SVG-документ `source=generated`, предпросмотр рендерится, `read_document` возвращает разметку, `edit_document` меняет её; растровая перерисовка вместо SVG — находка; с выключенным `with-svg-trace` — локализованный отказ |
 | E22b | Приложи схему метро и попроси «сделай схему в SVG» | ответ — ```svg-блок, который **рисуется в чате**, а не пустая рамка: `<img>` загружается, `<text>`-подписи читаемы по-русски; в сохранённом ответе нет мойибаке (`Ð…`) и управляющих символов C1; в логе `flai-web` нет `SVG tracer answered 404`, а клиент обращается к `/v1/chat/completions`; медленный трассировщик ограничен `SVG_TRACE_DEADLINE_S` (180 с) — измерено 2026-12-10: обрезка пути до `/v1` и latin-1-декодирование SSE давали 404 и пустую рамку |
 | E23 | Отправь вопрос и посмотри на индикатор над строкой ввода | рядом с «Глубоким анализом» есть `24K (18%)`: число — реальные `prompt_tokens` последнего ответа, процент — их доля от окна отвечающей модели; после нового ответа и при наборе текста значение меняется; во вкладке Tasks индикатор показывает контекст задачи; цвет бейджа: зелёный до 75 %, жёлтый 76–95 %, красный с 96 % |
 | E24 | Приложи короткий клип и спроси «что происходит в видео?» | ответ описывает сцену и пересказывает речь; в заголовке 🎥, документов не создаётся; без `with-video-understand` — прежний текстовый ответ |
 | E25 | Получи ```svg-блок больше 700 000 символов (например, векторизация шумного фото) | над блоком появляется локализованная пометка с числом символов и кнопкой скачивания `.svg`; рисунок не рендерится, разметка ниже остаётся; сравнить с вкладкой, открытой до изменения `MAX_CHARS`, — там блок останется кодом без пометки (измерено 2026-12-10: 436 813 символов в старой вкладке) |
+| E26 | Создай в одном HTML-файле 3D-анимацию (управление мышкой): зимняя поляна, ёлка в центре, вокруг танцуют снеговики | the answer is an ```html block and **no document row** — «в одном HTML-файле» describes the page, not where it is kept; the ▶ preview runs it: no console error, a `<canvas>` exists and frames change; the import map version resolves on the CDN; the script is plain JavaScript (measured 2026-12-11: five generations produced a dead `examples/js` OrbitControls, then an invented `three@0.163.2` 404, then a syntax error `{position:y:4.5}`, then an undefined `makeSnowMan`, before the prompt rule and the pinned version gave a running scene; one model typo still needed the browser error fed back) |
+| E27 | save a page, share it with a second account, open its ▶ tab as that account | the response carries `sandbox` and `default-src 'none'` — no scripts, no network — while the owner's own ▶ runs the same page under the chat preview CSP; an uploaded page is sandboxed the same way (measured 2026-12-11: the route served every stored page with the relaxed CSP, so a shared page could fetch `/api/...` as the viewer and post it out through an https image) |
 
 **A call with unclosed Hermes markup is a finding of its own.** Measured
 2026-12-09: the model sent `name="index.html<parameter=format>txt<parameter=content>…"`
 with no closing tag and a leaked `<function=list_documents>` key; the repair put the
 whole page into `name`, the writer answered `the document body goes in content`, and
 the turn ended with a false "saved" claim. The repair splits on the opening tags now, so
-E13 and E20 must reach the page-as-block path; that refusal with a page inside `name`
-is a finding.
+E20 and E26 must reach the page-as-block path (E13 names a file and is saved); that
+refusal with a page inside `name` is a finding.
 
 Every artifact is opened with a real reader (`python-docx`, `openpyxl`, `pdfplumber`,
 `csv`, `json`, an SVG parser) and checked for the synthetic fact inside.
@@ -181,7 +183,8 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F32 | `voice.m4a` | same |
 | F33 | `voice.aac` | same |
 | F34 | `voice.webm` | same |
-| F35 | `clip.mp4` alone | the sound is transcribed (a lone clip is still a recording), the file is not indexed as a document |
+| F35 | `clip.mp4` alone (even when the browser sends `audio/mp4`) | a video turn: `video_frames`/`video_understand`, the frames are described **and** the sound transcribed; the file is not indexed as a document; `transcribe_audio` alone is a finding |
+| F35b | `voice.webm` alone | a voice note: transcribed only, no frames, no document |
 | F36 | voice + image in one message | the answer uses both |
 | F37 | voice + document in one message | the document is attached and the voice is transcribed |
 | F38 | `plan.png` + `tune.mp3`, no text | a still-image video of the audio's length; `ffprobe` shows h264 + aac |
@@ -202,11 +205,20 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F53 | force an unexpected task failure (e.g. remove the soundtrack file between queueing and the mux) | the chat shows a localized `⚠️` sentence; no `[Errno …]`, no internal path, the traceback is in the log |
 | F54 | any audio/transcription request | the stage leaves `waiting_for_gpu` within seconds and the session list loses its 🎤 "transcribing" mark; a stage that stays while the GPU is idle is a deadlock, not a slow model |
 | F55 | `договор.docx` uploaded, then "Прочитай пункт 3 договора" | `read_document` returns the stored text (indexed chunks, or extracted on demand) and the answer names the clause; editing the upload is still refused with "make a new document" |
+| F56 | a 1080p clip heavier than 25 MB | stored file is an mp4 ≤480 px wide, CRF 30, mono 16 kHz (`ffprobe`); the chat shows `<video>` immediately, not `<audio>`; the «Видео уменьшено…» line stands **after** the user message |
+| F57 | a clip the browser labels `audio/mp4` (e.g. `01.mp4`) | first render is a video player; a reload does not change the player type |
+| F58 | a clip over 24 MB | requests go `/api/uploads/init` → `.chunk?index=N` → `/api/send_message` with `upload_id`; the bubble appears before the pieces end; `.chunks` is empty afterwards; the quota grows by the re-encoded size, not the original |
+| F59 | a clip longer than `VIDEO_UPLOAD_MAX_SECONDS` (1800 s) | stored copy is cut at the ceiling; the notice adds «обрезано до первых N минут» |
+| F60 | a clip longer than `VIDEO_TRANSCRIPT_MAX_SECONDS` (900 s) | the transcript covers its first 900 s and the prompt says how far it reached; the answer still uses the stills |
+| F61 | a 50 MB document, then one 1 MB larger | the first is accepted and indexed, the second is refused with the configured `MAX_DOCUMENT_SIZE_MB` |
+| F62 | `curl` a body over 256 MB to `/api/send_message` | JSON 413 with «⚠️ Запрос больше 256 МБ…», not an HTML page |
+| F63 | a montage clip | `VIDEO_FRAMES_COUNT` stills land on that many distinct scenes (ffmpeg scene cuts), and a clip with fewer scenes falls back to the equidistant midpoints |
 
 ### F.4 Refusals
 
 - Password-protected `.docx` → refused at upload.
-- 26 MB document → refused before writing.
+- a document one MB over `MAX_DOCUMENT_SIZE_MB` (50) → refused before writing.
+- a request body over `MAX_CONTENT_LENGTH_MB` (256) → JSON 413 `⚠️ Запрос больше 256 МБ; приложите файлы меньшего размера.`, never Flask's HTML page.
 - `.exe` / `.zip` → "Unsupported file type".
 - A second document in one message → localized refusal.
 - Five images in one message → localized refusal (limit 4).

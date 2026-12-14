@@ -128,8 +128,18 @@ class LlamaSwapConfigGenerator:
                 possible_dir = os.path.join(MODELS_DIR, model_name)
                 gguf_patterns = [os.path.join(possible_dir, "*.gguf")]
                 for gp in gguf_patterns:
-                    matches = glob.glob(gp)
+                    # glob() returns readdir order, not a sorted one: a projector
+                    # sitting next to the shards was picked as the model (measured
+                    # 2026-12-12, GSQ-RCO: `-m mmproj-...gguf` and 156 layers).
+                    # Skip projectors and start from the first shard, never a
+                    # second one.
+                    matches = [
+                        m
+                        for m in glob.glob(gp)
+                        if not os.path.basename(m).lower().startswith("mmproj")
+                    ]
                     if matches:
+                        matches.sort()
                         self.logger.info(f"Found model file for {module}: {matches[0]}")
                         return matches[0]
 
@@ -522,7 +532,10 @@ class LlamaSwapConfigGenerator:
             ) if os.path.isdir(os.path.dirname(model_path)) else None
             if engram and len(siblings) < 2:
                 cmd_parts.extend(["--ple", os.path.join(os.path.dirname(model_path), engram)])
-            cmd_parts.extend(["-ot", "per_layer_token_embd=CPU"])
+            # The tensor is `per_layer_token_embd.weight`: llama.cpp b13186 matches
+            # the full name, so the bare prefix moved nothing and the 11.5 GB table
+            # stayed on the card, OOM-ing the vision projector (measured 2026-12-12).
+            cmd_parts.extend(["-ot", r"per_layer_token_embd.weight=CPU"])
             self.logger.info(f"Qwen4 model: n-gram table pinned to CPU ({ple_table_mb(os.path.basename(model_path))} MB)")
 
         # Add ctx-size only if valid (for non-embedding models)

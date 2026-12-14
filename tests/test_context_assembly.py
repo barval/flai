@@ -136,6 +136,18 @@ def test_reasoning_budget_keeps_a_floor_on_tiny_windows():
 
 
 @pytest.mark.unit
+def test_the_thinking_budget_stops_growing_on_large_windows():
+    """The 128k reserve was 45 686 tokens (35 % of the window) that history paid
+    for whether the model thought or not; the cap keeps it at 16 384, and the
+    same function sizes the server's --reasoning-budget."""
+    from app.utils import THINKING_BUDGET_MAX, reasoning_budget_tokens
+
+    assert reasoning_budget_tokens(65536) == THINKING_BUDGET_MAX
+    assert reasoning_budget_tokens(131072) == THINKING_BUDGET_MAX
+    assert reasoning_budget_tokens(24576) < THINKING_BUDGET_MAX
+
+
+@pytest.mark.unit
 def test_trimmed_history_does_not_start_with_an_orphan_answer():
     """The trim is a front cut, so it can leave an answer whose question went away."""
     from app.db import get_session_text_history

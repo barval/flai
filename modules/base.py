@@ -1,4 +1,5 @@
 # modules/base.py
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Generator
@@ -1357,6 +1358,7 @@ class BaseModule(TranslationMixin):
         status_callback: Callable[[str], None] | None = None,
         user_name: str = "",
         graph_section: str = "",
+        on_prompt_ready: Callable[[int], None] | None = None,
     ) -> Generator[str, None, None]:
         """Build prompt and stream reasoning model response.
 
@@ -1387,6 +1389,13 @@ class BaseModule(TranslationMixin):
         if error:
             yield "⚠️ " + error
             return
+
+        # The exact prompt is known before the call; the real token count only
+        # arrives in the final usage chunk. Hand the estimate to the caller so
+        # the context badge changes when the answer starts, not after it ends.
+        if on_prompt_ready is not None:
+            with contextlib.suppress(Exception):
+                on_prompt_ready(self._estimate_tokens(prompt, "reasoning", lang))
 
         self.logger.info(f"Streaming reasoning response for query: {query[:100]}...")
         yield from self.llamacpp.chat_stream(

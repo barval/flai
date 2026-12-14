@@ -204,15 +204,15 @@ universal mode includes the vision projector (`mmproj`), exactly like multimodal
 
 | Tier | Condition | UI | Server | Result |
 |------|-----------|-----|--------|--------|
-| 🟢 `good` | `vram_needed ≤ 85% × total_vram` | Green "Fits in VRAM" | Save OK | Full ngl on GPU |
-| 🟡 `cpu_offload` | `vram_needed > 85%` AND `(file - gpu_weights) ≤ 70% × ram - 2GB` | Yellow "Partial CPU offload, ~5-10× slower" | Save OK with auto-degraded ngl | ngl recomputed to fit VRAM |
+| 🟢 `good` | `vram_needed ≤ VRAM_FIT_PERCENT × total_vram` (default 95) | Green "Fits in VRAM" | Save OK | Full ngl on GPU |
+| 🟡 `cpu_offload` | above that share AND `(file - gpu_weights) ≤ 70% × ram - 2GB` | Yellow "Partial CPU offload, ~5-10× slower" | Save OK with auto-degraded ngl | ngl recomputed to fit VRAM |
 | 🔴 `impossible` | `(file - gpu_weights) > 70% × ram - 2GB` | Red "Cannot be loaded" | **400 block** | ngl=0, model can't fit anywhere |
 | ⚠ `unknown` | Model not in `gguf_models_cache` | Orange "Run Refresh models first" | **400 block** | No metadata to compute fit |
 
 ### Threshold Formula (v8.8+)
 
 ```python
-TIER_VRAM_GOOD_PCT = 0.85     # 85% of total VRAM is "good" budget
+VRAM_FIT_PERCENT = 95         # setting: share of total VRAM that is the "good" budget
 TIER_RAM_SAFETY_PCT = 0.70    # 70% of system RAM allowed for model + KV
 TIER_RAM_HEADROOM_MB = 2048   # 2GB reserved for OS + other processes
 ```
@@ -223,8 +223,9 @@ TIER_RAM_HEADROOM_MB = 2048   # 2GB reserved for OS + other processes
 
 The GPU seed config (`init_db()` in `app/database.py`) no longer hardcodes context windows. `_autofit_context()` reads the actual GGUF metadata straight from disk (`_read_gguf_meta()`: `arch_max_ctx`, file size, `block_count`, `expert_count`, `supports_mtp`, plus the mmproj size via `get_mmproj_size_mb()`) and the measured system RAM / GPU VRAM, then picks the largest tier goal that fits:
 
-- Tier goals (`_GPU_CTX_GOALS`): 24 GB VRAM → 32768/32768, 16 GB → 32768/24576, 8–12 GB → 16384/16384 (multimodal/reasoning); unknown VRAM → `_GPU_CTX_FALLBACK` 32768/24576.
-- Fit check reuses the resource-manager math: `model_body = file_size × moe_factor(0.95 if expert_count) × mtp_factor(1.15 if supports_mtp)`, RAG-less `kv = ctx × KV_PER_TOKEN_MB`, overhead 400 MB, mmproj only for multimodal; VRAM budget = 85% of total, RAM budget = 70% of total − 2048 MB.
+- Tier goals (`_GPU_CTX_GOALS`, the pair): 24 GB VRAM → 32768/32768, 16 GB → 32768/24576, 8–12 GB → 16384/16384 (multimodal/reasoning); unknown VRAM → `_GPU_CTX_FALLBACK` 32768/24576.
+- Universal row (`_UNIVERSAL_CTX_GOALS` / `_QWEN4_CTX_GOALS`): 24+ GB with Qwen4 → 262144, 16 GB → 131072, 12 GB → 24576; CPU by RAM (`_CPU_CTX_BY_RAM`): 15 GB → 8192, 22 GB → 16384, 30 GB+ → 32768. The 131072 and 262144 windows fit because the default share is 95 %; at 85 % they miss the card and a layer is offloaded for nothing.
+- Fit check reuses the resource-manager math: `model_body = file_size × moe_factor(0.95 if expert_count) × mtp_factor(1.15 if supports_mtp)`, RAG-less `kv = ctx × KV_PER_TOKEN_MB`, overhead 400 MB, mmproj only for multimodal; VRAM budget = `VRAM_FIT_PERCENT`% of total (default 95), RAM budget = 70% of total − 2048 MB.
 - If the goal doesn't fit, the window steps down through `_GPU_CTX_STEPS = (32768, 24576, 16384, 8192)`. The multimodal window has a 16384 floor (vision token counts). If even the smallest step cannot fit fully (the model body is already too large for VRAM — i.e. the model needs CPU offload at any window), the goal window is returned unchanged and the existing `n_gpu_layers` degradation handles the offload.
 - Context migrations in `init_db()` are now VRAM-aware: for GPU modules the migration only raises a window when the auto-fit target is larger than the current `context_length`, so a small GPU never gets a window it cannot hold.
 - CPU mode seeds 8192 directly; the reasoning window feeds `--reasoning-budget max(1024, ctx_size × 0.4)` in `app/llama_swap_config.py`.
@@ -461,7 +462,7 @@ split: its **second shard is a 20.5-billion-value per-layer n-gram table**
 lookup, so it can live in system memory while the transformer stays on the card:
 
 ```
--ngl 999 -ot per_layer_token_embd=CPU
+-ngl 999 -ot per_layer_token_embd.weight=CPU
 ```
 
 Measured on the 16 GB reference card: the transformer takes **13 123 MB** and

@@ -16,6 +16,7 @@ LLAMA_SWAP_URL=http://flai-llamaswap:8080  # llama-swap endpoint
 VRAM_WAIT_TIMEOUT_S=120                     # Сколько секунд ждать занятую GPU (ensure_vram_for / очередь / видеогейт), прежде чем сообщить о недоступности
 VRAM_CO_RESIDENCY=auto                      # 'auto' оставляет резидентные модели, если новая помещается рядом; 'off' выгружает всё (поведение до v12.8)
 VRAM_HEADROOM_MB=1200                       # Сколько VRAM оставлять свободной под буферы префилла при решении о совместном размещении
+VRAM_FIT_PERCENT=95                         # Какую долю карты может занять полная загрузка, чтобы считаться «помещается»
 ```
 
 **URL сервисов:**
@@ -42,7 +43,7 @@ MAX_IMAGE_SIZE_MULTI=1024       # Per-image long side when several images are at
 MAX_CHAT_IMAGES=4               # Max images per chat message (also for deep analysis)
 MAX_CHAT_AUDIO=4                # Max audio items per message (1 voice + 3 files, or 4 files)
 MAX_IMAGE_SIZE_MB=5             # Max upload size of an attached image
-MAX_DOCUMENT_SIZE_MB=25         # Max upload size of a document
+MAX_DOCUMENT_SIZE_MB=50         # Max upload size of a document
 MAX_VOICE_SIZE_MB=5             # Максимальный размер голосового сообщения
 MAX_SOUNDTRACK_SIZE_MB=25       # Максимальный размер аудио-файла как саундтрека
 MEDIA_STILL_MAX_SECONDS=300     # Предел для статичной картинки со звуком
@@ -112,6 +113,14 @@ WEMM_VIDEO_CONTEXT=32768          # окно контекста рантайма
 WEMM_VIDEO_THREADS=0              # потоки CPU (0 = значение рантайма)
 WEMM_VIDEO_VRAM_MB=7200           # бюджет на GPU-хосте (измеренный пик 7 171)
 WEMM_VIDEO_HEALTH_TTL_S=60        # сколько доверять ответу о доступности
+VIDEO_UNDERSTAND_MODE=auto        # auto | hybrid | wemm | off (auto: WeMM, только если карта держит обе модели)
+VIDEO_WEMM_MIN_VRAM_MB=24576      # ниже этого размера карты auto берёт кадры + транскрипт Whisper
+VIDEO_FRAMES_COUNT=8              # сколько кадров читает гибридный путь, по одному на сцену
+VIDEO_UPLOAD_TARGET_MB=25         # клип тяжелее этого пережимается при загрузке
+VIDEO_UPLOAD_MAX_WIDTH=480        # ... и клип шире этого тоже
+VIDEO_UPLOAD_MAX_SECONDS=1800     # более длинный клип хранится обрезанным до этой длины
+VIDEO_TRANSCRIPT_MAX_SECONDS=900  # звук, отдаваемый Whisper (длинный фильм режется тут)
+MAX_CHUNKED_UPLOAD_MB=2048        # клип, присылаемый частями по 8 МБ, может быть таким большим
 ```
 Контейнер занимает около 7 ГБ RSS в пике (один восьмисекундный блок рендера), в compose ограничен
 2 ядрами и 8 ГБ. В NVIDIA-стеке он собирается с CUDA, и задача выгружает модель чата перед
@@ -293,7 +302,7 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
   перечисляет инструменты сервера. Сохранённый токен в страницу не возвращается — пустое поле означает
   «оставить как есть». Три ключа сохраняются через тот же endpoint настроек, поэтому приоритет у них
   такой же (`база > .env > по умолчанию`), а изменения MCP применяются сразу.
-- Параметры политики VRAM/RAM тоже в панели (`VRAM_CO_RESIDENCY`, `VRAM_HEADROOM_MB`, `RAM_RESERVE_MB`,
+- Параметры политики VRAM/RAM тоже в панели (`VRAM_CO_RESIDENCY`, `VRAM_HEADROOM_MB`, `VRAM_FIT_PERCENT`, `RAM_RESERVE_MB`,
   `CPU_RAM_RESERVE_MB`, `CPU_REASONING_TTL`, `LTX_VIDEO_VRAM_MB`) — как и бюджеты CPU-видео
   (`LTX_VIDEO_CPU_TIME_BUDGET_S`, `WAN_VIDEO_CPU_TIME_BUDGET_S`). Их читают через `app.config`, поэтому
   сохранённое значение доходит до кода, который им пользуется.
@@ -356,8 +365,8 @@ server {
     listen 80;
     server_name flai.example.com;
 
-    # Must be >= MAX_CONTENT_LENGTH_MB from .env (default 75 MB)
-    client_max_body_size 200m;
+    # Must be >= MAX_CONTENT_LENGTH_MB from .env (default 256 MB)
+    client_max_body_size 300m;
 
     location / {
         proxy_pass http://127.0.0.1:5000;

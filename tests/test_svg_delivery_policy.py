@@ -1,6 +1,6 @@
 """A drawing asked for viewing is shown in the chat, not saved as a document.
 
-Measured 2026-12-05: "сделай svg <описание>" produced a document because the
+Measured 2026-12-05: "make an SVG of <description>" produced a document because the
 always-injected capability catalogue said "I create files ... SVG" and nothing
 said where a drawing belongs. The rule now lives in both catalogues and in the
 tool description, and this test keeps it there.

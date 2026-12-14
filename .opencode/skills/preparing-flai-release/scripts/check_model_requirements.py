@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The pinned inference build and the default model's requirements are one claim.
 
-A release moved llama-swap to v279 / llama.cpp b12973, and the 16 GB seed moved
-from Qwen4 to Qwen3.6 Q2_K_XL. Qwen4 stays a documented option whose 11.5 GB
-n-gram table needs 24 GB of system RAM. Both facts are invisible to ruff and mypy:
-the code is right, the prose is stale.
+A release moved llama-swap to v279 / llama.cpp b12973 and, since v13.9, made
+Qwen4 GSQ-RCO IQ3_XXS the default on 16 and 24+ GB cards. Qwen4 keeps its
+10.7 GiB n-gram table in system RAM, so those tiers bring 32 GB. Both facts are
+invisible to ruff and mypy: the code is right, the prose is stale.
 
 This check reads the pinned image tag and requires the requirement claims to
-name the same build, the 16 GB seed to be Qwen3.6 Q2_K_XL, and the optional
-Qwen4 system-RAM facts to exist in both languages.
+name the same build, the 16 GB and 24+ GB default to be Qwen4 GSQ-RCO IQ3_XXS,
+and the 32 GB system-RAM facts to exist in both languages.
 Read-only. Exit 0 when they agree, 1 on findings, 2 on a usage error.
 """
 
@@ -60,28 +60,26 @@ def main() -> int:
     require("docs/UPGRADES.md", f"b{build} loads it", "the Qwen4 build requirement")
     require("docs/UPGRADES-ru.md", f"b{build} грузит его", "the Qwen4 build requirement")
 
-    # The 16 GB seed is Qwen3.6 Q2_K_XL; Qwen4 remains the documented option
-    # whose 11.5 GB table costs 24 GB of system RAM.
-    require("README.md", "Qwen3.6-35B-A3B UD-Q2_K_XL", "the 16 GB Qwen3.6 seed")
-    require("README-ru.md", "Qwen3.6-35B-A3B UD-Q2_K_XL", "the 16 GB Qwen3.6 seed")
-    require("README.md", "Qwen4 IQ2_XS", "the optional Qwen4 model")
-    require("README-ru.md", "Qwen4 IQ2_XS", "the optional Qwen4 model")
-    require("README.md", "11.5 GB per-layer n-gram table", "the Qwen4 RAM explanation")
-    require("README.md", "system RAM", "the Qwen4 RAM explanation")
-    require("README-ru.md", "таблицу n-gram объёмом 11,5 ГБ", "the Qwen4 RAM explanation")
-    require("README-ru.md", "системной RAM", "the Qwen4 RAM explanation")
+    # The 16/24+ GB default is Qwen4 GSQ-RCO IQ3_XXS; its 10.7 GiB table costs
+    # 32 GB of system RAM, and a RAM-limited GPU host keeps Qwen3.6.
+    require("README.md", "Qwen4-35B-A3B GSQ-RCO IQ3_XXS", "the Qwen4 default")
+    require("README-ru.md", "Qwen4-35B-A3B GSQ-RCO IQ3_XXS", "the Qwen4 default")
+    require("README.md", "10.7 GiB per-layer n-gram table", "the Qwen4 RAM explanation")
+    require("README.md", "32 GB of RAM", "the Qwen4 RAM requirement")
+    require("README-ru.md", "таблицу n-gram объёмом 10,7 ГиБ", "the Qwen4 RAM explanation")
+    require("README-ru.md", "32 ГБ RAM", "the Qwen4 RAM requirement")
     require("docs/MODELS.md", "Qwen4-35B-A3B", "the Qwen4 model")
-    require("docs/MODELS.md", "11.5 GB", "the Qwen4 table size")
-    require("docs/MODELS.md", "per_layer_token_embd=CPU", "the Qwen4 placement flag")
-    require("docs/MODELS.md", "24 GB of system RAM", "the Qwen4 RAM requirement")
+    require("docs/MODELS.md", "10.7 GiB", "the Qwen4 table size")
+    require("docs/MODELS.md", "per_layer_token_embd.weight=CPU", "the Qwen4 placement flag")
+    require("docs/MODELS.md", "32 GB of system RAM", "the Qwen4 RAM requirement")
     require("docs/MODELS-ru.md", "Qwen4-35B-A3B", "the Qwen4 model")
-    require("docs/MODELS-ru.md", "11,5 ГБ", "the Qwen4 table size")
-    require("docs/MODELS-ru.md", "per_layer_token_embd=CPU", "the Qwen4 placement flag")
-    require("docs/MODELS-ru.md", "24 ГБ системной RAM", "the Qwen4 RAM requirement")
+    require("docs/MODELS-ru.md", "10,7 ГиБ", "the Qwen4 table size")
+    require("docs/MODELS-ru.md", "per_layer_token_embd.weight=CPU", "the Qwen4 placement flag")
+    require("docs/MODELS-ru.md", "32 ГБ системной RAM", "the Qwen4 RAM requirement")
     require("docs/FAQ.md", "Qwen4", "the Qwen4 system-RAM note")
-    require("docs/FAQ.md", "24 GB", "the Qwen4 system-RAM note")
+    require("docs/FAQ.md", "32 GB", "the Qwen4 system-RAM note")
     require("docs/FAQ-ru.md", "Qwen4", "the Qwen4 system-RAM note")
-    require("docs/FAQ-ru.md", "24 ГБ", "the Qwen4 system-RAM note")
+    require("docs/FAQ-ru.md", "32 ГБ", "the Qwen4 system-RAM note")
 
     if findings:
         for finding in findings:

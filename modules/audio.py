@@ -17,7 +17,7 @@ from app.mixins import TranslationMixin
 # as a whole line, and as a tail on the last line when the model put it right
 # after the lyrics.
 _CREDIT = (
-    r"субтитры\s+(?:сделал|сделаны|делал|подготовил|подогнал|перев[её]л|переведены|создал|отредактировал|отредактированы)\b.*"
+    r"субтитры\s+(?:сделал|сделаны|сделано|делал|создал|создавал|создавали|создают|подготовил|подогнал|перев[её]л|переведены|отредактировал|отредактированы)\b.*"
     r"|редактор\s+субтитров\b.*"
     r"|продолжение\s+следует.*"
     r"|спасибо\s+за\s+(?:просмотр|внимание).*"
@@ -218,7 +218,9 @@ class AudioModule(TranslationMixin):
             with open(target, "rb") as handle:
                 return handle.read(), "audio.mp3"
 
-    def transcribe(self, audio_data, audio_format="audio/webm", filename="audio.webm", lang="ru"):
+    def transcribe(
+        self, audio_data, audio_format="audio/webm", filename="audio.webm", lang="ru", timeout_s: int | None = None
+    ):
         """
         Transcribe audio via Whisper API
         audio_data: base64-encoded audio data
@@ -243,6 +245,11 @@ class AudioModule(TranslationMixin):
         try:
             audio_bytes = base64.b64decode(audio_data)
             audio_bytes, filename = self._normalize_container(audio_bytes, filename)
+            if filename.lower().endswith(".mp3") and not str(audio_format).endswith("mpeg"):
+                # The container was rewritten as mp3; sending the original
+                # audio/mp4 type made the ASR answer 200 with no segments
+                # (measured 2026-12-13: a 19 MB mp4 cartoon transcribed empty).
+                audio_format = "audio/mpeg"
             files = {"audio_file": (filename, audio_bytes, audio_format)}
             params = {
                 "output": "json",
@@ -254,7 +261,9 @@ class AudioModule(TranslationMixin):
                 f"filename: {filename}, format: {audio_format}, language: {lang}, timeout: {self.timeout}s"
             )
 
-            response = requests.post(self.whisper_api_url, files=files, params=params, timeout=self.timeout)
+            response = requests.post(
+                self.whisper_api_url, files=files, params=params, timeout=timeout_s or self.timeout
+            )
 
             self.logger.info(f"Whisper API response: status {response.status_code}")
 

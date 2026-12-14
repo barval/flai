@@ -10,6 +10,44 @@ const originalDisplayMessage = displayMessage;
 // recorded voice counts as one audio item); a document stays single.
 const MAX_CHAT_IMAGES = window.FLAI_MAX_CHAT_IMAGES || 4;
 const MAX_CHAT_AUDIO = window.FLAI_MAX_CHAT_AUDIO || 4;
+// A clip above this goes up in 8 MB pieces (/api/uploads/*), because one request
+// body cannot carry a phone video. The server stores only the re-encoded copy.
+const CHUNKED_UPLOAD_THRESHOLD = 24 * 1024 * 1024;
+
+function isClipFile(file) {
+    if (!file) return false;
+    if (String(file.type || '').startsWith('video/')) return true;
+    return /\.(mp4|m4v|mov|mkv|avi|mpg|mpeg|3gp|ts|flv|wmv|webm)$/i.test(String(file.name || ''));
+}
+
+async function uploadClipInChunks(file, onProgress) {
+    const startResponse = await fetchWithCSRF('/api/uploads/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: file.name, size: file.size, type: file.type || 'video/mp4' })
+    });
+    const start = await startResponse.json();
+    if (!startResponse.ok) {
+        throw new Error(start.error || t('unknown_error'));
+    }
+    const chunkSize = start.chunk_size || 8 * 1024 * 1024;
+    const pieces = Math.max(1, Math.ceil(file.size / chunkSize));
+    for (let index = 0; index < pieces; index++) {
+        const piece = file.slice(index * chunkSize, Math.min(file.size, (index + 1) * chunkSize));
+        const response = await fetchWithCSRF(
+            '/api/uploads/' + encodeURIComponent(start.upload_id) + '/chunk?index=' + index,
+            { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: piece }
+        );
+        if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            // A refused piece leaves the whole upload useless: drop it.
+            fetchWithCSRF('/api/uploads/' + encodeURIComponent(start.upload_id), { method: 'DELETE' }).catch(() => {});
+            throw new Error(body.error || t('unknown_error'));
+        }
+        if (onProgress) onProgress(Math.round(((index + 1) / pieces) * 100));
+    }
+    return start.upload_id;
+}
 
 // ===== Session expiry =====
 // The Flask session lives 8 hours and refreshes on every request, so an idle
@@ -84,12 +122,16 @@ function isAudioTypeFile(f) {
     return !!f && !!f.type && f.type.startsWith('audio/');
 }
 
-// The browser reports a .webm (or .mp4, .ogg) picked from disk as video/*, even
-// when the file carries only a microphone track — measured 2026-11-26: the upload
-// arrived as video/webm, and the server stored it as audio/webm. The optimistic
-// message must classify the attachment the same way the server does, otherwise the
-// first render builds a <video> that a reload replaces with the player.
-const AUDIO_CONTAINER_EXTENSIONS = ['webm', 'ogg', 'oga', 'mp4', 'm4a', 'wav', 'mp3', 'aac', 'flac', 'mov', 'mkv', 'avi'];
+// The browser reports a .webm (or .ogg) picked from disk as video/*, even when the
+// file carries only a microphone track — measured 2026-11-26: the upload arrived as
+// video/webm, and the server stored it as audio/webm. The optimistic message must
+// classify the attachment the same way the server does, otherwise the first render
+// builds a player a reload replaces with another. Only a browser recording is a
+// voice note here: a video-first extension (mp4, mov, mkv, avi ...) is a CLIP even
+// when the browser labels it audio/mp4 — the server has treated it as one since the
+// lone-clip demotion was removed (measured 2026-12-14: a .mp4 drew an <audio> player
+// until the page was reloaded, because this list still demoted it).
+const AUDIO_CONTAINER_EXTENSIONS = ['webm', 'ogg', 'oga', 'm4a'];
 
 function displayFileType(file) {
     const type = (file && file.type) || '';
@@ -558,20 +600,25 @@ async function sendMessage() {
     const isAudioFile = (tempAttachedFile && tempAttachedFile.type && tempAttachedFile.type.startsWith('audio/'))
         || tempFiles.some(isAudioTypeFile);
 
-    // Read the multi-queue images as base64 so the optimistic message shows
-    // them right away. Previously only the legacy single-slot file was
-    // rendered — with several images the user saw text only until F5.
-    const readExtraAsBase64 = async (files) => {
+    // Read the multi-queue attachments so the optimistic message shows them
+    // right away. Images travel as base64; a clip (or any other file) is a blob
+    // URL over the File itself — a phone video is gigabytes and must not be
+    // read into memory just to paint it. Previously everything except images
+    // was skipped, and the user saw text only until the page was reloaded.
+    const readExtraAttachments = async (files) => {
         const out = [];
         for (const f of files) {
-            if (!isImageFile(f)) continue;
-            const data = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result.split(',')[1] || '');
-                reader.onerror = reject;
-                reader.readAsDataURL(f);
-            });
-            out.push({ data, type: f.type, name: f.name });
+            if (isImageFile(f)) {
+                const data = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result.split(',')[1] || '');
+                    reader.onerror = reject;
+                    reader.readAsDataURL(f);
+                });
+                out.push({ data, type: f.type, name: f.name });
+            } else {
+                out.push({ data: URL.createObjectURL(f), type: f.type || '', name: f.name });
+            }
         }
         return out;
     };
@@ -583,10 +630,15 @@ async function sendMessage() {
             let type = "file";
             if (fileType && fileType.startsWith('image/')) type = "image";
             else if (fileType && fileType.startsWith('audio/')) type = "audio";
+            else if (fileType && fileType.startsWith('video/')) type = "video";
             userContent.push({ "type": type, "file_data": fileData, "file_type": fileType, "file_name": fileName, "file_path": filePath });
         }
         for (const p of (extraParts || [])) {
-            userContent.push({ "type": "image", "file_data": p.data, "file_type": p.type, "file_name": p.name });
+            let type = "file";
+            if (p.type && p.type.startsWith('video/')) type = "video";
+            else if (p.type && p.type.startsWith('audio/')) type = "audio";
+            else if (p.type && p.type.startsWith('image/')) type = "image";
+            userContent.push({ "type": type, "file_data": p.data, "file_type": p.type, "file_name": p.name });
         }
 
         const msgElement = originalDisplayMessage('user', JSON.stringify(userContent), fileData, fileType, fileName, filePath, timestamp);
@@ -616,16 +668,29 @@ async function sendMessage() {
         dlog('unlockSendButton finished, isSending now:', isSending);
     };
     
-    const sendToServer = () => {
+    const sendToServer = (clipUploadId) => {
         if (window.IS_RELOADING) return;
         
-        dlog('sendToServer starting, isAudioFile:', isAudioFile);
+        dlog('sendToServer starting, isAudioFile:', isAudioFile, 'clipUploadId:', clipUploadId);
         
         (async () => {
             try {
                 let response;
 
-                if (tempAttachedFile || tempFiles.length > 0) {
+                if (clipUploadId) {
+                    // The clip itself already reached the server in pieces; the
+                    // message only names it.
+                    response = await fetchWithCSRF('/api/send_message', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            message: tempText,
+                            session_id: currentSessionId,
+                            upload_id: clipUploadId,
+                            doc_ids: corpusDocIds(),
+                        })
+                    });
+                } else if (tempAttachedFile || tempFiles.length > 0) {
                     const formData = new FormData();
                     formData.append('message', tempText);
                     // All attachments: the legacy single slot first (keeps the
@@ -866,7 +931,38 @@ async function sendMessage() {
         })();
     };
     
-    if (tempAttachedFile) {
+    if (tempAttachedFile && isClipFile(tempAttachedFile) && tempAttachedFile.size > CHUNKED_UPLOAD_THRESHOLD) {
+        // A phone clip is bigger than one request body: send 8 MB pieces first,
+        // then the message. The upload id is the only thing the message carries.
+        (async () => {
+            // Paint the message BEFORE the pieces: half a gigabyte takes minutes
+            // on a phone uplink, and an empty chat until the send returned looked
+            // like the attachment had been lost (measured 2026-12-14).
+            const extraParts = await readExtraAttachments(tempFiles);
+            displayUserMessage(
+                URL.createObjectURL(tempAttachedFile),
+                displayFileType(tempAttachedFile) || 'video/mp4',
+                tempAttachedFile.name,
+                null,
+                extraParts
+            );
+            try {
+                const uploadId = await uploadClipInChunks(tempAttachedFile, (percent) => {
+                    if (sendButton) sendButton.innerHTML = '⏳ ' + percent + '%';
+                });
+                sendToServer(uploadId);
+            } catch (err) {
+                // Nothing reached the server: drop the optimistic bubble too.
+                const orphan = document.querySelector(`.user-message[data-temp-id="temp-${timestamp}"]`);
+                if (orphan) orphan.remove();
+                if (!window.IS_RELOADING) {
+                    alert(t('error') + ': ' + err.message);
+                }
+                isSending = false;
+                unlockSendButton();
+            }
+        })();
+    } else if (tempAttachedFile) {
         const reader = new FileReader();
         let processed = false;
         
@@ -892,7 +988,7 @@ async function sendMessage() {
                 // The legacy slot carries only this file; queued images still
                 // belong in the optimistic content, otherwise they stay
                 // invisible until F5 (the tempId relabel never re-renders).
-                displayUserMessage(fileData, fileType, fileName, null, await readExtraAsBase64(tempFiles));
+                displayUserMessage(fileData, fileType, fileName, null, await readExtraAttachments(tempFiles));
                 sendToServer();
                 
                 // Note: unlockSendButton is now handled in finally block of sendToServer
@@ -918,7 +1014,7 @@ async function sendMessage() {
         try {
             // Multi-image send: read the queued images first, render the
             // optimistic message with them visible, then send.
-            const extraParts = await readExtraAsBase64(tempFiles);
+            const extraParts = await readExtraAttachments(tempFiles);
             displayUserMessage(null, null, null, null, extraParts);
             sendToServer();
             // For text messages, button remains locked until response (unlocked in finally)

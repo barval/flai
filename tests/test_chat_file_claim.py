@@ -140,3 +140,29 @@ def test_a_successful_or_non_html_write_is_not_recovered():
 
     assert _refused_html_page([html_call], SAVED) == ""
     assert _refused_html_page([report_call], REFUSED) == ""
+
+
+def test_an_html_page_is_not_a_document_request():
+    """A page is answered as a ```html block, so "create it in one HTML file" is
+    not a promise of a document. Measured 2026-12-11: the missing-writer round
+    demanded write_document for a finished scene and the page was replaced."""
+    from app.queue import _file_asked
+
+    assert _file_asked("Создай в одном HTML-файле 3D-анимацию с ёлкой") is False
+    assert _file_asked("Make a web page with a clock") is False
+    assert _file_asked("Сделай веб-страницу с часами") is False
+
+
+def test_a_page_asked_to_be_kept_is_still_a_document():
+    from app.queue import _file_asked
+
+    assert _file_asked("Сохрани страницу в документы") is True
+    assert _file_asked("Save the page as a document") is True
+
+
+def test_an_ordinary_file_request_is_unchanged():
+    from app.queue import _file_asked
+
+    assert _file_asked("Сохрани отчёт в report.pdf") is True
+    assert _file_asked("Создай таблицу расходов") is True
+    assert _file_asked("Как дела?") is False

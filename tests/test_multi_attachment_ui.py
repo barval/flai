@@ -59,7 +59,7 @@ class TestAttachmentChips:
     def test_optimistic_render_includes_multi_queue(self):
         # the no-legacy-file branch reads queued images and passes them into
         # the optimistic user message (images visible before the POST returns)
-        assert "readExtraAsBase64" in CHAT_INIT
+        assert "readExtraAttachments" in CHAT_INIT
         assert "displayUserMessage(null, null, null, null, extraParts)" in CHAT_INIT
 
     def test_first_content_attachment_skipped_only_when_legacy_renders_it(self):
@@ -71,7 +71,7 @@ class TestAttachmentChips:
         # lost image #1 from every optimistic multi-image render — 4 attached,
         # 3 shown — and the HTML export mirrors the live DOM, so it dropped it too.
         start = CHAT_MESSAGES.index("const contentAttachments = []")
-        block = CHAT_MESSAGES[start : start + 1600]
+        block = CHAT_MESSAGES[start : start + 2200]
         assert "fileData || filePath" in block, (
             "extras must be gated on the legacy render: without the "
             "fileData/filePath parameters nothing renders the first attachment"
@@ -86,7 +86,7 @@ class TestAttachmentChips:
         # content, so the images stayed invisible for the whole session.
         start = CHAT_INIT.index("reader.onload = async function")
         block = CHAT_INIT[start : CHAT_INIT.index("sendToServer();", start)]
-        assert "await readExtraAsBase64(tempFiles)" in block, (
+        assert "await readExtraAttachments(tempFiles)" in block, (
             "the legacy-slot send must read the queued images and pass them "
             "as extraParts, otherwise they never reach the optimistic render"
         )
@@ -223,8 +223,12 @@ class TestOptimisticAttachmentType:
         assert "function displayFileType(file)" in CHAT_INIT
         assert "const AUDIO_CONTAINER_EXTENSIONS = [" in CHAT_INIT
         line = next(ln for ln in CHAT_INIT.split("\n") if ln.startswith("const AUDIO_CONTAINER_EXTENSIONS"))
-        for ext in ("'webm'", "'mp4'", "'ogg'"):
+        # Only a browser recording is a voice note: mp4/mov/mkv are clips, even
+        # when the browser labels them audio/mp4 (measured 2026-12-14).
+        for ext in ("'webm'", "'ogg'"):
             assert ext in line
+        for ext in ("'mp4'", "'mov'", "'mkv'", "'avi'"):
+            assert ext not in line
         helper = CHAT_INIT[CHAT_INIT.index("function displayFileType(file)"):]
         helper = helper[: helper.index("\n}\n")]
         assert "startsWith('video/')" in helper

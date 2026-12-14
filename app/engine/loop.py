@@ -88,7 +88,11 @@ def run_tool_loop(
 
         round_tool_choice = tool_choice_for_iteration(iteration, max_iterations)
         turn = generate(round_tool_choice)
-        if iteration == 0 and force_tool and not turn.tool_calls and not turn.error:
+        # A round that already produced a deliverable is not a promise to fix: the
+        # page written before a stray forced call used to be discarded, and the
+        # turn ended on that call's note (measured 2026-12-11: a finished 3D scene
+        # replaced by "the music for the scene is being created").
+        if iteration == 0 and force_tool and not turn.tool_calls and not turn.error and "```" not in turn.text:
             forced_choice: dict[str, Any] = {
                 "type": "function",
                 "function": {"name": force_tool},

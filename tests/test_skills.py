@@ -44,6 +44,60 @@ def test_a_valid_file_yields_its_fields(tmp_path):
 
 
 @pytest.mark.unit
+def test_a_quoted_description_arrives_without_its_quotes(tmp_path):
+    # Claude Code writes description: "…"; keeping the pair showed it in the
+    # panel and in the prompt catalogue (measured 2026-12-10 on svg-graphics).
+    text = """---
+name: quoted
+description: "Create vector graphics — diagrams, charts, icons."
+allowed-tools: "write_document"
+---
+body
+"""
+    _skill_file(tmp_path, "quoted", text)
+    skill = discover(tmp_path)[0]
+    assert skill.description == "Create vector graphics — diagrams, charts, icons."
+    assert skill.allowed_tools == ("write_document",)
+
+
+@pytest.mark.unit
+def test_single_quotes_and_their_escape_are_unwrapped(tmp_path):
+    text = """---
+name: apostrophe
+description: 'A skill that isn''t quoted in the catalogue.'
+---
+body
+"""
+    _skill_file(tmp_path, "apostrophe", text)
+    assert discover(tmp_path)[0].description == "A skill that isn't quoted in the catalogue."
+
+
+@pytest.mark.unit
+def test_an_unbalanced_quote_is_kept_verbatim(tmp_path):
+    text = """---
+name: unbalanced
+description: "half a quote
+---
+body
+"""
+    _skill_file(tmp_path, "unbalanced", text)
+    assert discover(tmp_path)[0].description == '"half a quote'
+
+
+@pytest.mark.unit
+def test_no_bundled_skill_wraps_its_description_in_quotes():
+    """The shipped skills read the same in the panel and in the catalogue."""
+    from pathlib import Path
+
+    from app.skills import parse_skill_text
+
+    root = Path(__file__).resolve().parents[1] / "skills"
+    for path in sorted(root.glob("*/SKILL*.md")):
+        skill = parse_skill_text(path.read_text(encoding="utf-8"), path=str(path))
+        assert not skill.description.startswith(('"', "'")), path
+
+
+@pytest.mark.unit
 def test_a_broken_file_does_not_hide_its_siblings(tmp_path):
     _skill_file(tmp_path, "no-frontmatter", "just some text\n")
     _skill_file(tmp_path, "no-description", "---\nname: no-description\n---\nbody\n")

@@ -270,7 +270,12 @@ def begin_usage_account(account_id: str, bias: dict[str, Any] | None = None, sub
     with _USAGE_ACCOUNTS_LOCK:
         entry = _USAGE_ACCOUNTS.get(account_id)
         if entry is None:
-            entry = {"prompt_tokens": 0, "completion_tokens": 0, "submitted_at": None}
+            entry = {
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "last_prompt_tokens": 0,
+                "submitted_at": None,
+            }
             _USAGE_ACCOUNTS[account_id] = entry
         if bias:
             entry["prompt_tokens"] += int(bias.get("prompt_tokens") or 0)
@@ -285,7 +290,15 @@ def begin_usage_account(account_id: str, bias: dict[str, Any] | None = None, sub
 
 
 def record_usage_for_current(prompt_tokens: int | None, completion_tokens: int | None) -> None:
-    """Accumulate real usage from one LLM response into the active account."""
+    """Accumulate real usage from one LLM response into the active account.
+
+    ``prompt_tokens`` is a running total for billing (the header shows it).
+    ``last_prompt_tokens`` keeps only the newest call's prompt size: that is
+    the context the model actually read, and the context badge must show it
+    instead of a sum that counts the same history again for every tool round
+    and adds the router prompt (measured 2026-12-12: five plain answers all
+    reported ~12.2K of a ~8K prompt).
+    """
     if not prompt_tokens and not completion_tokens:
         return
     account_id = getattr(_USAGE_CURRENT, "account_id", None)
@@ -297,6 +310,7 @@ def record_usage_for_current(prompt_tokens: int | None, completion_tokens: int |
             return
         if prompt_tokens and prompt_tokens > 0:
             entry["prompt_tokens"] += int(prompt_tokens)
+            entry["last_prompt_tokens"] = int(prompt_tokens)
         if completion_tokens and completion_tokens > 0:
             entry["completion_tokens"] += int(completion_tokens)
 
@@ -355,12 +369,24 @@ SAFETY_MARGIN = 0.85
 # Overhead for template text and system instructions
 TEMPLATE_OVERHEAD = 800
 
-# Share of the window a prompt may occupy: 75% of the history budget times the
-# 85% safety margin. `_get_context_for_model()` allocates against this figure.
+# The prompt share assumed when sizing the thinking budget, not the fill the
+# allocator targets: the real request leaves the reply reserve, the thinking cap
+# and the safety margin out first, so a reasoning prompt occupies about half the
+# window (53 % at 24k/64k/128k) while a tool-loop chat, which runs with thinking
+# off, uses up to ~80 %.
 CONTEXT_FILL_RATIO = 0.64
 
 # Room kept for the visible answer after the thinking budget is spent.
 REASONING_ANSWER_RESERVE_TOKENS = 1500
+
+
+# The thinking cap stops growing past this: on a 128k window the old formula
+# reserved 45 686 tokens (35 % of the window) for a phase that rarely spends a
+# third of it, and the reserve is subtracted from history and evidence whether
+# the model uses it or not. 16 384 is still twice the old 24k cap, and the same
+# function sizes both the reserve and the server's ``--reasoning-budget``, so the
+# two cannot disagree.
+THINKING_BUDGET_MAX = 16384
 
 
 def reasoning_budget_tokens(ctx_size: int) -> int:
@@ -373,7 +399,7 @@ def reasoning_budget_tokens(ctx_size: int) -> int:
     """
     prompt_room = int(ctx_size * CONTEXT_FILL_RATIO)
     spare = ctx_size - prompt_room - REASONING_ANSWER_RESERVE_TOKENS
-    return max(1024, min(int(ctx_size * 0.4), spare))
+    return max(1024, min(THINKING_BUDGET_MAX, int(ctx_size * 0.4), spare))
 
 
 def get_current_time_in_timezone(app=None, lang: str | None = None) -> str | None:
@@ -1742,6 +1768,8 @@ def init_gguf_cache_db():
                 # v12.7: the model's own name, used to tell a reranker from a
                 # plain encoder (both are "bert"-architecture).
                 "general_name VARCHAR(255)",
+                # v13.9: hybrid attention keeps a KV cache on every Nth block only
+                "full_attention_interval INTEGER",
             ]:
                 try:
                     c.execute(f"ALTER TABLE gguf_models_cache ADD COLUMN IF NOT EXISTS {col}")
@@ -1769,7 +1797,7 @@ def get_gguf_models_from_cache() -> dict[str, Any]:
         with get_db() as conn:
             c = conn.cursor()
             c.execute(
-                "SELECT model_name, context_length, embedding_length, architecture, general_name, block_count, expert_count, file_size_mb, head_count, head_count_kv, key_length, value_length, parameter_count, supports_mtp FROM gguf_models_cache"
+                "SELECT model_name, context_length, embedding_length, architecture, general_name, block_count, expert_count, file_size_mb, head_count, head_count_kv, key_length, value_length, parameter_count, supports_mtp, full_attention_interval FROM gguf_models_cache"
             )
             for row in c.fetchall():
                 arch = row["architecture"]
@@ -1794,6 +1822,7 @@ def get_gguf_models_from_cache() -> dict[str, Any]:
                     "value_length": row["value_length"],
                     "parameter_count": row["parameter_count"],
                     "supports_mtp": row["supports_mtp"],
+                    "full_attention_interval": row["full_attention_interval"],
                 }
     except Exception:
         pass
@@ -1814,8 +1843,8 @@ def save_gguf_model_to_cache(model_name: str, metadata: dict[str, Any]):
             c = conn.cursor()
             c.execute(
                 """
-                INSERT INTO gguf_models_cache (model_name, context_length, embedding_length, architecture, general_name, block_count, expert_count, file_size_mb, head_count, head_count_kv, key_length, value_length, parameter_count, supports_mtp, updated_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                INSERT INTO gguf_models_cache (model_name, context_length, embedding_length, architecture, general_name, block_count, expert_count, file_size_mb, head_count, head_count_kv, key_length, value_length, parameter_count, supports_mtp, full_attention_interval, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
                 ON CONFLICT (model_name) DO UPDATE SET
                     context_length = EXCLUDED.context_length,
                     embedding_length = EXCLUDED.embedding_length,
@@ -1830,6 +1859,7 @@ def save_gguf_model_to_cache(model_name: str, metadata: dict[str, Any]):
                     value_length = EXCLUDED.value_length,
                     parameter_count = EXCLUDED.parameter_count,
                     supports_mtp = EXCLUDED.supports_mtp,
+                    full_attention_interval = EXCLUDED.full_attention_interval,
                     updated_at = CURRENT_TIMESTAMP
             """,
                 (
@@ -1847,6 +1877,7 @@ def save_gguf_model_to_cache(model_name: str, metadata: dict[str, Any]):
                     metadata.get("value_length"),
                     metadata.get("parameter_count"),
                     metadata.get("supports_mtp", False),
+                    metadata.get("full_attention_interval"),
                 ),
             )
             conn.commit()
@@ -1932,6 +1963,7 @@ def sync_gguf_models_cache(models_dir: str = "/models") -> dict[str, Any]:
                             "value_length": None,
                             "parameter_count": None,
                             "supports_mtp": False,
+                            "full_attention_interval": None,
                             "file_size_mb": os.path.getsize(f) / (1024 * 1024),
                         }
                         try:
@@ -2005,6 +2037,7 @@ def sync_gguf_models_cache(models_dir: str = "/models") -> dict[str, Any]:
                                         (".attention.head_count_kv", "head_count_kv"),
                                         (".attention.key_length", "key_length"),
                                         (".attention.value_length", "value_length"),
+                                        (".full_attention_interval", "full_attention_interval"),
                                     ]:
                                         lookup = f"{arch_prefix}{suffix}"
                                         if lookup in fields and scanned[field_name] is None:

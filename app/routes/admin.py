@@ -21,7 +21,6 @@ from app.model_config import get_model_config
 from app.userdb import create_user, delete_user, get_user_by_login, list_users, update_password, update_user
 from app.validators import ValidationError, validate_model_config_update, validate_user_input
 from app.vram_estimate import (
-    TIER_VRAM_GOOD_PCT,
     _classify_model_fit,
     _estimate_model_vram,
     _find_gguf_path,
@@ -30,6 +29,7 @@ from app.vram_estimate import (
     _kv_per_token_for_module,
     is_qwen4_model,
     ple_table_mb,
+    vram_fit_ratio,
 )
 
 # Re-exported for backward compatibility: patched/tested via app.routes.admin.
@@ -1036,7 +1036,7 @@ def model_vram_estimate():
                 ram_mb = ple_table_mb(model_name)
             else:
                 ram_mb = 0
-            tier = "good" if measured_mb <= total_vram * TIER_VRAM_GOOD_PCT else "cpu_offload"
+            tier = "good" if measured_mb <= total_vram * vram_fit_ratio() else "cpu_offload"
             tier_msg = (
                 _("✓ Fits in VRAM: {vram} MB / {total} MB").format(vram=measured_mb, total=total_vram)
                 if tier == "good"

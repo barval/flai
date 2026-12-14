@@ -32,6 +32,20 @@ def _add_doc(login, doc_id, name="contract.pdf"):
 @pytest.mark.requires_db
 @pytest.mark.usefixtures("database")
 class TestSharingModel:
+    def test_get_document_carries_the_owner(self, test_app):
+        """The HTML preview compares the row's owner with the session login.
+
+        Measured 2026-12-11: get_document() did not select user_id, so the check
+        saw no owner and served the caller's own generated page in the sandbox,
+        where its scripts never ran (only the static labels rendered).
+        """
+        with test_app.app_context():
+            from app import db
+
+            db.save_document("alice", "d1", "page.html", 100, ".html", "alice/d1.html", source="generated")
+            doc = db.get_document("d1", "alice")
+            assert doc["user_id"] == "alice"
+
     def test_share_and_unshare(self, test_app):
         with test_app.app_context():
             from app import db

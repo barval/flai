@@ -31,6 +31,11 @@ from dataclasses import dataclass
 ANSWER_SHARE = 0.10
 MIN_ANSWER_TOKENS = 512
 MAX_ANSWER_TOKENS = 4096
+# A large window needs a larger answer than a 32k one: 10 % of 64k/128k is
+# 6.5k/13k, and a generated page or a long code answer was measured at 6 776
+# completion tokens — more than the old flat 4 096 cap.
+ANSWER_TOKENS_64K = 6144
+ANSWER_TOKENS_LARGE = 8192
 # History keeps at least this much when the evidence would otherwise take it all.
 MIN_HISTORY_TOKENS = 256
 # Evidence keeps at least this share of the room when the conversation is long.
@@ -74,8 +79,14 @@ class ContextBudget:
 
 
 def answer_reserve(window: int) -> int:
-    """Room kept for the reply, proportional to the window."""
-    return max(MIN_ANSWER_TOKENS, min(MAX_ANSWER_TOKENS, int(window * ANSWER_SHARE)))
+    """Room kept for the reply, proportional to the window with a tiered cap."""
+    if window <= 32768:
+        cap = MAX_ANSWER_TOKENS
+    elif window <= 65536:
+        cap = ANSWER_TOKENS_64K
+    else:
+        cap = ANSWER_TOKENS_LARGE
+    return max(MIN_ANSWER_TOKENS, min(cap, int(window * ANSWER_SHARE)))
 
 
 def context_budget(window: int, fixed_tokens: int = 0, application=0, thinking_tokens: int = 0) -> ContextBudget:

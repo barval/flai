@@ -94,7 +94,9 @@ Tasks are HMAC-signed JSON to prevent tampering.
 
 ## Database
 
-PostgreSQL only via `app/database.py:get_db()` context manager (psycopg2 RealDictCursor). `DATABASE_URL` required.
+PostgreSQL only via `app/database.py:get_db()`, a pooled context manager (up to 16 reused LIFO connections, 30 s acquire timeout; commit on success, rollback on exception, broken connections discarded; psycopg2 RealDictCursor). `DATABASE_URL` required.
+
+Document indexing is batched: `RagModule.index_document()` embeds and upserts 64 chunks at a time with the same point ids, payloads, vectors and centroid, and deletes partially written points when a batch fails. The lexical BM25 cache (`rag_stats`, `rag_term_df`) updates by the per-document term delta and refreshes exact totals on every chunk store, re-index or delete; the first document and a missing cache row still rebuild fully, and ranking is unchanged.
 
 **Tables**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
 
@@ -110,7 +112,7 @@ PostgreSQL only via `app/database.py:get_db()` context manager (psycopg2 RealDic
 - `services/qdrant/` — vector DB for RAG
 - `services/openai-whisper/` — speech-to-text
 - `services/piper/` — text-to-speech
-- `services/kokoro/` — text-to-speech (higher-quality alternative, selected at deploy time; cold-start warmup thread + RUAccent G2P worker unloaded after `KOKORO_G2P_IDLE_TIMEOUT`)
+- `services/kokoro/` — text-to-speech (higher-quality alternative, selected at deploy time; cold-start warmup thread, RUAccent G2P worker unloaded after `KOKORO_G2P_IDLE_TIMEOUT`, torch synthesis worker unloaded after `KOKORO_WORKER_IDLE_TIMEOUT` default 600 s and restarted on the next phrase)
 - `services/superlocalmemory/` — long-term memory (SLM)
 - `services/llamacpp/` — llama.cpp servers
 - `llama-swap` — Docker image `ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973` (pinned; upstream changed the config format in v243 and the floating `:cuda` tag then broke fresh deployments — see README CUDA table)

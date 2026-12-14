@@ -95,7 +95,9 @@
 
 ## База данных
 
-Только PostgreSQL через контекстный менеджер `app/database.py:get_db()` (psycopg2 RealDictCursor). Требуется `DATABASE_URL`.
+Только PostgreSQL через `app/database.py:get_db()` — пул соединений (до 16 переиспользуемых LIFO-соединений, ожидание 30 с; commit при успехе, rollback при исключении, сломанные соединения отбрасываются; psycopg2 RealDictCursor). Требуется `DATABASE_URL`.
+
+Индексация документов идёт батчами: `RagModule.index_document()` получает эмбеддинги и делает upsert по 64 чанка с теми же id точек, payload, векторами и центроидом, а при сбое батча удаляет частично записанные точки. Лексический кеш BM25 (`rag_stats`, `rag_term_df`) обновляется по дельте терминов документа и пересчитывает точные итоги при каждом сохранении, переиндексации или удалении чанков; для первого документа и при отсутствии строки кеша выполняется полная пересборка, ранжирование не меняется.
 
 **Таблицы**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
 
@@ -111,7 +113,7 @@
 - `services/qdrant/` — векторная БД для RAG
 - `services/openai-whisper/` — распознавание речи
 - `services/piper/` — синтез речи
-- `services/kokoro/` — синтез речи (более качественная альтернатива, выбирается при развёртывании; фоновый прогрев при старте + воркер G2P RUAccent выгружается после `KOKORO_G2P_IDLE_TIMEOUT`)
+- `services/kokoro/` — синтез речи (более качественная альтернатива, выбирается при развёртывании; фоновый прогрев при старте, воркер G2P RUAccent выгружается после `KOKORO_G2P_IDLE_TIMEOUT`, torch-воркер синтеза выгружается после `KOKORO_WORKER_IDLE_TIMEOUT` (по умолчанию 600 с) и поднимается заново на следующей фразе)
 - `services/superlocalmemory/` — долговременная память (SLM)
 - `services/llamacpp/` — серверы llama.cpp
 - `llama-swap` — Docker-образ `ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973` (зафиксирован; в upstream в версии 243 изменился формат конфигурации, и плавающий тег `:cuda` сломал новые развёртывания — см. таблицу CUDA в README)

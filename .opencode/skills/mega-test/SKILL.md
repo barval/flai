@@ -111,6 +111,23 @@ limit being tested, not a suggestion.
 List the enabled capabilities and the reachable sidecars. Anything a case needs but the
 installation does not have is marked `blocked` up front.
 
+### 0.5 Resource baseline
+
+Pooling, batching and idle-unload changes have no functional case of their own, so record
+this cheap baseline before the first case and again after cleanup:
+
+- `docker stats --no-stream` for `flai-web`, `flai-postgres`, `flai-redis` plus
+  `SELECT state, count(*) FROM pg_stat_activity WHERE datname='flai' GROUP BY state`:
+  idle PostgreSQL connections stay bounded (the pool holds at most 16) and do not grow
+  with the number of requests; `/health` still answers 200.
+- Document indexing (the F cases as a group) ends `indexed` and the facts are retrievable
+  through RAG; a re-upload of the same synthetic file also ends `indexed` with the same
+  answers.
+- If the `flai-kokoro` profile is running: one TTS synthesis succeeds; after
+  `KOKORO_WORKER_IDLE_TIMEOUT` (set it short for the sweep, or skip and mark not run)
+  `/health` reports `worker_alive: false` and the next phrase returns audio after the
+  cold reload; with Piper active this block is `N/A`.
+
 ### 1. Language matrix (first, always)
 
 For **each** language (`ru`, `en`), run the same eight probes: a greeting, a time

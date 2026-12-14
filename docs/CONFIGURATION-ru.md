@@ -31,6 +31,15 @@ CAMERA_API_URL=http://flai-room-snapshot-api:5000
  SLM_URL=http://flai-slm:8766                      # SuperLocalMemory long-term memory
  ```
 
+**Kokoro TTS (необязательный бэкенд):**
+```bash
+KOKORO_URL=http://flai-kokoro:8888/tts  # Эндпоинт Kokoro; по умолчанию используется Piper
+KOKORO_TIMEOUT=60                       # Таймаут синтеза на стороне клиента (секунды)
+KOKORO_WARMUP_G2P=1                     # Один фоновый русский синтез при старте контейнера; 0 — выключить
+KOKORO_G2P_IDLE_TIMEOUT=300             # Секунды без русских запросов до завершения G2P-воркера RUAccent (~3,1 ГБ); 0 — никогда
+KOKORO_WORKER_IDLE_TIMEOUT=600          # Секунды без любых TTS-запросов до завершения torch-воркера (~1,5 ГБ); следующая фраза загружает модель заново (~1,5 с); 0 — никогда
+```
+
 **Параметры изображений и видео по умолчанию:**
 ```bash
 SD_CPP_DEFAULT_WIDTH=1024

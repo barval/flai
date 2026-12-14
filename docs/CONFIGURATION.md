@@ -31,6 +31,15 @@ CAMERA_API_URL=http://flai-room-snapshot-api:5000
  SLM_URL=http://flai-slm:8766                      # SuperLocalMemory long-term memory
  ```
 
+**Kokoro TTS (optional backend):**
+```bash
+KOKORO_URL=http://flai-kokoro:8888/tts  # Kokoro endpoint; Piper is the default backend
+KOKORO_TIMEOUT=60                       # Client synthesis timeout (seconds)
+KOKORO_WARMUP_G2P=1                     # One background ru synthesis at container start; 0 disables it
+KOKORO_G2P_IDLE_TIMEOUT=300             # Seconds without a ru request before the RUAccent G2P worker (~3.1 GB) is killed; 0 = never
+KOKORO_WORKER_IDLE_TIMEOUT=600          # Seconds without any TTS request before the torch synthesis worker (~1.5 GB) is killed; the next phrase reloads it (~1.5 s); 0 = never
+```
+
 **Image & Video Defaults:**
 ```bash
 SD_CPP_DEFAULT_WIDTH=1024

@@ -230,6 +230,42 @@ def test_the_cached_path_ranks_exactly_like_the_live_one(test_app):
         _cleanup()
 
 
+def test_incremental_updates_match_a_full_rebuild(test_app):
+    """Adding, re-indexing and deleting update only the delta, exactly."""
+    from app.database import get_db
+    from app.db import rebuild_lexical_stats
+    from modules.rag import RagModule
+
+    def snapshot():
+        with get_db() as conn:
+            c = conn.cursor()
+            c.execute("SELECT n_chunks, avgdl FROM rag_stats WHERE user_id = %s", (USER,))
+            stats = dict(c.fetchone())
+            c.execute("SELECT term, df FROM rag_term_df WHERE user_id = %s", (USER,))
+            terms = {row["term"]: int(row["df"]) for row in c.fetchall()}
+        return stats, terms
+
+    with test_app.app_context():
+        _cleanup()
+        module = RagModule()
+        module._store_chunks(USER, "doc-1", "one.pdf", ["Работал в Твери", "Тверь и отпуск"])
+        module._store_chunks(USER, "doc-2", "two.pdf", ["Отпуск в Сочи", "Тверь рядом с Сочи"])
+        incremental = snapshot()
+
+        rebuild_lexical_stats(USER)
+        full = snapshot()
+        assert incremental == full
+
+        module._store_chunks(USER, "doc-1", "one.pdf", ["Работал в Пскове"])
+        module._delete_chunks("doc-2", USER)
+        incremental = snapshot()
+
+        rebuild_lexical_stats(USER)
+        full = snapshot()
+        assert incremental == full
+        _cleanup()
+
+
 def test_reusing_a_document_copy_keeps_the_lemmas_it_already_has(test_app, monkeypatch):
     """The source document's mirror already holds its lemmas; copying them again
     would spend the analyser on text that was analysed once already."""

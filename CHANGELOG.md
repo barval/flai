@@ -1,5 +1,31 @@
 ## [v14.0] — Unreleased
 
+### Changed
+
+- **Database connections are pooled.** `get_db()` reused nothing and opened a new
+  PostgreSQL connection per call; the Tasks executor alone asked for three
+  connections a second while idle. A LIFO pool (16 connections, 30 s acquire
+  timeout) now returns clean connections, rolls back on exceptions and discards
+  broken ones; test double creators are isolated. Commit/rollback semantics and
+  answers are unchanged (`app/database.py`, `tests/test_db_pool.py`).
+- **Documents are embedded and upserted in batches.** `RagModule.index_document`
+  processes 64 chunks at a time and keeps only one batch of vectors/points in
+  memory; point ids, payloads, vectors and the document centroid are unchanged,
+  and a failed batch deletes the partially written document points from Qdrant
+  (`modules/rag.py`, `tests/test_rag_batch_indexing.py`).
+- **BM25 statistics update incrementally.** Adding, re-indexing or deleting a
+  document applies only its term-frequency delta to `rag_term_df`; `n_chunks` and
+  `avgdl` stay the exact aggregate without the corpus-wide `unnest`/`group`. The
+  first document and a missing cache still rebuild fully, and ranking is unchanged
+  (`app/db.py`, `tests/test_rag_lexical_stats.py`).
+- **Less idle memory in the web process and sidecars.** The camera morphology and
+  the RAG lemmatizer share one pymorphy3 analyser; `python-docx` and `trafilatura`
+  load only when used; the SLM merge watcher starts only when SLM is configured.
+  Kokoro's torch worker is released after `KOKORO_WORKER_IDLE_TIMEOUT` seconds
+  (600 by default, `0` = never) and restarts on the next phrase, which returns
+  the model's idle RPM while keeping synthesis quality
+  (`services/kokoro/app.py`, `docs/VOICE.md`).
+
 ## [v13.9] — 2026-12-14
 
 ### Added

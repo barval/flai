@@ -135,6 +135,7 @@ class RagModule:
         self.chunk_size = 500
         self.chunk_overlap = 50
         self.chunk_strategy = "fixed"
+        self.embed_batch_size = 64
         self.top_k = 20
         self.hybrid_enabled = False
         self.hybrid_candidates = 30
@@ -367,64 +368,90 @@ class RagModule:
         except Exception as exc:  # noqa: BLE001 — nothing to delete is fine
             self.logger.debug(f"re-index cleanup skipped for {doc_id}: {exc}")
 
-        # 4. Get embeddings for all chunks using batch API (more efficient)
-        embeddings = self._get_batch_embeddings(chunks)
-
-        # Check for failed embeddings
-        for idx, emb in enumerate(embeddings):
-            if emb is None:
-                self.logger.error(f"index_document: failed to get embedding for chunk {idx}")
-                return False, "Failed to get embedding for a chunk"
-            # Check for empty embeddings (vector dimension 0)
-            if len(emb) == 0:
-                self.logger.error(f"index_document: empty embedding vector for chunk {idx}")
-                return False, "Empty embedding vector for a chunk"
-
-        self.logger.info(f"index_document: obtained embeddings for all {len(chunks)} chunks")
-
-        # 4. Prepare points with valid UUIDs as IDs and filename in payload
-        points = []
-        for idx, (chunk, emb) in enumerate(zip(chunks, embeddings, strict=False)):
-            # Generate a deterministic UUID based on doc_id and chunk index
-            point_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{doc_id}_{idx}"))
-            point = models.PointStruct(
-                id=point_id,
-                vector=emb,  # type: ignore[arg-type]
-                payload={
-                    "doc_id": doc_id,
-                    "user_id": user_id,
-                    "chunk_index": idx,
-                    "text": chunk,
-                    # Add filename metadata for better context
-                    "filename": filename,
-                    "file_ext": file_ext,
-                },
-            )
-            points.append(point)
-
-        # 5. Ensure collection exists and upsert
+        # 4. Embed and upsert in batches so a large document never holds every
+        #    vector and PointStruct at once. The vectors, payloads and point ids
+        #    are the same as in the all-at-once path; only the peak memory drops.
+        batch_size = max(1, int(getattr(self, "embed_batch_size", 64)))
+        collection_name = self._get_collection_name(user_id)
+        centroid_totals: list[float] | None = None
+        vector_count = 0
+        upserted = 0
         try:
             self._ensure_collection(user_id)
-            collection_name = self._get_collection_name(user_id)
-            self.qdrant_client.upsert(collection_name=collection_name, points=points)
-            self.logger.info(f"index_document: upserted {len(points)} points for doc_id={doc_id}")
+            for start in range(0, len(chunks), batch_size):
+                batch = chunks[start : start + batch_size]
+                embeddings = self._get_batch_embeddings(batch)
+                for offset, emb in enumerate(embeddings):
+                    idx = start + offset
+                    if emb is None:
+                        self.logger.error(f"index_document: failed to get embedding for chunk {idx}")
+                        self._cleanup_partial_index(user_id, collection_name, doc_id)
+                        return False, "Failed to get embedding for a chunk"
+                    # Check for empty embeddings (vector dimension 0)
+                    if len(emb) == 0:
+                        self.logger.error(f"index_document: empty embedding vector for chunk {idx}")
+                        self._cleanup_partial_index(user_id, collection_name, doc_id)
+                        return False, "Empty embedding vector for a chunk"
+
+                points = []
+                for offset, (chunk, emb) in enumerate(zip(batch, embeddings, strict=False)):
+                    idx = start + offset
+                    if emb is None:  # already rejected by the validation loop above
+                        continue
+                    if centroid_totals is None:
+                        centroid_totals = [0.0] * len(emb)
+                    totals = centroid_totals
+                    dim = len(totals)
+                    for index, value in enumerate(emb[:dim]):
+                        totals[index] += float(value)
+                    vector_count += 1
+                    point_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{doc_id}_{idx}"))
+                    point = models.PointStruct(
+                        id=point_id,
+                        vector=emb,  # type: ignore[arg-type]
+                        payload={
+                            "doc_id": doc_id,
+                            "user_id": user_id,
+                            "chunk_index": idx,
+                            "text": chunk,
+                            # Add filename metadata for better context
+                            "filename": filename,
+                            "file_ext": file_ext,
+                        },
+                    )
+                    points.append(point)
+                self.qdrant_client.upsert(collection_name=collection_name, points=points)
+                upserted += len(points)
+            self.logger.info(f"index_document: upserted {upserted} points for doc_id={doc_id}")
+            self.logger.info(f"index_document: obtained embeddings for all {len(chunks)} chunks")
             self._store_chunks(user_id, doc_id, filename, chunks, refresh=refresh_stats)
-            self._record_centroid(user_id, doc_id, points)
+            if centroid_totals and vector_count:
+                self._store_centroid(
+                    user_id, doc_id, [total / vector_count for total in centroid_totals]
+                )
             return True, f"Indexed {len(chunks)} chunks"
         except Exception as e:
             self.logger.error(f"Error during upsert: {e}")
+            self._cleanup_partial_index(user_id, collection_name, doc_id)
             return False, f"Qdrant error: {str(e)}"
 
-    def _record_centroid(self, user_id: str, doc_id: str, points: list) -> None:
-        """Store the document centroid and refresh the document layer.
-
-        The graph is derived data: a failure here is logged and never fails the
-        indexing that produced the vectors.
-        """
+    def _cleanup_partial_index(self, user_id: str, collection_name: str, doc_id: str) -> None:
+        """Drop points written before a failed batch, matching the old cleanup."""
         try:
-            from app.graph_docs import centroid_from_points, record_document_centroid
+            self.qdrant_client.delete(
+                collection_name=collection_name,
+                points_selector=models.Filter(
+                    must=[models.FieldCondition(key="doc_id", match=models.MatchValue(value=doc_id))]
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001 — cleanup must not hide the original error
+            self.logger.debug(f"partial-index cleanup skipped for {doc_id}: {exc}")
 
-            centroid = centroid_from_points(points)
+    def _store_centroid(self, user_id: str, doc_id: str, centroid: list[float]) -> None:
+        """Store one document's mean vector; the graph is derived data."""
+        try:
+            from app.graph_docs import record_document_centroid
+
             if not centroid:
                 return
             config = get_model_config("embedding") or {}
@@ -433,6 +460,22 @@ class RagModule:
             # an exhaustive pass has no business inside an upload task.
         except Exception as exc:  # noqa: BLE001 — the graph must never fail indexing
             self.logger.warning(f"graph: centroid of {doc_id} not recorded: {exc}")
+
+    def _record_centroid(self, user_id: str, doc_id: str, points: list) -> None:
+        """Store the document centroid and refresh the document layer.
+
+        The graph is derived data: a failure here is logged and never fails the
+        indexing that produced the vectors.
+        """
+        try:
+            from app.graph_docs import centroid_from_points
+
+            centroid = centroid_from_points(points)
+        except Exception as exc:  # noqa: BLE001 — the graph must never fail indexing
+            self.logger.warning(f"graph: centroid of {doc_id} not recorded: {exc}")
+            return
+        if centroid:
+            self._store_centroid(user_id, doc_id, centroid)
 
     def _reuse_indexed_content(
         self, user_id: str, doc_id: str, doc_info: dict, refresh_stats: bool = True

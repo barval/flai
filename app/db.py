@@ -2319,6 +2319,8 @@ def store_rag_chunks(
             rows.append(
                 (user_id, doc_id, int(index), filename, chunk, lemmas if lemmas is not None else lemmatize(chunk))
             )
+        cached = refresh and _lexical_stats_present(cursor, user_id)
+        old_counts = _term_counts_for_document(cursor, user_id, doc_id) if cached else {}
         cursor.execute("DELETE FROM rag_chunks WHERE user_id = %s AND doc_id = %s", (user_id, doc_id))
         if rows:
             execute_values(
@@ -2329,19 +2331,49 @@ def store_rag_chunks(
                 page_size=500,
             )
         if refresh:
-            rebuild_lexical_stats(user_id, conn)
+            if cached:
+                new_counts = _term_counts_for_document(cursor, user_id, doc_id)
+                _refresh_lexical_totals(cursor, user_id)
+                _apply_rag_term_delta(cursor, user_id, old_counts, new_counts)
+            else:
+                _rebuild_lexical_stats(cursor, user_id)
 
 
 def delete_rag_chunks(user_id: str, doc_id: str, refresh: bool = True) -> None:
     """Remove one document's mirrored chunks and refresh the statistics."""
     with get_db() as conn:
-        conn.cursor().execute("DELETE FROM rag_chunks WHERE user_id = %s AND doc_id = %s", (user_id, doc_id))
+        cursor = conn.cursor()
+        cached = refresh and _lexical_stats_present(cursor, user_id)
+        old_counts = _term_counts_for_document(cursor, user_id, doc_id) if cached else {}
+        cursor.execute("DELETE FROM rag_chunks WHERE user_id = %s AND doc_id = %s", (user_id, doc_id))
         if refresh:
-            rebuild_lexical_stats(user_id, conn)
+            if cached:
+                _refresh_lexical_totals(cursor, user_id)
+                _apply_rag_term_delta(cursor, user_id, old_counts, {})
+            else:
+                _rebuild_lexical_stats(cursor, user_id)
 
 
-def _rebuild_lexical_stats(cursor, user_id: str) -> None:
-    """Rewrite one user's BM25 statistics through ``cursor``."""
+def _lexical_stats_present(cursor, user_id: str) -> bool:
+    cursor.execute("SELECT 1 FROM rag_stats WHERE user_id = %s", (user_id,))
+    return cursor.fetchone() is not None
+
+
+def _term_counts_for_document(cursor, user_id: str, doc_id: str) -> dict[str, int]:
+    cursor.execute(
+        """
+        SELECT term, count(*) AS n
+        FROM rag_chunks rc, unnest(rc.lemmas) AS term
+        WHERE rc.user_id = %s AND rc.doc_id = %s AND rc.lemmas IS NOT NULL
+        GROUP BY term
+        """,
+        (user_id, doc_id),
+    )
+    return {str(row["term"]): int(row["n"]) for row in cursor.fetchall()}
+
+
+def _refresh_lexical_totals(cursor, user_id: str) -> None:
+    """Refresh n_chunks/avgdl exactly as the live count does (no unnest)."""
     cursor.execute(
         """
         INSERT INTO rag_stats (user_id, n_chunks, avgdl)
@@ -2352,6 +2384,47 @@ def _rebuild_lexical_stats(cursor, user_id: str) -> None:
         """,
         (user_id, user_id),
     )
+
+
+def _apply_rag_term_delta(
+    cursor, user_id: str, old_counts: dict[str, int], new_counts: dict[str, int]
+) -> None:
+    """Apply only the changed term frequencies instead of regrouping the corpus."""
+    delta: dict[str, int] = {}
+    for term in old_counts.keys() | new_counts.keys():
+        change = new_counts.get(term, 0) - old_counts.get(term, 0)
+        if change:
+            delta[term] = change
+    if not delta:
+        return
+    positive = [(user_id, term, change) for term, change in delta.items() if change > 0]
+    negative = [(term, change) for term, change in delta.items() if change < 0]
+    negative_terms = [term for term, _change in negative]
+    negative_changes = [change for _term, change in negative]
+    if positive:
+        execute_values(
+            cursor,
+            "INSERT INTO rag_term_df (user_id, term, df) VALUES %s"
+            " ON CONFLICT (user_id, term) DO UPDATE SET df = rag_term_df.df + EXCLUDED.df",
+            positive,
+            page_size=500,
+        )
+    if negative_terms:
+        cursor.execute(
+            """
+            UPDATE rag_term_df AS t
+            SET df = t.df + v.delta
+            FROM unnest(%s::text[], %s::integer[]) AS v(term, delta)
+            WHERE t.user_id = %s AND t.term = v.term
+            """,
+            (negative_terms, negative_changes, user_id),
+        )
+        cursor.execute("DELETE FROM rag_term_df WHERE user_id = %s AND df <= 0", (user_id,))
+
+
+def _rebuild_lexical_stats(cursor, user_id: str) -> None:
+    """Rewrite one user's BM25 statistics through ``cursor``."""
+    _refresh_lexical_totals(cursor, user_id)
     cursor.execute("DELETE FROM rag_term_df WHERE user_id = %s", (user_id,))
     cursor.execute(
         """

@@ -9,7 +9,9 @@ DATABASE_URL must be set in .env:
 
 import logging
 import os
-from contextlib import contextmanager
+import threading
+from collections import deque
+from contextlib import contextmanager, suppress
 
 logger = logging.getLogger(__name__)
 
@@ -396,9 +398,94 @@ def get_db_connection():
     return conn
 
 
+# One web worker holds a handful of long-lived connections (HTTP threads,
+# queue workers, executor, scheduler and monitoring); opening a new PostgreSQL
+# connection on every get_db() call cost a backend fork per query — the Tasks
+# executor alone asked for three connections a second. Connections are reused
+# LIFO and a broken one is discarded instead of returning to the pool.
+_POOL_MAX_CONNECTIONS = 16
+_POOL_ACQUIRE_TIMEOUT_S = 30.0
+
+
+def _connection_is_closed(conn: object) -> bool:
+    """True for a closed real psycopg2 connection; test doubles are open."""
+    closed = getattr(conn, "closed", 0)
+    return isinstance(closed, int) and closed != 0
+
+
+class _ConnectionPool:
+    """Small thread-safe pool whose creator is ``get_db_connection`` itself.
+
+    The creator is looked up on every checkout so a test that patches
+    ``get_db_connection`` gets fresh connections instead of leaking the
+    previous mock database across tests.
+    """
+
+    def __init__(self, max_connections: int = _POOL_MAX_CONNECTIONS, timeout: float = _POOL_ACQUIRE_TIMEOUT_S):
+        self._max = max_connections
+        self._timeout = timeout
+        self._idle: deque[object] = deque()
+        self._lock = threading.Lock()
+        self._semaphore = threading.BoundedSemaphore(max_connections)
+        self._creator: object | None = None
+
+    def _close_quietly(self, conn: object) -> None:
+        with suppress(Exception):
+            conn.close()  # type: ignore[attr-defined]
+
+    def _drop_idle_if_creator_changed(self) -> None:
+        creator = get_db_connection
+        stale: list[object] = []
+        with self._lock:
+            if self._creator is not None and self._creator is not creator:
+                stale = list(self._idle)
+                self._idle.clear()
+            self._creator = creator
+        for conn in stale:
+            self._close_quietly(conn)
+
+    def acquire(self) -> object:
+        self._drop_idle_if_creator_changed()
+        if not self._semaphore.acquire(timeout=self._timeout):
+            raise RuntimeError(
+                f"Database connection pool exhausted ({self._max} connections, waited {self._timeout:.0f}s)"
+            )
+        try:
+            conn: object | None = None
+            with self._lock:
+                while self._idle:
+                    candidate = self._idle.pop()
+                    if not _connection_is_closed(candidate):
+                        conn = candidate
+                        break
+                    self._close_quietly(candidate)
+            if conn is not None:
+                return conn
+            return get_db_connection()
+        except BaseException:
+            self._semaphore.release()
+            raise
+
+    def release(self, conn: object, broken: bool = False) -> None:
+        try:
+            if broken or _connection_is_closed(conn):
+                self._close_quietly(conn)
+                return
+            with self._lock:
+                if self._creator is get_db_connection and len(self._idle) < self._max:
+                    self._idle.append(conn)
+                    return
+            self._close_quietly(conn)
+        finally:
+            self._semaphore.release()
+
+
+_connection_pool = _ConnectionPool()
+
+
 @contextmanager
 def get_db():
-    """Context manager for database connections.
+    """Context manager for pooled database connections.
 
     Usage:
         with get_db() as conn:
@@ -407,17 +494,21 @@ def get_db():
             row = c.fetchone()  # dict-like
     """
     conn = None
+    broken = False
     try:
-        conn = get_db_connection()
+        conn = _connection_pool.acquire()
         yield conn
-        conn.commit()
+        conn.commit()  # type: ignore[attr-defined]
     except Exception:
-        if conn:
-            conn.rollback()
+        if conn is not None:
+            try:
+                conn.rollback()  # type: ignore[attr-defined]
+            except Exception:
+                broken = True
         raise
     finally:
-        if conn:
-            conn.close()
+        if conn is not None:
+            _connection_pool.release(conn, broken=broken)
 
 
 def ensure_kg_schema(c):

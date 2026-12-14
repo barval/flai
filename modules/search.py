@@ -6,10 +6,10 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
+from typing import Any
 
 import pytz
 import requests
-import trafilatura
 from requests.exceptions import Timeout as RequestsTimeout
 
 from app.mixins import TranslationMixin
@@ -22,6 +22,9 @@ from app.web_requests import (
     PROVIDER_TRAFILATURA,
     record_request,
 )
+
+# Heavy (~32 MB) and only needed when a page is fetched; kept name-patchable.
+trafilatura: Any = None
 
 _RU_MONTHS_GENITIVE = {
     1: "января",
@@ -493,7 +496,10 @@ class SearchModule(TranslationMixin):
                 allow_redirects=True,
             )
             resp.raise_for_status()
-            extracted = trafilatura.extract(resp.content)
+            extractor = trafilatura
+            if extractor is None:
+                import trafilatura as extractor
+            extracted = extractor.extract(resp.content)
             if extracted:
                 text = extracted.strip()
                 if text:

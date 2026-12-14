@@ -379,9 +379,10 @@ def create_app() -> FlaiApp:
     if modules.get("slm") and modules["slm"].available:
         _start_background_slm_import(app)
 
-    # Background SLM merge: queue merge task during idle time
+    # Background SLM merge: queue merge task during idle time (only with SLM)
     app._last_task_time = 0  # Allow merge on first idle check after startup
-    _start_slm_merge_watcher(app)
+    if modules.get("slm") and modules["slm"].available:
+        _start_slm_merge_watcher(app)
 
     # Watchdog: detect llama-swap crash loops and mark modules unhealthy
     if app.config.get("LLAMACP_BACKEND") == "llama-swap":
@@ -1005,6 +1006,9 @@ def _start_slm_merge_watcher(app: FlaiApp) -> None:
                 if stop.wait(60):  # Check every minute
                     return
                 try:
+                    slm = app.modules.get("slm")
+                    if not slm or not getattr(slm, "available", False):
+                        continue
                     if not hasattr(app, "_last_task_time"):
                         continue
                     if (time.time() - app._last_task_time) < 300:  # 5 min idle threshold

@@ -249,7 +249,7 @@ bash services/kokoro/download-model.sh
 |-----------|-----------------|--------|
 | Model size on disk | ~0.24 GB (4 medium voices) | ~0.95 GB (3 model files + voices + espeak-data) |
 | Service memory limit | 512 MB | 6 GB |
-| Idle RAM (no TTS activity) | ~200–300 MB | ~1.6 GB (light worker, RUAccent not loaded) |
+| Idle RAM (no TTS activity) | ~200–300 MB | ~1.6 GB with the torch worker warm; drops to the Flask process after `KOKORO_WORKER_IDLE_TIMEOUT` (default 600 s), RUAccent already unloaded at 300 s |
 | RAM during active sessions | ~500 MB (all 4 voices cached) | ~3–5.5 GB (RUAccent + model in worker; peak during long phrases) |
 | Russian quality | Good (WER 4.38%) | Higher (WER 2.50%, studio actors) |
 | Russian voices | `dmitri` (male), `irina` (female) | `dima` (male), `sveta` (female) |
@@ -266,6 +266,7 @@ bash services/kokoro/download-model.sh
 |-----------|---------|--------|
 | `KOKORO_WARMUP_G2P` | `1` | Runs one full ru synthesis in the background right after container start. With it, the first Russian phrase after deployment takes ~2 s instead of ~55 s. The port is up immediately, so a user clicking during warmup simply takes the regular cold path. Disable (`0`) to keep idle RAM at ~1.6 GB. |
 | `KOKORO_G2P_IDLE_TIMEOUT` | `300` | Seconds without a Russian request before the RUAccent G2P worker (~3.1 GB) is terminated to free RAM. Trade-off: longer = always-warm Russian synthesis (no ~10 s reload penalty) at the price of permanently higher RAM; `0` = never unload. |
+| `KOKORO_WORKER_IDLE_TIMEOUT` | `600` | Seconds without any TTS request before the torch synthesis worker (~1.5 GB with the model) is terminated. The next phrase starts a fresh worker and reloads the model (~1.5 s). `0` = never unload. |
 | `KOKORO_TIMEOUT` | `60` | Web-app client timeout for one synthesis request (code default in `app/config.py`). Covers a cold RUAccent load (~10–20 s) plus model reload under host load; raise it (e.g. to `120`) if cold starts come close to the limit and cause client timeouts. |
 
 ---

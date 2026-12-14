@@ -10,6 +10,44 @@ const originalDisplayMessage = displayMessage;
 // recorded voice counts as one audio item); a document stays single.
 const MAX_CHAT_IMAGES = window.FLAI_MAX_CHAT_IMAGES || 4;
 const MAX_CHAT_AUDIO = window.FLAI_MAX_CHAT_AUDIO || 4;
+// A clip above this goes up in 8 MB pieces (/api/uploads/*), because one request
+// body cannot carry a phone video. The server stores only the re-encoded copy.
+const CHUNKED_UPLOAD_THRESHOLD = 24 * 1024 * 1024;
+
+function isClipFile(file) {
+    if (!file) return false;
+    if (String(file.type || '').startsWith('video/')) return true;
+    return /\.(mp4|m4v|mov|mkv|avi|mpg|mpeg|3gp|ts|flv|wmv|webm)$/i.test(String(file.name || ''));
+}
+
+async function uploadClipInChunks(file, onProgress) {
+    const startResponse = await fetchWithCSRF('/api/uploads/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: file.name, size: file.size, type: file.type || 'video/mp4' })
+    });
+    const start = await startResponse.json();
+    if (!startResponse.ok) {
+        throw new Error(start.error || t('unknown_error'));
+    }
+    const chunkSize = start.chunk_size || 8 * 1024 * 1024;
+    const pieces = Math.max(1, Math.ceil(file.size / chunkSize));
+    for (let index = 0; index < pieces; index++) {
+        const piece = file.slice(index * chunkSize, Math.min(file.size, (index + 1) * chunkSize));
+        const response = await fetchWithCSRF(
+            '/api/uploads/' + encodeURIComponent(start.upload_id) + '/chunk?index=' + index,
+            { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: piece }
+        );
+        if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            // A refused piece leaves the whole upload useless: drop it.
+            fetchWithCSRF('/api/uploads/' + encodeURIComponent(start.upload_id), { method: 'DELETE' }).catch(() => {});
+            throw new Error(body.error || t('unknown_error'));
+        }
+        if (onProgress) onProgress(Math.round(((index + 1) / pieces) * 100));
+    }
+    return start.upload_id;
+}
 
 // ===== Session expiry =====
 // The Flask session lives 8 hours and refreshes on every request, so an idle
@@ -617,16 +655,29 @@ async function sendMessage() {
         dlog('unlockSendButton finished, isSending now:', isSending);
     };
     
-    const sendToServer = () => {
+    const sendToServer = (clipUploadId) => {
         if (window.IS_RELOADING) return;
         
-        dlog('sendToServer starting, isAudioFile:', isAudioFile);
+        dlog('sendToServer starting, isAudioFile:', isAudioFile, 'clipUploadId:', clipUploadId);
         
         (async () => {
             try {
                 let response;
 
-                if (tempAttachedFile || tempFiles.length > 0) {
+                if (clipUploadId) {
+                    // The clip itself already reached the server in pieces; the
+                    // message only names it.
+                    response = await fetchWithCSRF('/api/send_message', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            message: tempText,
+                            session_id: currentSessionId,
+                            upload_id: clipUploadId,
+                            doc_ids: corpusDocIds(),
+                        })
+                    });
+                } else if (tempAttachedFile || tempFiles.length > 0) {
                     const formData = new FormData();
                     formData.append('message', tempText);
                     // All attachments: the legacy single slot first (keeps the
@@ -867,7 +918,25 @@ async function sendMessage() {
         })();
     };
     
-    if (tempAttachedFile) {
+    if (tempAttachedFile && isClipFile(tempAttachedFile) && tempAttachedFile.size > CHUNKED_UPLOAD_THRESHOLD) {
+        // A phone clip is bigger than one request body: send 8 MB pieces first,
+        // then the message. The upload id is the only thing the message carries.
+        (async () => {
+            try {
+                const uploadId = await uploadClipInChunks(tempAttachedFile, (percent) => {
+                    if (sendButton) sendButton.innerHTML = '⏳ ' + percent + '%';
+                });
+                displayUserMessage(null, null, null, null, await readExtraAsBase64(tempFiles));
+                sendToServer(uploadId);
+            } catch (err) {
+                if (!window.IS_RELOADING) {
+                    alert(t('error') + ': ' + err.message);
+                }
+                isSending = false;
+                unlockSendButton();
+            }
+        })();
+    } else if (tempAttachedFile) {
         const reader = new FileReader();
         let processed = false;
         

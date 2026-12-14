@@ -269,6 +269,7 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
             "VIDEO_UPLOAD_MAX_WIDTH",
             "VIDEO_UPLOAD_MAX_SECONDS",
             "VIDEO_TRANSCRIPT_MAX_SECONDS",
+            "MAX_CHUNKED_UPLOAD_MB",
         ],
     ),
     "rlm": (

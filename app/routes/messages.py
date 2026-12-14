@@ -336,6 +336,7 @@ def send_message():
                     # The stored copy is an mp4 now; an untouched clip keeps the
                     # container the browser sent.
                     video_part["type"] = prepared_clip.file_type
+                    video_part["name"] = os.path.splitext(str(video_part["name"]))[0] + ".mp4"
                 video_part["size"] = prepared_clip.size
             else:
                 # The re-encode failed: store what arrived rather than lose it.
@@ -384,6 +385,41 @@ def send_message():
             data = request.get_json()
             if data:
                 message_text = data.get("message", "")
+                upload_id = str(data.get("upload_id") or "").strip()
+                if upload_id:
+                    # A clip too large for one body arrived in 8 MB pieces. Only
+                    # its prepared (480 px, cut) copy is stored and charged.
+                    from app.chunked_upload import discard_upload, finish_upload
+                    from app.utils import check_upload_quota
+                    from app.video_prepare import prepare_clip
+
+                    upload_folder = current_app.config["UPLOAD_FOLDER"]
+                    finished = finish_upload(upload_folder, upload_id, user_id)
+                    if finished is None:
+                        return jsonify(
+                            {"error": _("The upload has expired; attach the clip again.")}
+                        ), 400
+                    assembled, clip_name, clip_type = finished
+                    prepared_clip = prepare_clip(
+                        str(assembled),
+                        target_mb=int(current_app.config.get("VIDEO_UPLOAD_TARGET_MB", 25) or 25),
+                        max_width=int(current_app.config.get("VIDEO_UPLOAD_MAX_WIDTH", 480) or 480),
+                        max_seconds=int(current_app.config.get("VIDEO_UPLOAD_MAX_SECONDS", 1800) or 0),
+                    )
+                    discard_upload(upload_folder, upload_id, user_id)
+                    if prepared_clip is None:
+                        return jsonify({"error": _("The attached video could not be read.")}), 400
+                    quota_error = check_upload_quota(user_id, prepared_clip.size)
+                    if quota_error:
+                        return jsonify({"error": quota_error}), 413
+                    video_part = {
+                        "data": base64.b64encode(prepared_clip.data).decode("utf-8"),
+                        "type": prepared_clip.file_type if prepared_clip.compressed else clip_type,
+                        "name": (
+                            os.path.splitext(clip_name)[0] + ".mp4" if prepared_clip.compressed else clip_name
+                        ),
+                        "size": prepared_clip.size,
+                    }
         except (json.JSONDecodeError, TypeError):
             # Fallback to form data if JSON parsing fails
             message_text = request.form.get("message", "")

@@ -2243,6 +2243,26 @@ msgstr "«Метод не поддерживается»"
 msgid "Uploaded file is too large"
 msgstr "Загруженный файл слишком большой"
 
+#: app/routes/uploads.py
+msgid "Only a video can be uploaded in pieces"
+msgstr "Частями можно загружать только видео"
+
+#: app/routes/uploads.py
+msgid "Not enough free space for the upload"
+msgstr "Недостаточно свободного места для загрузки"
+
+#: app/routes/uploads.py
+msgid "Missing chunk index"
+msgstr "Не указан номер части загрузки"
+
+#: app/routes/uploads.py
+msgid "The upload piece was refused: {reason}"
+msgstr "Часть загрузки отклонена: {reason}"
+
+#: app/routes/uploads.py
+msgid "The upload has expired; attach the clip again."
+msgstr "Загрузка истекла; приложите клип заново."
+
 #: app/__init__.py
 msgid "The request is larger than {max} MB; attach smaller files."
 msgstr "Запрос больше {max} МБ; приложите файлы меньшего размера."

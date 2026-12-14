@@ -2,6 +2,16 @@
 
 ### Added
 
+- **A clip larger than one request body goes up in pieces.** A phone video of a
+  few minutes is gigabytes while the body is capped at 256 MB, so the browser
+  sends 8 MB pieces to `/api/uploads/init` and `…/chunk?index=N` and then a
+  message carrying `upload_id`; `send_message` assembles the temporary file,
+  re-encodes it like any other clip and deletes the pieces, so only the small
+  copy is stored and charged. A piece that arrives out of order, is oversized or
+  belongs to another account is refused, stale directories are swept after six
+  hours, and the ceiling is `MAX_CHUNKED_UPLOAD_MB` (2048). The send button shows
+  the percentage while the pieces go up.
+
 - **An uploaded clip is stored at a usable size.** A phone records at tens of
   Mbit/s, so the stored copy is re-encoded when it is wider than
   `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than `VIDEO_UPLOAD_TARGET_MB`

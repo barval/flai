@@ -461,6 +461,7 @@ def create_app() -> FlaiApp:
         sessions,
         tasks,
         tts,
+        uploads,
     )
     from .routes import (
         scheduler as scheduler_routes,
@@ -484,6 +485,7 @@ def create_app() -> FlaiApp:
     app.register_blueprint(scheduler_routes.bp)
     csrf.exempt(api_v1.bp)
     app.register_blueprint(api_v1.bp)
+    app.register_blueprint(uploads.bp)
     app.register_blueprint(api_keys.bp)
 
     # Interactive API documentation: Swagger UI over the hand-written spec in

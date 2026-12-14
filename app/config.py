@@ -83,6 +83,9 @@ def load_config(app):
     # Kept in MB (what the panel shows) AND in bytes (what Flask reads), so a
     # value saved in the panel reaches Flask through refresh_derived().
     app.config["MAX_CONTENT_LENGTH_MB"] = int(os.getenv("MAX_CONTENT_LENGTH_MB", "256"))
+    # A clip sent in 8 MB pieces (app/routes/uploads.py) may be far larger than
+    # one request body; only the re-encoded copy is stored.
+    app.config["MAX_CHUNKED_UPLOAD_MB"] = int(os.getenv("MAX_CHUNKED_UPLOAD_MB", 2048))
     app.config["MAX_CONTENT_LENGTH"] = app.config["MAX_CONTENT_LENGTH_MB"] * 1024 * 1024
     app.config["TIMEZONE_STR"] = os.getenv("TIMEZONE")
     app.config["REDIS_URL"] = os.getenv("REDIS_URL", "redis://localhost:6379/0")

@@ -2225,6 +2225,26 @@ msgstr "Method not allowed"
 msgid "Uploaded file is too large"
 msgstr "Uploaded file is too large"
 
+#: app/routes/uploads.py
+msgid "Only a video can be uploaded in pieces"
+msgstr "Only a video can be uploaded in pieces"
+
+#: app/routes/uploads.py
+msgid "Not enough free space for the upload"
+msgstr "Not enough free space for the upload"
+
+#: app/routes/uploads.py
+msgid "Missing chunk index"
+msgstr "Missing chunk index"
+
+#: app/routes/uploads.py
+msgid "The upload piece was refused: {reason}"
+msgstr "The upload piece was refused: {reason}"
+
+#: app/routes/uploads.py
+msgid "The upload has expired; attach the clip again."
+msgstr "The upload has expired; attach the clip again."
+
 #: app/__init__.py
 msgid "The request is larger than {max} MB; attach smaller files."
 msgstr "The request is larger than {max} MB; attach smaller files."

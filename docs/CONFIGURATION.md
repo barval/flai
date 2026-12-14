@@ -120,6 +120,7 @@ VIDEO_UPLOAD_TARGET_MB=25         # an uploaded clip heavier than this is re-enc
 VIDEO_UPLOAD_MAX_WIDTH=480        # ... and so is a clip wider than this
 VIDEO_UPLOAD_MAX_SECONDS=1800     # a longer clip is stored cut to this length
 VIDEO_TRANSCRIPT_MAX_SECONDS=900  # audio handed to Whisper (a long film is cut here)
+MAX_CHUNKED_UPLOAD_MB=2048        # a clip sent in 8 MB pieces may be this large
 ```
 The container peaks at about 7 GB of RSS (one 8-second render chunk) and is limited to 2 CPUs and
 8 GB in compose. On the NVIDIA stack it is built with CUDA and the task evicts the chat model

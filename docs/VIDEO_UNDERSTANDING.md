@@ -36,6 +36,11 @@ soundtrack with Whisper and lets the resident chat model answer from both. A cli
 without a soundtrack is answered from the stills alone. On a host without ffmpeg
 the clip falls back to the text turn.
 
+A clip bigger than one request body (256 MB) is sent in 8 MB pieces by the
+browser (`/api/uploads/init`, `…/chunk`, then a message carrying `upload_id`; up
+to `MAX_CHUNKED_UPLOAD_MB`, 2048) and prepared from the assembled temporary file
+— only the small copy is stored, so the quota is charged for the result.
+
 **An uploaded clip is stored at a usable size.** A phone records at tens of
 Mbit/s, so the received file is re-encoded before anything else sees it: wider
 than `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than `VIDEO_UPLOAD_TARGET_MB`

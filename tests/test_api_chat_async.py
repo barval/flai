@@ -78,11 +78,12 @@ def test_returns_202_with_a_poll_url(client, api_token, enqueue_chat_stub):
 def test_enqueues_the_persisted_web_chat_task(client, api_token, enqueue_chat_stub, session_stub):
     post_async(client, api_token, messages=[{"role": "user", "content": "Hello there"}])
 
-    api_user, session_id, text, images = enqueue_chat_stub.call_args[0]
+    api_user, session_id, text, images, videos = enqueue_chat_stub.call_args[0]
     assert api_user["login"] == "apiowner"
     assert session_id == SESSION_ID
     assert text == "Hello there"
     assert images == []
+    assert videos == []
 
 
 def test_registers_the_task_for_its_owner(client, api_token, enqueue_chat_stub, session_stub, task_redis):

@@ -565,6 +565,14 @@ def _validate_servers(raw: Any) -> tuple[Any, str | None]:
 
 
 DESCRIPTIONS: dict[str, str] = {
+    "VIDEO_UNDERSTAND_MODE": "How a clip is understood: auto, wemm or frames",
+    "VIDEO_WEMM_MIN_VRAM_MB": "Card memory from which auto prefers the WeMM sidecar (MB)",
+    "VIDEO_FRAMES_COUNT": "Stills taken from a clip on the frames path",
+    "VIDEO_UPLOAD_TARGET_MB": "An uploaded clip heavier than this is re-encoded (MB)",
+    "VIDEO_UPLOAD_MAX_WIDTH": "An uploaded clip wider than this is re-encoded (pixels)",
+    "VIDEO_UPLOAD_MAX_SECONDS": "An uploaded clip is cut at this length (seconds)",
+    "VIDEO_TRANSCRIPT_MAX_SECONDS": "How much of a clip's soundtrack is transcribed (seconds)",
+    "MAX_CHUNKED_UPLOAD_MB": "Largest clip accepted through the chunked upload (MB)",
     "TAVILY_ENABLED": "Use the per-user Tavily key before the local search engine",
     "TAVILY_API_URL": "Tavily API base URL",
     "TAVILY_TIMEOUT": "Tavily search request timeout (seconds)",

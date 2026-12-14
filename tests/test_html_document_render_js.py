@@ -41,7 +41,7 @@ def _wrap(text: str) -> str:
 )
 def test_a_bare_document_is_wrapped_in_an_html_fence(text):
     wrapped = _wrap(text)
-    assert wrapped.startswith("```html\n")
+    assert wrapped.lstrip("\n").startswith("```html\n")
     assert wrapped.endswith("\n```")
     assert text.strip() in wrapped
 

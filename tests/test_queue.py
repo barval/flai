@@ -497,7 +497,9 @@ class TestMultimodalStageProgress:
                 task, "hello", "2026-09-17 12:00:00", "s1", "u1", "ru", "neutral", stream=False
             )
 
-        queue._publish_stream_event.assert_not_called()
+        events = [call.args[1] for call in queue._publish_stream_event.call_args_list]
+        assert "context_usage" in events, "the badge is filled after a non-streaming answer"
+        assert not any(event in ("task_progress", "reasoning_thinking") for event in events)
 
 
 @pytest.mark.unit

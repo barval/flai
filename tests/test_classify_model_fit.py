@@ -269,6 +269,7 @@ class TestClassifyMmproj:
         with (
             patch("app.vram_estimate._get_actual_vram_mb", return_value=(0, 16311)),
             patch("app.vram_estimate._get_total_ram_mb", return_value=16384),
+            patch.dict("os.environ", {"VRAM_FIT_PERCENT": "85"}),
         ):
             # 12.5 GB + ~0.4 GB KV @ 4K ctx + 1.1 GB mmproj ≈ 14 GB > 13.86 GB (85%)
             result = _classify_model_fit(

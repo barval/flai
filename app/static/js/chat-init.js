@@ -931,22 +931,26 @@ async function sendMessage() {
         // A phone clip is bigger than one request body: send 8 MB pieces first,
         // then the message. The upload id is the only thing the message carries.
         (async () => {
+            // Paint the message BEFORE the pieces: half a gigabyte takes minutes
+            // on a phone uplink, and an empty chat until the send returned looked
+            // like the attachment had been lost (measured 2026-12-14).
+            const extraParts = await readExtraAttachments(tempFiles);
+            displayUserMessage(
+                URL.createObjectURL(tempAttachedFile),
+                tempAttachedFile.type || 'video/mp4',
+                tempAttachedFile.name,
+                null,
+                extraParts
+            );
             try {
                 const uploadId = await uploadClipInChunks(tempAttachedFile, (percent) => {
                     if (sendButton) sendButton.innerHTML = '⏳ ' + percent + '%';
                 });
-                // Paint the clip from the File itself (a blob URL): the prepared
-                // copy is only known to the server, and reading the original
-                // into base64 is what this path exists to avoid.
-                displayUserMessage(
-                    URL.createObjectURL(tempAttachedFile),
-                    tempAttachedFile.type || 'video/mp4',
-                    tempAttachedFile.name,
-                    null,
-                    await readExtraAttachments(tempFiles)
-                );
                 sendToServer(uploadId);
             } catch (err) {
+                // Nothing reached the server: drop the optimistic bubble too.
+                const orphan = document.querySelector(`.user-message[data-temp-id="temp-${timestamp}"]`);
+                if (orphan) orphan.remove();
                 if (!window.IS_RELOADING) {
                     alert(t('error') + ': ' + err.message);
                 }

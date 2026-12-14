@@ -174,7 +174,9 @@
   is skipped while the optimistic element is unconfirmed, so the player appeared
   only after F5 (measured 2026-12-14). The render now paints the picked File
   through a blob URL, and the extras renderer carries a clip (or any queued file)
-  the same way instead of dropping everything that was not an image.
+  the same way instead of dropping everything that was not an image. The bubble
+  is now painted before the pieces go up, so a phone upload no longer leaves the
+  chat empty for minutes with only a percentage on the button.
 
 - **A body over the limit answers with the limit, not an HTML page.** The web
   routes had no 413 handler (only `/v1` did), so an oversized upload reached the

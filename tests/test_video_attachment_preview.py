@@ -95,6 +95,9 @@ def test_a_chunked_clip_is_painted_before_the_server_answers():
     chat = (ROOT / "app" / "static" / "js" / "chat-init.js").read_text(encoding="utf-8")
     assert "URL.createObjectURL(tempAttachedFile)" in chat
     assert "readExtraAttachments" in chat
+    # The bubble is painted before the pieces go up: a phone clip takes minutes.
+    block = chat[chat.index("isClipFile(tempAttachedFile) && tempAttachedFile.size"):][:1600]
+    assert block.index("displayUserMessage(") < block.index("await uploadClipInChunks(")
     messages = (ROOT / "app" / "static" / "js" / "chat-messages.js").read_text(encoding="utf-8")
     assert "String(fileData).startsWith('blob:')" in messages
     assert "String(part.file_data || '').startsWith('blob:')" in messages

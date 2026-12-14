@@ -174,7 +174,7 @@ def queue_stats_rows(raw: dict[str, dict[str, str]]) -> list[dict[str, object]]:
             )
         except (TypeError, ValueError):
             continue
-    return sorted(rows, key=lambda row: int(row["avg_wait_ms"]), reverse=True)
+    return sorted(rows, key=lambda row: int(str(row["avg_wait_ms"])), reverse=True)
 
 def sample() -> dict[str, object]:
     """One reading of the host; missing sources become None."""

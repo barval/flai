@@ -170,6 +170,18 @@
 
 ### Fixed
 
+- **A CPU host can build the WeMM sidecar.** The final Docker stage declared
+  `ARG BACKEND=cuda` in its own scope, overriding the CPU default of the builder:
+  `--with-video-understand` on a CPU-only host failed with
+  `/src/native/install-cuda: not found` (measured 2026-12-14). The stage now
+  defaults to `cpu`, and the NVIDIA overlay still passes `BACKEND=cuda`.
+
+- **`--skip-disk-check` lets an update proceed.** The preflight estimate counts a
+  whole installation, so an existing host with most of it on disk refused an
+  update that needed only the new sidecars (measured 2026-12-14: 61 GB free,
+  ~150 GB estimated, ~9 GB missing). The flag prints the free space and the
+  estimate, warns, and continues; an ENOSPC during the build still fails loudly.
+
 - **An attached clip is a video from the first render, and its notice follows
   it.** `displayFileType()` still carried the old lone-clip demotion: a `.mp4`
   (and `.mov`, `.mkv`, `.avi`) optimistic render became `audio/mp4`, so the chat

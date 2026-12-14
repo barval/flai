@@ -443,7 +443,9 @@ so the same steps work for any agent, not one particular tool.
 One script generates `.env` with secure secrets, downloads the models, builds the images and starts everything.
 `--download-models` (alias `--models=auto`) fetches only the default set for the hardware it detects;
 `--models=none` (also accepted as `--no-models`) downloads nothing and leaves the choice to **Admin → Model Hub**. A non-interactive
-run defaults to `none`, an interactive one asks.
+run defaults to `none`, an interactive one asks. `--skip-disk-check` continues past the
+disk estimate: it counts a whole installation, so an update that already holds most of
+it can still fit (both numbers are printed either way).
 
 ```bash
 git clone https://github.com/barval/flai.git

@@ -111,6 +111,7 @@ The sidecar is CPU-only and its action is capped at one minute; it is never part
 | `--run-tests` | run the test suite after deployment |
 | `--two-models` | keep the multimodal + reasoning pair instead of one universal model |
 | `--strict-stack` | switch off the services the flags do not name (without it an existing `.env` is additive) |
+| `--skip-disk-check` | continue past the disk estimate; it counts a whole installation, so an update that already holds most of it can fit — both numbers are still printed |
 | `--down` | stop the stack and exit: the main compose project (all profiles) and the camera sidecar, then list any `flai-*` container it did not start |
 | `--help` | the authoritative list, always read it first |
 

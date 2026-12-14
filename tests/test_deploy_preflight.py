@@ -75,6 +75,15 @@ class TestPreflight:
         assert rc == 1, out
         assert "105" in out and ("100 GB free" in out or "100 ГБ" in out)
 
+    def test_the_override_proceeds_with_a_warning(self, tmp_path, script):
+        rc, out = _run(
+            tmp_path, script, disk_gb=100, vram=16311, cpu=8,
+            WITH_IMAGE_GEN="true", WITH_VIDEO="true", SKIP_DISK_CHECK="true",
+        )
+        assert rc == 0, out
+        assert "WARN" in out
+        assert "100" in out and "105" in out
+
     def test_enough_disk_passes(self, tmp_path, script):
         rc, out = _run(tmp_path, script, disk_gb=200, vram=16311, cpu=8, WITH_MUSIC="true")
         assert rc == 0, out

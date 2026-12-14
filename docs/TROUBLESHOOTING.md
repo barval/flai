@@ -31,6 +31,17 @@ FLAI needs a host driver from **CUDA 12.2** up (driver 525.60.13+). The deploy s
 
 Below 12.2 the script refuses GPU mode and falls back to CPU-only. To fix, update the driver — do not force GPU mode on an unsupported driver.
 
+### The deploy script refuses for disk space
+
+```
+Not enough free disk: 61 GB free, ~150 GB needed for this stack (models + Docker images)
+```
+
+The estimate covers a whole installation. An update already holds most of it, so the
+remaining download can fit where the full figure does not: check the free space, then
+pass `--skip-disk-check` — both numbers are still printed and an ENOSPC during the build
+still fails loudly. Freeing space or dropping a `--with-*` profile is the other way out.
+
 ### Containers fail with `could not select device driver "" with capabilities: [[gpu]]`
 
 The NVIDIA Container Toolkit is missing or not wired into Docker. Check it:

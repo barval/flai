@@ -32,7 +32,11 @@ RUN if [ "${BACKEND}" = "cuda" ]; then \
         $( [ "${BACKEND}" = "cuda" ] && echo "--cuda-architectures ${CUDA_ARCHITECTURES}" ) --jobs 6
 
 FROM ${RUNTIME_IMAGE}
-ARG BACKEND=cuda
+# The final stage redeclares the build argument in its own scope, so its default
+# decides which runtime gets copied. The CPU runtime is the default; the NVIDIA
+# overlay passes BACKEND=cuda (measured 2026-12-14: a cuda default here made the
+# CPU image look for install-cuda and fail the build).
+ARG BACKEND=cpu
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg python3 python3-pip ca-certificates \
     && rm -rf /var/lib/apt/lists/*

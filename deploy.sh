@@ -366,8 +366,12 @@ check_resources() {
 
     info "Resources: ${cores} CPU cores, ${ram_gb} GB RAM, ${disk_gb} GB free disk, ${vram_mb} MB VRAM; need ~${need_gb} GB disk."
     if [[ "${disk_gb:-0}" -lt "$need_gb" ]]; then
-        error "Not enough free disk: ${disk_gb} GB free, ~${need_gb} GB needed for this stack (models + Docker images). Free space or drop a --with-* profile."
-        exit 1
+        if [[ "$SKIP_DISK_CHECK" == "true" ]]; then
+            warn "Disk check skipped by request: ${disk_gb} GB free, ~${need_gb} GB estimated for a full install. An update downloads only what is missing, but an ENOSPC still stops the build."
+        else
+            error "Not enough free disk: ${disk_gb} GB free, ~${need_gb} GB needed for this stack (models + Docker images). Free space, drop a --with-* profile, or pass --skip-disk-check when the rest is already installed."
+            exit 1
+        fi
     fi
     if [[ "${cores:-1}" -lt 4 ]]; then
         warn "Only ${cores} CPU cores: the README asks for 4+ (6+ recommended). OCR, CPU video and Whisper will be slow."
@@ -1137,6 +1141,10 @@ Simply re-run ./deploy.sh (GPU) or ./deploy.sh --cpu (CPU) to switch.
   --strict-stack      On an existing .env, switch off the optional services this
                       run does not ask for (default: keep them as they are, so an
                       update without the original flags cannot disable features)
+  --skip-disk-check   Proceed despite the disk estimate. The estimate counts a
+                      whole installation; an update already holds most of it, so
+                      the remaining download may fit where the full figure does
+                      not. The free space and the estimate are still printed.
   --help, -h          Show this help message
 
 Model Download Sizes (approximate):
@@ -1181,6 +1189,7 @@ RUN_TESTS=false
 DOWN=false
 TWO_MODELS=false
 STRICT_STACK=false
+SKIP_DISK_CHECK=false
 ENV_EXISTED=false
 FLAI_PLATFORM="${FLAI_PLATFORM:-}"
 PROFILES=""
@@ -1213,6 +1222,7 @@ for arg in "$@"; do
         --down)                          DOWN=true ;;
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
+        --skip-disk-check)               SKIP_DISK_CHECK=true ;;
         --help|-h)                       usage; exit 0 ;;
     esac
 done

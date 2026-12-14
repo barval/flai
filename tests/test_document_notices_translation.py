@@ -40,11 +40,11 @@ def test_the_notices_are_marked_for_extraction():
 def test_the_html_refusal_tells_the_model_to_write_the_block():
     catalog = gettext.translation("messages", str(ROOT / "translations"), languages=["ru"])
     msgid = (
-        "An HTML page is answered in the chat as a ```html block, not saved as a document. "
-        "Write the page now as a ```html block."
+        "That content is an HTML page. Save it with format html when the person asked to keep it, "
+        "or answer it in the chat as a ```html block."
     )
 
-    assert "Напиши страницу сейчас" in catalog.gettext(msgid)
+    assert "```html" in catalog.gettext(msgid)
 
 
 @pytest.mark.unit

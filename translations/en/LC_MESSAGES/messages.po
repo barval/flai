@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FLAI 13.9\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 02:14+0300\n"
+"POT-Creation-Date: 2026-12-14 14:23+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
 "Last-Translator: Valeriy Barsukov\n"
 "Language: en\n"
@@ -22,15 +22,15 @@ msgstr ""
 msgid "FLAI"
 msgstr "FLAI"
 
-#: app/__init__.py:661 app/__init__.py:677
+#: app/__init__.py:663 app/__init__.py:679
 msgid "Session expired. Please refresh the page."
 msgstr "Session expired. Please refresh the page."
 
-#: app/__init__.py:669
+#: app/__init__.py:671
 msgid "Authentication required."
 msgstr "Authentication required."
 
-#: app/__init__.py:684 app/queue.py:8718 app/routes/admin.py:407
+#: app/__init__.py:686 app/queue.py:8840 app/routes/admin.py:407
 #: app/routes/admin.py:724 app/routes/admin.py:767 app/routes/admin.py:783
 #: app/routes/admin.py:795 app/routes/admin.py:820 app/routes/admin.py:868
 #: app/routes/admin.py:2355 app/routes/admin.py:2372 app/routes/admin.py:2407
@@ -38,122 +38,127 @@ msgstr "Authentication required."
 msgid "Internal server error"
 msgstr "Internal server error"
 
-#: app/__init__.py:690 app/routes/scheduler.py:66
+#: app/__init__.py:692 app/routes/scheduler.py:66
 msgid "Not found"
 msgstr "Not found"
 
-#: app/api_bridge.py:512 app/api_bridge.py:603 app/routes/api_v1.py:680
-#: app/routes/api_v1.py:1535
+#: app/__init__.py:707
+#, python-brace-format
+msgid "The request is larger than {max} MB; attach smaller files."
+msgstr "The request is larger than {max} MB; attach smaller files."
+
+#: app/api_bridge.py:514 app/api_bridge.py:605 app/routes/api_v1.py:680
+#: app/routes/api_v1.py:1544
 msgid "Only data: URLs are supported for image content parts"
 msgstr "Only data: URLs are supported for image content parts"
 
-#: app/api_bridge.py:516
+#: app/api_bridge.py:518
 msgid "Image data URL must be base64 encoded"
 msgstr "Image data URL must be base64 encoded"
 
-#: app/api_bridge.py:520
+#: app/api_bridge.py:522
 msgid "Only image content parts are supported"
 msgstr "Only image content parts are supported"
 
-#: app/api_bridge.py:524
+#: app/api_bridge.py:526
 msgid "Image data URL is empty"
 msgstr "Image data URL is empty"
 
-#: app/api_bridge.py:541 app/api_bridge.py:614
+#: app/api_bridge.py:543 app/api_bridge.py:616
 msgid "Only data: URLs are supported for video content parts"
 msgstr "Only data: URLs are supported for video content parts"
 
-#: app/api_bridge.py:544
+#: app/api_bridge.py:546
 msgid "The video data URL must be base64 encoded"
 msgstr "The video data URL must be base64 encoded"
 
-#: app/api_bridge.py:547
+#: app/api_bridge.py:549
 msgid "The video part must carry a video/* data: URL"
 msgstr "The video part must carry a video/* data: URL"
 
-#: app/api_bridge.py:550
+#: app/api_bridge.py:552
 msgid "The video data URL is empty"
 msgstr "The video data URL is empty"
 
-#: app/api_bridge.py:565
+#: app/api_bridge.py:567
 msgid "'messages' must be a non-empty array"
 msgstr "'messages' must be a non-empty array"
 
-#: app/api_bridge.py:573
+#: app/api_bridge.py:575
 msgid "Each entry of 'messages' must be an object"
 msgstr "Each entry of 'messages' must be an object"
 
-#: app/api_bridge.py:577
+#: app/api_bridge.py:579
 msgid "Each message needs a supported 'role'"
 msgstr "Each message needs a supported 'role'"
 
-#: app/api_bridge.py:587
+#: app/api_bridge.py:589
 msgid "Message content must be a string or an array of parts"
 msgstr "Message content must be a string or an array of parts"
 
-#: app/api_bridge.py:591
+#: app/api_bridge.py:593
 msgid "Each content part must be an object"
 msgstr "Each content part must be an object"
 
-#: app/api_bridge.py:599 app/routes/api_v1.py:670 app/routes/messages.py:202
+#: app/api_bridge.py:601 app/routes/api_v1.py:670 app/routes/messages.py:243
 #: app/routes/tasks.py:106 app/templates/chat.html:292
 msgid "max_images_reached"
 msgstr "Maximum {max} images per message"
 
-#: app/api_bridge.py:608
+#: app/api_bridge.py:610
 msgid "Only one video per message is supported"
 msgstr "Only one video per message is supported"
 
-#: app/api_bridge.py:610
+#: app/api_bridge.py:612
 msgid "A video cannot be combined with images"
 msgstr "A video cannot be combined with images"
 
-#: app/api_bridge.py:619
+#: app/api_bridge.py:621
 msgid "max_video_size_reached"
 msgstr "Video is too large: maximum {max} MB"
 
-#: app/api_bridge.py:622
+#: app/api_bridge.py:624
 #, python-format
 msgid "Unsupported content part type: %s"
 msgstr "Unsupported content part type: %s"
 
-#: app/api_bridge.py:626
+#: app/api_bridge.py:628
 msgid "'messages' contains no text, image or video content"
 msgstr "'messages' contains no text, image or video content"
 
-#: app/api_bridge.py:852 app/api_bridge.py:862 app/api_bridge.py:911
-#: app/api_bridge.py:923 app/routes/api_v1.py:513 app/routes/api_v1.py:559
+#: app/api_bridge.py:854 app/api_bridge.py:864 app/api_bridge.py:913
+#: app/api_bridge.py:925 app/routes/api_v1.py:513 app/routes/api_v1.py:559
 #, python-format
 msgid "Task %s failed"
 msgstr "Task %s failed"
 
-#: app/api_bridge.py:915
+#: app/api_bridge.py:917
 #, python-format
 msgid "Task %s returned no result"
 msgstr "Task %s returned no result"
 
-#: app/api_bridge.py:926
+#: app/api_bridge.py:928
 #, python-format
 msgid "Task %s was requeued to %s without a follow-up"
 msgstr "Task %s was requeued to %s without a follow-up"
 
-#: app/api_bridge.py:1255
+#: app/api_bridge.py:1282
 #, python-format
 msgid "Task %s returned no vectors"
 msgstr "Task %s returned no vectors"
 
-#: app/db.py:273 app/db.py:301 app/routes/api_v1.py:1683
+#: app/db.py:305 app/db.py:333 app/routes/api_v1.py:1692
 #: app/routes/sessions.py:156 app/routes/sessions.py:230
 #: app/templates/chat.html:21 app/templates/chat.html:213
 msgid "New session"
 msgstr "New session"
 
-#: app/llamacpp_client.py:165
+#: app/llamacpp_client.py:197
 #, python-brace-format
 msgid "Model '{model}' is not available. Select a different model in admin panel."
 msgstr "Model '{model}' is not available. Select a different model in admin panel."
 
-#: app/llamacpp_client.py:168
+#: app/llamacpp_client.py:200
 msgid ""
 "Model crashed during startup. Check model file compatibility and GPU "
 "memory."
@@ -161,7 +166,7 @@ msgstr ""
 "Модель аварийно завершилась при запуске. Проверьте совместимость файла "
 "модели и память GPU."
 
-#: app/llamacpp_client.py:177
+#: app/llamacpp_client.py:209
 msgid ""
 "The model could not form a valid tool call (the arguments were not valid "
 "JSON). The file was not created. Try again; if the request was a large "
@@ -173,15 +178,15 @@ msgstr ""
 "document, one call holds at most 256 KB of text (5 MB for docx/xlsx/pdf) "
 "— ask for a smaller file or split it."
 
-#: app/llamacpp_client.py:184
+#: app/llamacpp_client.py:216
 msgid "Server is busy. All slots are occupied. Please try again shortly."
 msgstr "Сервер занят. Все слоты заняты. Попробуйте снова через несколько секунд."
 
-#: app/llamacpp_client.py:186 app/llamacpp_client.py:188
+#: app/llamacpp_client.py:218 app/llamacpp_client.py:220
 msgid "Failed to load image or audio file. Check the image and try again."
 msgstr "Failed to load image or audio file. Check the image and try again."
 
-#: app/llamacpp_client.py:191
+#: app/llamacpp_client.py:223
 msgid ""
 "Requested model is not available on the model server. Check the selected "
 "model in the admin panel."
@@ -189,11 +194,11 @@ msgstr ""
 "Requested model is not available on the model server. Check the selected "
 "model in the admin panel."
 
-#: app/llamacpp_client.py:196
+#: app/llamacpp_client.py:228
 msgid "Model was unloaded to free GPU memory. Please repeat the request."
 msgstr "Model was unloaded to free GPU memory. Please repeat the request."
 
-#: app/llamacpp_client.py:201
+#: app/llamacpp_client.py:233
 msgid ""
 "Model server is reloading due to configuration changes. Please wait a few"
 " seconds and repeat the request."
@@ -201,14 +206,14 @@ msgstr ""
 "Model server is reloading due to configuration changes. Please wait a few"
 " seconds and repeat the request."
 
-#: app/llamacpp_client.py:228 app/routes/admin.py:1336 modules/sd_cpp.py:350
+#: app/llamacpp_client.py:260 app/routes/admin.py:1336 modules/sd_cpp.py:350
 #: modules/sd_cpp.py:549
 #, python-brace-format
 msgid "HTTP error {status}"
 msgstr "HTTP error {status}"
 
-#: app/llamacpp_client.py:755 app/llamacpp_client.py:855
-#: app/llamacpp_client.py:1206 app/llamacpp_client.py:1371
+#: app/llamacpp_client.py:787 app/llamacpp_client.py:887
+#: app/llamacpp_client.py:1245 app/llamacpp_client.py:1413
 msgid ""
 "Service temporarily unavailable. Circuit breaker is open after repeated "
 "failures."
@@ -216,13 +221,13 @@ msgstr ""
 "Service temporarily unavailable. Circuit breaker is open after repeated "
 "failures."
 
-#: app/llamacpp_client.py:764 app/llamacpp_client.py:1216 modules/base.py:1102
-#: modules/base.py:1188
+#: app/llamacpp_client.py:796 app/llamacpp_client.py:1255 modules/base.py:1103
+#: modules/base.py:1189
 msgid "Model returned empty response"
 msgstr "Model returned empty response"
 
-#: app/llamacpp_client.py:803 app/llamacpp_client.py:1022
-#: app/llamacpp_client.py:1276 app/llamacpp_client.py:1605
+#: app/llamacpp_client.py:835 app/llamacpp_client.py:1061
+#: app/llamacpp_client.py:1315 app/llamacpp_client.py:1652
 #, python-brace-format
 msgid ""
 "Timeout ({timeout}s) when calling the model. Try increasing timeout in "
@@ -231,12 +236,12 @@ msgstr ""
 "Timeout ({timeout}s) when calling the model. Try increasing timeout in "
 "admin panel or simplify your request."
 
-#: app/llamacpp_client.py:809 app/llamacpp_client.py:1028
+#: app/llamacpp_client.py:841 app/llamacpp_client.py:1067
 msgid "Could not connect to llama-server"
 msgstr "Could not connect to llama-server"
 
-#: app/llamacpp_client.py:812 app/llamacpp_client.py:1031
-#: app/llamacpp_client.py:1293 app/llamacpp_client.py:1623
+#: app/llamacpp_client.py:844 app/llamacpp_client.py:1070
+#: app/llamacpp_client.py:1332 app/llamacpp_client.py:1670
 #: app/routes/admin.py:695 app/routes/admin.py:1431 app/routes/admin.py:1874
 #: app/routes/admin.py:1947 app/routes/admin.py:2201
 #: app/templates/admin.html:664 app/templates/chat.html:272 modules/cam.py:529
@@ -244,22 +249,22 @@ msgstr "Could not connect to llama-server"
 msgid "Error"
 msgstr "Error"
 
-#: app/llamacpp_client.py:1286 app/llamacpp_client.py:1615
+#: app/llamacpp_client.py:1325 app/llamacpp_client.py:1662
 msgid "Could not connect to llama-swap"
 msgstr "Could not connect to llama-swap"
 
-#: app/llamacpp_client.py:1298
+#: app/llamacpp_client.py:1337
 msgid "Internal error: no response from model"
 msgstr "Internal error: no response from model"
 
-#: app/llamacpp_client.py:1855 app/llamacpp_client.py:1899
+#: app/llamacpp_client.py:1902 app/llamacpp_client.py:1946
 #: modules/multimodal.py:278 modules/multimodal.py:306
 #: modules/multimodal.py:469 modules/multimodal.py:563
 #: modules/multimodal.py:667 modules/multimodal.py:783
 msgid "GPU memory unavailable. Please try again."
 msgstr "GPU memory unavailable. Please try again."
 
-#: app/queue.py:86
+#: app/queue.py:87
 msgid ""
 "The file was not created: the write was refused by content validation. "
 "The text above is not saved."
@@ -267,7 +272,7 @@ msgstr ""
 "The file was not created: the write was refused by content validation. "
 "The text above is not saved."
 
-#: app/queue.py:89
+#: app/queue.py:90
 msgid ""
 "The file was not created: the answer printed the tool call as text. The "
 "text above is not a saved document."
@@ -275,24 +280,24 @@ msgstr ""
 "The file was not created: the answer printed the tool call as text. The "
 "text above is not a saved document."
 
-#: app/queue.py:482 app/queue.py:10237 app/routes/admin.py:2233
+#: app/queue.py:504 app/queue.py:10367 app/routes/admin.py:2233
 msgid "RAG module unavailable"
 msgstr "RAG module unavailable"
 
-#: app/queue.py:1582
+#: app/queue.py:1604
 #, python-brace-format
 msgid "Request cancelled - too long in queue ({queue_time:.1f}s)"
 msgstr "Request cancelled - too long in queue ({queue_time:.1f}s)"
 
-#: app/queue.py:1862
+#: app/queue.py:1884
 msgid "Request too long, please shorten the request"
 msgstr "Request too long, please shorten the request"
 
-#: app/queue.py:1863
+#: app/queue.py:1885
 msgid "Session history is too long — start a new chat"
 msgstr "Session history is too long — start a new chat"
 
-#: app/queue.py:1900
+#: app/queue.py:1922
 #, python-brace-format
 msgid ""
 "Daily GPU budget is used up: {used} of {limit} minutes today. It resets "
@@ -301,7 +306,7 @@ msgstr ""
 "Daily GPU budget is used up: {used} of {limit} minutes today. It resets "
 "tomorrow."
 
-#: app/queue.py:2425
+#: app/queue.py:2454
 #, python-brace-format
 msgid ""
 "Not enough RAM for the model layers left on the CPU: {needed} MB needed, "
@@ -311,29 +316,29 @@ msgstr ""
 "{available} MB available."
 
 # GPU memory error messages
-#: app/queue.py:2430 app/queue.py:2633 app/queue.py:2882 app/queue.py:4137
-#: app/queue.py:4414 app/queue.py:4545 app/queue.py:4862 app/queue.py:5262
+#: app/queue.py:2459 app/queue.py:2662 app/queue.py:2911 app/queue.py:4169
+#: app/queue.py:4446 app/queue.py:4577 app/queue.py:4903 app/queue.py:5304
 #: modules/multimodal.py:351
 msgid "GPU memory unavailable. Try again in a moment."
 msgstr "GPU memory unavailable. Try again in a moment."
 
-#: app/queue.py:2628 app/queue.py:2695 app/queue.py:2877 app/queue.py:2948
-#: app/queue.py:4315 app/queue.py:4423 app/queue.py:4516 app/queue.py:4575
-#: app/queue.py:4640 app/queue.py:4674 app/queue.py:4766 app/queue.py:4910
-#: app/queue.py:4951 app/queue.py:5031 app/queue.py:5303 app/queue.py:5382
-#: app/queue.py:6731 app/queue.py:10646
+#: app/queue.py:2657 app/queue.py:2724 app/queue.py:2906 app/queue.py:2977
+#: app/queue.py:4347 app/queue.py:4455 app/queue.py:4548 app/queue.py:4607
+#: app/queue.py:4671 app/queue.py:4702 app/queue.py:4807 app/queue.py:4951
+#: app/queue.py:4993 app/queue.py:5073 app/queue.py:5345 app/queue.py:5425
+#: app/queue.py:6774 app/queue.py:10807
 msgid "Task cancelled"
 msgstr "Task cancelled"
 
-#: app/queue.py:2651 app/queue.py:2914 app/queue.py:4884 app/queue.py:5284
+#: app/queue.py:2680 app/queue.py:2943 app/queue.py:4925 app/queue.py:5326
 msgid "Fix the stated problem and redo this step."
 msgstr "Fix the stated problem and redo this step."
 
-#: app/queue.py:2720
+#: app/queue.py:2749
 msgid "Image editing failed"
 msgstr "Image editing failed"
 
-#: app/queue.py:2737 app/queue.py:2985
+#: app/queue.py:2766 app/queue.py:3014
 #, python-brace-format
 msgid ""
 "CPU mode: reduced resolution {new_w}×{new_h} (requested "
@@ -342,7 +347,7 @@ msgstr ""
 "CPU mode: reduced resolution {new_w}×{new_h} (requested "
 "{orig_w}×{orig_h})."
 
-#: app/queue.py:2755
+#: app/queue.py:2784
 #, python-brace-format
 msgid ""
 "Maximum resolution for editing is {max_w}×{max_h}. The image has been "
@@ -351,75 +356,75 @@ msgstr ""
 "Maximum resolution for editing is {max_w}×{max_h}. The image has been "
 "resized from {orig_w}×{orig_h} to {new_w}×{new_h}."
 
-#: app/queue.py:2770
+#: app/queue.py:2799
 #, python-brace-format
 msgid "Image edited from request: {query}"
 msgstr "Image edited from request: {query}"
 
-#: app/queue.py:2852 app/routes/api_v1.py:645 app/routes/api_v1.py:648
+#: app/queue.py:2881 app/routes/api_v1.py:645 app/routes/api_v1.py:648
 msgid "Image generation module unavailable"
 msgstr "Image generation module unavailable"
 
-#: app/queue.py:2886 app/queue.py:4867 app/queue.py:5266
+#: app/queue.py:2915 app/queue.py:4908 app/queue.py:5308
 msgid "GPU memory check failed. Please try again."
 msgstr "GPU memory check failed. Please try again."
 
-#: app/queue.py:2903
+#: app/queue.py:2932
 msgid "Reference examples (draw something similar):"
 msgstr "Reference examples (draw something similar):"
 
-#: app/queue.py:3002 app/templates/chat.html:210
+#: app/queue.py:3031 app/templates/chat.html:210
 #, python-brace-format
 msgid "Image generated from request: {query}"
 msgstr "Image generated from request: {query}"
 
-#: app/queue.py:3076
+#: app/queue.py:3105
 msgid "Video request"
 msgstr "Video request"
 
-#: app/queue.py:3133 app/queue.py:4018 app/routes/messages.py:648
+#: app/queue.py:3162 app/queue.py:4050 app/routes/messages.py:791
 msgid "Video with the attached audio"
 msgstr "Video with the attached audio"
 
-#: app/queue.py:3176
+#: app/queue.py:3205
 msgid "Image request"
 msgstr "Image request"
 
-#: app/queue.py:3225
+#: app/queue.py:3254
 msgid "Reasoning request"
 msgstr "Reasoning request"
 
 # stage label: the crawler is studying the site
-#: app/queue.py:3279
+#: app/queue.py:3308
 msgid "Studying the site…"
 msgstr "Studying the site…"
 
-#: app/queue.py:3331 app/templates/admin.html:741 app/templates/chat.html:153
+#: app/queue.py:3360 app/templates/admin.html:762 app/templates/chat.html:153
 #: app/tool_registry.py:184 app/tool_registry.py:185
 msgid "Deep analysis"
 msgstr "Deep analysis"
 
-#: app/queue.py:3370
+#: app/queue.py:3399
 msgid "No documents selected for analysis"
 msgstr "No documents selected for analysis"
 
-#: app/queue.py:3501
+#: app/queue.py:3530
 msgid "Reasoning model unavailable: GPU memory check failed. Try again."
 msgstr "Reasoning model unavailable: GPU memory check failed. Try again."
 
-#: app/queue.py:3533 app/queue.py:3542
+#: app/queue.py:3562 app/queue.py:3571
 msgid "Unable to recognize the image for deep analysis"
 msgstr "Unable to recognize the image for deep analysis"
 
-#: app/queue.py:3545 app/queue.py:6087 app/routes/messages.py:725
+#: app/queue.py:3574 app/queue.py:6130 app/routes/messages.py:868
 msgid "Image"
 msgstr "Image"
 
-#: app/queue.py:3550
+#: app/queue.py:3579
 msgid "Selected documents contain no extractable text"
 msgstr "Selected documents contain no extractable text"
 
-#: app/queue.py:3559
+#: app/queue.py:3588
 #, python-brace-format
 msgid ""
 "The selected documents are too large for deep analysis (limit: {limit} "
@@ -428,7 +433,7 @@ msgstr ""
 "The selected documents are too large for deep analysis (limit: {limit} "
 "characters). Select fewer or smaller documents."
 
-#: app/queue.py:3614
+#: app/queue.py:3643
 msgid ""
 "Deep analysis: the model did not reach a final answer within the step "
 "limit."
@@ -436,11 +441,11 @@ msgstr ""
 "Deep analysis: the model did not reach a final answer within the step "
 "limit."
 
-#: app/queue.py:3617
+#: app/queue.py:3646
 msgid "Deep analysis: the model produced an empty answer."
 msgstr "Deep analysis: the model produced an empty answer."
 
-#: app/queue.py:3620
+#: app/queue.py:3649
 msgid ""
 "Deep analysis: the task exceeded the time limit. A partial trace has been"
 " saved."
@@ -448,42 +453,42 @@ msgstr ""
 "Deep analysis: the task exceeded the time limit. A partial trace has been"
 " saved."
 
-#: app/queue.py:3631 app/queue.py:3913
+#: app/queue.py:3660 app/queue.py:3945
 msgid "No response from reasoning model"
 msgstr "No response from reasoning model"
 
-#: app/queue.py:3699
+#: app/queue.py:3728
 msgid "horizontal"
 msgstr "horizontal"
 
-#: app/queue.py:3701
+#: app/queue.py:3730
 msgid "vertical"
 msgstr "vertical"
 
-#: app/queue.py:3703
+#: app/queue.py:3732
 msgid "square"
 msgstr "square"
 
-#: app/queue.py:3704
+#: app/queue.py:3733
 #, python-brace-format
 msgid "Aspect ratio: {width}×{height} ({orientation})"
 msgstr "Aspect ratio: {width}×{height} ({orientation})"
 
-#: app/queue.py:3805 app/queue.py:6320 app/queue.py:6954
+#: app/queue.py:3834 app/queue.py:6363 app/queue.py:6997
 #: app/tasks/runner.py:602 app/templates/admin.html:435
 #: app/templates/admin.html:733 modules/rag.py:1157 modules/rag.py:1247
 msgid "Source"
 msgstr "Source"
 
-#: app/queue.py:3992
+#: app/queue.py:4024
 msgid "The attached files could not be read"
 msgstr "The attached files could not be read"
 
-#: app/queue.py:4015
+#: app/queue.py:4047
 msgid "Could not combine the video and the audio"
 msgstr "Could not combine the video and the audio"
 
-#: app/queue.py:4021
+#: app/queue.py:4053
 #, python-brace-format
 msgid ""
 "The audio is longer than {seconds} seconds; the video is cut to that "
@@ -492,20 +497,20 @@ msgstr ""
 "The audio is longer than {seconds} seconds; the video is cut to that "
 "length."
 
-#: app/queue.py:4122 app/tools.py:2092 app/tools.py:2097
+#: app/queue.py:4154 app/tools.py:2103 app/tools.py:2108
 msgid "Music generation module unavailable"
 msgstr "Music generation module unavailable"
 
-#: app/queue.py:4203
+#: app/queue.py:4235
 msgid "Music generation failed"
 msgstr "Music generation failed"
 
-#: app/queue.py:4225
+#: app/queue.py:4257
 #, python-brace-format
 msgid "Music generated from request: {query}"
 msgstr "Music generated from request: {query}"
 
-#: app/queue.py:4241
+#: app/queue.py:4273
 #, python-brace-format
 msgid ""
 "Recognized only {percent} of the lyrics — possibly not every line was "
@@ -514,7 +519,7 @@ msgstr ""
 "Recognized only {percent} of the lyrics — possibly not every line was "
 "sung."
 
-#: app/queue.py:4332 app/tools.py:1967 app/tools.py:1978 app/tools.py:2167
+#: app/queue.py:4364 app/tools.py:1978 app/tools.py:1989 app/tools.py:2178
 msgid ""
 "There is no audio attached to this message. Attach the recording and ask "
 "again."
@@ -522,58 +527,58 @@ msgstr ""
 "There is no audio attached to this message. Attach the recording and ask "
 "again."
 
-#: app/queue.py:4429
+#: app/queue.py:4461
 #, python-brace-format
 msgid "The recording is longer than {minutes} minutes; attach a shorter one."
 msgstr "The recording is longer than {minutes} minutes; attach a shorter one."
 
-#: app/queue.py:4438 app/queue.py:4461
+#: app/queue.py:4470 app/queue.py:4493
 msgid "The voice could not be isolated from this recording."
 msgstr "The voice could not be isolated from this recording."
 
-#: app/queue.py:4469
+#: app/queue.py:4501
 msgid "Voice isolated from the recording on request"
 msgstr "Voice isolated from the recording on request"
 
-#: app/queue.py:4522 app/queue.py:4646
+#: app/queue.py:4554 app/queue.py:4677 app/routes/messages.py:424
 msgid "The attached video could not be read."
 msgstr "The attached video could not be read."
 
-#: app/queue.py:4531 app/queue.py:4654
+#: app/queue.py:4563
 #, python-brace-format
 msgid "The video is longer than {seconds} seconds; attach a shorter clip."
 msgstr "The video is longer than {seconds} seconds; attach a shorter clip."
 
-#: app/queue.py:4555 app/queue.py:4663
+#: app/queue.py:4587 app/queue.py:4686
 msgid "Describe what happens in the video and summarize the speech."
 msgstr "Describe what happens in the video and summarize the speech."
 
-#: app/queue.py:4596 app/queue.py:4702 app/queue.py:4726
+#: app/queue.py:4628 app/queue.py:4735 app/queue.py:4767
 msgid "The video could not be analysed."
 msgstr "The video could not be analysed."
 
-#: app/queue.py:4782 app/tools.py:2172
+#: app/queue.py:4823 app/tools.py:2183
 msgid "The attached recording could not be read."
 msgstr "The attached recording could not be read."
 
-#: app/queue.py:4795 app/queue.py:4807
+#: app/queue.py:4836 app/queue.py:4848
 msgid "Stem separation failed"
 msgstr "Stem separation failed"
 
-#: app/queue.py:4812
+#: app/queue.py:4853
 msgid "Stems separated on request (vocals and accompaniment)"
 msgstr "Stems separated on request (vocals and accompaniment)"
 
-#: app/queue.py:4849 app/queue.py:5249 app/routes/api_v1.py:830
+#: app/queue.py:4890 app/queue.py:5291 app/routes/api_v1.py:830
 #: app/routes/api_v1.py:847
 msgid "Video generation module unavailable"
 msgstr "Video generation module unavailable"
 
-#: app/queue.py:4923 app/queue.py:5313
+#: app/queue.py:4964 app/queue.py:5355
 msgid "GPU memory unavailable after unloading LLM. Try again."
 msgstr "GPU memory unavailable after unloading LLM. Try again."
 
-#: app/queue.py:4958 app/queue.py:5389
+#: app/queue.py:5000 app/queue.py:5432
 msgid ""
 "Video generation failed: GPU memory exhausted. Please simplify your "
 "request."
@@ -581,16 +586,16 @@ msgstr ""
 "Video generation failed: GPU memory exhausted. Please simplify your "
 "request."
 
-#: app/queue.py:4983 app/queue.py:5437
+#: app/queue.py:5025 app/queue.py:5480
 #, python-brace-format
 msgid "Video generated from request: {query}"
 msgstr "Video generated from request: {query}"
 
-#: app/queue.py:5036
+#: app/queue.py:5078
 msgid "The music could not be generated; the clip has no sound."
 msgstr "The music could not be generated; the clip has no sound."
 
-#: app/queue.py:5294 app/queue.py:6061 app/queue.py:9061 app/queue.py:9219
+#: app/queue.py:5336 app/queue.py:6104 app/queue.py:9183 app/queue.py:9341
 #: modules/multimodal.py:256 modules/multimodal.py:296
 #: modules/multimodal.py:333 modules/multimodal.py:372
 #: modules/multimodal.py:398 modules/multimodal.py:436
@@ -599,7 +604,7 @@ msgstr "The music could not be generated; the clip has no sound."
 msgid "Multimodal model unavailable"
 msgstr "Multimodal model unavailable"
 
-#: app/queue.py:5342 app/queue.py:5424
+#: app/queue.py:5384 app/queue.py:5467
 #, python-brace-format
 msgid ""
 "Maximum resolution for video is {max_w}×{max_h}. The image has been "
@@ -608,21 +613,21 @@ msgstr ""
 "Maximum resolution for video is {max_w}×{max_h}. The image has been "
 "resized from {orig_w}×{orig_h} to {new_w}×{new_h}."
 
-#: app/queue.py:5546 app/queue.py:6131
+#: app/queue.py:5589 app/queue.py:6174
 msgid "Camera module unavailable"
 msgstr "Camera module unavailable"
 
-#: app/queue.py:5595 app/queue.py:5965
+#: app/queue.py:5638 app/queue.py:6008
 #, python-brace-format
 msgid "Describe what the camera snapshot of {room_name} shows."
 msgstr "Describe what the camera snapshot of {room_name} shows."
 
-#: app/queue.py:5621 app/queue.py:5979 app/queue.py:6095 app/queue.py:6254
-#: app/queue.py:9170
+#: app/queue.py:5664 app/queue.py:6022 app/queue.py:6138 app/queue.py:6297
+#: app/queue.py:9292
 msgid "Failed to process image request. Please try again."
 msgstr "Failed to process image request. Please try again."
 
-#: app/queue.py:5663
+#: app/queue.py:5706
 #, python-brace-format
 msgid ""
 "Rewrite the user's request as ONE short question about a single room, "
@@ -637,7 +642,7 @@ msgstr ""
 "yes/no question (\"is there X in this room?\"), never \"where is X?\". "
 "Return only the question, in the user's language. Request: {request}"
 
-#: app/queue.py:5691
+#: app/queue.py:5734
 #, python-brace-format
 msgid ""
 "A snapshot was taken of every room. Here is what each room shows: "
@@ -652,26 +657,26 @@ msgstr ""
 " asks for a total or a comparison, compute it from these numbers. "
 "Request: {request}"
 
-#: app/queue.py:5752 app/queue.py:5983 app/queue.py:6160
+#: app/queue.py:5795 app/queue.py:6026 app/queue.py:6203
 #: app/templates/chat.html:211
 #, python-brace-format
 msgid "Camera snapshot: {room_name}"
 msgstr "Camera snapshot: {room_name}"
 
-#: app/queue.py:5804
+#: app/queue.py:5847
 msgid "No cameras are available"
 msgstr "No cameras are available"
 
-#: app/queue.py:5848
+#: app/queue.py:5891
 msgid "No description received"
 msgstr "No description received"
 
-#: app/queue.py:5945
+#: app/queue.py:5988
 #, python-brace-format
 msgid "Camera snapshot analysis: {question}"
 msgstr "Camera snapshot analysis: {question}"
 
-#: app/queue.py:5955
+#: app/queue.py:5998
 #, python-brace-format
 msgid ""
 "Describe what the camera snapshot of {room_name} shows and answer: "
@@ -680,19 +685,19 @@ msgstr ""
 "Describe what the camera snapshot of {room_name} shows and answer: "
 "{question}"
 
-#: app/queue.py:6048
+#: app/queue.py:6091
 msgid "No image in your message"
 msgstr "No image in your message"
 
-#: app/queue.py:6067
+#: app/queue.py:6110
 msgid "IMAGE FILE NAME"
 msgstr "IMAGE FILE NAME"
 
-#: app/queue.py:6414
+#: app/queue.py:6457
 msgid "Web search is not available"
 msgstr "Web search is not available"
 
-#: app/queue.py:6471
+#: app/queue.py:6514
 msgid ""
 "Search services are temporarily unavailable. Please try again in a few "
 "minutes."
@@ -700,43 +705,43 @@ msgstr ""
 "Search services are temporarily unavailable due to limits on external "
 "search engines. Please try your request again in a few minutes."
 
-#: app/queue.py:6482 app/queue.py:6759
+#: app/queue.py:6525 app/queue.py:6802
 msgid "Web search failed"
 msgstr "Web search failed"
 
-#: app/queue.py:6697
+#: app/queue.py:6740
 msgid "No link found in your message"
 msgstr "⚠️ No link found in your message"
 
-#: app/queue.py:6700
+#: app/queue.py:6743
 msgid "Crawler service is unavailable"
 msgstr "⚠️ Crawler service is unavailable"
 
-#: app/queue.py:6719 app/tools.py:1124
+#: app/queue.py:6762 app/tools.py:1135
 msgid "This address is not available for reading"
 msgstr "⚠️ This address is not available for reading"
 
-#: app/queue.py:6742
+#: app/queue.py:6785
 msgid "The site blocked automated access (anti-bot protection)"
 msgstr ""
 "The site refused automated access (anti-bot protection). Falling back to "
 "ordinary search."
 
-#: app/queue.py:6765
+#: app/queue.py:6808
 #, python-brace-format
 msgid "Could not read any pages from {domain}"
 msgstr "⚠️ Could not read any pages from {domain}"
 
-#: app/queue.py:6777
+#: app/queue.py:6820
 msgid "Document quota reached — the collected materials were not saved"
 msgstr "⚠️ Document quota reached — the collected materials were not saved."
 
-#: app/queue.py:6787
+#: app/queue.py:6830
 msgid "Failed to save the collected materials"
 msgstr "⚠️ Failed to save the collected materials."
 
-#: app/queue.py:7627 modules/base.py:1075 modules/base.py:1330
-#: modules/base.py:1381 modules/multimodal.py:262 modules/multimodal.py:294
+#: app/queue.py:7672 modules/base.py:1076 modules/base.py:1331
+#: modules/base.py:1383 modules/multimodal.py:262 modules/multimodal.py:294
 #: modules/multimodal.py:300 modules/multimodal.py:341
 #: modules/multimodal.py:379 modules/multimodal.py:403
 #: modules/multimodal.py:452 modules/multimodal.py:547
@@ -744,50 +749,50 @@ msgstr "⚠️ Failed to save the collected materials."
 msgid "Error loading prompt template"
 msgstr "Error loading prompt template"
 
-#: app/queue.py:8022 app/queue.py:8069
+#: app/queue.py:8112 app/queue.py:8159
 msgid "Could not form an answer. Please rephrase the request."
 msgstr "Could not form an answer. Please rephrase the request."
 
-#: app/queue.py:8031
+#: app/queue.py:8121
 msgid "No response from chat model. Try rephrasing your request."
 msgstr "No response from chat model. Try rephrasing your request."
 
-#: app/queue.py:8649
+#: app/queue.py:8771
 msgid "Invalid embedding input"
 msgstr "Invalid embedding input"
 
-#: app/queue.py:8654
+#: app/queue.py:8776
 msgid "Embeddings are temporarily unavailable"
 msgstr "Embeddings are temporarily unavailable"
 
-#: app/queue.py:8665
+#: app/queue.py:8787
 msgid "Failed to compute embeddings"
 msgstr "Failed to compute embeddings"
 
-#: app/queue.py:8685
+#: app/queue.py:8807
 msgid "Invalid audio input"
 msgstr "Invalid audio input"
 
-#: app/queue.py:8690 app/queue.py:9499 app/queue.py:9635
+#: app/queue.py:8812 app/queue.py:9621 app/queue.py:9757
 #: app/routes/api_v1.py:1232
 msgid "Audio service unavailable"
 msgstr "Audio service unavailable"
 
-#: app/queue.py:8698 app/queue.py:8701 app/queue.py:8717 app/queue.py:9518
-#: app/queue.py:9737 app/tasks/audio_transcribe.py:202
+#: app/queue.py:8820 app/queue.py:8823 app/queue.py:8839 app/queue.py:9640
+#: app/queue.py:9865 app/tasks/audio_transcribe.py:202
 #: app/templates/chat.html:204
 msgid "Failed to recognize speech"
 msgstr "Failed to recognize speech"
 
-#: app/queue.py:8901
+#: app/queue.py:9023
 msgid "Unknown request type"
 msgstr "Unknown request type"
 
-#: app/queue.py:8947 app/tools.py:2285
+#: app/queue.py:9069 app/tools.py:2296
 msgid "Image tracing is not available right now."
 msgstr "Image tracing is not available right now."
 
-#: app/queue.py:8962 app/tools.py:2298
+#: app/queue.py:9084 app/tools.py:2309
 msgid ""
 "The image could not be traced into SVG. Try a cleaner picture or a "
 "diagram."
@@ -795,46 +800,46 @@ msgstr ""
 "The image could not be traced into SVG. Try a cleaner picture or a "
 "diagram."
 
-#: app/queue.py:8983 app/tools.py:2308
+#: app/queue.py:9105 app/tools.py:2319
 #, python-brace-format
 msgid "Traced the image into an editable SVG: {name}"
 msgstr "Traced the image into an editable SVG: {name}"
 
-#: app/queue.py:8996
+#: app/queue.py:9118
 msgid "Image vectorisation is not available right now."
 msgstr "Image vectorisation is not available right now."
 
-#: app/queue.py:9009
+#: app/queue.py:9131
 msgid "The picture could not be vectorised into SVG."
 msgstr "The picture could not be vectorised into SVG."
 
-#: app/queue.py:9125 app/queue.py:9352
+#: app/queue.py:9247 app/queue.py:9474
 msgid "Image editing request was empty"
 msgstr "Image editing request was empty"
 
-#: app/queue.py:9144 app/queue.py:9380
+#: app/queue.py:9266 app/queue.py:9502
 msgid "Video request was empty"
 msgstr "Video request was empty"
 
-#: app/queue.py:9160 app/queue.py:9405
+#: app/queue.py:9282 app/queue.py:9527
 msgid "Image generation request was empty"
 msgstr "Image generation request was empty"
 
-#: app/queue.py:9174 app/queue.py:9237
+#: app/queue.py:9296 app/queue.py:9359
 msgid "Invalid image"
 msgstr "Invalid image"
 
-#: app/queue.py:9536 app/queue.py:9724 app/routes/tasks.py:509
+#: app/queue.py:9658 app/queue.py:9852 app/routes/tasks.py:509
 #: app/tasks/audio_transcribe.py:170 app/templates/chat.html:209
 msgid "Transcribed"
 msgstr "Transcribed"
 
-#: app/queue.py:9551 app/queue.py:9781 app/routes/messages.py:666
+#: app/queue.py:9673 app/queue.py:9911 app/routes/messages.py:809
 #: app/templates/chat.html:205
 msgid "Voice request"
 msgstr "Voice request"
 
-#: app/queue.py:9656
+#: app/queue.py:9782
 #, python-brace-format
 msgid ""
 "Not enough RAM for {service}: {needed} MB needed, {available} MB "
@@ -843,19 +848,19 @@ msgstr ""
 "Not enough RAM for {service}: {needed} MB needed, {available} MB "
 "available."
 
-#: app/queue.py:9753
+#: app/queue.py:9883
 msgid "Transcribed from the voice message"
 msgstr "Transcribed from the voice message"
 
-#: app/queue.py:9774
+#: app/queue.py:9904
 msgid "The message carries an attached audio file"
 msgstr "The message carries an attached audio file"
 
-#: app/queue.py:9884 app/routes/documents.py:336
+#: app/queue.py:10014 app/routes/documents.py:336
 msgid "No file provided"
 msgstr "No file provided"
 
-#: app/queue.py:9935
+#: app/queue.py:10065
 msgid ""
 "Could not index the attached document. It was saved to your Documents; "
 "try again later."
@@ -863,7 +868,7 @@ msgstr ""
 "Could not index the attached document. It was saved to your Documents; "
 "try again later."
 
-#: app/queue.py:10205
+#: app/queue.py:10335
 #, python-brace-format
 msgid ""
 "OCR time budget reached: recognized the first {pages} of {total} pages. "
@@ -872,7 +877,7 @@ msgstr ""
 "OCR time budget reached: recognized the first {pages} of {total} pages. "
 "They are being indexed now."
 
-#: app/queue.py:10416 app/templates/chat.html:212
+#: app/queue.py:10546 app/templates/chat.html:212
 msgid "Unknown session"
 msgstr "Unknown session"
 
@@ -1200,69 +1205,69 @@ msgstr ""
 msgid "Describe the scene and motion the video must show."
 msgstr "Describe the scene and motion the video must show."
 
-#: app/tools.py:1055
+#: app/tools.py:1066
 msgid "Current time unavailable"
 msgstr "Current time unavailable"
 
-#: app/tools.py:1070
+#: app/tools.py:1081
 msgid "Division by zero"
 msgstr "Division by zero"
 
-#: app/tools.py:1077
+#: app/tools.py:1088
 #, python-brace-format
 msgid "Calculation error: {error}"
 msgstr "Calculation error: {error}"
 
-#: app/tools.py:1082 app/tools.py:1151 app/tools.py:1193 app/tools.py:1521
-#: app/tools.py:1602 app/tools.py:2432 app/tools.py:2481 app/tools.py:2520
-#: app/tools.py:2562 app/tools.py:2594 app/tools.py:2989 app/tools.py:3008
+#: app/tools.py:1093 app/tools.py:1162 app/tools.py:1204 app/tools.py:1532
+#: app/tools.py:1613 app/tools.py:2454 app/tools.py:2503 app/tools.py:2542
+#: app/tools.py:2584 app/tools.py:2616 app/tools.py:3032 app/tools.py:3051
 msgid "The tool could not complete the request."
 msgstr "The tool could not complete the request."
 
-#: app/tools.py:1095
+#: app/tools.py:1106
 msgid "Web search service unavailable"
 msgstr "Web search service unavailable"
 
-#: app/tools.py:1103
+#: app/tools.py:1114
 #, python-brace-format
 msgid "No results found for query: {query}"
 msgstr "No results found for query: {query}"
 
-#: app/tools.py:1119
+#: app/tools.py:1130
 msgid "Page reading service is unavailable"
 msgstr "⚠️ Page reading service is unavailable"
 
-#: app/tools.py:1130
+#: app/tools.py:1141
 msgid "Failed to read the page"
 msgstr "⚠️ Failed to read the page"
 
-#: app/tools.py:1141
+#: app/tools.py:1152
 msgid "Document search service unavailable"
 msgstr "Document search service unavailable"
 
-#: app/tools.py:1144
+#: app/tools.py:1155
 msgid "User not identified for document search"
 msgstr "User not identified for document search"
 
-#: app/tasks/runner.py:599 app/tools.py:1155
+#: app/tasks/runner.py:599 app/tools.py:1166
 #, python-brace-format
 msgid "No relevant documents found for query: {query}"
 msgstr "No relevant documents found for query: {query}"
 
-#: app/tools.py:1177
+#: app/tools.py:1188
 msgid "User not identified for conversation search"
 msgstr "User not identified for conversation search"
 
-#: app/tools.py:1197
+#: app/tools.py:1208
 #, python-brace-format
 msgid "No past conversations found for query: {query}"
 msgstr "No past conversations found for query: {query}"
 
-#: app/tools.py:1211 app/tools.py:1246 modules/cam.py:409 modules/cam.py:536
+#: app/tools.py:1222 app/tools.py:1257 modules/cam.py:409 modules/cam.py:536
 msgid "CCTV service unavailable"
 msgstr "CCTV service unavailable"
 
-#: app/tools.py:1224
+#: app/tools.py:1235
 msgid ""
 "What is visible in this room right now? Name people, animals, objects and"
 " activity."
@@ -1270,57 +1275,57 @@ msgstr ""
 "What is visible in this room right now? Name people, animals, objects and"
 " activity."
 
-#: app/tools.py:1234
+#: app/tools.py:1245
 msgid "Snapshot captured; no description is available."
 msgstr "Snapshot captured; no description is available."
 
-#: app/tools.py:1333 app/tools.py:1340 app/tools.py:1356 app/tools.py:1403
-#: app/tools.py:1406 app/tools.py:1414 app/tools.py:1460 app/tools.py:1463
-#: app/tools.py:1471 app/tools.py:1478 app/tools.py:1488 app/tools.py:1517
+#: app/tools.py:1344 app/tools.py:1351 app/tools.py:1367 app/tools.py:1414
+#: app/tools.py:1417 app/tools.py:1425 app/tools.py:1471 app/tools.py:1474
+#: app/tools.py:1482 app/tools.py:1489 app/tools.py:1499 app/tools.py:1528
 #, python-brace-format
 msgid "Date calculation error: {error}"
 msgstr "Date calculation error: {error}"
 
-#: app/tools.py:1513
+#: app/tools.py:1524
 #, python-brace-format
 msgid "Unknown time_calc operation: {op}"
 msgstr "Unknown time_calc operation: {op}"
 
-#: app/tools.py:1574
+#: app/tools.py:1585
 msgid "User not identified for network tools"
 msgstr "User not identified for network tools"
 
-#: app/tools.py:1576
+#: app/tools.py:1587
 msgid "Network tools are not available to you."
 msgstr "Network tools are not available to you."
 
-#: app/tools.py:1578
+#: app/tools.py:1589
 msgid "The network diagnostics service is not running"
 msgstr "The network diagnostics service is not running"
 
-#: app/tools.py:1583
+#: app/tools.py:1594
 #, python-brace-format
 msgid "This address is refused: {reason}"
 msgstr "This address is refused: {reason}"
 
-#: app/tools.py:1583
+#: app/tools.py:1594
 msgid "loopback or link-local"
 msgstr "loopback or link-local"
 
 # GPU memory error messages
-#: app/tools.py:1587
+#: app/tools.py:1598
 msgid "Too many network calls; try again in a minute."
 msgstr "Too many network calls; try again in a minute."
 
-#: app/tools.py:1596
+#: app/tools.py:1607
 msgid "The diagnostics service returned nothing"
 msgstr "The diagnostics service returned nothing"
 
-#: app/tools.py:1666
+#: app/tools.py:1677
 msgid "I could not tell the time. When should it happen?"
 msgstr "I could not tell the time. When should it happen?"
 
-#: app/tools.py:1672
+#: app/tools.py:1683
 #, python-brace-format
 msgid ""
 "An action cannot run more often than every {minutes} minutes on this "
@@ -1329,98 +1334,98 @@ msgstr ""
 "An action cannot run more often than every {minutes} minutes on this "
 "installation"
 
-#: app/tools.py:1674
+#: app/tools.py:1685
 #, python-brace-format
 msgid "A reminder cannot repeat more often than every {minutes} minutes"
 msgstr "A reminder cannot repeat more often than every {minutes} minutes"
 
-#: app/tools.py:1678
+#: app/tools.py:1689
 msgid "That repetition is not one I know: once, daily, weekly, monthly or minutes"
 msgstr "That repetition is not one I know: once, daily, weekly, monthly or minutes"
 
-#: app/tools.py:1680
+#: app/tools.py:1691
 msgid "I could not tell which weekdays. Name them as 1 = Monday … 7 = Sunday"
 msgstr "I could not tell which weekdays. Name them as 1 = Monday … 7 = Sunday"
 
-#: app/tools.py:1682
+#: app/tools.py:1693
 msgid "Several weekdays only make sense for a weekly schedule"
 msgstr "Several weekdays only make sense for a weekly schedule"
 
-#: app/tools.py:1684
+#: app/tools.py:1695
 #, python-brace-format
 msgid "That time has already passed: {when}. When should it happen?"
 msgstr "That time has already passed: {when}. When should it happen?"
 
-#: app/tools.py:1688
+#: app/tools.py:1699
 msgid "There is nothing to send or do. What should happen?"
 msgstr "There is nothing to send or do. What should happen?"
 
-#: app/tools.py:1690
+#: app/tools.py:1701
 #, python-brace-format
 msgid "That is too long to schedule (max {limit} characters)"
 msgstr "That is too long to schedule (max {limit} characters)"
 
-#: app/tools.py:1693
+#: app/tools.py:1704
 msgid "The schedule could not be created"
 msgstr "The schedule could not be created"
 
-#: app/tools.py:1714
+#: app/tools.py:1725
 msgid "Only a scheduled action can start a task"
 msgstr "Only a scheduled action can start a task"
 
-#: app/tools.py:1717 app/tools.py:1769
+#: app/tools.py:1728 app/tools.py:1780
 msgid "User not identified for the scheduler"
 msgstr "User not identified for the scheduler"
 
-#: app/tools.py:1720
+#: app/tools.py:1731
 msgid "There is nothing to do: the task needs a goal"
 msgstr "There is nothing to do: the task needs a goal"
 
 # Tasks subsystem (v12.6): internal API (routes/tasks.py) and conversation
 # view
-#: app/tools.py:1723
+#: app/tools.py:1734
 msgid "Background tasks are disabled on this installation"
 msgstr "Background tasks are disabled on this installation"
 
-#: app/tools.py:1733
+#: app/tools.py:1744
 #, python-brace-format
 msgid "🛠️ Scheduler: {name}"
 msgstr "🛠️ Scheduler: {name}"
 
-#: app/tools.py:1753
+#: app/tools.py:1764
 #, python-brace-format
 msgid "🛠️ {title} — the task is started and its result will appear in Tasks"
 msgstr "🛠️ {title} — the task is started and its result will appear in Tasks"
 
-#: app/tools.py:1793
+#: app/tools.py:1804
 #, python-brace-format
 msgid "Action scheduled for {when}"
 msgstr "Action scheduled for {when}"
 
-#: app/tools.py:1793
+#: app/tools.py:1804
 #, python-brace-format
 msgid "Reminder set for {when}"
 msgstr "Reminder set for {when}"
 
-#: app/tools.py:1798
+#: app/tools.py:1809
 #, python-brace-format
 msgid "then every {minutes} minutes"
 msgstr "then every {minutes} minutes"
 
-#: app/routes/api_v1.py:1169 app/tools.py:1973
+#: app/routes/api_v1.py:1169 app/tools.py:1984
 msgid "Voice isolation is not available right now."
 msgstr "Voice isolation is not available right now."
 
-#: app/tools.py:1984
+#: app/tools.py:1995
 msgid "No cleaning was requested for this message."
 msgstr "No cleaning was requested for this message."
 
-#: app/routes/api_v1.py:1183 app/tools.py:2005 app/tools.py:2187
+#: app/routes/api_v1.py:1183 app/tools.py:2016 app/tools.py:2198
 #, python-brace-format
 msgid "The recording is {seconds} seconds long; the limit is {limit} seconds."
 msgstr "The recording is {seconds} seconds long; the limit is {limit} seconds."
 
-#: app/tools.py:2017
+#: app/tools.py:2028
 #, python-brace-format
 msgid ""
 "The daily voice-isolation limit is used up ({minutes} minutes). Try again"
@@ -1429,7 +1434,7 @@ msgstr ""
 "The daily voice-isolation limit is used up ({minutes} minutes). Try again"
 " tomorrow."
 
-#: app/tools.py:2063
+#: app/tools.py:2074
 #, python-brace-format
 msgid ""
 "The recording is being cleaned and will arrive as a separate message. On "
@@ -1438,7 +1443,7 @@ msgstr ""
 "The recording is being cleaned and will arrive as a separate message. On "
 "this machine it takes about {seconds} seconds."
 
-#: app/tools.py:2070
+#: app/tools.py:2081
 #, python-brace-format
 msgid ""
 "The recording is being cleaned and will arrive as a separate message. On "
@@ -1447,24 +1452,24 @@ msgstr ""
 "The recording is being cleaned and will arrive as a separate message. On "
 "this machine it takes about {minutes} minutes."
 
-#: app/tools.py:2075 app/tools.py:2079
+#: app/tools.py:2086 app/tools.py:2090
 #, python-brace-format
 msgid "There are {count} requests ahead of it in the queue."
 msgstr "There are {count} requests ahead of it in the queue."
 
-#: app/tools.py:2077
+#: app/tools.py:2088
 msgid "The recording is being cleaned and will arrive as a separate message."
 msgstr "The recording is being cleaned and will arrive as a separate message."
 
-#: app/tools.py:2113
+#: app/tools.py:2124
 msgid "The lyrics are too long for one song; split the text into parts"
 msgstr "The lyrics are too long for one song; split the text into parts"
 
-#: app/tools.py:2117
+#: app/tools.py:2128
 msgid "A song lasts from 10 to 600 seconds"
 msgstr "A song lasts from 10 to 600 seconds"
 
-#: app/tools.py:2145
+#: app/tools.py:2156
 msgid ""
 "The song is still being created and will arrive as a separate message. Do"
 " not say it is ready."
@@ -1472,11 +1477,11 @@ msgstr ""
 "The song is still being created and will arrive as a separate message. Do"
 " not say it is ready."
 
-#: app/tools.py:2162
+#: app/tools.py:2173
 msgid "Stem separation is not available right now."
 msgstr "Stem separation is not available right now."
 
-#: app/tools.py:2219
+#: app/tools.py:2230
 #, python-brace-format
 msgid ""
 "The recording is being separated and will arrive as a separate message. "
@@ -1485,7 +1490,7 @@ msgstr ""
 "The recording is being separated and will arrive as a separate message. "
 "On this machine it takes about {seconds} seconds."
 
-#: app/tools.py:2222
+#: app/tools.py:2233
 #, python-brace-format
 msgid ""
 "The recording is being separated and will arrive as a separate message. "
@@ -1494,7 +1499,7 @@ msgstr ""
 "The recording is being separated and will arrive as a separate message. "
 "On this machine it takes about {minutes} minutes."
 
-#: app/tools.py:2279 app/tools.py:2291
+#: app/tools.py:2290 app/tools.py:2302
 msgid ""
 "There is no image attached to this message. Attach the picture and ask "
 "again."
@@ -1502,11 +1507,11 @@ msgstr ""
 "There is no image attached to this message. Attach the picture and ask "
 "again."
 
-#: app/tools.py:2319
+#: app/tools.py:2330
 msgid "There is nothing to write: the content is empty"
 msgstr "There is nothing to write: the content is empty"
 
-#: app/tools.py:2320
+#: app/tools.py:2331
 #, python-brace-format
 msgid ""
 "Unsupported document format: {detail}. Use md, csv, json, txt, svg, html,"
@@ -1515,7 +1520,7 @@ msgstr ""
 "Unsupported document format: {detail}. Use md, csv, json, txt, svg, html,"
 " docx, xlsx or pdf"
 
-#: app/tools.py:2322
+#: app/tools.py:2333
 msgid ""
 "That content is an HTML page. Save it with format html when the person "
 "asked to keep it, or answer it in the chat as a ```html block."
@@ -1523,7 +1528,7 @@ msgstr ""
 "That content is an HTML page. Save it with format html when the person "
 "asked to keep it, or answer it in the chat as a ```html block."
 
-#: app/tools.py:2326
+#: app/tools.py:2337
 msgid ""
 "The arguments carry XML markup instead of plain values. Send the call "
 "again with JSON values only."
@@ -1531,51 +1536,51 @@ msgstr ""
 "The arguments carry XML markup instead of plain values. Send the call "
 "again with JSON values only."
 
-#: app/tools.py:2328
+#: app/tools.py:2339
 #, python-brace-format
 msgid "The document is too large (limit {limit} KB)"
 msgstr "The document is too large (limit {limit} KB)"
 
-#: app/tools.py:2331
+#: app/tools.py:2342
 msgid "The document storage quota is exhausted; delete something first"
 msgstr "The document storage quota is exhausted; delete something first"
 
-#: app/tools.py:2332
+#: app/tools.py:2343
 msgid "Can only append to a document this assistant wrote, not to an upload"
 msgstr "Can only append to a document this assistant wrote, not to an upload"
 
-#: app/tools.py:2333
+#: app/tools.py:2344
 msgid "The JSON does not parse, so nothing was written"
 msgstr "The JSON does not parse, so nothing was written"
 
-#: app/tools.py:2334
+#: app/tools.py:2345
 #, python-brace-format
 msgid "The document name is not usable: {detail}"
 msgstr "The document name is not usable: {detail}"
 
-#: app/tools.py:2335
+#: app/tools.py:2346
 msgid "A table needs rows: a list of rows, each a list of cells"
 msgstr "A table needs rows: a list of rows, each a list of cells"
 
-#: app/tools.py:2336
+#: app/tools.py:2347
 msgid "Only text documents can grow: write a new file instead of appending"
 msgstr "Only text documents can grow: write a new file instead of appending"
 
-#: app/tools.py:2337
+#: app/tools.py:2348
 msgid "An SVG cannot be appended to: write a new file or edit the existing one"
 msgstr "An SVG cannot be appended to: write a new file or edit the existing one"
 
-#: app/tools.py:2338
+#: app/tools.py:2349
 #, python-brace-format
 msgid "The SVG is not well-formed XML: {detail}"
 msgstr "The SVG is not well-formed XML: {detail}"
 
-#: app/tools.py:2339
+#: app/tools.py:2350
 #, python-brace-format
 msgid "The SVG contains something unsafe: {detail}"
 msgstr "The SVG contains something unsafe: {detail}"
 
-#: app/tools.py:2341
+#: app/tools.py:2352
 #, python-brace-format
 msgid ""
 "The SVG style uses a CSS property a document may not carry: {detail}. Use"
@@ -1586,7 +1591,7 @@ msgstr ""
 " the plain properties instead (font-size, font-weight, font-family, fill,"
 " stroke)."
 
-#: app/tools.py:2345
+#: app/tools.py:2356
 #, python-brace-format
 msgid ""
 "SMIL animation ({detail}) is refused in a document SVG. Animate with CSS "
@@ -1597,49 +1602,49 @@ msgstr ""
 "instead: a <style> block with @keyframes and a class that uses animation "
 "— it plays the same in the preview and stays inside the file."
 
-#: app/tools.py:2349
+#: app/tools.py:2360
 #, python-brace-format
 msgid "The document is too large to render ({detail} bytes)"
 msgstr "The document is too large to render ({detail} bytes)"
 
-#: app/tools.py:2350
+#: app/tools.py:2361
 msgid "The PDF renderer has no font with Cyrillic on this installation"
 msgstr "The PDF renderer has no font with Cyrillic on this installation"
 
-#: app/tools.py:2351
+#: app/tools.py:2362
 #, python-brace-format
 msgid "Too many sheets in one workbook (max {detail})"
 msgstr "Too many sheets in one workbook (max {detail})"
 
-#: app/tools.py:2352
+#: app/tools.py:2363
 #, python-brace-format
 msgid "Too many rows in one sheet (max {detail})"
 msgstr "Too many rows in one sheet (max {detail})"
 
-#: app/tools.py:2353
+#: app/tools.py:2364
 #, python-brace-format
 msgid "Too many columns in one row (max {detail})"
 msgstr "Too many columns in one row (max {detail})"
 
-#: app/tools.py:2354
+#: app/tools.py:2365
 msgid "The rows are not a list of rows"
 msgstr "The rows are not a list of rows"
 
-#: app/tools.py:2355
+#: app/tools.py:2366
 #, python-brace-format
 msgid "The sheets are not a list of {name, rows} objects"
 msgstr "The sheets are not a list of {name, rows} objects"
 
-#: app/tools.py:2356
+#: app/tools.py:2367
 msgid "Which document? Name it as it appears in your documents"
 msgstr "Which document? Name it as it appears in your documents"
 
-#: app/tools.py:2357
+#: app/tools.py:2368
 #, python-brace-format
 msgid "There is no document named {detail}"
 msgstr "There is no document named {detail}"
 
-#: app/tools.py:2359
+#: app/tools.py:2370
 #, python-brace-format
 msgid ""
 "Only a document this assistant wrote can be edited: {detail} is an upload"
@@ -1648,27 +1653,27 @@ msgstr ""
 "Only a document this assistant wrote can be edited: {detail} is an upload"
 " — make a new document from it instead"
 
-#: app/tools.py:2362
+#: app/tools.py:2373
 #, python-brace-format
 msgid "More than one document matches {detail}; name one exactly"
 msgstr "More than one document matches {detail}; name one exactly"
 
-#: app/tools.py:2363
+#: app/tools.py:2374
 #, python-brace-format
 msgid "There is no earlier version of {detail}"
 msgstr "There is no earlier version of {detail}"
 
-#: app/tools.py:2364
+#: app/tools.py:2375
 #, python-brace-format
 msgid "There is no version {detail} of that document"
 msgstr "There is no version {detail} of that document"
 
-#: app/tools.py:2365
+#: app/tools.py:2376
 #, python-brace-format
 msgid "This document has no stored text to read: {detail}"
 msgstr "This document has no stored text to read: {detail}"
 
-#: app/tools.py:2367
+#: app/tools.py:2378
 #, python-brace-format
 msgid ""
 "This PDF has no text layer ({detail} pages), so it cannot be read as "
@@ -1679,7 +1684,7 @@ msgstr ""
 "text. Index it with OCR from the Documents panel: recognition runs at "
 "indexing time, under the OCR budget (30 minutes per document by default)."
 
-#: app/tools.py:2372
+#: app/tools.py:2383
 msgid ""
 "This PDF has no text layer, so it cannot be read as text. Index it with "
 "OCR from the Documents panel: recognition runs at indexing time, under "
@@ -1689,21 +1694,21 @@ msgstr ""
 "OCR from the Documents panel: recognition runs at indexing time, under "
 "the OCR budget (30 minutes per document by default)."
 
-#: app/tools.py:2376
+#: app/tools.py:2387
 #, python-brace-format
 msgid "The document is empty: {detail}"
 msgstr "The document is empty: {detail}"
 
-#: app/tools.py:2378
+#: app/tools.py:2389
 msgid "The document could not be written"
 msgstr "The document could not be written"
 
-#: app/tools.py:2396 app/tools.py:2471 app/tools.py:2512 app/tools.py:2547
-#: app/tools.py:2581
+#: app/tools.py:2407 app/tools.py:2493 app/tools.py:2534 app/tools.py:2569
+#: app/tools.py:2603
 msgid "User not identified for documents"
 msgstr "User not identified for documents"
 
-#: app/tools.py:2411
+#: app/tools.py:2422
 #, python-brace-format
 msgid ""
 "The document body goes in `content`: this call used {fields} instead. "
@@ -1714,7 +1719,7 @@ msgstr ""
 "Pass the whole document (the SVG markup for an SVG) as one content "
 "string."
 
-#: app/tools.py:2444
+#: app/tools.py:2466
 #, python-brace-format
 msgid ""
 "The name \"{requested}\" was already taken, so the file was saved as "
@@ -1723,7 +1728,7 @@ msgstr ""
 "The name \"{requested}\" was already taken, so the file was saved as "
 "\"{name}\"."
 
-#: app/tools.py:2452
+#: app/tools.py:2474
 #, python-brace-format
 msgid ""
 "Saved as {name} ({size} KB) in your documents. SVG documents are not "
@@ -1732,7 +1737,7 @@ msgstr ""
 "Saved as {name} ({size} KB) in your documents. SVG documents are not "
 "indexed."
 
-#: app/tools.py:2457
+#: app/tools.py:2479
 #, python-brace-format
 msgid ""
 "Saved as {name} ({size} KB) in your documents. Tick its box to index it "
@@ -1741,59 +1746,59 @@ msgstr ""
 "Saved as {name} ({size} KB) in your documents. Tick its box to index it "
 "for search."
 
-#: app/tools.py:2489
+#: app/tools.py:2511
 #, python-brace-format
 msgid "No document name contains \"{query}\"."
 msgstr "No document name contains \"{query}\"."
 
-#: app/tools.py:2490
+#: app/tools.py:2512
 msgid "The document library is empty."
 msgstr "The document library is empty."
 
-#: app/tools.py:2491
+#: app/tools.py:2513
 #, python-brace-format
 msgid "Documents found: {count}"
 msgstr "Documents found: {count}"
 
-#: app/tools.py:2500
+#: app/tools.py:2522
 #, python-brace-format
 msgid "Showing the first {shown} of {count}."
 msgstr "Showing the first {shown} of {count}."
 
-#: app/tools.py:2525
+#: app/tools.py:2547
 #, python-brace-format
 msgid "Document: {name} (version {version}, {format})"
 msgstr "Document: {name} (version {version}, {format})"
 
-#: app/tools.py:2531
+#: app/tools.py:2553
 #, python-brace-format
 msgid "Document: {name} ({format})"
 msgstr "Document: {name} ({format})"
 
-#: app/tools.py:2535
+#: app/tools.py:2557
 msgid "… (truncated: the document is longer than the returned text)"
 msgstr "… (truncated: the document is longer than the returned text)"
 
-#: app/tools.py:2567
+#: app/tools.py:2589
 #, python-brace-format
 msgid "Updated {name} — version {version} ({size} KB)."
 msgstr "Updated {name} — version {version} ({size} KB)."
 
-#: app/tools.py:2599
+#: app/tools.py:2621
 #, python-brace-format
 msgid "Restored {name} — now version {version} ({size} KB)."
 msgstr "Restored {name} — now version {version} ({size} KB)."
 
-#: app/routes/admin.py:2884 app/routes/admin.py:2903 app/tools.py:2622
+#: app/routes/admin.py:2884 app/routes/admin.py:2903 app/tools.py:2644
 #, python-brace-format
 msgid "Unknown skill: {name}"
 msgstr "Unknown skill: {name}"
 
-#: app/tools.py:2906
+#: app/tools.py:2928
 msgid "The tool call was ignored: the last round of the loop has been reached."
 msgstr "The tool call was ignored: the last round of the loop has been reached."
 
-#: app/tools.py:2921
+#: app/tools.py:2943
 msgid ""
 "The tool call was refused: it repeats a call made with the same "
 "arguments, whose result is above."
@@ -1801,7 +1806,27 @@ msgstr ""
 "The tool call was refused: it repeats a call made with the same "
 "arguments, whose result is above."
 
-#: app/tools.py:2936
+#: app/tools.py:2963
+msgid ""
+"The tool call was cut off at the output limit before its arguments ended,"
+" so it cannot be parsed. Do not send the same payload again. If the "
+"result is an HTML page, answer with it as a ```html block in the chat; "
+"otherwise shorten the document so one call fits the limit."
+msgstr ""
+"The tool call was cut off at the output limit before its arguments ended,"
+" so it cannot be parsed. Do not send the same payload again. If the "
+"result is an HTML page, answer with it as a ```html block in the chat; "
+"otherwise shorten the document so one call fits the limit."
+
+#: app/tools.py:2972
+msgid ""
+"The tool call was cut off at the output limit before its arguments ended."
+" Do not repeat the same payload — shorten it so one call fits."
+msgstr ""
+"The tool call was cut off at the output limit before its arguments ended."
+" Do not repeat the same payload — shorten it so one call fits."
+
+#: app/tools.py:2979
 msgid ""
 "The document call was rejected: its arguments were too large or not valid"
 " JSON. One call holds at most 256 KB of text (5 MB for docx/xlsx/pdf), "
@@ -1813,36 +1838,16 @@ msgstr ""
 "and the model context limits a single call to much less — ask for a "
 "smaller file or split it."
 
-#: app/tools.py:2941
+#: app/tools.py:2984
 msgid "The tool call was rejected: its arguments were not valid JSON."
 msgstr "The tool call was rejected: its arguments were not valid JSON."
 
-#: app/tools.py:2945
-msgid ""
-"The tool call was cut off at the output limit before its arguments ended, "
-"so it cannot be parsed. Do not send the same payload again. If the result "
-"is an HTML page, answer with it as a ```html block in the chat; otherwise "
-"shorten the document so one call fits the limit."
-msgstr ""
-"The tool call was cut off at the output limit before its arguments ended, "
-"so it cannot be parsed. Do not send the same payload again. If the result "
-"is an HTML page, answer with it as a ```html block in the chat; otherwise "
-"shorten the document so one call fits the limit."
-
-#: app/tools.py:2953
-msgid ""
-"The tool call was cut off at the output limit before its arguments ended. "
-"Do not repeat the same payload — shorten it so one call fits."
-msgstr ""
-"The tool call was cut off at the output limit before its arguments ended. "
-"Do not repeat the same payload — shorten it so one call fits."
-
-#: app/tools.py:2995
+#: app/tools.py:3038
 #, python-brace-format
 msgid "Unknown tool: {tool}"
 msgstr "Unknown tool: {tool}"
 
-#: app/utils.py:547
+#: app/utils.py:573
 msgid ""
 "Matching skills — if the request matches one of these, call "
 "`activate_skill` BEFORE using any other tool and follow the instructions "
@@ -1852,7 +1857,7 @@ msgstr ""
 "`activate_skill` BEFORE using any other tool and follow the instructions "
 "it returns:"
 
-#: app/utils.py:1627
+#: app/utils.py:1653
 #, python-brace-format
 msgid ""
 "Storage quota exceeded: {used_mb:.0f}MB / {max_mb}MB used. Delete some "
@@ -1861,47 +1866,47 @@ msgstr ""
 "Storage quota exceeded: {used_mb:.0f}MB / {max_mb}MB used. Delete some "
 "files to free space."
 
-#: app/utils.py:2150
+#: app/utils.py:2183
 msgid "Image generation failed. Try again later."
 msgstr "Image generation failed. Try again later."
 
-#: app/utils.py:2151
+#: app/utils.py:2184
 msgid "Image generation produced empty output."
 msgstr "Image generation produced empty output."
 
-#: app/utils.py:2152
+#: app/utils.py:2185
 msgid "Image generation error. Check logs for details."
 msgstr "Image generation error. Check logs for details."
 
-#: app/utils.py:2153
+#: app/utils.py:2186
 msgid "Image editing failed. Try again later."
 msgstr "Image editing failed. Try again later."
 
-#: app/utils.py:2154
+#: app/utils.py:2187
 msgid "Image editing produced empty output."
 msgstr "Image editing produced empty output."
 
-#: app/utils.py:2155
+#: app/utils.py:2188
 msgid "No editing instructions provided."
 msgstr "No editing instructions provided."
 
-#: app/utils.py:2156
+#: app/utils.py:2189
 msgid "No source image provided."
 msgstr "No source image provided."
 
-#: app/utils.py:2157
+#: app/utils.py:2190
 msgid "Image generation timed out. Try again later."
 msgstr "Image generation timed out. Try again later."
 
-#: app/utils.py:2158
+#: app/utils.py:2191
 msgid "Image editing timed out. Try again later."
 msgstr "Image editing timed out. Try again later."
 
-#: app/vram_estimate.py:353
+#: app/vram_estimate.py:368
 msgid "Model metadata not found. Run 'Refresh models' first."
 msgstr "Model metadata not found. Run 'Refresh models' first."
 
-#: app/vram_estimate.py:441 app/vram_estimate.py:518
+#: app/vram_estimate.py:457 app/vram_estimate.py:534
 #, python-brace-format
 msgid ""
 "⚠ Fits only with a smaller context: {fit} instead of {requested} ({kv} MB"
@@ -1910,12 +1915,12 @@ msgstr ""
 "⚠ Fits only with a smaller context: {fit} instead of {requested} ({kv} MB"
 " of KV cache at the requested window)."
 
-#: app/vram_estimate.py:449
+#: app/vram_estimate.py:465
 #, python-brace-format
 msgid "⚠ Runs on CPU only: {needed} MB needed, {free} MB free RAM."
 msgstr "⚠ Runs on CPU only: {needed} MB needed, {free} MB free RAM."
 
-#: app/vram_estimate.py:456
+#: app/vram_estimate.py:472
 #, python-brace-format
 msgid ""
 "✗ Model cannot be loaded. Needs {needed} MB (file + KV cache), free RAM "
@@ -1924,7 +1929,7 @@ msgstr ""
 "✗ Model cannot be loaded. Needs {needed} MB (file + KV cache), free RAM "
 "{free} MB."
 
-#: app/vram_estimate.py:496
+#: app/vram_estimate.py:512
 #, python-brace-format
 msgid ""
 "✗ Model cannot be loaded. Its n-gram table needs {table} MB of RAM, "
@@ -1933,12 +1938,12 @@ msgstr ""
 "✗ Model cannot be loaded. Its n-gram table needs {table} MB of RAM, "
 "available {free} MB."
 
-#: app/routes/admin.py:1041 app/vram_estimate.py:503
+#: app/routes/admin.py:1041 app/vram_estimate.py:519
 #, python-brace-format
 msgid "✓ Fits in VRAM: {vram} MB / {total} MB"
 msgstr "✓ Fits in VRAM: {vram} MB / {total} MB"
 
-#: app/vram_estimate.py:563
+#: app/vram_estimate.py:579
 #, python-brace-format
 msgid ""
 "✗ Model cannot be loaded. Needs {needed} MB RAM (file + KV cache), "
@@ -1947,7 +1952,7 @@ msgstr ""
 "✗ Model cannot be loaded. Needs {needed} MB RAM (file + KV cache), "
 "available {total} MB."
 
-#: app/vram_estimate.py:575
+#: app/vram_estimate.py:591
 #, python-brace-format
 msgid ""
 "⚠ Partial CPU offload: {ngl}/{total_layers} layers on GPU, {cpu} on RAM. "
@@ -2051,7 +2056,7 @@ msgstr "Reindex started"
 msgid "Camera integration is not available"
 msgstr "Camera integration is not available"
 
-#: app/routes/admin.py:2441 app/templates/admin.html:1127
+#: app/routes/admin.py:2441 app/templates/admin.html:1148
 msgid "Camera unavailable"
 msgstr "Camera unavailable"
 
@@ -2063,11 +2068,11 @@ msgstr "No custom logo uploaded"
 msgid "No logo file uploaded"
 msgstr "No logo file uploaded"
 
-#: app/routes/admin.py:2591 app/routes/api_v1.py:722 app/routes/api_v1.py:1238
+#: app/routes/admin.py:2591 app/routes/api_v1.py:722 app/routes/api_v1.py:1247
 msgid "Uploaded file is empty"
 msgstr "Uploaded file is empty"
 
-#: app/routes/admin.py:2593 app/templates/admin.html:1205
+#: app/routes/admin.py:2593 app/templates/admin.html:1226
 msgid "Logo is too large (max 2 MB)"
 msgstr "Logo is too large (max 2 MB)"
 
@@ -2085,12 +2090,12 @@ msgstr "Invalid image file"
 
 #: app/routes/admin.py:2668 app/routes/api_v1.py:631 app/routes/api_v1.py:793
 #: app/routes/api_v1.py:913 app/routes/api_v1.py:942 app/routes/api_v1.py:1028
-#: app/routes/api_v1.py:1086 app/routes/api_v1.py:1516
-#: app/routes/api_v1.py:1673
+#: app/routes/api_v1.py:1086 app/routes/api_v1.py:1525
+#: app/routes/api_v1.py:1682
 msgid "Request body must be a JSON object"
 msgstr "Request body must be a JSON object"
 
-#: app/routes/admin.py:2676 app/templates/admin.html:1207
+#: app/routes/admin.py:2676 app/templates/admin.html:1228
 msgid "Site name is too long (max 40 characters per language)"
 msgstr "Site name is too long (max 40 characters per language)"
 
@@ -2162,9 +2167,9 @@ msgstr "A bundled skill lives in the project and cannot be deleted"
 #: app/routes/documents.py:842 app/routes/documents.py:852
 #: app/routes/documents.py:875 app/routes/documents.py:885
 #: app/routes/documents.py:984 app/routes/documents.py:1011
-#: app/routes/documents.py:1035 app/routes/messages.py:67
-#: app/routes/messages.py:102 app/routes/messages.py:113
-#: app/routes/messages.py:810 app/routes/messages.py:972
+#: app/routes/documents.py:1035 app/routes/messages.py:107
+#: app/routes/messages.py:142 app/routes/messages.py:153
+#: app/routes/messages.py:953 app/routes/messages.py:1124
 #: app/routes/queue.py:156 app/routes/queue.py:180 app/routes/queue.py:196
 #: app/routes/queue.py:205 app/routes/rlm.py:20 app/routes/sessions.py:87
 #: app/routes/sessions.py:94 app/routes/sessions.py:115
@@ -2174,6 +2179,7 @@ msgstr "A bundled skill lives in the project and cannot be deleted"
 #: app/routes/tasks.py:831 app/routes/tasks.py:877 app/routes/tasks.py:975
 #: app/routes/tasks.py:985 app/routes/tasks.py:1158 app/routes/tasks.py:1184
 #: app/routes/tasks.py:1221 app/routes/tasks.py:1266 app/routes/tts.py:13
+#: app/routes/uploads.py:28 app/routes/uploads.py:64 app/routes/uploads.py:89
 #: app/templates/chat.html:202 modules/cam.py:553 modules/cam.py:559
 #: modules/cam.py:567 modules/cam.py:587
 msgid "Not authorized"
@@ -2221,41 +2227,9 @@ msgstr "Rate limit reached. Wait a moment and try again."
 msgid "Method not allowed"
 msgstr "Method not allowed"
 
-#: app/routes/api_v1.py:278 app/routes/api_v1.py:1376
+#: app/routes/api_v1.py:278 app/routes/api_v1.py:1385 app/routes/uploads.py:38
 msgid "Uploaded file is too large"
 msgstr "Uploaded file is too large"
-
-#: app/routes/uploads.py
-msgid "Only a video can be uploaded in pieces"
-msgstr "Only a video can be uploaded in pieces"
-
-#: app/routes/uploads.py
-msgid "Not enough free space for the upload"
-msgstr "Not enough free space for the upload"
-
-#: app/routes/uploads.py
-msgid "Missing chunk index"
-msgstr "Missing chunk index"
-
-#: app/routes/uploads.py
-msgid "The upload piece was refused: {reason}"
-msgstr "The upload piece was refused: {reason}"
-
-#: app/routes/uploads.py
-msgid "The upload has expired; attach the clip again."
-msgstr "The upload has expired; attach the clip again."
-
-#: app/__init__.py
-msgid "The request is larger than {max} MB; attach smaller files."
-msgstr "The request is larger than {max} MB; attach smaller files."
-
-#: app/routes/messages.py
-msgid "The video has been reduced to {width}×{height} to save space."
-msgstr "The video has been reduced to {width}×{height} to save space."
-
-#: app/routes/messages.py
-msgid "It has been cut to the first {minutes} minutes."
-msgstr "It has been cut to the first {minutes} minutes."
 
 #: app/routes/api_v1.py:342
 msgid "'limit' must be an integer"
@@ -2263,7 +2237,7 @@ msgstr "'limit' must be an integer"
 
 #: app/routes/api_v1.py:365 app/routes/api_v1.py:383 app/routes/api_v1.py:405
 #: app/routes/api_v1.py:417 app/routes/api_v1.py:428 app/routes/api_v1.py:866
-#: app/routes/messages.py:814 app/routes/tasks.py:880 app/routes/tasks.py:978
+#: app/routes/messages.py:957 app/routes/tasks.py:880 app/routes/tasks.py:978
 #: app/routes/tasks.py:988 app/routes/tasks.py:1161 app/routes/tasks.py:1187
 #: app/routes/tasks.py:1224 app/routes/tasks.py:1269
 msgid "Task not found"
@@ -2350,7 +2324,7 @@ msgstr "Video output exceeds the supported size or duration"
 msgid "'stream' must be a boolean"
 msgstr "'stream' must be a boolean"
 
-#: app/routes/api_v1.py:985 app/routes/api_v1.py:1057 app/routes/api_v1.py:1253
+#: app/routes/api_v1.py:985 app/routes/api_v1.py:1057 app/routes/api_v1.py:1262
 #, python-format
 msgid "Task %s is still running and was not cancelled"
 msgstr "Task %s is still running and was not cancelled"
@@ -2371,7 +2345,7 @@ msgstr "'input' must be a non-empty string"
 msgid "'voice' must be a string"
 msgstr "'voice' must be a string"
 
-#: app/routes/api_v1.py:1098 app/routes/api_v1.py:1243 app/routes/auth.py:92
+#: app/routes/api_v1.py:1098 app/routes/api_v1.py:1252 app/routes/auth.py:92
 msgid "Invalid language"
 msgstr "Invalid language"
 
@@ -2402,18 +2376,18 @@ msgid "'file' is required"
 msgstr "'file' is required"
 
 #: app/routes/api_v1.py:1160 app/routes/documents.py:356
-#: app/routes/messages.py:212 app/routes/messages.py:224
-#: app/routes/messages.py:238 app/routes/messages.py:275
+#: app/routes/messages.py:253 app/routes/messages.py:268
+#: app/routes/messages.py:282 app/routes/messages.py:319
 #: app/routes/tasks.py:157 modules/multimodal.py:109
 #, python-brace-format
 msgid "Maximum file size {max_size} MB"
 msgstr "Maximum file size {max_size} MB"
 
-#: app/routes/api_v1.py:1215 app/routes/api_v1.py:1364
+#: app/routes/api_v1.py:1215 app/routes/api_v1.py:1373
 msgid "Missing 'file' field"
 msgstr "Missing 'file' field"
 
-#: app/routes/api_v1.py:1219 app/routes/api_v1.py:1367
+#: app/routes/api_v1.py:1219 app/routes/api_v1.py:1376
 #: app/routes/documents.py:339
 msgid "No file selected"
 msgstr "No file selected"
@@ -2422,16 +2396,16 @@ msgstr "No file selected"
 msgid "'response_format' must be 'json' or 'text'; timestamps are not available"
 msgstr "'response_format' must be 'json' or 'text'; timestamps are not available"
 
-#: app/routes/api_v1.py:1234
+#: app/routes/api_v1.py:1243
 msgid "Unsupported audio format"
 msgstr "Unsupported audio format"
 
-#: app/routes/api_v1.py:1262
+#: app/routes/api_v1.py:1271
 msgid "Transcription produced no text"
 msgstr "Transcription produced no text"
 
-#: app/routes/api_v1.py:1305 app/routes/api_v1.py:1317
-#: app/routes/api_v1.py:1319 app/routes/api_v1.py:1569
+#: app/routes/api_v1.py:1314 app/routes/api_v1.py:1326
+#: app/routes/api_v1.py:1328 app/routes/api_v1.py:1578
 #: app/routes/documents.py:304 app/routes/documents.py:526
 #: app/routes/documents.py:580 app/routes/documents.py:844
 #: app/routes/documents.py:855 app/routes/documents.py:877
@@ -2441,46 +2415,46 @@ msgstr "Transcription produced no text"
 msgid "Document not found"
 msgstr "Document not found"
 
-#: app/routes/api_v1.py:1372 app/routes/documents.py:170
+#: app/routes/api_v1.py:1381 app/routes/documents.py:170
 #: app/routes/documents.py:183 modules/multimodal.py:115
 msgid "Unsupported file type"
 msgstr "Unsupported file type"
 
-#: app/routes/api_v1.py:1411 app/routes/documents.py:411
+#: app/routes/api_v1.py:1420 app/routes/documents.py:411
 #: app/routes/model_hub.py:30 app/routes/tasks.py:171
 msgid "Invalid file path"
 msgstr "Invalid file path"
 
-#: app/routes/api_v1.py:1483 app/routes/rlm.py:24
+#: app/routes/api_v1.py:1492 app/routes/rlm.py:24
 msgid "Deep analysis is disabled"
 msgstr "Deep analysis is disabled"
 
-#: app/routes/api_v1.py:1521
+#: app/routes/api_v1.py:1530
 msgid "'question' must be a string"
 msgstr "'question' must be a string"
 
-#: app/routes/api_v1.py:1551 app/routes/api_v1.py:1560 app/routes/rlm.py:90
+#: app/routes/api_v1.py:1560 app/routes/api_v1.py:1569 app/routes/rlm.py:90
 #: app/routes/rlm.py:93
 msgid "Select at least one document and enter a question"
 msgstr "Select at least one document and enter a question"
 
-#: app/routes/api_v1.py:1554
+#: app/routes/api_v1.py:1563
 msgid "'doc_ids' must be a list of strings"
 msgstr "'doc_ids' must be a list of strings"
 
-#: app/routes/api_v1.py:1564 app/routes/api_v1.py:1701
-#: app/routes/api_v1.py:1724 app/routes/api_v1.py:1731
-#: app/routes/messages.py:72 app/routes/rlm.py:97 app/routes/sessions.py:119
+#: app/routes/api_v1.py:1573 app/routes/api_v1.py:1710
+#: app/routes/api_v1.py:1733 app/routes/api_v1.py:1740
+#: app/routes/messages.py:112 app/routes/rlm.py:97 app/routes/sessions.py:119
 #: app/routes/sessions.py:153 app/routes/sessions.py:205
 #: app/routes/sessions.py:221 app/templates/chat.html:217
 msgid "Session not found"
 msgstr "Session not found"
 
-#: app/routes/api_v1.py:1676
+#: app/routes/api_v1.py:1685
 msgid "'title' must be a string"
 msgstr "'title' must be a string"
 
-#: app/routes/api_v1.py:1706
+#: app/routes/api_v1.py:1715
 msgid "'limit' and 'offset' must be integers"
 msgstr "'limit' and 'offset' must be integers"
 
@@ -2508,7 +2482,7 @@ msgstr "Invalid response style"
 msgid "Invalid backup type"
 msgstr "Invalid backup type"
 
-#: app/routes/backups.py:260 app/templates/admin.html:1104
+#: app/routes/backups.py:260 app/templates/admin.html:1125
 msgid "Error creating backup"
 msgstr "Error creating backup"
 
@@ -2524,7 +2498,7 @@ msgstr "Backup file not found"
 msgid "Archive checksum mismatch. File may be corrupted."
 msgstr "Archive checksum mismatch. File may be corrupted."
 
-#: app/routes/backups.py:372 app/templates/admin.html:1105
+#: app/routes/backups.py:372 app/templates/admin.html:1126
 msgid "Error restoring backup"
 msgstr "Error restoring backup"
 
@@ -2636,57 +2610,71 @@ msgstr "The assistant already wrote a document with this name"
 msgid "Version not found"
 msgstr "Version not found"
 
-#: app/routes/messages.py:216 app/routes/messages.py:242
-#: app/routes/messages.py:250
+#: app/routes/messages.py:257 app/routes/messages.py:286
+#: app/routes/messages.py:294
 msgid "Multiple documents are not supported in one message"
 msgstr "Multiple documents are not supported in one message"
 
-#: app/routes/messages.py:311 app/routes/tasks.py:221
+#: app/routes/messages.py:394 app/routes/tasks.py:221
 #: app/templates/chat.html:293
 msgid "max_audio_reached"
 msgstr "At most {max} audio items per message (a voice message counts as one)"
 
-#: app/routes/messages.py:323 app/templates/chat.html:203
+#: app/routes/messages.py:413
+msgid "The upload has expired; attach the clip again."
+msgstr "The upload has expired; attach the clip again."
+
+#: app/routes/messages.py:441 app/templates/chat.html:203
 msgid "Empty message"
 msgstr "Empty message"
 
-#: app/routes/messages.py:408 app/routes/rlm.py:131
+#: app/routes/messages.py:530 app/routes/rlm.py:131
 #, python-brace-format
 msgid "Maximum resolution {max_size}px on the longest side"
 msgstr "Maximum resolution {max_size}px on the longest side"
 
-#: app/routes/messages.py:409 app/routes/rlm.py:132
+#: app/routes/messages.py:531 app/routes/rlm.py:132
 msgid "The image has been reduced."
 msgstr "The image has been reduced."
 
-#: app/routes/messages.py:622
+#: app/routes/messages.py:616
+#, python-brace-format
+msgid "The video has been reduced to {width}×{height} to save space."
+msgstr "The video has been reduced to {width}×{height} to save space."
+
+#: app/routes/messages.py:621
+#, python-brace-format
+msgid "It has been cut to the first {minutes} minutes."
+msgstr "It has been cut to the first {minutes} minutes."
+
+#: app/routes/messages.py:765
 msgid "One picture per video with sound"
 msgstr "One picture per video with sound"
 
-#: app/routes/messages.py:701 app/routes/messages.py:797
+#: app/routes/messages.py:844 app/routes/messages.py:940
 #: app/templates/chat.html:207
 #, python-brace-format
 msgid "Request queued (position {pos})"
 msgstr "Request queued (position {pos})"
 
-#: app/routes/messages.py:714
+#: app/routes/messages.py:857
 msgid "The message carries an attached video file"
 msgstr "The message carries an attached video file"
 
-#: app/routes/messages.py:739 app/routes/messages.py:751
+#: app/routes/messages.py:882 app/routes/messages.py:894
 msgid "Video"
 msgstr "Video"
 
-#: app/routes/messages.py:764 app/routes/messages.py:778
+#: app/routes/messages.py:907 app/routes/messages.py:921
 #: app/templates/chat.html:322
 msgid "Text request"
 msgstr "Text request"
 
-#: app/routes/messages.py:980 app/routes/messages.py:987
+#: app/routes/messages.py:1132 app/routes/messages.py:1139
 msgid "Message not found"
 msgstr "Message not found"
 
-#: app/routes/messages.py:991
+#: app/routes/messages.py:1143
 msgid "No HTML code block found in this message"
 msgstr "No HTML code block found in this message"
 
@@ -2842,6 +2830,23 @@ msgstr "The visual continuity sheet is already being rebuilt"
 #: app/routes/tts.py:17
 msgid "Missing text"
 msgstr "Missing text"
+
+#: app/routes/uploads.py:40
+msgid "Only a video can be uploaded in pieces"
+msgstr "Only a video can be uploaded in pieces"
+
+#: app/routes/uploads.py:50
+msgid "Not enough free space for the upload"
+msgstr "Not enough free space for the upload"
+
+#: app/routes/uploads.py:68
+msgid "Missing chunk index"
+msgstr "Missing chunk index"
+
+#: app/routes/uploads.py:80
+#, python-brace-format
+msgid "The upload piece was refused: {reason}"
+msgstr "The upload piece was refused: {reason}"
 
 #: app/tasks/answer_images.py:90 app/tasks/artifacts.py:77
 #, python-brace-format
@@ -3030,7 +3035,7 @@ msgstr "the verifier answered in another language"
 msgid "Admin Panel"
 msgstr "Admin Panel"
 
-#: app/templates/admin.html:11 app/templates/admin.html:1130
+#: app/templates/admin.html:11 app/templates/admin.html:1151
 msgid "Hardware"
 msgstr "Hardware"
 
@@ -3046,7 +3051,7 @@ msgstr "Monitoring"
 msgid "Settings"
 msgstr "Settings"
 
-#: app/templates/admin.html:15 app/templates/admin.html:1168
+#: app/templates/admin.html:15 app/templates/admin.html:1189
 msgid "Model Hub"
 msgstr "Model Hub"
 
@@ -3062,12 +3067,12 @@ msgstr "Skills"
 msgid "MCP"
 msgstr "MCP"
 
-#: app/templates/admin.html:20 app/templates/admin.html:1118
+#: app/templates/admin.html:20 app/templates/admin.html:1139
 msgid "Cameras"
 msgstr "Cameras"
 
 # Backup/restore translations
-#: app/templates/admin.html:22 app/templates/admin.html:1089
+#: app/templates/admin.html:22 app/templates/admin.html:1110
 msgid "Backups"
 msgstr "Backups"
 
@@ -3075,7 +3080,7 @@ msgstr "Backups"
 msgid "Personalization"
 msgstr "Personalization"
 
-#: app/templates/admin.html:30 app/templates/admin.html:1131
+#: app/templates/admin.html:30 app/templates/admin.html:1152
 msgid "Update hardware list"
 msgstr "Update hardware list"
 
@@ -3083,26 +3088,26 @@ msgstr "Update hardware list"
 msgid "Add user"
 msgstr "Add user"
 
-#: app/templates/admin.html:48 app/templates/admin.html:1005
+#: app/templates/admin.html:48 app/templates/admin.html:1026
 msgid "User DB"
 msgstr "User DB"
 
 #: app/templates/admin.html:48 app/templates/admin.html:49
 #: app/templates/admin.html:50 app/templates/admin.html:51
-#: app/templates/admin.html:52 app/templates/admin.html:1009
-#: app/templates/admin.html:1040
+#: app/templates/admin.html:52 app/templates/admin.html:1030
+#: app/templates/admin.html:1061
 msgid "MB"
 msgstr "MB"
 
-#: app/templates/admin.html:49 app/templates/admin.html:1006
+#: app/templates/admin.html:49 app/templates/admin.html:1027
 msgid "Chat DB"
 msgstr "Chat DB"
 
-#: app/templates/admin.html:50 app/templates/admin.html:1007
+#: app/templates/admin.html:50 app/templates/admin.html:1028
 msgid "Files DB"
 msgstr "Files DB"
 
-#: app/templates/admin.html:51 app/templates/admin.html:1008
+#: app/templates/admin.html:51 app/templates/admin.html:1029
 msgid "Documents DB"
 msgstr "Documents DB"
 
@@ -3111,12 +3116,12 @@ msgid "Saved by deduplication"
 msgstr "Saved by deduplication"
 
 #: app/templates/admin.html:61 app/templates/admin.html:232
-#: app/templates/admin.html:1157
+#: app/templates/admin.html:1178
 msgid "Outgoing tokens"
 msgstr "Outgoing tokens"
 
 #: app/templates/admin.html:62 app/templates/admin.html:240
-#: app/templates/admin.html:1158
+#: app/templates/admin.html:1179
 msgid "Incoming tokens"
 msgstr "Incoming tokens"
 
@@ -3125,7 +3130,7 @@ msgid "Documents (shared)"
 msgstr "Documents (shared)"
 
 #: app/templates/admin.html:64 app/templates/admin.html:224
-#: app/templates/admin.html:1163
+#: app/templates/admin.html:1184
 msgid "Internet requests"
 msgstr "Internet requests"
 
@@ -3133,37 +3138,37 @@ msgstr "Internet requests"
 msgid "Network tools"
 msgstr "Network tools"
 
-#: app/templates/admin.html:66 app/templates/admin.html:1162
+#: app/templates/admin.html:66 app/templates/admin.html:1183
 msgid "SLM Facts"
 msgstr "SLM Facts"
 
-#: app/templates/admin.html:67 app/templates/admin.html:1164
+#: app/templates/admin.html:67 app/templates/admin.html:1185
 msgid "Tavily API"
 msgstr "Tavily API"
 
-#: app/templates/admin.html:68 app/templates/admin.html:1165
+#: app/templates/admin.html:68 app/templates/admin.html:1186
 msgid "FLAI API"
 msgstr "FLAI API"
 
 #: app/templates/admin.html:69 app/templates/admin.html:611
-#: app/templates/admin.html:685 app/templates/admin.html:1166
+#: app/templates/admin.html:685 app/templates/admin.html:1187
 msgid "Camera access"
 msgstr "Camera access"
 
 #: app/templates/admin.html:71 app/templates/admin.html:484
-#: app/templates/admin.html:676 app/templates/admin.html:1123
-#: app/templates/admin.html:1149
+#: app/templates/admin.html:676 app/templates/admin.html:1144
+#: app/templates/admin.html:1170
 msgid "Status"
 msgstr "Status"
 
 #: app/templates/admin.html:72 app/templates/admin.html:585
-#: app/templates/admin.html:677 app/templates/admin.html:1150
+#: app/templates/admin.html:677 app/templates/admin.html:1171
 #: app/templates/login.html:17
 msgid "Login"
 msgstr "Login"
 
 #: app/templates/admin.html:73 app/templates/admin.html:589
-#: app/templates/admin.html:678 app/templates/admin.html:1151
+#: app/templates/admin.html:678 app/templates/admin.html:1172
 #: app/templates/login.html:21
 msgid "Password"
 msgstr "Password"
@@ -3171,47 +3176,47 @@ msgstr "Password"
 #: app/templates/admin.html:74 app/templates/admin.html:399
 #: app/templates/admin.html:413 app/templates/admin.html:433
 #: app/templates/admin.html:593 app/templates/admin.html:679
-#: app/templates/admin.html:1152
+#: app/templates/admin.html:1173
 msgid "Name"
 msgstr "Name"
 
 #: app/templates/admin.html:75 app/templates/admin.html:597
-#: app/templates/admin.html:680 app/templates/admin.html:1153
+#: app/templates/admin.html:680 app/templates/admin.html:1174
 msgid "Class"
 msgstr "Class"
 
 #: app/templates/admin.html:76 app/templates/admin.html:159
-#: app/templates/admin.html:1154
+#: app/templates/admin.html:1175
 msgid "Storage"
 msgstr "Storage"
 
 #: app/templates/admin.html:77 app/templates/admin.html:200
-#: app/templates/admin.html:681 app/templates/admin.html:1155
+#: app/templates/admin.html:681 app/templates/admin.html:1176
 #: app/templates/chat.html:20 app/templates/chat.html:221
 msgid "Sessions"
 msgstr "Sessions"
 
 # Tasks subsystem (v12.6): Tasks panel UI (chat.html, chat-tasks.js)
 #: app/templates/admin.html:78 app/templates/admin.html:216
-#: app/templates/admin.html:731 app/templates/admin.html:1156
+#: app/templates/admin.html:731 app/templates/admin.html:1177
 #: app/templates/chat.html:15 app/templates/chat.html:223
 msgid "Tasks"
 msgstr "Tasks"
 
 #: app/templates/admin.html:81 app/templates/admin.html:208
-#: app/templates/admin.html:682 app/templates/admin.html:1159
+#: app/templates/admin.html:682 app/templates/admin.html:1180
 #: app/templates/chat.html:70 app/templates/chat.html:270
 msgid "Messages"
 msgstr "Messages"
 
 #: app/templates/admin.html:82 app/templates/admin.html:248
-#: app/templates/admin.html:683 app/templates/admin.html:1160
+#: app/templates/admin.html:683 app/templates/admin.html:1181
 msgid "Files"
 msgstr "Files"
 
 #: app/templates/admin.html:92 app/templates/admin.html:438
 #: app/templates/admin.html:524 app/templates/admin.html:687
-#: app/templates/admin.html:1115 app/templates/admin.html:1167
+#: app/templates/admin.html:1136 app/templates/admin.html:1188
 msgid "Actions"
 msgstr "Actions"
 
@@ -3269,7 +3274,7 @@ msgid "Queue waits"
 msgstr "Queue waits"
 
 #: app/templates/admin.html:144 app/templates/admin.html:522
-#: app/templates/admin.html:1112
+#: app/templates/admin.html:1133
 msgid "Type"
 msgstr "Type"
 
@@ -3362,7 +3367,7 @@ msgstr ""
 " and in Documents."
 
 #: app/templates/admin.html:256 app/templates/admin.html:684
-#: app/templates/admin.html:1161 app/templates/chat.html:9
+#: app/templates/admin.html:1182 app/templates/chat.html:9
 #: app/templates/chat.html:222 app/templates/chat.html:419
 #: app/templates/chat.html:547
 msgid "Documents"
@@ -3380,43 +3385,43 @@ msgstr "Operating mode"
 msgid "One universal model"
 msgstr "One universal model"
 
-#: app/templates/admin.html:276 app/templates/admin.html:1176
+#: app/templates/admin.html:276 app/templates/admin.html:1197
 msgid "Two models: multimodal and reasoning"
 msgstr "Two models: multimodal and reasoning"
 
-#: app/templates/admin.html:282 app/templates/admin.html:1013
+#: app/templates/admin.html:282 app/templates/admin.html:1034
 msgid "Refresh models from llama-server"
 msgstr "Refresh models from llama-server"
 
-#: app/templates/admin.html:282 app/templates/admin.html:1014
+#: app/templates/admin.html:282 app/templates/admin.html:1035
 msgid "Update model list"
 msgstr "Update model list"
 
-#: app/templates/admin.html:291 app/templates/admin.html:1054
+#: app/templates/admin.html:291 app/templates/admin.html:1075
 msgid "Chunks"
 msgstr "Chunks"
 
-#: app/templates/admin.html:294 app/templates/admin.html:1055
+#: app/templates/admin.html:294 app/templates/admin.html:1076
 msgid "Chunk Size (characters)"
 msgstr "Chunk Size (characters)"
 
-#: app/templates/admin.html:298 app/templates/admin.html:1056
+#: app/templates/admin.html:298 app/templates/admin.html:1077
 msgid "Chunk Overlap (characters)"
 msgstr "Chunk Overlap (characters)"
 
-#: app/templates/admin.html:302 app/templates/admin.html:1057
+#: app/templates/admin.html:302 app/templates/admin.html:1078
 msgid "Chunk Strategy"
 msgstr "Chunk Strategy"
 
-#: app/templates/admin.html:304 app/templates/admin.html:1058
+#: app/templates/admin.html:304 app/templates/admin.html:1079
 msgid "Fixed (by size)"
 msgstr "Fixed (by size)"
 
-#: app/templates/admin.html:305 app/templates/admin.html:1059
+#: app/templates/admin.html:305 app/templates/admin.html:1080
 msgid "Structural (by headings)"
 msgstr "Structural (by headings)"
 
-#: app/templates/admin.html:306 app/templates/admin.html:779
+#: app/templates/admin.html:306 app/templates/admin.html:800
 msgid "Structural (by entries)"
 msgstr "Structural (by entries)"
 
@@ -3434,7 +3439,7 @@ msgstr "Threshold (reasoning)"
 
 #: app/templates/admin.html:324 app/templates/admin.html:466
 #: app/templates/admin.html:640 app/templates/admin.html:670
-#: app/templates/admin.html:1053 app/templates/base.html:126
+#: app/templates/admin.html:1074 app/templates/base.html:126
 #: app/templates/chat.html:74 app/templates/chat.html:343
 msgid "Save"
 msgstr "Save"
@@ -3487,12 +3492,12 @@ msgstr "Model name"
 msgid "Search models on Hugging Face…"
 msgstr "Search models on Hugging Face…"
 
-#: app/templates/admin.html:363 app/templates/admin.html:1142
+#: app/templates/admin.html:363 app/templates/admin.html:1163
 msgid "Search"
 msgstr "Search"
 
 #: app/templates/admin.html:371 app/templates/admin.html:523
-#: app/templates/admin.html:1113
+#: app/templates/admin.html:1134
 msgid "Size"
 msgstr "Size"
 
@@ -3524,7 +3529,7 @@ msgstr "Token"
 msgid "Allowed tools"
 msgstr "Allowed tools"
 
-#: app/templates/admin.html:403 app/templates/admin.html:1017
+#: app/templates/admin.html:403 app/templates/admin.html:1038
 #: app/templates/chat.html:55 app/templates/chat.html:220
 msgid "Chat"
 msgstr "Chat"
@@ -3558,7 +3563,7 @@ msgstr "Upload .md"
 msgid "New skill"
 msgstr "New skill"
 
-#: app/templates/admin.html:434 app/templates/admin.html:747
+#: app/templates/admin.html:434 app/templates/admin.html:768
 msgid "Description"
 msgstr "Description"
 
@@ -3591,59 +3596,59 @@ msgid "Russian body (optional)"
 msgstr "Russian body (optional)"
 
 #: app/templates/admin.html:467 app/templates/admin.html:671
-#: app/templates/admin.html:1184 app/templates/chat.html:341
+#: app/templates/admin.html:1205 app/templates/chat.html:341
 msgid "Cancel"
 msgstr "Cancel"
 
-#: app/templates/admin.html:477 app/templates/admin.html:1119
+#: app/templates/admin.html:477 app/templates/admin.html:1140
 msgid "Update camera list"
 msgstr "Update camera list"
 
-#: app/templates/admin.html:485 app/templates/admin.html:1120
+#: app/templates/admin.html:485 app/templates/admin.html:1141
 msgid "Code"
 msgstr "Code"
 
-#: app/templates/admin.html:486 app/templates/admin.html:1121
+#: app/templates/admin.html:486 app/templates/admin.html:1142
 msgid "Room"
 msgstr "Room"
 
-#: app/templates/admin.html:487 app/templates/admin.html:1122
+#: app/templates/admin.html:487 app/templates/admin.html:1143
 msgid "Preview"
 msgstr "Preview"
 
-#: app/templates/admin.html:495 app/templates/admin.html:1124
+#: app/templates/admin.html:495 app/templates/admin.html:1145
 msgid "No cameras configured"
 msgstr "No cameras configured"
 
-#: app/templates/admin.html:505 app/templates/admin.html:1116
+#: app/templates/admin.html:505 app/templates/admin.html:1137
 msgid "Update backup list"
 msgstr "Update backup list"
 
-#: app/templates/admin.html:507 app/templates/admin.html:1090
+#: app/templates/admin.html:507 app/templates/admin.html:1111
 msgid "Backup type"
 msgstr "Backup type"
 
-#: app/templates/admin.html:509 app/templates/admin.html:1091
+#: app/templates/admin.html:509 app/templates/admin.html:1112
 msgid "Users only"
 msgstr "Users only"
 
-#: app/templates/admin.html:510 app/templates/admin.html:1092
+#: app/templates/admin.html:510 app/templates/admin.html:1113
 msgid "Full (users + chats + files)"
 msgstr "Full (users + chats + files)"
 
-#: app/templates/admin.html:512 app/templates/admin.html:1093
+#: app/templates/admin.html:512 app/templates/admin.html:1114
 msgid "Create backup"
 msgstr "Create backup"
 
-#: app/templates/admin.html:520 app/templates/admin.html:1114
+#: app/templates/admin.html:520 app/templates/admin.html:1135
 msgid "Created"
 msgstr "Created"
 
-#: app/templates/admin.html:521 app/templates/admin.html:1111
+#: app/templates/admin.html:521 app/templates/admin.html:1132
 msgid "Filename"
 msgstr "Filename"
 
-#: app/templates/admin.html:533 app/templates/admin.html:1097
+#: app/templates/admin.html:533 app/templates/admin.html:1118
 msgid "No backups found"
 msgstr "No backups found"
 
@@ -3869,7 +3874,7 @@ msgstr "Source: default"
 msgid "This version ships"
 msgstr "This version ships"
 
-#: app/templates/admin.html:724 app/templates/admin.html:1015
+#: app/templates/admin.html:724 app/templates/admin.html:1036
 #: app/templates/base.html:117
 msgid "Saved"
 msgstr "Saved"
@@ -3902,8 +3907,8 @@ msgstr "Documents and RAG"
 msgid "Scheduler"
 msgstr "Scheduler"
 
-#: app/templates/admin.html:735 app/templates/admin.html:1095
-#: app/templates/admin.html:1197 app/templates/base.html:81
+#: app/templates/admin.html:735 app/templates/admin.html:1116
+#: app/templates/admin.html:1218 app/templates/base.html:81
 msgid "Delete"
 msgstr "Delete"
 
@@ -3916,322 +3921,406 @@ msgid "Media generation"
 msgstr "Media generation"
 
 #: app/templates/admin.html:740
+msgid "Video understanding"
+msgstr "Video understanding"
+
+#: app/templates/admin.html:741
+msgid "How a clip is understood: auto, wemm or frames"
+msgstr "How a clip is understood: auto, wemm or frames"
+
+#: app/templates/admin.html:742
+msgid "Card memory from which auto prefers the WeMM sidecar (MB)"
+msgstr "Card memory from which auto prefers the WeMM sidecar (MB)"
+
+#: app/templates/admin.html:743
+msgid "Stills taken from a clip on the frames path"
+msgstr "Stills taken from a clip on the frames path"
+
+#: app/templates/admin.html:744
+msgid "An uploaded clip heavier than this is re-encoded (MB)"
+msgstr "An uploaded clip heavier than this is re-encoded (MB)"
+
+#: app/templates/admin.html:745
+msgid "An uploaded clip wider than this is re-encoded (pixels)"
+msgstr "An uploaded clip wider than this is re-encoded (pixels)"
+
+#: app/templates/admin.html:746
+msgid "An uploaded clip is cut at this length (seconds)"
+msgstr "An uploaded clip is cut at this length (seconds)"
+
+#: app/templates/admin.html:747
+msgid "How much of a clip's soundtrack is transcribed (seconds)"
+msgstr "How much of a clip's soundtrack is transcribed (seconds)"
+
+#: app/templates/admin.html:748
+msgid "Largest clip accepted through the chunked upload (MB)"
+msgstr "Largest clip accepted through the chunked upload (MB)"
+
+#: app/templates/admin.html:749
+msgid "Share of the card a model may fill and still count as fitting (percent)"
+msgstr "Share of the card a model may fill and still count as fitting (percent)"
+
+#: app/templates/admin.html:750
+msgid "Let a chat message with a clip be analysed (WeMM-Video sidecar)"
+msgstr "Let a chat message with a clip be analysed (WeMM-Video sidecar)"
+
+#: app/templates/admin.html:751
+msgid "WeMM-Video sidecar URL"
+msgstr "WeMM-Video sidecar URL"
+
+#: app/templates/admin.html:752
+msgid "One video analysis timeout (seconds)"
+msgstr "One video analysis timeout (seconds)"
+
+#: app/templates/admin.html:753
+msgid "Longest clip accepted (seconds)"
+msgstr "Longest clip accepted (seconds)"
+
+#: app/templates/admin.html:754
+msgid "Frame ceiling for one analysis"
+msgstr "Frame ceiling for one analysis"
+
+#: app/templates/admin.html:755
+msgid "Frames sampled per second"
+msgstr "Frames sampled per second"
+
+#: app/templates/admin.html:756
+msgid "Context window for the WeMM runtime"
+msgstr "Context window for the WeMM runtime"
+
+#: app/templates/admin.html:757
+msgid "CPU threads (0 = the runtime default)"
+msgstr "CPU threads (0 = the runtime default)"
+
+#: app/templates/admin.html:758
+msgid "VRAM reserved on a GPU host (MB)"
+msgstr "VRAM reserved on a GPU host (MB)"
+
+#: app/templates/admin.html:759
+msgid "How long an availability answer is trusted"
+msgstr "How long an availability answer is trusted"
+
+#: app/templates/admin.html:760
+msgid "Wall-clock limit for one trace; a photo stops here"
+msgstr "Wall-clock limit for one trace; a photo stops here"
+
+#: app/templates/admin.html:761
 msgid "Music generation"
 msgstr "Music generation"
 
-#: app/templates/admin.html:742
+#: app/templates/admin.html:763
 msgid "Voice"
 msgstr "Voice"
 
-#: app/templates/admin.html:743
+#: app/templates/admin.html:764
 msgid "Memory and history"
 msgstr "Memory and history"
 
-#: app/templates/admin.html:744
+#: app/templates/admin.html:765
 msgid "API"
 msgstr "API"
 
-#: app/templates/admin.html:745
+#: app/templates/admin.html:766
 msgid "Service"
 msgstr "Service"
 
-#: app/templates/admin.html:746
+#: app/templates/admin.html:767
 msgid "Debug"
 msgstr "Debug"
 
-#: app/templates/admin.html:748
+#: app/templates/admin.html:769
 msgid "Use the per-user Tavily key before the local search engine"
 msgstr "Use the per-user Tavily key before the local search engine"
 
-#: app/templates/admin.html:749
+#: app/templates/admin.html:770
 msgid "Offer the network diagnostics tools to users who were granted them"
 msgstr "Offer the network diagnostics tools to users who were granted them"
 
-#: app/templates/admin.html:750
+#: app/templates/admin.html:771
 msgid "Network diagnostics service URL"
 msgstr "Network diagnostics service URL"
 
-#: app/templates/admin.html:751
+#: app/templates/admin.html:772
 msgid "Bearer token for the network diagnostics service"
 msgstr "Bearer token for the network diagnostics service"
 
-#: app/templates/admin.html:752
+#: app/templates/admin.html:773
 msgid "Tavily API base URL"
 msgstr "Tavily API base URL"
 
-#: app/templates/admin.html:753
+#: app/templates/admin.html:774
 msgid "Tavily search request timeout (seconds)"
 msgstr "Tavily search request timeout (seconds)"
 
-#: app/templates/admin.html:754
+#: app/templates/admin.html:775
 msgid "Timeout for the Tavily quota lookup (seconds)"
 msgstr "Timeout for the Tavily quota lookup (seconds)"
 
-#: app/templates/admin.html:755
+#: app/templates/admin.html:776
 msgid "Maximum results requested from Tavily"
 msgstr "Maximum results requested from Tavily"
 
-#: app/templates/admin.html:756
+#: app/templates/admin.html:777
 msgid "Tavily depth: basic, advanced, fast or ultra-fast"
 msgstr "Tavily depth: basic, advanced, fast or ultra-fast"
 
-#: app/templates/admin.html:757
+#: app/templates/admin.html:778
 msgid "How long an answered quota lookup is reused (seconds)"
 msgstr "How long an answered quota lookup is reused (seconds)"
 
-#: app/templates/admin.html:758
+#: app/templates/admin.html:779
 msgid "How long an unreachable quota endpoint is remembered (seconds)"
 msgstr "How long an unreachable quota endpoint is remembered (seconds)"
 
-#: app/templates/admin.html:759
+#: app/templates/admin.html:780
 msgid "Local SearXNG base URL"
 msgstr "Local SearXNG base URL"
 
-#: app/templates/admin.html:760
+#: app/templates/admin.html:781
 msgid "SearXNG request timeout (seconds)"
 msgstr "SearXNG request timeout (seconds)"
 
-#: app/templates/admin.html:761
+#: app/templates/admin.html:782
 msgid "Maximum results requested from SearXNG"
 msgstr "Maximum results requested from SearXNG"
 
-#: app/templates/admin.html:762
+#: app/templates/admin.html:783
 msgid "Characters of search context passed to the model"
 msgstr "Characters of search context passed to the model"
 
-#: app/templates/admin.html:763
+#: app/templates/admin.html:784
 msgid "Enable the Crawl4AI page reader and site crawler"
 msgstr "Enable the Crawl4AI page reader and site crawler"
 
-#: app/templates/admin.html:764
+#: app/templates/admin.html:785
 msgid "Crawl4AI service URL"
 msgstr "Crawl4AI service URL"
 
-#: app/templates/admin.html:765
+#: app/templates/admin.html:786
 msgid "Bearer token for the Crawl4AI service"
 msgstr "Bearer token for the Crawl4AI service"
 
-#: app/templates/admin.html:766
+#: app/templates/admin.html:787
 msgid "Maximum pages per crawl"
 msgstr "Maximum pages per crawl"
 
-#: app/templates/admin.html:767
+#: app/templates/admin.html:788
 msgid "Maximum link depth per crawl"
 msgstr "Maximum link depth per crawl"
 
-#: app/templates/admin.html:768
+#: app/templates/admin.html:789
 msgid "Whole-crawl wall-clock limit (seconds)"
 msgstr "Whole-crawl wall-clock limit (seconds)"
 
-#: app/templates/admin.html:769
+#: app/templates/admin.html:790
 msgid "Single page fetch timeout (seconds)"
 msgstr "Single page fetch timeout (seconds)"
 
-#: app/templates/admin.html:770
+#: app/templates/admin.html:791
 msgid "Characters kept per crawled page"
 msgstr "Characters kept per crawled page"
 
-#: app/templates/admin.html:771
+#: app/templates/admin.html:792
 msgid "Characters kept across the whole crawl"
 msgstr "Characters kept across the whole crawl"
 
-#: app/templates/admin.html:772
+#: app/templates/admin.html:793
 msgid "Parallel crawl requests"
 msgstr "Parallel crawl requests"
 
-#: app/templates/admin.html:773
+#: app/templates/admin.html:794
 msgid "Characters of document context passed to the model"
 msgstr "Characters of document context passed to the model"
 
-#: app/templates/admin.html:774
+#: app/templates/admin.html:795
 msgid "Qdrant vector database URL"
 msgstr "Qdrant vector database URL"
 
-#: app/templates/admin.html:775
+#: app/templates/admin.html:796
 msgid "Qdrant API key (optional)"
 msgstr "Qdrant API key (optional)"
 
-#: app/templates/admin.html:776
+#: app/templates/admin.html:797
 msgid "Characters per indexed chunk"
 msgstr "Characters per indexed chunk"
 
-#: app/templates/admin.html:777
+#: app/templates/admin.html:798
 msgid "Characters shared by neighbouring chunks"
 msgstr "Characters shared by neighbouring chunks"
 
-#: app/templates/admin.html:778
+#: app/templates/admin.html:799
 msgid "Chunking strategy: fixed or recursive"
 msgstr "Chunking strategy: fixed or recursive"
 
-#: app/templates/admin.html:780
+#: app/templates/admin.html:801
 msgid "Merge dense vector and full-text retrieval with reciprocal rank fusion"
 msgstr "Merge dense vector and full-text retrieval with reciprocal rank fusion"
 
-#: app/templates/admin.html:781
+#: app/templates/admin.html:802
 msgid "Candidates each retriever returns before fusion"
 msgstr "Candidates each retriever returns before fusion"
 
-#: app/templates/admin.html:782
+#: app/templates/admin.html:803
 msgid "Reciprocal rank fusion constant"
 msgstr "Reciprocal rank fusion constant"
 
-#: app/templates/admin.html:783
+#: app/templates/admin.html:804
 msgid "Reorder the top candidates with the CPU cross-encoder"
 msgstr "Reorder the top candidates with the CPU cross-encoder"
 
-#: app/templates/admin.html:784
+#: app/templates/admin.html:805
 msgid "How many top candidates the reranker reorders"
 msgstr "How many top candidates the reranker reorders"
 
-#: app/templates/admin.html:785 app/templates/admin.html:1001
+#: app/templates/admin.html:806 app/templates/admin.html:1022
 msgid "Reranker request timeout (seconds)"
 msgstr "Reranker request timeout (seconds)"
 
-#: app/templates/admin.html:786
+#: app/templates/admin.html:807
 msgid "Chunks retrieved per document query"
 msgstr "Chunks retrieved per document query"
 
-#: app/templates/admin.html:787
+#: app/templates/admin.html:808
 msgid "Share of the context window given to documents"
 msgstr "Share of the context window given to documents"
 
-#: app/templates/admin.html:788
+#: app/templates/admin.html:809
 msgid "Time budget for scanned-PDF OCR (seconds, 0 = unlimited)"
 msgstr "Time budget for scanned-PDF OCR (seconds, 0 = unlimited)"
 
-#: app/templates/admin.html:789
+#: app/templates/admin.html:810
 msgid "Largest document a user may upload (MB)"
 msgstr "Largest document a user may upload (MB)"
 
-#: app/templates/admin.html:790
+#: app/templates/admin.html:811
 msgid "Documents per user, also the folder limit"
 msgstr "Documents per user, also the folder limit"
 
-#: app/templates/admin.html:791
+#: app/templates/admin.html:812
 msgid "Total document storage per user (MB)"
 msgstr "Total document storage per user (MB)"
 
-#: app/templates/admin.html:792
+#: app/templates/admin.html:813
 msgid "Default upload limit per user (MB), overridable in Users"
 msgstr "Default upload limit per user (MB), overridable in Users"
 
-#: app/templates/admin.html:793
+#: app/templates/admin.html:814
 msgid "Longest accepted file extension"
 msgstr "Longest accepted file extension"
 
-#: app/templates/admin.html:794
+#: app/templates/admin.html:815
 msgid "Largest accepted HTTP request body (MB)"
 msgstr "Largest accepted HTTP request body (MB)"
 
-#: app/templates/admin.html:795
+#: app/templates/admin.html:816
 msgid "Enable background tasks"
 msgstr "Enable background tasks"
 
-#: app/templates/admin.html:796
+#: app/templates/admin.html:817
 msgid "Pure execution budget per task (seconds)"
 msgstr "Pure execution budget per task (seconds)"
 
-#: app/templates/admin.html:797
+#: app/templates/admin.html:818
 msgid "Address of the music sidecar (empty disables music)"
 msgstr "Address of the music sidecar (empty disables music)"
 
-#: app/templates/admin.html:798
+#: app/templates/admin.html:819
 msgid "Time budget for one song (seconds)"
 msgstr "Time budget for one song (seconds)"
 
-#: app/templates/admin.html:799
+#: app/templates/admin.html:820
 msgid "DiT model the sidecar renders with"
 msgstr "DiT model the sidecar renders with"
 
-#: app/templates/admin.html:800
+#: app/templates/admin.html:821
 msgid "Language model that plans the song"
 msgstr "Language model that plans the song"
 
-#: app/templates/admin.html:801
+#: app/templates/admin.html:822
 msgid "Song length when the lyrics do not decide it (seconds)"
 msgstr "Song length when the lyrics do not decide it (seconds)"
 
-#: app/templates/admin.html:802
+#: app/templates/admin.html:823
 msgid "Longest accepted song (seconds)"
 msgstr "Longest accepted song (seconds)"
 
-#: app/templates/admin.html:803
+#: app/templates/admin.html:824
 msgid "Output format: wav, mp3, flac, opus or aac"
 msgstr "Output format: wav, mp3, flac, opus or aac"
 
-#: app/templates/admin.html:804
+#: app/templates/admin.html:825
 msgid "Hard ceiling on the plan length"
 msgstr "Hard ceiling on the plan length"
 
-#: app/templates/admin.html:805
+#: app/templates/admin.html:826
 msgid "Accepted plan rewrites per task"
 msgstr "Accepted plan rewrites per task"
 
-#: app/templates/admin.html:806
+#: app/templates/admin.html:827
 msgid "Passing media steps between plan reviews"
 msgstr "Passing media steps between plan reviews"
 
-#: app/templates/admin.html:807
+#: app/templates/admin.html:828
 msgid "Attempts per step, verification included"
 msgstr "Attempts per step, verification included"
 
-#: app/templates/admin.html:808
+#: app/templates/admin.html:829
 msgid "Local edits after each generation attempt"
 msgstr "Local edits after each generation attempt"
 
-#: app/templates/admin.html:809
+#: app/templates/admin.html:830
 msgid "Redo passes for a rejected step"
 msgstr "Redo passes for a rejected step"
 
-#: app/templates/admin.html:810
+#: app/templates/admin.html:831
 msgid "Chat-free window before a step may run (seconds)"
 msgstr "Chat-free window before a step may run (seconds)"
 
-#: app/templates/admin.html:811
+#: app/templates/admin.html:832
 msgid "Executor cycle interval (seconds)"
 msgstr "Executor cycle interval (seconds)"
 
-#: app/templates/admin.html:812
+#: app/templates/admin.html:833
 msgid "Executor cycles between media subtask checks"
 msgstr "Executor cycles between media subtask checks"
 
-#: app/templates/admin.html:813
+#: app/templates/admin.html:834
 msgid "How long an unknown subtask state is tolerated"
 msgstr "How long an unknown subtask state is tolerated"
 
-#: app/templates/admin.html:814
+#: app/templates/admin.html:835
 msgid "Build a visual continuity sheet for image series"
 msgstr "Build a visual continuity sheet for image series"
 
-#: app/templates/admin.html:815
+#: app/templates/admin.html:836
 msgid "Characters kept in the continuity sheet"
 msgstr "Characters kept in the continuity sheet"
 
-#: app/templates/admin.html:816
+#: app/templates/admin.html:837
 msgid "VRAM wait before a task step gives up (seconds)"
 msgstr "VRAM wait before a task step gives up (seconds)"
 
-#: app/templates/admin.html:817
+#: app/templates/admin.html:838
 msgid "LLM backend: llama-swap or direct llama.cpp"
 msgstr "LLM backend: llama-swap or direct llama.cpp"
 
-#: app/templates/admin.html:818
+#: app/templates/admin.html:839
 msgid "llama-swap API URL"
 msgstr "llama-swap API URL"
 
-#: app/templates/admin.html:819
+#: app/templates/admin.html:840
 msgid "Direct llama.cpp API URL"
 msgstr "Direct llama.cpp API URL"
 
-#: app/templates/admin.html:820
+#: app/templates/admin.html:841
 msgid "Share of the context window given to history"
 msgstr "Share of the context window given to history"
 
-#: app/templates/admin.html:821
+#: app/templates/admin.html:842
 msgid "Tokens reserved below the context limit"
 msgstr "Tokens reserved below the context limit"
 
-#: app/templates/admin.html:822
+#: app/templates/admin.html:843
 msgid ""
 "Minimum tokens reserved for the prompt template (the measured prompt wins"
 " when larger)"
@@ -4239,19 +4328,19 @@ msgstr ""
 "Minimum tokens reserved for the prompt template (the measured prompt wins"
 " when larger)"
 
-#: app/templates/admin.html:823
+#: app/templates/admin.html:844
 msgid "Fallback characters per token for model types without a coefficient"
 msgstr "Fallback characters per token for model types without a coefficient"
 
-#: app/templates/admin.html:824
+#: app/templates/admin.html:845
 msgid "Tokens charged for one attached image"
 msgstr "Tokens charged for one attached image"
 
-#: app/templates/admin.html:825
+#: app/templates/admin.html:846
 msgid "Characters of media descriptions kept in context"
 msgstr "Characters of media descriptions kept in context"
 
-#: app/templates/admin.html:826
+#: app/templates/admin.html:847
 msgid ""
 "Manual cap on the documents' share of the window (0 = derived from the "
 "window and the corpus)"
@@ -4259,7 +4348,7 @@ msgstr ""
 "Manual cap on the documents' share of the window (0 = derived from "
 "thewindow and the corpus)"
 
-#: app/templates/admin.html:827
+#: app/templates/admin.html:848
 msgid ""
 "Manual cap on the conversation share of the window (0 = derived from what"
 " the session holds)"
@@ -4267,23 +4356,23 @@ msgstr ""
 "Manual cap on the conversation share of the window (0 = derived fromwhat "
 "the session holds)"
 
-#: app/templates/admin.html:828
+#: app/templates/admin.html:849
 msgid "Deliver scheduled reminders and actions at all"
 msgstr "Deliver scheduled reminders and actions at all"
 
-#: app/templates/admin.html:829
+#: app/templates/admin.html:850
 msgid "Minutes late before a firing counts as missed rather than on time"
 msgstr "Minutes late before a firing counts as missed rather than on time"
 
-#: app/templates/admin.html:830
+#: app/templates/admin.html:851
 msgid "How many model rounds one action may spend before it must answer"
 msgstr "How many model rounds one action may spend before it must answer"
 
-#: app/templates/admin.html:831
+#: app/templates/admin.html:852
 msgid "Seconds one action may run before it stops; checked before each round"
 msgstr "Seconds one action may run before it stops; checked before each round"
 
-#: app/templates/admin.html:832
+#: app/templates/admin.html:853
 msgid ""
 "The smallest step between two runs of a recurring action (5 on a GPU "
 "host, 15 on a CPU-only one)"
@@ -4291,7 +4380,7 @@ msgstr ""
 "The smallest step between two runs of a recurring action (5 on a GPU "
 "host, 15 on a CPU-only one)"
 
-#: app/templates/admin.html:833
+#: app/templates/admin.html:854
 msgid ""
 "A reminder missed while the server was down: all of them, only the last "
 "one, or none"
@@ -4299,7 +4388,7 @@ msgstr ""
 "A reminder missed while the server was down: all of them, only the last "
 "one, or none"
 
-#: app/templates/admin.html:834
+#: app/templates/admin.html:855
 msgid ""
 "An action missed while the server was down: all of them, only the last "
 "one, or none"
@@ -4307,7 +4396,7 @@ msgstr ""
 "An action missed while the server was down: all of them, only the last "
 "one, or none"
 
-#: app/templates/admin.html:835
+#: app/templates/admin.html:856
 msgid ""
 "The most firings one catch-up delivers; past it only the newest arrives, "
 "with how many were skipped"
@@ -4315,7 +4404,7 @@ msgstr ""
 "The most firings one catch-up delivers; past it only the newest arrives, "
 "with how many were skipped"
 
-#: app/templates/admin.html:836
+#: app/templates/admin.html:857
 msgid ""
 "Minutes before its target an action is queued, so its answer is ready on "
 "time; this is the floor and the answer when there is no history to "
@@ -4325,7 +4414,7 @@ msgstr ""
 "time; this is the floor and the answer when there is no history to "
 "measure"
 
-#: app/templates/admin.html:837
+#: app/templates/admin.html:858
 msgid ""
 "Queue an action ahead by the median of its own recent completed runs "
 "instead of the fixed lead"
@@ -4333,15 +4422,15 @@ msgstr ""
 "Queue an action ahead by the median of its own recent completed runs "
 "instead of the fixed lead"
 
-#: app/templates/admin.html:838
+#: app/templates/admin.html:859
 msgid "Seconds added to that median before converting it to whole minutes"
 msgstr "Seconds added to that median before converting it to whole minutes"
 
-#: app/templates/admin.html:839
+#: app/templates/admin.html:860
 msgid "The largest lead the measured history may ask for, in minutes"
 msgstr "The largest lead the measured history may ask for, in minutes"
 
-#: app/templates/admin.html:840
+#: app/templates/admin.html:861
 msgid ""
 "Minutes after its target a run that never started is cancelled with a "
 "short notice"
@@ -4349,7 +4438,7 @@ msgstr ""
 "Minutes after its target a run that never started is cancelled with a "
 "short notice"
 
-#: app/templates/admin.html:841
+#: app/templates/admin.html:862
 msgid ""
 "How much work one task request may spend: min, norm or max (applies after"
 " a restart)"
@@ -4357,11 +4446,11 @@ msgstr ""
 "How much work one task request may spend: min, norm or max (appliesafter "
 "a restart)"
 
-#: app/templates/admin.html:842
+#: app/templates/admin.html:863
 msgid "When a step is checked: each, final or off (applies after a restart)"
 msgstr "When a step is checked: each, final or off (applies after a restart)"
 
-#: app/templates/admin.html:843
+#: app/templates/admin.html:864
 msgid ""
 "Offer tools from the configured MCP servers to the chat model (applies "
 "immediately)"
@@ -4369,11 +4458,11 @@ msgstr ""
 "Offer tools from the configured MCP servers to the chat model "
 "(appliesimmediately)"
 
-#: app/templates/admin.html:844
+#: app/templates/admin.html:865
 msgid "Timeout for one MCP request (seconds)"
 msgstr "Timeout for one MCP request (seconds)"
 
-#: app/templates/admin.html:845
+#: app/templates/admin.html:866
 #, python-brace-format
 msgid ""
 "Configured MCP servers: a JSON array of {name, url, token, allow} "
@@ -4382,7 +4471,7 @@ msgstr ""
 "Configured MCP servers: a JSON array of {name, url, token, allow}(applies"
 " immediately)"
 
-#: app/templates/admin.html:846
+#: app/templates/admin.html:867
 msgid ""
 "Route through the request kernel (one JSON decision) instead of the "
 "marker router"
@@ -4390,15 +4479,15 @@ msgstr ""
 "Route through the request kernel (one JSON decision) instead of themarker"
 " router"
 
-#: app/templates/admin.html:847
+#: app/templates/admin.html:868
 msgid "Ask the server for a JSON-object reply from the request kernel"
 msgstr "Ask the server for a JSON-object reply from the request kernel"
 
-#: app/templates/admin.html:848
+#: app/templates/admin.html:869
 msgid "Ask for a schema-constrained reply from the request kernel"
 msgstr "Ask for a schema-constrained reply from the request kernel"
 
-#: app/templates/admin.html:849
+#: app/templates/admin.html:870
 msgid ""
 "Keep residents that fit next to a new model (auto) or unload everything "
 "(off)"
@@ -4406,39 +4495,39 @@ msgstr ""
 "Keep residents that fit next to a new model (auto) or unload "
 "everything(off)"
 
-#: app/templates/admin.html:850
+#: app/templates/admin.html:871
 msgid "VRAM kept free for prefill buffers when deciding what to unload"
 msgstr "VRAM kept free for prefill buffers when deciding what to unload"
 
-#: app/templates/admin.html:851
+#: app/templates/admin.html:872
 msgid "RAM kept free for the OS before an idle model is unloaded for a service"
 msgstr "RAM kept free for the OS before an idle model is unloaded for a service"
 
-#: app/templates/admin.html:852
+#: app/templates/admin.html:873
 msgid "RAM kept free on a CPU-only host when deciding whether both big models fit"
 msgstr "RAM kept free on a CPU-only host when deciding whether both big modelsfit"
 
-#: app/templates/admin.html:853
+#: app/templates/admin.html:874
 msgid "CPU-only hosts: idle seconds before the reasoning model releases its RAM"
 msgstr "CPU-only hosts: idle seconds before the reasoning model releases its RAM"
 
-#: app/templates/admin.html:854
+#: app/templates/admin.html:875
 msgid "VRAM budget assumed for the LTX video pipeline when it is not measured"
 msgstr "VRAM budget assumed for the LTX video pipeline when it is not measured"
 
-#: app/templates/admin.html:855
+#: app/templates/admin.html:876
 msgid "CPU-only LTX generation budget in seconds (0 = 85 percent of the timeout)"
 msgstr "CPU-only LTX generation budget in seconds (0 = 85 percent of the timeout)"
 
-#: app/templates/admin.html:856
+#: app/templates/admin.html:877
 msgid "CPU-only Wan generation budget in seconds (0 = 85 percent of the timeout)"
 msgstr "CPU-only Wan generation budget in seconds (0 = 85 percent of the timeout)"
 
-#: app/templates/admin.html:857
+#: app/templates/admin.html:878
 msgid "Snapshots one \"check every room\" request may take"
 msgstr "Snapshots one \"check every room\" request may take"
 
-#: app/templates/admin.html:858
+#: app/templates/admin.html:879
 msgid ""
 "Snapshot width the vision model reads in chat (384 px previews are too "
 "small)"
@@ -4446,336 +4535,336 @@ msgstr ""
 "Snapshot width the vision model reads in chat (384 px previews are "
 "toosmall)"
 
-#: app/templates/admin.html:859
+#: app/templates/admin.html:880
 msgid "Recent messages passed to the router"
 msgstr "Recent messages passed to the router"
 
-#: app/templates/admin.html:860
+#: app/templates/admin.html:881
 msgid "Characters per message passed to the router"
 msgstr "Characters per message passed to the router"
 
-#: app/templates/admin.html:861
+#: app/templates/admin.html:882
 msgid "Long-term facts passed to the router"
 msgstr "Long-term facts passed to the router"
 
-#: app/templates/admin.html:862
+#: app/templates/admin.html:883
 msgid "Startup health-check attempts per service"
 msgstr "Startup health-check attempts per service"
 
-#: app/templates/admin.html:863
+#: app/templates/admin.html:884
 msgid "Delay between startup health checks (seconds)"
 msgstr "Delay between startup health checks (seconds)"
 
-#: app/templates/admin.html:864
+#: app/templates/admin.html:885
 msgid "How long to wait for VRAM to free (seconds)"
 msgstr "How long to wait for VRAM to free (seconds)"
 
-#: app/templates/admin.html:865
+#: app/templates/admin.html:886
 msgid "Image generation wrapper URL"
 msgstr "Image generation wrapper URL"
 
-#: app/templates/admin.html:866
+#: app/templates/admin.html:887
 msgid "Model used for image generation"
 msgstr "Model used for image generation"
 
-#: app/templates/admin.html:867
+#: app/templates/admin.html:888
 msgid "Model used for image editing"
 msgstr "Model used for image editing"
 
-#: app/templates/admin.html:868
+#: app/templates/admin.html:889
 msgid "Image generation timeout (seconds)"
 msgstr "Image generation timeout (seconds)"
 
-#: app/templates/admin.html:869
+#: app/templates/admin.html:890
 msgid "Default image width (pixels)"
 msgstr "Default image width (pixels)"
 
-#: app/templates/admin.html:870
+#: app/templates/admin.html:891
 msgid "Default image height (pixels)"
 msgstr "Default image height (pixels)"
 
-#: app/templates/admin.html:871
+#: app/templates/admin.html:892
 msgid "Default diffusion steps"
 msgstr "Default diffusion steps"
 
-#: app/templates/admin.html:872
+#: app/templates/admin.html:893
 msgid "Default classifier-free guidance scale"
 msgstr "Default classifier-free guidance scale"
 
-#: app/templates/admin.html:873
+#: app/templates/admin.html:894
 msgid "Video backend (ltx or wan)"
 msgstr "Video backend (ltx or wan)"
 
-#: app/templates/admin.html:874
+#: app/templates/admin.html:895
 msgid "LTX-Video wrapper URL"
 msgstr "LTX-Video wrapper URL"
 
-#: app/templates/admin.html:875
+#: app/templates/admin.html:896
 msgid "LTX-Video model file"
 msgstr "LTX-Video model file"
 
-#: app/templates/admin.html:876
+#: app/templates/admin.html:897
 msgid "LTX-Video generation timeout (seconds)"
 msgstr "LTX-Video generation timeout (seconds)"
 
-#: app/templates/admin.html:877
+#: app/templates/admin.html:898
 msgid "Wan video wrapper URL (sd.cpp container)"
 msgstr "Wan video wrapper URL (sd.cpp container)"
 
-#: app/templates/admin.html:878
+#: app/templates/admin.html:899
 msgid "Wan 2.2 model file"
 msgstr "Wan 2.2 model file"
 
-#: app/templates/admin.html:879
+#: app/templates/admin.html:900
 msgid "Wan generation timeout (seconds)"
 msgstr "Wan generation timeout (seconds)"
 
-#: app/templates/admin.html:880
+#: app/templates/admin.html:901
 msgid "Wan denoising steps (4 for Turbo)"
 msgstr "Wan denoising steps (4 for Turbo)"
 
-#: app/templates/admin.html:881
+#: app/templates/admin.html:902
 msgid "Wan classifier-free guidance scale"
 msgstr "Wan classifier-free guidance scale"
 
-#: app/templates/admin.html:882
+#: app/templates/admin.html:903
 msgid "Wan flow shift"
 msgstr "Wan flow shift"
 
-#: app/templates/admin.html:883
+#: app/templates/admin.html:904
 msgid "Allow Wan video generation on a CPU-only host"
 msgstr "Allow Wan video generation on a CPU-only host"
 
-#: app/templates/admin.html:884
+#: app/templates/admin.html:905
 msgid "Largest single image side (pixels)"
 msgstr "Largest single image side (pixels)"
 
-#: app/templates/admin.html:885
+#: app/templates/admin.html:906
 msgid "Largest image upload (MB)"
 msgstr "Largest image upload (MB)"
 
-#: app/templates/admin.html:886
+#: app/templates/admin.html:907
 msgid "Side limit when several images are attached"
 msgstr "Side limit when several images are attached"
 
-#: app/templates/admin.html:887
+#: app/templates/admin.html:908
 msgid "Maximum accepted image width"
 msgstr "Maximum accepted image width"
 
-#: app/templates/admin.html:888 app/templates/chat.html:369
+#: app/templates/admin.html:909 app/templates/chat.html:369
 #: app/templates/chat.html:545
 msgid "Knowledge graph"
 msgstr "Knowledge graph"
 
-#: app/templates/admin.html:889
+#: app/templates/admin.html:910
 msgid "Use the knowledge graph in retrieval"
 msgstr "Use the knowledge graph in retrieval"
 
-#: app/templates/admin.html:890
+#: app/templates/admin.html:911
 msgid "Extract entities while idle (auto: on for a GPU host)"
 msgstr "Extract entities while idle (auto: on for a GPU host)"
 
-#: app/templates/admin.html:891
+#: app/templates/admin.html:912
 msgid "Model that extracts entities (multimodal or reasoning)"
 msgstr "Model that extracts entities (multimodal or reasoning)"
 
-#: app/templates/admin.html:892
+#: app/templates/admin.html:913
 msgid "Traversal depth around the seeds"
 msgstr "Traversal depth around the seeds"
 
-#: app/templates/admin.html:893
+#: app/templates/admin.html:914
 msgid "Entities seeded per question"
 msgstr "Entities seeded per question"
 
-#: app/templates/admin.html:894
+#: app/templates/admin.html:915
 msgid "Relations turned into retrieval candidates"
 msgstr "Relations turned into retrieval candidates"
 
-#: app/templates/admin.html:895
+#: app/templates/admin.html:916
 msgid "Share of the evidence budget the graph may take"
 msgstr "Share of the evidence budget the graph may take"
 
-#: app/templates/admin.html:896
+#: app/templates/admin.html:917
 msgid "Cap for the graph block in the prompt"
 msgstr "Cap for the graph block in the prompt"
 
-#: app/templates/admin.html:897
+#: app/templates/admin.html:918
 msgid "Node cap of one graph API response"
 msgstr "Node cap of one graph API response"
 
-#: app/templates/admin.html:898
+#: app/templates/admin.html:919
 msgid "Cosine threshold for a document-to-document edge"
 msgstr "Cosine threshold for a document-to-document edge"
 
-#: app/templates/admin.html:899
+#: app/templates/admin.html:920
 msgid "Document edges kept per document"
 msgstr "Document edges kept per document"
 
-#: app/templates/admin.html:900
+#: app/templates/admin.html:921
 msgid "Maximum accepted image height"
 msgstr "Maximum accepted image height"
 
-#: app/templates/admin.html:901
+#: app/templates/admin.html:922
 msgid "Images per chat message"
 msgstr "Images per chat message"
 
-#: app/templates/admin.html:902
+#: app/templates/admin.html:923
 msgid "Audio attachments per chat message"
 msgstr "Audio attachments per chat message"
 
-#: app/templates/admin.html:903
+#: app/templates/admin.html:924
 msgid "Largest audio upload (MB)"
 msgstr "Largest audio upload (MB)"
 
-#: app/templates/admin.html:904
+#: app/templates/admin.html:925
 msgid "Largest audio file accepted as a video soundtrack (MB)"
 msgstr "Largest audio file accepted as a video soundtrack (MB)"
 
-#: app/templates/admin.html:905
+#: app/templates/admin.html:926
 msgid "Longest video built from a still picture (seconds)"
 msgstr "Longest video built from a still picture (seconds)"
 
-#: app/templates/admin.html:906
+#: app/templates/admin.html:927
 msgid "ffmpeg mux timeout for a clip and its soundtrack (seconds)"
 msgstr "ffmpeg mux timeout for a clip and its soundtrack (seconds)"
 
-#: app/templates/admin.html:907
+#: app/templates/admin.html:928
 msgid "Largest voice message (MB)"
 msgstr "Largest voice message (MB)"
 
-#: app/templates/admin.html:908
+#: app/templates/admin.html:929
 msgid "Enable deep analysis"
 msgstr "Enable deep analysis"
 
-#: app/templates/admin.html:909
+#: app/templates/admin.html:930
 msgid "Model driving the analysis loop"
 msgstr "Model driving the analysis loop"
 
-#: app/templates/admin.html:910
+#: app/templates/admin.html:931
 msgid "Hard ceiling on analysis steps"
 msgstr "Hard ceiling on analysis steps"
 
-#: app/templates/admin.html:911
+#: app/templates/admin.html:932
 msgid "Wall-clock limit (0 = derived from the step budget)"
 msgstr "Wall-clock limit (0 = derived from the step budget)"
 
-#: app/templates/admin.html:912
+#: app/templates/admin.html:933
 msgid "Sandbox execution limit (seconds)"
 msgstr "Sandbox execution limit (seconds)"
 
-#: app/templates/admin.html:913
+#: app/templates/admin.html:934
 msgid "Characters kept per observation"
 msgstr "Characters kept per observation"
 
-#: app/templates/admin.html:914
+#: app/templates/admin.html:935
 msgid "Tokens per sub-model call"
 msgstr "Tokens per sub-model call"
 
-#: app/templates/admin.html:915
+#: app/templates/admin.html:936
 msgid "Web lookups per analysis"
 msgstr "Web lookups per analysis"
 
-#: app/templates/admin.html:916
+#: app/templates/admin.html:937
 msgid "Largest corpus accepted (characters)"
 msgstr "Largest corpus accepted (characters)"
 
-#: app/templates/admin.html:917
+#: app/templates/admin.html:938
 msgid "Piper TTS service URL"
 msgstr "Piper TTS service URL"
 
-#: app/templates/admin.html:918
+#: app/templates/admin.html:939
 msgid "Piper synthesis timeout (seconds)"
 msgstr "Piper synthesis timeout (seconds)"
 
-#: app/templates/admin.html:919
+#: app/templates/admin.html:940
 msgid "Kokoro TTS service URL"
 msgstr "Kokoro TTS service URL"
 
-#: app/templates/admin.html:920
+#: app/templates/admin.html:941
 msgid "Kokoro synthesis timeout (seconds)"
 msgstr "Kokoro synthesis timeout (seconds)"
 
-#: app/templates/admin.html:921
+#: app/templates/admin.html:942
 msgid "Whisper speech-recognition URL"
 msgstr "Whisper speech-recognition URL"
 
-#: app/templates/admin.html:922
+#: app/templates/admin.html:943
 msgid "Transcription timeout (seconds)"
 msgstr "Transcription timeout (seconds)"
 
-#: app/templates/admin.html:923
+#: app/templates/admin.html:944
 msgid "Run Whisper transcription on the GPU"
 msgstr "Run Whisper transcription on the GPU"
 
-#: app/templates/admin.html:924
+#: app/templates/admin.html:945
 msgid "VRAM budget for the Whisper container (MB)"
 msgstr "VRAM budget for the Whisper container (MB)"
 
-#: app/templates/admin.html:925
+#: app/templates/admin.html:946
 msgid "Address of the voice-isolation sidecar (empty disables it)"
 msgstr "Address of the voice-isolation sidecar (empty disables it)"
 
-#: app/templates/admin.html:926
+#: app/templates/admin.html:947
 msgid "Daily recording minutes one account may clean (0 disables the ceiling)"
 msgstr "Daily recording minutes one account may clean (0 disables the ceiling)"
 
-#: app/templates/admin.html:927
+#: app/templates/admin.html:948
 msgid "Daily GPU minutes per account across media and isolation (0 disables)"
 msgstr "Daily GPU minutes per account across media and isolation (0 disables)"
 
-#: app/templates/admin.html:928
+#: app/templates/admin.html:949
 msgid "Render two takes and keep the one with the better lyric recall (2 = on)"
 msgstr "Render two takes and keep the one with the better lyric recall (2 = on)"
 
-#: app/templates/admin.html:929
+#: app/templates/admin.html:950
 msgid "VRAM the isolation call reserves (MB); 0 derives it from the render chunk"
 msgstr "VRAM the isolation call reserves (MB); 0 derives it from the render chunk"
 
-#: app/templates/admin.html:930
+#: app/templates/admin.html:951
 msgid "Render chunk for isolation in seconds (0 = checkpoint default of 8 s)"
 msgstr "Render chunk for isolation in seconds (0 = checkpoint default of 8 s)"
 
-#: app/templates/admin.html:931
+#: app/templates/admin.html:952
 msgid "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
 msgstr "Chunk crossfade for isolation in seconds (0 = checkpoint default of 2 s)"
 
-#: app/templates/admin.html:932
+#: app/templates/admin.html:953
 msgid "Demucs sidecar URL; empty disables stem separation"
 msgstr "Demucs sidecar URL; empty disables stem separation"
 
-#: app/templates/admin.html:933
+#: app/templates/admin.html:954
 msgid "Unlimited-SVG sidecar URL; empty disables image tracing"
 msgstr "Unlimited-SVG sidecar URL; empty disables image tracing"
 
-#: app/templates/admin.html:934
+#: app/templates/admin.html:955
 msgid "Offer the image_to_svg tool (1/0)"
 msgstr "Offer the image_to_svg tool (1/0)"
 
-#: app/templates/admin.html:935
+#: app/templates/admin.html:956
 msgid "How long one image trace may take (seconds)"
 msgstr "How long one image trace may take (seconds)"
 
-#: app/templates/admin.html:936
+#: app/templates/admin.html:957
 msgid "Token ceiling for one traced SVG"
 msgstr "Token ceiling for one traced SVG"
 
-#: app/templates/admin.html:937
+#: app/templates/admin.html:958
 msgid "How long an availability answer is trusted (seconds)"
 msgstr "How long an availability answer is trusted (seconds)"
 
-#: app/templates/admin.html:938
+#: app/templates/admin.html:959
 msgid "Offer the separate_stems tool (1/0)"
 msgstr "Offer the separate_stems tool (1/0)"
 
-#: app/templates/admin.html:939
+#: app/templates/admin.html:960
 msgid "Longest recording the separator accepts (minutes)"
 msgstr "Longest recording the separator accepts (minutes)"
 
-#: app/templates/admin.html:940
+#: app/templates/admin.html:961
 msgid "How long one separation may take (seconds)"
 msgstr "How long one separation may take (seconds)"
 
-#: app/templates/admin.html:941
+#: app/templates/admin.html:962
 msgid ""
 "Fallback destination when an account has no webhook of its own (empty "
 "disables)"
@@ -4783,251 +4872,251 @@ msgstr ""
 "Fallback destination when an account has no webhook of its own (empty "
 "disables)"
 
-#: app/templates/admin.html:942
+#: app/templates/admin.html:963
 msgid "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)"
 msgstr "Secret used to sign the webhook body (X-FLAI-Signature, sha256=...)"
 
-#: app/templates/admin.html:943
+#: app/templates/admin.html:964
 msgid "Clean a recording on request"
 msgstr "Clean a recording on request"
 
-#: app/templates/admin.html:944
+#: app/templates/admin.html:965
 msgid "Time budget for one isolated file (seconds)"
 msgstr "Time budget for one isolated file (seconds)"
 
-#: app/templates/admin.html:945
+#: app/templates/admin.html:966
 msgid "Largest file the sidecar accepts (MB)"
 msgstr "Largest file the sidecar accepts (MB)"
 
-#: app/templates/admin.html:946
+#: app/templates/admin.html:967
 msgid "Hard ceiling of the sidecar (minutes)"
 msgstr "Hard ceiling of the sidecar (minutes)"
 
-#: app/templates/admin.html:947
+#: app/templates/admin.html:968
 msgid "Longest recording the isolate action accepts (seconds)"
 msgstr "Longest recording the isolate action accepts (seconds)"
 
-#: app/templates/admin.html:948
+#: app/templates/admin.html:969
 msgid "How long an SVG tracer availability answer is trusted (seconds)"
 msgstr "How long an SVG tracer availability answer is trusted (seconds)"
 
-#: app/templates/admin.html:949
+#: app/templates/admin.html:970
 msgid "VRAM the isolation call reserves on a card (MB)"
 msgstr "VRAM the isolation call reserves on a card (MB)"
 
-#: app/templates/admin.html:950
+#: app/templates/admin.html:971
 msgid "Format of the cleaned file: mp3 or wav"
 msgstr "Format of the cleaned file: mp3 or wav"
 
-#: app/templates/admin.html:951
+#: app/templates/admin.html:972
 msgid "SuperLocalMemory service URL"
 msgstr "SuperLocalMemory service URL"
 
-#: app/templates/admin.html:952
+#: app/templates/admin.html:973
 msgid "Automatic fact extraction mode (auto, on, off)"
 msgstr "Automatic fact extraction mode (auto, on, off)"
 
-#: app/templates/admin.html:953
+#: app/templates/admin.html:974
 msgid "Minimum recall score for non-profile facts"
 msgstr "Minimum recall score for non-profile facts"
 
-#: app/templates/admin.html:954
+#: app/templates/admin.html:975
 msgid "Quiet window before fact extraction starts (seconds)"
 msgstr "Quiet window before fact extraction starts (seconds)"
 
-#: app/templates/admin.html:955
+#: app/templates/admin.html:976
 msgid "Facts recalled per message"
 msgstr "Facts recalled per message"
 
-#: app/templates/admin.html:956
+#: app/templates/admin.html:977
 msgid "Minimum similarity for a recalled fact"
 msgstr "Minimum similarity for a recalled fact"
 
-#: app/templates/admin.html:957
+#: app/templates/admin.html:978
 msgid "Confidence below which a fact starts decaying"
 msgstr "Confidence below which a fact starts decaying"
 
-#: app/templates/admin.html:958
+#: app/templates/admin.html:979
 msgid "Days after which a fact loses weight"
 msgstr "Days after which a fact loses weight"
 
-#: app/templates/admin.html:959
+#: app/templates/admin.html:980
 msgid "Facts considered in one merge pass"
 msgstr "Facts considered in one merge pass"
 
-#: app/templates/admin.html:960
+#: app/templates/admin.html:981
 msgid "Characters per merged fact"
 msgstr "Characters per merged fact"
 
-#: app/templates/admin.html:961
+#: app/templates/admin.html:982
 msgid "Facts kept per merge batch"
 msgstr "Facts kept per merge batch"
 
-#: app/templates/admin.html:962
+#: app/templates/admin.html:983
 msgid "Facts that must fit the model window"
 msgstr "Facts that must fit the model window"
 
-#: app/templates/admin.html:963
+#: app/templates/admin.html:984
 msgid "Characters in a rolling session summary"
 msgstr "Characters in a rolling session summary"
 
-#: app/templates/admin.html:964
+#: app/templates/admin.html:985
 msgid "Messages read when building a summary"
 msgstr "Messages read when building a summary"
 
-#: app/templates/admin.html:965
+#: app/templates/admin.html:986
 msgid "Trimmed messages needed before summarizing"
 msgstr "Trimmed messages needed before summarizing"
 
-#: app/templates/admin.html:966
+#: app/templates/admin.html:987
 msgid "History matches per search"
 msgstr "History matches per search"
 
-#: app/templates/admin.html:967
+#: app/templates/admin.html:988
 msgid "Characters of history context passed to the model"
 msgstr "Characters of history context passed to the model"
 
-#: app/templates/admin.html:968
+#: app/templates/admin.html:989
 msgid "Characters per history message"
 msgstr "Characters per history message"
 
-#: app/templates/admin.html:969
+#: app/templates/admin.html:990
 msgid "Messages kept in the conversation window"
 msgstr "Messages kept in the conversation window"
 
-#: app/templates/admin.html:970
+#: app/templates/admin.html:991
 msgid "Messages loaded per session by default"
 msgstr "Messages loaded per session by default"
 
-#: app/templates/admin.html:971
+#: app/templates/admin.html:992
 msgid "Largest message page the API returns"
 msgstr "Largest message page the API returns"
 
-#: app/templates/admin.html:972
+#: app/templates/admin.html:993
 msgid "Enable the public OpenAI-compatible API"
 msgstr "Enable the public OpenAI-compatible API"
 
-#: app/templates/admin.html:973
+#: app/templates/admin.html:994
 msgid "Rate limits, e.g. 60 per minute;1000 per hour"
 msgstr "Rate limits, e.g. 60 per minute;1000 per hour"
 
-#: app/templates/admin.html:974
+#: app/templates/admin.html:995
 msgid "Synchronous API waiters per instance"
 msgstr "Synchronous API waiters per instance"
 
-#: app/templates/admin.html:975
+#: app/templates/admin.html:996
 msgid "How long a synchronous request waits (seconds)"
 msgstr "How long a synchronous request waits (seconds)"
 
-#: app/templates/admin.html:976
+#: app/templates/admin.html:997
 msgid "Allowed origins for /v1, comma separated"
 msgstr "Allowed origins for /v1, comma separated"
 
-#: app/templates/admin.html:977
+#: app/templates/admin.html:998
 msgid "How long API results stay in Redis (seconds)"
 msgstr "How long API results stay in Redis (seconds)"
 
-#: app/templates/admin.html:978
+#: app/templates/admin.html:999
 msgid "Enable camera support"
 msgstr "Enable camera support"
 
-#: app/templates/admin.html:979
+#: app/templates/admin.html:1000
 msgid "Room snapshot service URL"
 msgstr "Room snapshot service URL"
 
-#: app/templates/admin.html:980
+#: app/templates/admin.html:1001
 msgid "Shared API key of the room snapshot service"
 msgstr "Shared API key of the room snapshot service"
 
-#: app/templates/admin.html:981
+#: app/templates/admin.html:1002
 msgid "Camera MCP server URL (agent mode)"
 msgstr "Camera MCP server URL (agent mode)"
 
-#: app/templates/admin.html:982
+#: app/templates/admin.html:1003
 msgid "Preview width requested from the camera service (pixels)"
 msgstr "Preview width requested from the camera service (pixels)"
 
-#: app/templates/admin.html:983
+#: app/templates/admin.html:1004
 msgid "Parallel camera captures per preview refresh"
 msgstr "Parallel camera captures per preview refresh"
 
-#: app/templates/admin.html:985
+#: app/templates/admin.html:1006
 msgid "Camera service timeout (seconds)"
 msgstr "Camera service timeout (seconds)"
 
-#: app/templates/admin.html:986
+#: app/templates/admin.html:1007
 msgid "Camera availability check interval (seconds)"
 msgstr "Camera availability check interval (seconds)"
 
-#: app/templates/admin.html:987
+#: app/templates/admin.html:1008
 msgid "IANA timezone used for dates and monitoring"
 msgstr "IANA timezone used for dates and monitoring"
 
-#: app/templates/admin.html:988
+#: app/templates/admin.html:1009
 msgid "Token for gated Hugging Face repositories"
 msgstr "Token for gated Hugging Face repositories"
 
-#: app/templates/admin.html:989
+#: app/templates/admin.html:1010
 msgid "Largest model file the Hub may download (GB)"
 msgstr "Largest model file the Hub may download (GB)"
 
-#: app/templates/admin.html:990
+#: app/templates/admin.html:1011
 msgid "Free disk margin kept after a download (GB)"
 msgstr "Free disk margin kept after a download (GB)"
 
-#: app/templates/admin.html:991
+#: app/templates/admin.html:1012
 msgid "Results per Hugging Face search"
 msgstr "Results per Hugging Face search"
 
-#: app/templates/admin.html:992
+#: app/templates/admin.html:1013
 msgid "Download timeout (seconds)"
 msgstr "Download timeout (seconds)"
 
-#: app/templates/admin.html:993
+#: app/templates/admin.html:1014
 msgid "Largest queue wait before a task is rejected (seconds)"
 msgstr "Largest queue wait before a task is rejected (seconds)"
 
-#: app/templates/admin.html:994
+#: app/templates/admin.html:1015
 msgid "Expose the debug endpoints"
 msgstr "Expose the debug endpoints"
 
-#: app/templates/admin.html:995
+#: app/templates/admin.html:1016
 msgid "Log token-estimation details"
 msgstr "Log token-estimation details"
 
-#: app/templates/admin.html:996
+#: app/templates/admin.html:1017
 msgid "Merge full-text and vector search results (RRF)"
 msgstr "Merge full-text and vector search results (RRF)"
 
-#: app/templates/admin.html:997
+#: app/templates/admin.html:1018
 msgid "Candidates fetched from each retriever before fusion"
 msgstr "Candidates fetched from each retriever before fusion"
 
-#: app/templates/admin.html:998
+#: app/templates/admin.html:1019
 msgid "RRF constant: lower values favour the top of each list"
 msgstr "RRF constant: lower values favour the top of each list"
 
-#: app/templates/admin.html:999
+#: app/templates/admin.html:1020
 msgid "Reorder retrieved candidates with a cross-encoder"
 msgstr "Reorder retrieved candidates with a cross-encoder"
 
-#: app/templates/admin.html:1000
+#: app/templates/admin.html:1021
 msgid "Candidates scored by the reranker"
 msgstr "Candidates scored by the reranker"
 
-#: app/templates/admin.html:1002
+#: app/templates/admin.html:1023
 msgid "Searches and page fetches since the 1st of the month"
 msgstr "Searches and page fetches since the 1st of the month"
 
-#: app/templates/admin.html:1003
+#: app/templates/admin.html:1024
 msgid "Tavily API - unavailable"
 msgstr "Tavily API - unavailable"
 
-#: app/templates/admin.html:1004
+#: app/templates/admin.html:1025
 msgid "Tavily API - invalid key"
 msgstr "Tavily API - invalid key"
 
-#: app/templates/admin.html:1010
+#: app/templates/admin.html:1031
 #, python-brace-format
 msgid ""
 "Per-user limit in MB. Leave the field empty to use the default ({default}"
@@ -5036,7 +5125,7 @@ msgstr ""
 "Per-user limit in MB. Leave the field empty to use the default ({default}"
 " MB)."
 
-#: app/templates/admin.html:1011
+#: app/templates/admin.html:1032
 msgid ""
 "Enter a whole number of megabytes, or leave the field empty for the "
 "default limit"
@@ -5044,103 +5133,103 @@ msgstr ""
 "Enter a whole number of megabytes, or leave the field empty for the "
 "default limit"
 
-#: app/templates/admin.html:1018
+#: app/templates/admin.html:1039
 msgid "Reasoning"
 msgstr "Reasoning"
 
-#: app/templates/admin.html:1019
+#: app/templates/admin.html:1040
 msgid "Multimodal"
 msgstr "Multimodal"
 
-#: app/templates/admin.html:1020
+#: app/templates/admin.html:1041
 msgid "Embedding"
 msgstr "Embedding"
 
-#: app/templates/admin.html:1021
+#: app/templates/admin.html:1042
 msgid "-- Select model --"
 msgstr "-- Select model --"
 
-#: app/templates/admin.html:1022 app/templates/chat.html:198
+#: app/templates/admin.html:1043 app/templates/chat.html:198
 msgid "Loading..."
 msgstr "Loading..."
 
-#: app/templates/admin.html:1023
+#: app/templates/admin.html:1044
 msgid "No llama-server URL provided"
 msgstr "No llama-server URL provided"
 
-#: app/templates/admin.html:1024
+#: app/templates/admin.html:1045
 msgid "Context Length"
 msgstr "Context Length"
 
-#: app/templates/admin.html:1025
+#: app/templates/admin.html:1046
 msgid "Temperature"
 msgstr "Temperature"
 
-#: app/templates/admin.html:1026
+#: app/templates/admin.html:1047
 msgid "Top P"
 msgstr "Top P"
 
-#: app/templates/admin.html:1027
+#: app/templates/admin.html:1048
 msgid "Timeout (s)"
 msgstr "Timeout (s)"
 
-#: app/templates/admin.html:1028
+#: app/templates/admin.html:1049
 msgid "Architecture:"
 msgstr "Architecture:"
 
-#: app/templates/admin.html:1029
+#: app/templates/admin.html:1050
 msgid "Parameters:"
 msgstr "Parameters:"
 
-#: app/templates/admin.html:1030
+#: app/templates/admin.html:1051
 msgid "Quantization:"
 msgstr "Quantization:"
 
-#: app/templates/admin.html:1031
+#: app/templates/admin.html:1052
 msgid "Max context length:"
 msgstr "Max context length:"
 
-#: app/templates/admin.html:1032
+#: app/templates/admin.html:1053
 msgid "from GGUF file"
 msgstr "from GGUF file"
 
-#: app/templates/admin.html:1033
+#: app/templates/admin.html:1054
 msgid "from known models"
 msgstr "from known models"
 
-#: app/templates/admin.html:1034
+#: app/templates/admin.html:1055
 msgid "Embedding length:"
 msgstr "Embedding length:"
 
-#: app/templates/admin.html:1035
+#: app/templates/admin.html:1056
 msgid "File size:"
 msgstr "File size:"
 
-#: app/templates/admin.html:1036
+#: app/templates/admin.html:1057
 msgid "Type:"
 msgstr "Type:"
 
-#: app/templates/admin.html:1037
+#: app/templates/admin.html:1058
 msgid "MTP support:"
 msgstr "MTP support:"
 
-#: app/templates/admin.html:1038
+#: app/templates/admin.html:1059
 msgid "yes"
 msgstr "yes"
 
-#: app/templates/admin.html:1039
+#: app/templates/admin.html:1060
 msgid "no"
 msgstr "no"
 
-#: app/templates/admin.html:1041
+#: app/templates/admin.html:1062
 msgid "timeout_fetching_model_info"
 msgstr "Timeout fetching model info"
 
-#: app/templates/admin.html:1042
+#: app/templates/admin.html:1063
 msgid "This model cannot be saved (not enough VRAM/RAM). Choose a smaller model."
 msgstr "This model cannot be saved (not enough VRAM/RAM). Choose a smaller model."
 
-#: app/templates/admin.html:1043
+#: app/templates/admin.html:1064
 msgid ""
 "The multimodal module requires a Vision model (with mmproj), not a plain "
 "chat model."
@@ -5148,113 +5237,113 @@ msgstr ""
 "The multimodal module requires a Vision model (with mmproj), not a plain "
 "chat model."
 
-#: app/templates/admin.html:1045
+#: app/templates/admin.html:1066
 msgid "Please select a model first."
 msgstr "Please select a model first."
 
-#: app/templates/admin.html:1046
+#: app/templates/admin.html:1067
 msgid "Context length must be at least 512."
 msgstr "Context length must be at least 512."
 
-#: app/templates/admin.html:1047
+#: app/templates/admin.html:1068
 #, python-brace-format
 msgid "Context length cannot exceed {max} (max for this model)."
 msgstr "Context length cannot exceed {max} (max for this model)."
 
-#: app/templates/admin.html:1048
+#: app/templates/admin.html:1069
 msgid "Temperature must be between 0.0 and 2.0."
 msgstr "Temperature must be between 0.0 and 2.0."
 
-#: app/templates/admin.html:1049
+#: app/templates/admin.html:1070
 msgid "Top P must be between 0.0 and 1.0."
 msgstr "Top P must be between 0.0 and 1.0."
 
-#: app/templates/admin.html:1050
+#: app/templates/admin.html:1071
 msgid "Timeout must be between 0 and 1200 seconds."
 msgstr "Timeout must be between 0 and 1200 seconds."
 
-#: app/templates/admin.html:1051
+#: app/templates/admin.html:1072
 msgid "Repeat Penalty"
 msgstr "Repeat Penalty"
 
-#: app/templates/admin.html:1052
+#: app/templates/admin.html:1073
 msgid "Repeat penalty must be between 1.0 and 2.0."
 msgstr "Repeat penalty must be between 1.0 and 2.0."
 
-#: app/templates/admin.html:1060
+#: app/templates/admin.html:1081
 msgid "Chunk configuration saved. Reindexing started."
 msgstr "Chunk configuration saved. Reindexing started."
 
-#: app/templates/admin.html:1061
+#: app/templates/admin.html:1082
 msgid "Chunk configuration saved."
 msgstr "Chunk configuration saved."
 
-#: app/templates/admin.html:1062
+#: app/templates/admin.html:1083
 msgid "vram_optimal"
 msgstr "Used VRAM: 100%, RAM: 0% - optimal"
 
-#: app/templates/admin.html:1063
+#: app/templates/admin.html:1084
 msgid "vram_optimal_dynamic"
 msgstr "VRAM in use: %1%% (model is loaded)"
 
-#: app/templates/admin.html:1064
+#: app/templates/admin.html:1085
 msgid "vram_estimated"
 msgstr "VRAM: ~%1% MB / %2% MB (%3%%) — estimated"
 
 # VRAM management messages
-#: app/templates/admin.html:1065
+#: app/templates/admin.html:1086
 msgid "vram_measured"
 msgstr "VRAM: %1% MB / %2% MB (%3%%) — measured (%4% measurements)"
 
-#: app/templates/admin.html:1066
+#: app/templates/admin.html:1087
 msgid "vram_detail"
 msgstr " (model=%1% + KV=%2% + compute=%3% MB)"
 
-#: app/templates/admin.html:1067
+#: app/templates/admin.html:1088
 msgid "calculating_vram"
 msgstr "Calculating..."
 
-#: app/templates/admin.html:1068
+#: app/templates/admin.html:1089
 msgid "vram_partial_high"
 msgstr "Used VRAM: 100%, RAM: %2%% - good"
 
-#: app/templates/admin.html:1069
+#: app/templates/admin.html:1090
 msgid "vram_partial_med"
 msgstr "Used VRAM: 100%, RAM: %2%% - moderate"
 
-#: app/templates/admin.html:1070
+#: app/templates/admin.html:1091
 msgid "vram_partial_low"
 msgstr "Used VRAM: 100%, RAM: %2%% - slow, delays"
 
-#: app/templates/admin.html:1071
+#: app/templates/admin.html:1092
 msgid "no_gpu_full"
 msgstr "No GPU. Used %1%% RAM - slow"
 
-#: app/templates/admin.html:1072
+#: app/templates/admin.html:1093
 msgid "ram_estimate"
 msgstr "Used %1%% RAM"
 
-#: app/templates/admin.html:1073
+#: app/templates/admin.html:1094
 msgid "no_gpu_low"
 msgstr "No GPU. Used %1%% RAM - very slow"
 
-#: app/templates/admin.html:1074
+#: app/templates/admin.html:1095
 msgid "vram_nodata_gpu"
 msgstr "GPU: %1% MB (no model data)"
 
-#: app/templates/admin.html:1075
+#: app/templates/admin.html:1096
 msgid "vram_nodata"
 msgstr "No data for estimation"
 
-#: app/templates/admin.html:1076
+#: app/templates/admin.html:1097
 msgid "ngl_info"
 msgstr "ngl=%1%, layers=%2%"
 
-#: app/templates/admin.html:1077
+#: app/templates/admin.html:1098
 msgid "ngl_offload_hint"
 msgstr "(%1%/%2% layers on GPU, ~5-10× slower)"
 
-#: app/templates/admin.html:1078
+#: app/templates/admin.html:1099
 msgid ""
 "Reindexing all documents with new embedding model started. This may take "
 "a while."
@@ -5262,48 +5351,48 @@ msgstr ""
 "Reindexing all documents with new embedding model started. This may take "
 "a while."
 
-#: app/templates/admin.html:1079
+#: app/templates/admin.html:1100
 msgid "Reindex all documents? This will rebuild all document embeddings."
 msgstr "Reindex all documents? This will rebuild all document embeddings."
 
-#: app/templates/admin.html:1081
+#: app/templates/admin.html:1102
 msgid "Local"
 msgstr "Local"
 
-#: app/templates/admin.html:1082
+#: app/templates/admin.html:1103
 msgid "Please provide llama-server URL first"
 msgstr "Please provide llama-server URL first"
 
-#: app/templates/admin.html:1083
+#: app/templates/admin.html:1104
 msgid "Please provide llama-server URL first."
 msgstr "Please provide llama-server URL first."
 
-#: app/templates/admin.html:1084
+#: app/templates/admin.html:1105
 msgid "Please provide llama-server URL."
 msgstr "Please provide llama-server URL."
 
-#: app/templates/admin.html:1086
+#: app/templates/admin.html:1107
 msgid "llama-server available"
 msgstr "llama-server available"
 
-#: app/templates/admin.html:1087
+#: app/templates/admin.html:1108
 msgid "llama-server unavailable"
 msgstr "llama-server unavailable"
 
-#: app/templates/admin.html:1094
+#: app/templates/admin.html:1115
 msgid "Restore"
 msgstr "Restore"
 
-#: app/templates/admin.html:1096 app/templates/admin.html:1194
+#: app/templates/admin.html:1117 app/templates/admin.html:1215
 msgid "Download"
 msgstr "Download"
 
-#: app/templates/admin.html:1098
+#: app/templates/admin.html:1119
 #, python-brace-format
 msgid "Restore users database from {filename}? Current data will be replaced."
 msgstr "Restore users database from {filename}? Current data will be replaced."
 
-#: app/templates/admin.html:1099
+#: app/templates/admin.html:1120
 #, python-brace-format
 msgid ""
 "Restore full backup from {filename}? All data (users, chats, documents, "
@@ -5312,153 +5401,153 @@ msgstr ""
 "Restore full backup from {filename}? All data (users, chats, documents, "
 "files) will be replaced."
 
-#: app/templates/admin.html:1100
+#: app/templates/admin.html:1121
 #, python-brace-format
 msgid "Delete file {filename}? This action cannot be undone."
 msgstr "Delete file {filename}? This action cannot be undone."
 
-#: app/templates/admin.html:1101
+#: app/templates/admin.html:1122
 #, python-brace-format
 msgid "Backup created: {filename}"
 msgstr "Backup created: {filename}"
 
-#: app/templates/admin.html:1102
+#: app/templates/admin.html:1123
 #, python-brace-format
 msgid "Data restored from: {filename}"
 msgstr "Data restored from: {filename}"
 
-#: app/templates/admin.html:1103
+#: app/templates/admin.html:1124
 #, python-brace-format
 msgid "File deleted: {filename}"
 msgstr "File deleted: {filename}"
 
-#: app/templates/admin.html:1106
+#: app/templates/admin.html:1127
 msgid "Error deleting backup"
 msgstr "Error deleting backup"
 
-#: app/templates/admin.html:1107
+#: app/templates/admin.html:1128
 msgid "Refresh list"
 msgstr "Refresh list"
 
-#: app/templates/admin.html:1108
+#: app/templates/admin.html:1129
 msgid "Success"
 msgstr "Success"
 
-#: app/templates/admin.html:1109
+#: app/templates/admin.html:1130
 msgid "Creating..."
 msgstr "Creating..."
 
-#: app/templates/admin.html:1110
+#: app/templates/admin.html:1131
 msgid "Restoring..."
 msgstr "Restoring..."
 
-#: app/templates/admin.html:1125
+#: app/templates/admin.html:1146
 msgid "Camera list updated"
 msgstr "Camera list updated"
 
-#: app/templates/admin.html:1126
+#: app/templates/admin.html:1147
 #, python-brace-format
 msgid "Cameras synced: {count}"
 msgstr "Cameras synced: {count}"
 
-#: app/templates/admin.html:1128
+#: app/templates/admin.html:1149
 msgid "Error syncing cameras"
 msgstr "Error syncing cameras"
 
-#: app/templates/admin.html:1132
+#: app/templates/admin.html:1153
 msgid "Platform"
 msgstr "Platform"
 
-#: app/templates/admin.html:1133 app/templates/admin.html:1188
+#: app/templates/admin.html:1154 app/templates/admin.html:1209
 msgid "GPU"
 msgstr "GPU"
 
-#: app/templates/admin.html:1134 app/templates/admin.html:1190
+#: app/templates/admin.html:1155 app/templates/admin.html:1211
 msgid "CPU"
 msgstr "CPU"
 
-#: app/templates/admin.html:1135
+#: app/templates/admin.html:1156
 msgid "CPU cores"
 msgstr "CPU cores"
 
-#: app/templates/admin.html:1136
+#: app/templates/admin.html:1157
 msgid "VRAM"
 msgstr "VRAM"
 
-#: app/templates/admin.html:1137
+#: app/templates/admin.html:1158
 msgid "CUDA"
 msgstr "CUDA"
 
-#: app/templates/admin.html:1138
+#: app/templates/admin.html:1159
 msgid "RAM"
 msgstr "RAM"
 
-#: app/templates/admin.html:1139
+#: app/templates/admin.html:1160
 msgid "GB"
 msgstr "GB"
 
-#: app/templates/admin.html:1140
+#: app/templates/admin.html:1161
 msgid "of"
 msgstr "of"
 
-#: app/templates/admin.html:1143
+#: app/templates/admin.html:1164
 msgid "Searching…"
 msgstr "Searching…"
 
-#: app/templates/admin.html:1144
+#: app/templates/admin.html:1165
 msgid "Enter a search query…"
 msgstr "Enter a search query…"
 
-#: app/templates/admin.html:1145
+#: app/templates/admin.html:1166
 msgid "No models found"
 msgstr "No models found"
 
-#: app/templates/admin.html:1146
+#: app/templates/admin.html:1167
 msgid "Reranker"
 msgstr "Reranker"
 
-#: app/templates/admin.html:1147
+#: app/templates/admin.html:1168
 msgid "Cross-encoder reranking"
 msgstr "Cross-encoder reranking"
 
-#: app/templates/admin.html:1148
+#: app/templates/admin.html:1169
 msgid "Candidates to rerank"
 msgstr "Candidates to rerank"
 
-#: app/templates/admin.html:1169
+#: app/templates/admin.html:1190
 msgid "Model Hub request failed"
 msgstr "Model Hub request failed"
 
-#: app/templates/admin.html:1170
+#: app/templates/admin.html:1191
 msgid "Access required"
 msgstr "Access required"
 
-#: app/templates/admin.html:1171
+#: app/templates/admin.html:1192
 msgid "Non-commercial"
 msgstr "Non-commercial"
 
-#: app/templates/admin.html:1172
+#: app/templates/admin.html:1193
 #, python-brace-format
 msgid "Downloading {pct}% — {total} MB"
 msgstr "Downloading {pct}% — {total} MB"
 
-#: app/templates/admin.html:1173
+#: app/templates/admin.html:1194
 msgid "Verifying checksum…"
 msgstr "Verifying checksum…"
 
-#: app/templates/admin.html:1174
+#: app/templates/admin.html:1195
 msgid "Downloaded — refresh the Models tab"
 msgstr "Downloaded — refresh the Models tab"
 
-#: app/templates/admin.html:1175
+#: app/templates/admin.html:1196
 msgid "Universal"
 msgstr "Universal"
 
-#: app/templates/admin.html:1177
+#: app/templates/admin.html:1198
 msgid "Choose a universal model in the card below first."
 msgstr "Choose a universal model in the card below first."
 
-#: app/templates/admin.html:1178
+#: app/templates/admin.html:1199
 msgid ""
 "No model with both reasoning and a vision projector was found. Download "
 "one in Model Hub."
@@ -5466,7 +5555,7 @@ msgstr ""
 "No model with both reasoning and a vision projector was found. Download "
 "one in Model Hub."
 
-#: app/templates/admin.html:1179
+#: app/templates/admin.html:1200
 msgid ""
 "Single-model mode is on: the multimodal and reasoning cards below are not"
 " used."
@@ -5474,68 +5563,68 @@ msgstr ""
 "Single-model mode is on: the multimodal and reasoning cards below are not"
 " used."
 
-#: app/templates/admin.html:1180
+#: app/templates/admin.html:1201
 msgid "Two-model mode: a small multimodal model plus a large reasoning model."
 msgstr "Two-model mode: a small multimodal model plus a large reasoning model."
 
-#: app/templates/admin.html:1181
+#: app/templates/admin.html:1202
 msgid "Mode saved. The model list reloads within a few seconds."
 msgstr "Mode saved. The model list reloads within a few seconds."
 
-#: app/templates/admin.html:1182
+#: app/templates/admin.html:1203
 msgid "Download failed"
 msgstr "Download failed"
 
-#: app/templates/admin.html:1183
+#: app/templates/admin.html:1204
 msgid "Download cancelled"
 msgstr "Download cancelled"
 
-#: app/templates/admin.html:1185
+#: app/templates/admin.html:1206
 msgid "Searching for suitable models…"
 msgstr "Searching for suitable models…"
 
-#: app/templates/admin.html:1186
+#: app/templates/admin.html:1207
 msgid "Recalculating fit…"
 msgstr "Recalculating fit…"
 
-#: app/templates/admin.html:1187
+#: app/templates/admin.html:1208
 msgid "Computing fit…"
 msgstr "Computing fit…"
 
-#: app/templates/admin.html:1189
+#: app/templates/admin.html:1210
 msgid "GPU+CPU"
 msgstr "GPU+CPU"
 
-#: app/templates/admin.html:1191
+#: app/templates/admin.html:1212
 msgid "Impossible"
 msgstr "Impossible"
 
-#: app/templates/admin.html:1192
+#: app/templates/admin.html:1213
 msgid "sec"
 msgstr " s"
 
-#: app/templates/admin.html:1193
+#: app/templates/admin.html:1214
 msgid "Max context"
 msgstr "Max context"
 
-#: app/templates/admin.html:1195
+#: app/templates/admin.html:1216
 msgid "Downloaded"
 msgstr "Downloaded"
 
-#: app/templates/admin.html:1196
+#: app/templates/admin.html:1217
 msgid "Installed via Model Hub"
 msgstr "Installed via Model Hub"
 
-#: app/templates/admin.html:1198
+#: app/templates/admin.html:1219
 #, python-brace-format
 msgid "Delete model {filename} and its service files from disk?"
 msgstr "Delete model {filename} and its service files from disk?"
 
-#: app/templates/admin.html:1199
+#: app/templates/admin.html:1220
 msgid "No access to Hugging Face — downloads from the Model Hub are unavailable"
 msgstr "No access to Hugging Face — downloads from the Model Hub are unavailable"
 
-#: app/templates/admin.html:1200
+#: app/templates/admin.html:1221
 msgid ""
 "Manually put .gguf files into the models directory (/models), then press "
 "Update model list in the Models tab"
@@ -5543,80 +5632,80 @@ msgstr ""
 "Manually put .gguf files into the models directory (/models), then press "
 "Update model list in the Models tab"
 
-#: app/templates/admin.html:1201
+#: app/templates/admin.html:1222
 #, python-brace-format
 msgid "Service files totalling {n} MB will be downloaded with the model"
 msgstr "Service files totalling {n} MB will be downloaded with the model"
 
-#: app/templates/admin.html:1202
+#: app/templates/admin.html:1223
 msgid "Failed to load branding settings"
 msgstr "Failed to load branding settings"
 
-#: app/templates/admin.html:1203
+#: app/templates/admin.html:1224
 msgid "Logo uploaded"
 msgstr "Logo uploaded"
 
-#: app/templates/admin.html:1204
+#: app/templates/admin.html:1225
 msgid "Custom logo deleted — the built-in logo is shown"
 msgstr "Custom logo deleted — the built-in logo is shown"
 
-#: app/templates/admin.html:1206
+#: app/templates/admin.html:1227
 msgid "Site names saved"
 msgstr "Site names saved"
 
-#: app/templates/admin.html:1208
+#: app/templates/admin.html:1229
 msgid "Logo upload failed"
 msgstr "Logo upload failed"
 
-#: app/templates/admin.html:1209
+#: app/templates/admin.html:1230
 msgid "Bundled"
 msgstr "Bundled"
 
-#: app/templates/admin.html:1210
+#: app/templates/admin.html:1231
 msgid "Installed"
 msgstr "Installed"
 
-#: app/templates/admin.html:1211
+#: app/templates/admin.html:1232
 msgid "Shadowed by a bundled skill"
 msgstr "Shadowed by a bundled skill"
 
-#: app/templates/admin.html:1212
+#: app/templates/admin.html:1233
 msgid "Rename"
 msgstr "Rename"
 
-#: app/templates/admin.html:1213
+#: app/templates/admin.html:1234
 msgid "Read-only"
 msgstr "Read-only"
 
-#: app/templates/admin.html:1214
+#: app/templates/admin.html:1235
 msgid "Edit"
 msgstr "Edit"
 
-#: app/templates/admin.html:1215
+#: app/templates/admin.html:1236
 msgid "Not available here"
 msgstr "Not available here"
 
-#: app/templates/admin.html:1216
+#: app/templates/admin.html:1237
 msgid "Unknown tool"
 msgstr "Unknown tool"
 
-#: app/templates/admin.html:1217
+#: app/templates/admin.html:1238
 msgid "Skill saved"
 msgstr "Skill saved"
 
-#: app/templates/admin.html:1218
+#: app/templates/admin.html:1239
 msgid "Skill deleted"
 msgstr "Skill deleted"
 
-#: app/templates/admin.html:1219
+#: app/templates/admin.html:1240
 msgid "Skill enabled"
 msgstr "Skill enabled"
 
-#: app/templates/admin.html:1220
+#: app/templates/admin.html:1241
 msgid "Skill disabled"
 msgstr "Skill disabled"
 
-#: app/templates/admin.html:1221
+#: app/templates/admin.html:1242
 msgid "The same name is already taken"
 msgstr "The same name is already taken"
 
@@ -7395,3 +7484,4 @@ msgstr "Could not connect to video generation service"
 
 #~ msgid "The picture is too detailed to vectorise; try a simpler image."
 #~ msgstr "The picture is too detailed to vectorise; try a simpler image."
+

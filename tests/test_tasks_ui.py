@@ -188,7 +188,8 @@ class TestTasksFrontendLogic:
         assert "user-message" in CHAT_TASKS
         assert "assistant-message bot-message" in CHAT_TASKS
         assert "message-content" in CHAT_TASKS
-        assert "DOMPurify.sanitize(marked.parse(" in CHAT_TASKS
+        assert "content.innerHTML = DOMPurify.sanitize(" in CHAT_TASKS
+        assert "marked.parse(wrapBareHtmlDocument(body))" in CHAT_TASKS
 
     def test_answer_is_gated_on_awaiting_status(self):
         assert "task.status !== 'awaiting_user'" in CHAT_TASKS
@@ -661,7 +662,8 @@ class TestReviewGuards:
         block = self._function_block(CHAT_TASKS, "function renderTaskMessage(")
         assert "if (isUser)" in block
         assert "content.textContent = body" in block
-        assert "content.innerHTML = DOMPurify.sanitize(marked.parse(body))" in block
+        assert "content.innerHTML = DOMPurify.sanitize(" in block
+        assert "marked.parse(wrapBareHtmlDocument(body))" in block
         assert ".task-user-content" in CHAT_CSS
 
     def test_style_emoji_needs_a_model(self):

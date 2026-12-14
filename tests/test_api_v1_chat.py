@@ -46,7 +46,7 @@ def chat_stub(monkeypatch):
     )
     monkeypatch.setattr(
         "app.routes.api_v1.enqueue_chat",
-        lambda api_user, session_id, text, images=None: (
+        lambda api_user, session_id, text, images=None, videos=None: (
             state["enqueued"].append((api_user["login"], session_id, text, images))
             or ("task-1", {"position": 1, "estimated_seconds": 3, "queue_type": "fast"})
         ),

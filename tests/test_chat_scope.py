@@ -70,7 +70,9 @@ def test_scope_popover_cannot_overflow_the_viewport():
 def test_the_corpus_is_sent_with_every_message():
     """The Documents-panel snapshot travels as doc_ids, not as a folder filter."""
     js = Path("app/static/js/chat-init.js").read_text(encoding="utf-8")
-    assert js.count("doc_ids: corpusDocIds()") == 1, "the JSON branch carries the corpus"
+    # Two JSON send branches since v13.9: the ordinary one and the chunked
+    # upload's, which posts upload_id after the pieces go up.
+    assert js.count("doc_ids: corpusDocIds()") == 2, "every JSON branch carries the corpus"
     assert js.count("formData.append('doc_ids', JSON.stringify(corpusDocIds()))") == 1
     assert "getChatScope" not in js, "the popover ticks documents now; no separate filter is sent"
 

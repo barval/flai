@@ -596,20 +596,25 @@ async function sendMessage() {
     const isAudioFile = (tempAttachedFile && tempAttachedFile.type && tempAttachedFile.type.startsWith('audio/'))
         || tempFiles.some(isAudioTypeFile);
 
-    // Read the multi-queue images as base64 so the optimistic message shows
-    // them right away. Previously only the legacy single-slot file was
-    // rendered — with several images the user saw text only until F5.
-    const readExtraAsBase64 = async (files) => {
+    // Read the multi-queue attachments so the optimistic message shows them
+    // right away. Images travel as base64; a clip (or any other file) is a blob
+    // URL over the File itself — a phone video is gigabytes and must not be
+    // read into memory just to paint it. Previously everything except images
+    // was skipped, and the user saw text only until the page was reloaded.
+    const readExtraAttachments = async (files) => {
         const out = [];
         for (const f of files) {
-            if (!isImageFile(f)) continue;
-            const data = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result.split(',')[1] || '');
-                reader.onerror = reject;
-                reader.readAsDataURL(f);
-            });
-            out.push({ data, type: f.type, name: f.name });
+            if (isImageFile(f)) {
+                const data = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result.split(',')[1] || '');
+                    reader.onerror = reject;
+                    reader.readAsDataURL(f);
+                });
+                out.push({ data, type: f.type, name: f.name });
+            } else {
+                out.push({ data: URL.createObjectURL(f), type: f.type || '', name: f.name });
+            }
         }
         return out;
     };
@@ -625,7 +630,11 @@ async function sendMessage() {
             userContent.push({ "type": type, "file_data": fileData, "file_type": fileType, "file_name": fileName, "file_path": filePath });
         }
         for (const p of (extraParts || [])) {
-            userContent.push({ "type": "image", "file_data": p.data, "file_type": p.type, "file_name": p.name });
+            let type = "file";
+            if (p.type && p.type.startsWith('video/')) type = "video";
+            else if (p.type && p.type.startsWith('audio/')) type = "audio";
+            else if (p.type && p.type.startsWith('image/')) type = "image";
+            userContent.push({ "type": type, "file_data": p.data, "file_type": p.type, "file_name": p.name });
         }
 
         const msgElement = originalDisplayMessage('user', JSON.stringify(userContent), fileData, fileType, fileName, filePath, timestamp);
@@ -926,7 +935,16 @@ async function sendMessage() {
                 const uploadId = await uploadClipInChunks(tempAttachedFile, (percent) => {
                     if (sendButton) sendButton.innerHTML = '⏳ ' + percent + '%';
                 });
-                displayUserMessage(null, null, null, null, await readExtraAsBase64(tempFiles));
+                // Paint the clip from the File itself (a blob URL): the prepared
+                // copy is only known to the server, and reading the original
+                // into base64 is what this path exists to avoid.
+                displayUserMessage(
+                    URL.createObjectURL(tempAttachedFile),
+                    tempAttachedFile.type || 'video/mp4',
+                    tempAttachedFile.name,
+                    null,
+                    await readExtraAttachments(tempFiles)
+                );
                 sendToServer(uploadId);
             } catch (err) {
                 if (!window.IS_RELOADING) {
@@ -962,7 +980,7 @@ async function sendMessage() {
                 // The legacy slot carries only this file; queued images still
                 // belong in the optimistic content, otherwise they stay
                 // invisible until F5 (the tempId relabel never re-renders).
-                displayUserMessage(fileData, fileType, fileName, null, await readExtraAsBase64(tempFiles));
+                displayUserMessage(fileData, fileType, fileName, null, await readExtraAttachments(tempFiles));
                 sendToServer();
                 
                 // Note: unlockSendButton is now handled in finally block of sendToServer
@@ -988,7 +1006,7 @@ async function sendMessage() {
         try {
             // Multi-image send: read the queued images first, render the
             // optimistic message with them visible, then send.
-            const extraParts = await readExtraAsBase64(tempFiles);
+            const extraParts = await readExtraAttachments(tempFiles);
             displayUserMessage(null, null, null, null, extraParts);
             sendToServer();
             // For text messages, button remains locked until response (unlocked in finally)

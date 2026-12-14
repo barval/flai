@@ -59,7 +59,7 @@ class TestAttachmentChips:
     def test_optimistic_render_includes_multi_queue(self):
         # the no-legacy-file branch reads queued images and passes them into
         # the optimistic user message (images visible before the POST returns)
-        assert "readExtraAsBase64" in CHAT_INIT
+        assert "readExtraAttachments" in CHAT_INIT
         assert "displayUserMessage(null, null, null, null, extraParts)" in CHAT_INIT
 
     def test_first_content_attachment_skipped_only_when_legacy_renders_it(self):
@@ -86,7 +86,7 @@ class TestAttachmentChips:
         # content, so the images stayed invisible for the whole session.
         start = CHAT_INIT.index("reader.onload = async function")
         block = CHAT_INIT[start : CHAT_INIT.index("sendToServer();", start)]
-        assert "await readExtraAsBase64(tempFiles)" in block, (
+        assert "await readExtraAttachments(tempFiles)" in block, (
             "the legacy-slot send must read the queued images and pass them "
             "as extraParts, otherwise they never reach the optimistic render"
         )

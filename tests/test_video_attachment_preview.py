@@ -83,3 +83,18 @@ def test_the_chat_renders_an_attached_clip_as_a_player():
     assert "video.src = partUrl" in js
     init = (ROOT / "app" / "static" / "js" / "chat-init.js").read_text(encoding="utf-8")
     assert "fileType.startsWith('video/')) type = \"video\"" in init
+
+
+def test_a_chunked_clip_is_painted_before_the_server_answers():
+    """The optimistic element must show the clip at once, not only after F5.
+
+    A large clip has no base64 in the browser: the render uses a blob URL over
+    the picked File, and the renderer has to accept it (measured 2026-12-15: the
+    prepared clip appeared only after a reload).
+    """
+    chat = (ROOT / "app" / "static" / "js" / "chat-init.js").read_text(encoding="utf-8")
+    assert "URL.createObjectURL(tempAttachedFile)" in chat
+    assert "readExtraAttachments" in chat
+    messages = (ROOT / "app" / "static" / "js" / "chat-messages.js").read_text(encoding="utf-8")
+    assert "String(fileData).startsWith('blob:')" in messages
+    assert "String(part.file_data || '').startsWith('blob:')" in messages

@@ -745,7 +745,11 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         if (filePath) {
             fileUrl = '/api/files/' + filePath;
         } else if (fileData) {
-            fileUrl = 'data:' + fileType + ';base64,' + fileData;
+            // An optimistic render may carry a blob URL over the File the person
+            // picked (a phone clip is far too big to read into base64).
+            fileUrl = String(fileData).startsWith('blob:')
+                ? fileData
+                : 'data:' + fileType + ';base64,' + fileData;
         }
 
         if (fileUrl) {
@@ -815,8 +819,11 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
             // produced a broken image, so such parts are skipped.
             const hasSource = part.file_path || part.file_data;
             if (!hasSource) continue;
-            const partUrl = part.file_path ? '/api/files/' + part.file_path
-                : 'data:' + part.file_type + ';base64,' + part.file_data;
+            const partUrl = part.file_path
+                ? '/api/files/' + part.file_path
+                : String(part.file_data || '').startsWith('blob:')
+                    ? part.file_data
+                    : 'data:' + part.file_type + ';base64,' + part.file_data;
             if (part.type === 'image' || (part.file_type && part.file_type.startsWith('image/'))) {
                 const imgWrap = document.createElement('div');
                 imgWrap.className = 'image-container';

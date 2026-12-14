@@ -169,6 +169,13 @@
 
 ### Fixed
 
+- **A chunked clip is visible at once, not only after a reload.** The optimistic
+  render of a clip sent in pieces had no bytes to show, and the user-message echo
+  is skipped while the optimistic element is unconfirmed, so the player appeared
+  only after F5 (measured 2026-12-14). The render now paints the picked File
+  through a blob URL, and the extras renderer carries a clip (or any queued file)
+  the same way instead of dropping everything that was not an image.
+
 - **A body over the limit answers with the limit, not an HTML page.** The web
   routes had no 413 handler (only `/v1` did), so an oversized upload reached the
   chat as Flask's HTML page and was reported as "invalid server response". A new

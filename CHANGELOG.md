@@ -169,6 +169,15 @@
 
 ### Fixed
 
+- **An attached clip is a video from the first render, and its notice follows
+  it.** `displayFileType()` still carried the old lone-clip demotion: a `.mp4`
+  (and `.mov`, `.mkv`, `.avi`) optimistic render became `audio/mp4`, so the chat
+  showed an audio player until a reload drew the stored `video/mp4` row
+  (measured 2026-12-14). The list now holds only browser recordings (webm, ogg,
+  oga, m4a). The "video has been reduced" notice was also written before the
+  user's message and therefore stood above it; both notices (image and clip) are
+  now saved after the message row.
+
 - **A chunked clip is visible at once, not only after a reload.** The optimistic
   render of a clip sent in pieces had no bytes to show, and the user-message echo
   is skipped while the optimistic element is unconfirmed, so the player appeared

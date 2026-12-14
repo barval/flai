@@ -223,8 +223,12 @@ class TestOptimisticAttachmentType:
         assert "function displayFileType(file)" in CHAT_INIT
         assert "const AUDIO_CONTAINER_EXTENSIONS = [" in CHAT_INIT
         line = next(ln for ln in CHAT_INIT.split("\n") if ln.startswith("const AUDIO_CONTAINER_EXTENSIONS"))
-        for ext in ("'webm'", "'mp4'", "'ogg'"):
+        # Only a browser recording is a voice note: mp4/mov/mkv are clips, even
+        # when the browser labels them audio/mp4 (measured 2026-12-14).
+        for ext in ("'webm'", "'ogg'"):
             assert ext in line
+        for ext in ("'mp4'", "'mov'", "'mkv'", "'avi'"):
+            assert ext not in line
         helper = CHAT_INIT[CHAT_INIT.index("function displayFileType(file)"):]
         helper = helper[: helper.index("\n}\n")]
         assert "startsWith('video/')" in helper

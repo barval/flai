@@ -493,6 +493,10 @@ def send_message():
 
     resize_notice = None
     resize_notice_id = None
+    # A "reduced" notice is written AFTER the user's own message: a row saved
+    # first is ordered above it in the chat and in every reloaded history
+    # (measured 2026-12-14: the notice stood before the message it described).
+    pending_notice = None
     file_path = None
 
     # A primary attachment image when the legacy single slot holds image bytes
@@ -512,12 +516,7 @@ def send_message():
             with force_locale(lang):
                 resolution_msg = _("Maximum resolution {max_size}px on the longest side").format(max_size=max_size)
                 reduced_msg = _("The image has been reduced.")
-                notice_text = f"{resolution_msg}. {reduced_msg}"
-                notice_id = db.save_message(
-                    session_id, "assistant", notice_text, model_name="system", response_time="0"
-                )
-                resize_notice = notice_text
-                resize_notice_id = notice_id
+                pending_notice = f"{resolution_msg}. {reduced_msg}"
             file_data = new_file_data
             file_type = new_file_type
             file_name = new_file_name
@@ -609,11 +608,7 @@ def send_message():
                     notice_text += " " + _("It has been cut to the first {minutes} minutes.").format(
                         minutes=limit_minutes
                     )
-                notice_id = db.save_message(
-                    session_id, "assistant", notice_text, model_name="system", response_time="0"
-                )
-            resize_notice = f"{resize_notice} {notice_text}" if resize_notice else notice_text
-            resize_notice_id = notice_id
+            pending_notice = f"{pending_notice} {notice_text}" if pending_notice else notice_text
 
     # The chat-attached document is fully indexed into RAG by the doc_chat
     # worker; the saved copy gives history a plain file_path too. A
@@ -689,6 +684,13 @@ def send_message():
 
     user_content_json = json.dumps(user_content, ensure_ascii=False)
     user_message_id = db.save_message(session_id, "user", user_content_json, file_data, file_type, file_name, file_path)
+
+    if pending_notice:
+        # After the message, so the chat reads "you -> reduced notice -> answer".
+        resize_notice_id = db.save_message(
+            session_id, "assistant", pending_notice, model_name="system", response_time="0"
+        )
+        resize_notice = pending_notice
 
     # Mark session as visited when user sends a message (prevents "unread" bug)
     db.update_session_visit(user_id, session_id)

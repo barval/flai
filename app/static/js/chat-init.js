@@ -122,12 +122,16 @@ function isAudioTypeFile(f) {
     return !!f && !!f.type && f.type.startsWith('audio/');
 }
 
-// The browser reports a .webm (or .mp4, .ogg) picked from disk as video/*, even
-// when the file carries only a microphone track — measured 2026-11-26: the upload
-// arrived as video/webm, and the server stored it as audio/webm. The optimistic
-// message must classify the attachment the same way the server does, otherwise the
-// first render builds a <video> that a reload replaces with the player.
-const AUDIO_CONTAINER_EXTENSIONS = ['webm', 'ogg', 'oga', 'mp4', 'm4a', 'wav', 'mp3', 'aac', 'flac', 'mov', 'mkv', 'avi'];
+// The browser reports a .webm (or .ogg) picked from disk as video/*, even when the
+// file carries only a microphone track — measured 2026-11-26: the upload arrived as
+// video/webm, and the server stored it as audio/webm. The optimistic message must
+// classify the attachment the same way the server does, otherwise the first render
+// builds a player a reload replaces with another. Only a browser recording is a
+// voice note here: a video-first extension (mp4, mov, mkv, avi ...) is a CLIP even
+// when the browser labels it audio/mp4 — the server has treated it as one since the
+// lone-clip demotion was removed (measured 2026-12-14: a .mp4 drew an <audio> player
+// until the page was reloaded, because this list still demoted it).
+const AUDIO_CONTAINER_EXTENSIONS = ['webm', 'ogg', 'oga', 'm4a'];
 
 function displayFileType(file) {
     const type = (file && file.type) || '';
@@ -937,7 +941,7 @@ async function sendMessage() {
             const extraParts = await readExtraAttachments(tempFiles);
             displayUserMessage(
                 URL.createObjectURL(tempAttachedFile),
-                tempAttachedFile.type || 'video/mp4',
+                displayFileType(tempAttachedFile) || 'video/mp4',
                 tempAttachedFile.name,
                 null,
                 extraParts

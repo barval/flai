@@ -101,3 +101,27 @@ def test_a_chunked_clip_is_painted_before_the_server_answers():
     messages = (ROOT / "app" / "static" / "js" / "chat-messages.js").read_text(encoding="utf-8")
     assert "String(fileData).startsWith('blob:')" in messages
     assert "String(part.file_data || '').startsWith('blob:')" in messages
+
+
+def test_only_a_recording_is_an_audio_container():
+    """A .mp4 clip must not be demoted to an audio player in the optimistic render.
+
+    The list still held mp4/mov/mkv/avi from the old lone-clip demotion, so the
+    first render built an <audio> and a reload replaced it with the video player
+    (measured 2026-12-14).
+    """
+    chat = (ROOT / "app" / "static" / "js" / "chat-init.js").read_text(encoding="utf-8")
+    line = next(
+        item for item in chat.splitlines() if item.startswith("const AUDIO_CONTAINER_EXTENSIONS")
+    )
+    for extension in ("mp4", "mov", "mkv", "avi"):
+        assert f"'{extension}'" not in line
+    assert "'webm'" in line and "'ogg'" in line
+    assert "displayFileType(tempAttachedFile)" in chat
+
+
+def test_the_reduced_notice_is_saved_after_the_user_message():
+    source = (ROOT / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
+    user_save = source.index('db.save_message(session_id, "user"')
+    notice_save = source.index('"assistant", pending_notice')
+    assert user_save < notice_save

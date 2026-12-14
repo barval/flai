@@ -894,7 +894,7 @@ NAMED_FILE = re.compile(
 )
 
 # Any file-like token with a known suffix. The planner sometimes puts the whole
-# instruction in `extra.name` ("Save the penalty result into штраф.xlsx with
+# instruction in `extra.name` ("Save the penalty result into penalty.xlsx with
 # rows …"), and the writer used that sentence as the file name (measured
 # 2026-12-07, G03/G08). The goal is the instruction, so its token is the best
 # candidate; the explicit name and the request follow.

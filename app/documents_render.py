@@ -216,7 +216,7 @@ def _pdf_table(value: str, styles, width: float, bold_available: bool):
     """A markdown table as a real table; the pipes used to reach the reader raw.
 
     Measured 2026-12-03: a model that composed a PDF with a table produced
-    "| Параметр | Значение | |---| ..." as body text.
+    "| Column | Value | |---| ..." as body text.
     """
     from reportlab.lib import colors
     from reportlab.platypus import Paragraph, Table, TableStyle

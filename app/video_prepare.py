@@ -194,4 +194,3 @@ def prepare_bytes(
         return prepare_clip(
             str(source), target_mb=target_mb, max_width=max_width, max_seconds=max_seconds
         )
-

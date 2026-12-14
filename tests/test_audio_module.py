@@ -177,7 +177,7 @@ class TestWhisperHallucinations:
         assert strip_whisper_hallucinations(text) == text
 
     def test_the_imperfective_credit_form_is_removed(self):
-        """Measured 2026-12-13: 'Субтитры создавал DimaTorzok' passed the filter."""
+        """Measured 2026-12-13: a Russian credit line naming a subtitle author passed the filter."""
         from modules.audio import strip_whisper_hallucinations
 
         assert strip_whisper_hallucinations("Субтитры создавал DimaTorzok") == ""

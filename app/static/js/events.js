@@ -1451,7 +1451,7 @@ function handleTranscriptionResult(result, resultSessionId, expectedSessionId) {
         && !(typeof isTaskViewActive === 'function' && isTaskViewActive())) {
         // A file kept as a soundtrack is never transcribed, so there is no row to
         // show; the placeholder used to surface as a real "transcribed" answer
-        // (measured 2026-12-02: "🎤 Распознано: (empty transcription)").
+        // (measured 2026-12-02: a "transcribed" row with an empty transcript).
         if (result.transcribed_text
             && (!result.transcribed_message_id || !displayedMessageIds.has(result.transcribed_message_id))) {
             const transcribedText = result.transcribed_text;

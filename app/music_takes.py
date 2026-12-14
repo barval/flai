@@ -10,7 +10,8 @@ The measure is deliberately crude — the share of distinct lyric words that app
 in the transcript — because a transcription of singing is bad in absolute terms
 (0.04 is a real number, not a bug) and only the comparison matters. Punctuation,
 case and word order are ignored; a word shorter than three characters is skipped,
-since "и" and "the" say nothing about whether the line was sung.
+since the Russian and English words for "and" say nothing about whether the
+line was sung.
 
 No lyrics means no signal: an instrumental cannot be scored this way, so the
 second take is not rendered and the caller keeps one song.

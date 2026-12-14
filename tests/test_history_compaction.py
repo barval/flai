@@ -52,8 +52,8 @@ def test_a_html_block_in_the_persons_own_message_is_never_folded():
     """A ```html snippet in the request is an instruction, not a past answer.
 
     Measured 2026-12-08: an import map quoted by the person was replaced with
-    "[HTML-документ: 189 символов — не повторяется]", so the model was told the
-    exact snippet it had to keep was not repeated.
+    the folded-history note naming its size, so the model was told the exact
+    snippet it had to keep was not repeated.
     """
     instruction = _html('<script type="importmap">{"imports": {}}</script>')
     rows = _rows(

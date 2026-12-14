@@ -1,6 +1,6 @@
 """A bare HTML document after a sentence must be fenced before markdown.
 
-Measured 2026-12-12: an answer began "Документ: rubik (2).html" and then the whole
+Measured 2026-12-12: an answer began "Document: rubik (2).html" and then the whole
 page. The old wrapper only looked at the start, so the page's <style> applied to
 the chat and its fixed #ui covered the interface.
 """

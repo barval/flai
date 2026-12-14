@@ -341,8 +341,9 @@ _FILE_CLAIM_RE = re.compile(
 # A promise of an action that has not happened: "Now I'll ping the first one".
 # Measured 2026-11-29 (D02): the loop accepted that sentence as the answer and
 # ended the turn after the search, with no ping and no report. Measured again
-# 2026-12-03: "Теперь создам PDF-документ с штрафом:" — "Теперь" was missing from
-# the verb markers, so the corrective round never fired. The verb list is
+# 2026-12-03: an answer that opened with the Russian "Now I will create the
+# penalty PDF:" was accepted because the word for "now" was missing from the
+# verb markers, so the corrective round never fired. The verb list is
 # deliberately small and paired with a first-person future marker, so an answer
 # that merely says "I'll explain" does not trigger a round.
 _PROMISE_ACTION_RE = re.compile(
@@ -351,11 +352,13 @@ _PROMISE_ACTION_RE = re.compile(
     r"\b(?:сейчас|теперь|далее|затем|следом)\b.{0,80}?"
     r"\b(?:провер|найд|сохран|созда|запиш|посмотр|запущ|выполн)\w*\b|"
     # A bare first-person future at the start of the answer: measured
-    # 2026-12-03, "Проверю план:" opened the reply and nothing was performed.
+    # 2026-12-03, a reply opened with the Russian "I will check the plan:" and
+    # nothing was performed.
     r"(?:^|[.!?]\s*)(?:проверю|найду|сохраню|создам|запишу|посмотрю|запущу|"
     r"выполню|оформлю|сгенерирую|переведу|сделаю)\b|"
     # A background task announced as done is the same empty promise: measured
-    # 2026-12-13, "Фоновая задача поставлена на 16:35" while no task existed.
+    # 2026-12-13, a reply announced a background task scheduled for 16:35 while
+    # no task existed.
     r"(?:задач\w*\s+(?:поставлен|создан|запущен|запланирован)\w*)|"
     r"(?:(?:поставил|создал|запустил|запланировал)\w*\s+(?:фонов\w*\s+)?задач\w*)|"
     r"(?:background\s+task\s+(?:has\s+been\s+)?(?:created|scheduled|started|queued))|"
@@ -7891,7 +7894,8 @@ class RedisRequestQueue:
 
         # The kernel may narrow the catalogue to a single tool; the model still
         # sometimes answers in prose instead of calling it (measured 2026-12-02:
-        # "Музыка создаётся" with no generate_music call and no task queued).
+        # the reply said the music was being created, with no generate_music
+        # call and no task queued).
         force_tool = tools[0]["function"]["name"] if tools and len(tools) == 1 else None
         loop_result = run_tool_loop(
             max_iterations=MAX_TOOL_ITERATIONS,
@@ -8031,8 +8035,8 @@ class RedisRequestQueue:
             session.messages.append({"role": "system", "content": instruction})
             # A file was asked for and the turn ended without one: force the
             # writer instead of hoping the model chooses it. Measured 2026-12-03:
-            # the corrective round ran three times for "оформи штраф.pdf" and
-            # only one of the three actually wrote the file.
+            # the corrective round ran three times for a request to produce a
+            # penalty PDF and only one of the three actually wrote the file.
             force_file = file_named and not write_refused
             correction = generate(
                 {"type": "function", "function": {"name": "write_document"}} if force_file else None
@@ -9804,8 +9808,8 @@ class RedisRequestQueue:
         # router decides the role of the file (design 2026-12-02): when the text
         # asks for a video or a song, Whisper is not spent on the file and no
         # transcript of it appears as the question. Measured 2026-12-02: a song
-        # attached to "сделай видео со звуком" was transcribed into a Whisper
-        # credit line while the clip was never muxed.
+        # attached to a request to make a video with sound was transcribed into
+        # a Whisper credit line while the clip was never muxed.
         typed_text = str(request_data.get("text") or "").strip()
         has_voice_item = any(str(item.get("role") or "") == "voice" for item in audios)
         asks_for_media = False

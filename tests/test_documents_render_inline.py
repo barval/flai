@@ -61,7 +61,10 @@ def test_a_legacy_doc_name_is_written_as_docx():
 
 
 def test_an_unknown_name_suffix_still_falls_back_to_markdown():
-    assert _resolve_format("report.html", "") == "md"
+    assert _resolve_format("report.xyz", "") == "md"
+    # .html became a stored format in v13.9, so it is no longer unknown; a suffix
+    # the writer does not know is the only path that still falls back to markdown.
+    assert _resolve_format("report.html", "") == "html"
 
 
 def test_an_unknown_explicit_format_is_left_for_the_caller_to_refuse():

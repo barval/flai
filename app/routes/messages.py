@@ -1000,8 +1000,8 @@ def _extract_html_code_block(content: str, index: int | None = None) -> str | No
             return documents[0]
         return max(blocks, key=len)
 
-    # A model sometimes prefixes the page with a sentence ("Документ: page.html"
-    # then the document). The browser fences it from the marker (measured
+    # A model sometimes prefixes the page with a sentence ("Document: page.html"
+    # then the page). The browser fences it from the marker (measured
     # 2026-12-12: the old start-only check let its <style> cover the interface),
     # and the preview must find the same page.
     marker = re.search(r"<!doctype\s+html|<html[\s>]", content, re.IGNORECASE)

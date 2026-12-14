@@ -82,7 +82,40 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v13.9
 
-Full history: [CHANGELOG.md](CHANGELOG.md).
+- **An attached clip is watched, not guessed at.** Upload a phone video and ask what happens or
+  what is said: the stills are taken one per scene (eight by default), the soundtrack is transcribed
+  up to 900 s, and on a host that can hold WeMM-Video 2B the sidecar reads frames and audio together.
+  A clip wider than 480 px or heavier than 25 MB is stored re-encoded (480 px, CRF 30, mono 16 kHz,
+  cut at 30 minutes), and one larger than the request body goes up in 8 MB pieces with a percentage
+  on the send button; the player appears at once and the reduced notice follows your message.
+  → [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md)
+
+- **A photograph becomes a vector drawing.** Ask for an SVG of an attached photo or logo and
+  `vtracer` traces it into polygons in about three seconds (a 1536×1024 photo measured 436 802
+  characters and 22.8 dB); a diagram with readable text goes to the Unlimited-SVG GGUF tracer, which
+  keeps editable `<text>`. The drawing is shown inline with enlarge, download and replay, and a
+  drawing the model pastes stays in the answer until you ask to keep it.
+  → [SVG_TRACE.md](docs/SVG_TRACE.md)
+
+- **Qwen4 GSQ-RCO is what a fresh install gets.** With 32 GB of RAM the 16 GB card seeds Qwen4
+  GSQ-RCO IQ3_XXS at **131 072 tokens** (measured 15 392 MiB, 102.5 t/s), a 24+ GB card reaches
+  256K with every layer on the GPU, and `deploy.sh --models=auto` downloads only that tier's set.
+  The n-gram table stays in RAM, not on the card. An existing installation keeps its own `.env`:
+  adopt the window in Admin → Models. → [MODELS.md](docs/MODELS.md)
+
+- **Bigger attachments, and a clear refusal.** A document or a clip may be 50 MB (was 25), the
+  request body is 256 MB, and an oversized request answers with a localized JSON message instead of
+  an HTML page. An HTML page the model writes is answered in the chat and saved only when you ask,
+  and `read_document` reads an uploaded file too. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+
+- **The composer shows how full the context window is.** A badge right after the Deep Analysis
+  toggle turns amber and then red as the prompt grows, computed from real prompt tokens, so a long
+  session is visible before an answer is cut. → [CONTEXT.md](docs/CONTEXT.md)
+
+- **A scheduler webhook belongs to the account.** Each account sets its own destination and secret
+  in the profile popup; a delivery retries three times with backoff, carries
+  `X-FLAI-Timestamp`, signs `timestamp + "." + body`, and one that never lands goes to a bounded
+  dead-letter list. → [SCHEDULER.md](docs/SCHEDULER.md)
 
 ## 🖼 Demo
 

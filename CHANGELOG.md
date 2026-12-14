@@ -1,4 +1,4 @@
-## [v13.9] — Unreleased
+## [v13.9] — 2026-12-14
 
 ### Added
 
@@ -120,8 +120,9 @@
 - **A document or a clip may be 50 MB, not 25.** `MAX_DOCUMENT_SIZE_MB` now
   defaults to 50. It is the same key the chat's clip upload and `/v1` video
   content part use, so an attached video also goes up to 50 MB. The body cap rose
-  with it to `MAX_CONTENT_LENGTH_MB` = 128 MB: a 50 MB document and a 50 MB clip in
-  one message are both legal parts, and only the old 75 MB body refused them. The
+  with it to `MAX_CONTENT_LENGTH_MB` = 256 MB, and a clip larger than one body
+  goes up in 8 MB pieces (see the entry above), so a phone video of a few
+  gigabytes still reaches the same preparation. The
   API reference no longer claims a
   120 s clip limit: that ceiling belongs to the WeMM-Video sidecar, and the stills
   path has no duration limit at all.

@@ -16081,6 +16081,9 @@ function handleEvent(event) {
         case 'task_progress':
             onTaskProgress(event.data);
             break;
+        case 'context_usage':
+            onContextUsage(event.data);
+            break;
         case 'video_step':
             onVideoStep(event.data);
             break;
@@ -16115,6 +16118,21 @@ function handleEvent(event) {
             break;
         default:
             dlog('SSE unknown event type:', event.type);
+    }
+}
+
+// -- context_usage ---------------------------------------------------
+
+// The server measures the assembled prompt before generation and sends that
+// estimate here, then replaces it with the real count when the answer is
+// saved. Without this the badge sat on the previous turn's value for the
+// whole generation (measured 2026-12-12).
+function onContextUsage(data) {
+    if (!data || !(Number(data.tokens) > 0)) return;
+    if (data.session_id && data.session_id !== currentSessionId) return;
+    if (typeof isTaskViewActive === 'function' && isTaskViewActive()) return;
+    if (typeof window.updateContextUsage === 'function') {
+        window.updateContextUsage(Number(data.tokens));
     }
 }
 
@@ -16331,6 +16349,20 @@ function _removeProgressElement(taskId) {
     if (el) el.remove();
 }
 
+// A requeued request (text -> reasoning) creates the progress element under the
+// *new* task id; a result delivered by the polling fallback carries only the
+// session, so removing by task id leaves "Thinking..." on screen forever after
+// the answer has arrived (measured 2026-12-12).
+function _removeSessionProgress(sessionId) {
+    if (!sessionId) return;
+    const chatMessages = document.getElementById('chat-messages');
+    if (!chatMessages) return;
+    chatMessages.querySelectorAll('.task-progress[data-session-id="' + sessionId + '"]').forEach((el) => {
+        _stopProgressTimer(el.getAttribute('data-task-id'));
+        el.remove();
+    });
+}
+
 // -- video_step -------------------------------------------------------
 
 function onVideoStep(data) {
@@ -16507,6 +16539,49 @@ const STREAM_RENDER_INTERVAL = 120;  // ms between content re-renders
 const STREAM_SAVE_INTERVAL = 500;    // ms between sessionStorage writes
 const STREAM_SAVE_MAX_LEN = 16384;   // max chars persisted for recovery
 
+// A tool call is not streamed as content: the model composes the whole call and
+// the server delivers it at the end, so a round can be silent for minutes. The
+// indicator must keep counting even with no tokens — measured 2026-12-12, a
+// 24 KB page showed "0.2 tok/s" for seven minutes and looked frozen.
+let _streamClock = null;
+
+function _formatStreamElapsed(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const tail = String(s).padStart(2, '0');
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + tail;
+    return m + ':' + tail;
+}
+
+function _updateStreamIndicators() {
+    const nodes = document.querySelectorAll('.assistant-message[data-streaming="true"]');
+    if (!nodes.length) {
+        if (_streamClock) { clearInterval(_streamClock); _streamClock = null; }
+        return;
+    }
+    const now = Date.now();
+    nodes.forEach(function (node) {
+        const indicator = node.querySelector('.streaming-indicator');
+        if (!indicator) return;
+        const start = parseInt(node.dataset.startTime || '', 10) || now;
+        const content = node.querySelector('.message-content');
+        const chars = content ? content.textContent.length : 0;
+        const elapsed = Math.max(0.5, (now - start) / 1000);
+        let label = '⚡ ' + t('generating') + ' ' + _formatStreamElapsed(now - start);
+        if (chars > 0) {
+            label += ' · ' + (Math.round(chars / 3) / elapsed).toFixed(1) + t('tps_suffix');
+        }
+        indicator.textContent = label;
+    });
+}
+
+function _ensureStreamClock() {
+    if (_streamClock) return;
+    _streamClock = setInterval(_updateStreamIndicators, 500);
+}
+
 function onStreamToken(data) {
     if (!data || !data.task_id || !data.token) return;
     dlog('onStreamToken:', data.task_id, 'token len:', data.token.length);
@@ -16519,7 +16594,6 @@ function onStreamToken(data) {
             timestamp: Date.now(),
             accumulatedContent: '',
             streamStartTime: Date.now(),
-            lastSpeedUpdate: Date.now(),
             lastRender: 0,
             lastSave: 0
         };
@@ -16536,7 +16610,6 @@ function onStreamToken(data) {
     if (!reqInfo.accumulatedContent) {
         reqInfo.accumulatedContent = '';
         reqInfo.streamStartTime = Date.now();
-        reqInfo.lastSpeedUpdate = Date.now();
     }
     reqInfo.accumulatedContent += data.token;
 
@@ -16564,7 +16637,6 @@ function onStreamToken(data) {
     if (!chatMessages) return;
 
     let streamMsg = chatMessages.querySelector('.assistant-message[data-streaming="true"]');
-    let indicatorSpan = null;
 
     if (!streamMsg) {
         // Remove task-progress indicator ("Loading the model...") once
@@ -16578,6 +16650,7 @@ function onStreamToken(data) {
         streamMsg.setAttribute('data-task-id', data.task_id);
         streamMsg.setAttribute('data-role', 'assistant');
         streamMsg.dataset.sessionId = data.session_id;
+        streamMsg.dataset.startTime = String(reqInfo.timestamp || reqInfo.streamStartTime || Date.now());
         chatMessages.appendChild(streamMsg);
 
         // Header with timestamp, streaming indicator, cancel button
@@ -16588,7 +16661,7 @@ function onStreamToken(data) {
         timeSpan.textContent = '📅 ' + formatFullDateTime(new Date().toISOString());
         headerDiv.appendChild(timeSpan);
 
-        indicatorSpan = document.createElement('span');
+        const indicatorSpan = document.createElement('span');
         indicatorSpan.className = 'streaming-indicator blink';
         indicatorSpan.textContent = '⚡ ' + t('generating');
         headerDiv.appendChild(indicatorSpan);
@@ -16615,19 +16688,9 @@ function onStreamToken(data) {
         }
     }
 
-    // Live token/s estimate (every 500ms)
-    if (!indicatorSpan) {
-        indicatorSpan = streamMsg.querySelector('.streaming-indicator');
-    }
-    if (indicatorSpan && now - reqInfo.lastSpeedUpdate >= 500) {
-        reqInfo.lastSpeedUpdate = now;
-        var elapsed = (now - reqInfo.streamStartTime) / 1000;
-        if (elapsed > 0.5) {
-            var estTokens = Math.round(reqInfo.accumulatedContent.length / 3);
-            var tps = (estTokens / elapsed).toFixed(1);
-            indicatorSpan.textContent = '⚡ ' + t('generating') + ' (' + tps + t('tps_suffix') + ')';
-        }
-    }
+    // Live clock and text-speed estimate: the interval keeps counting while the
+    // model composes a tool call and no content token arrives at all.
+    _ensureStreamClock();
 }
 
 function _saveStreamToSessionStorage(taskId, sessionId, content) {
@@ -16685,6 +16748,7 @@ function restoreStreamingFromSessionStorage() {
             msgDiv.setAttribute('data-task-id', taskId);
             msgDiv.setAttribute('data-role', 'assistant');
             msgDiv.dataset.sessionId = currentSessionId;
+            msgDiv.dataset.startTime = String(saved.timestamp || Date.now());
             chatMessages.appendChild(msgDiv);
 
             var headerDiv = document.createElement('span');
@@ -16714,10 +16778,10 @@ function restoreStreamingFromSessionStorage() {
                     sessionId: currentSessionId,
                     timestamp: saved.timestamp,
                     accumulatedContent: saved.content,
-                    streamStartTime: Date.now(),
-                    lastSpeedUpdate: Date.now()
+                    streamStartTime: Date.now()
                 };
             }
+            _ensureStreamClock();
         } catch (e) {
             keysToRemove.push(key);
         }
@@ -16855,7 +16919,7 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
         }
         if (data.result && Number(data.result.prompt_tokens) > 0 && resultSessionId === expectedSessionId
             && typeof window.updateContextUsage === 'function') {
-            window.updateContextUsage(data.result.prompt_tokens);
+            window.updateContextUsage(data.result.context_tokens || data.result.prompt_tokens);
         }
     }
 
@@ -17004,7 +17068,10 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
         var wasAtBottom = isNearBottom(chatMessages);
         if (contentDiv && result && result.response) {
             var cleanResponse = _stripGenericReasoning(_stripThinkingTags(result.response));
-            contentDiv.innerHTML = DOMPurify.sanitize(marked.parse(cleanResponse));
+            contentDiv.innerHTML = DOMPurify.sanitize(
+            typeof wrapBareHtmlDocument === 'function' ? marked.parse(wrapBareHtmlDocument(cleanResponse)) : marked.parse(cleanResponse),
+            { FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'] }
+        );
         } else if (contentDiv && result && result.error) {
             // Show error in streaming message if no response text
             contentDiv.innerHTML = DOMPurify.sanitize(result.error);
@@ -17174,6 +17241,7 @@ function appendRlmTraceBlock(steps) {
 
 function handleCompletedResult(result, expectedSessionId) {
     const resultSessionId = result.session_id || expectedSessionId;
+    _removeSessionProgress(resultSessionId);
 
     // Update sessionsData count to keep sidebar in sync
     if (resultSessionId && sessionsData[resultSessionId]) {
@@ -17187,7 +17255,7 @@ function handleCompletedResult(result, expectedSessionId) {
         // finalizeStreamedMessage, so this is its only chance to fill the badge.
         if (Number(result.prompt_tokens) > 0 && resultSessionId === currentSessionId
             && typeof window.updateContextUsage === 'function') {
-            window.updateContextUsage(result.prompt_tokens);
+            window.updateContextUsage(result.context_tokens || result.prompt_tokens);
         }
     }
 
@@ -17276,7 +17344,7 @@ function handleTranscriptionResult(result, resultSessionId, expectedSessionId) {
         && !(typeof isTaskViewActive === 'function' && isTaskViewActive())) {
         // A file kept as a soundtrack is never transcribed, so there is no row to
         // show; the placeholder used to surface as a real "transcribed" answer
-        // (measured 2026-12-02: "🎤 Распознано: (empty transcription)").
+        // (measured 2026-12-02: a "transcribed" row with an empty transcript).
         if (result.transcribed_text
             && (!result.transcribed_message_id || !displayedMessageIds.has(result.transcribed_message_id))) {
             const transcribedText = result.transcribed_text;
@@ -17376,6 +17444,7 @@ function handleCameraResult(result, resultSessionId) {
 
 function handleErrorResult(data, expectedSessionId) {
     const errorSessionId = data.result?.session_id || expectedSessionId;
+    _removeSessionProgress(errorSessionId);
     if (errorSessionId === currentSessionId
         && !(typeof isTaskViewActive === 'function' && isTaskViewActive())) {
         const errorMsg = data.result?.error || data.error || t('unknown_error');
@@ -17505,7 +17574,7 @@ function onMessageNew(data) {
                 // through a completion callback; the badge reads the same value.
                 if (Number(msg.prompt_tokens) > 0 && data.session_id === currentSessionId
                     && typeof window.updateContextUsage === 'function') {
-                    window.updateContextUsage(msg.prompt_tokens);
+                    window.updateContextUsage(msg.context_tokens || msg.prompt_tokens);
                 }
             }
             // The message arrived in the current session — mark it visited so the

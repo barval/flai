@@ -588,7 +588,7 @@ WRITE_DOCUMENT_TOOL = "write_document"
 
 # A page is a chat answer unless the person asked to keep it. The rule is in the
 # prompt and the documents skill, but a 3-bit model still invented "rubik.html"
-# for "создай в одном HTML-файле" (measured 2026-12-12), so the tool boundary
+# for a request to create one HTML file (measured 2026-12-12), so the tool boundary
 # enforces it: a dot-name or an explicit save/keep verb, nothing else.
 _HTML_FILE_NAME_RE = re.compile(r"[A-Za-z\u0400-\u04ff0-9_.-]+\.html?\b", re.IGNORECASE)
 _HTML_SAVE_MARKERS = ("сохран", "остав", "запиш", "save", "keep", "в файл")

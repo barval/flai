@@ -289,7 +289,9 @@ def test_classify_impossible_when_not_even_the_smallest_window_fits(monkeypatch)
 
 def test_classify_tight_fit_is_not_reported_as_good(monkeypatch):
     """85% of the card is the ceiling: a fit that leaves no room for the driver
-    is a partial offload, not a green verdict."""
+    is a partial offload, not a green verdict. The ratio is pinned here because
+    v13.9 raised the default to 95 (see the setting test below)."""
+    monkeypatch.setenv("VRAM_FIT_PERCENT", "85")
     meta = {"block_count": 36, "head_count_kv": 8, "key_length": 128, "value_length": 128}
     with patch("app.utils.get_gguf_models_cached", return_value={"Test-13000MB-8192ctx": meta}):
         res = _classify(monkeypatch, vram=(0, 16311), free_ram=32768, file_mb=13000, blocks=36, ctx=8192)
@@ -311,6 +313,7 @@ def test_classify_cpu_huge_context_suggests_a_window_that_fits(monkeypatch):
 
 def test_classify_prefers_a_measured_footprint(monkeypatch):
     """A measured footprint beats the formula: it already includes the buffers."""
+    monkeypatch.setenv("VRAM_FIT_PERCENT", "85")
     meta = {"block_count": 36, "head_count_kv": 8, "key_length": 128, "value_length": 128}
     with (
         patch("app.utils.get_gguf_models_cached", return_value={"Test-4700MB-32768ctx": meta}),
@@ -385,7 +388,9 @@ def test_the_fit_budget_follows_the_setting(monkeypatch):
     from app.vram_estimate import vram_fit_ratio
 
     monkeypatch.delenv("VRAM_FIT_PERCENT", raising=False)
-    assert vram_fit_ratio() == 0.85
+    # v13.9 moved the default from 85 to 95: the 16 GB IQ3_XXS at 131 072 and the
+    # 24 GB Q4_K_M at 131 072 both miss an 85 % budget by 129-383 MB.
+    assert vram_fit_ratio() == 0.95
     monkeypatch.setenv("VRAM_FIT_PERCENT", "95")
     assert vram_fit_ratio() == 0.95
     monkeypatch.setenv("VRAM_FIT_PERCENT", "10")

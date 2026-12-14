@@ -6,14 +6,13 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-**v13.9 is open for development.** The line carries the work of 10–11 December —
-video understanding and the hybrid frames path, the public API clip, SVG tracing and
-vectorisation, the named-page save rule, the context-fill badge and karaoke lyrics —
-and it is not signed off: `CHANGELOG.md` reads `— Unreleased`, `What's New` stays
-empty until a date is set, and nothing has been merged into `master`. The delivered
-work is in [../CHANGELOG.md](../CHANGELOG.md); the research verdicts recorded during
-the line (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE table) stay in the planned
-list below.
+**v13.9 is signed off on 2026-12-14.** The line carries the video-attachment
+pipeline (a clip stored re-encoded, sent in pieces when it is large, and watched by
+the WeMM-Video sidecar or the hybrid frames path), SVG tracing and vectorisation, the
+Qwen4 GSQ-RCO default, HTML pages saved on request, the context-fill badge and
+karaoke lyrics. The delivered work is in [../CHANGELOG.md](../CHANGELOG.md); the
+research verdicts recorded during the line (Ming-Image, WeMM-Video, OmniEVIE, the
+Qwen4 PLE table) stay in the planned list below. No next release line is open yet.
 
 ## 📅 Planned
 
@@ -35,8 +34,9 @@ list below.
   accepted tokens (1.31× → 1.51× on one B200 with 3 draft tokens); standalone
   `MTP/mtp-*.gguf` (Q4_K, 1.58 GB) is optional, and the DFlash2 drafters are
   Apache-2.0 (Q4_K_M, 240 MB). The build predates the MTP fixes, so the model file
-  and the runtime must move together. Next: patch shard 1 with `MTP/graft_mtp.py`
-  (it downloads only the MTP bytes and verifies both hashes) or re-download it, move
+  and the runtime must move together. Next: patch shard 1 with a graft script that
+  is not written yet (it would download only the MTP bytes and verify both hashes) or
+  re-download it, move
   the image to a pinned digest, then measure tokens/s and acceptance on the
   reference card.
 

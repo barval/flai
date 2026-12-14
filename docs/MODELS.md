@@ -309,8 +309,9 @@ hf download tencent/WeMM-Video-2B-GGUF --local-dir services/llamacpp/models/wemm
 ```
 
 The folder is git-ignored. `./deploy.sh --with-video-understand [--download-models]`
-starts the sidecar and writes `WEMM_VIDEO_URL`. Details →
-[VIDEO_UNDERSTANDING.md](VIDEO_UNDERSTANDING.md).
+starts the sidecar and writes `WEMM_VIDEO_URL`. `--models=none` (also
+`--no-models`) downloads nothing and leaves the choice to Admin -> Model Hub.
+Details → [VIDEO_UNDERSTANDING.md](VIDEO_UNDERSTANDING.md).
 
 ## Model setup in the admin panel
 

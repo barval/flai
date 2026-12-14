@@ -167,6 +167,21 @@ audio capped by `MEDIA_STILL_MAX_SECONDS`, clip = the clip's own length, generat
 the clip), and the chat name must be readable (`clip-audio-<date>.mp4`, `music-<date>.mp3`),
 never a UUID — including in the browser's "Save link as…" dialog.
 
+**An uploaded clip is stored at a usable size, not at the size the phone recorded.**
+Wider than `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than
+`VIDEO_UPLOAD_TARGET_MB` (25 MB) and the stored copy must be a 480 px mp4 (CRF 30,
+mono 16 kHz audio); longer than `VIDEO_UPLOAD_MAX_SECONDS` (1800 s) and it must be
+cut there, with the system line «Видео уменьшено до W×H…» **after** the user's
+message and before the answer (a notice above the message is a finding — measured
+2026-12-14: it was written first). A lone small narrow clip must be stored
+untouched (no second lossy pass). A clip over 24 MB goes up in 8 MB pieces
+(`/api/uploads/init`, `.chunk?index=N`, then a JSON message with `upload_id`): the
+bubble with the player must appear before the pieces finish, the percentage ticks on
+the send button, and after `send_message` the `<upload folder>/.chunks` directory
+must be gone and the quota charged for the re-encoded size (F56–F62). The type of
+the first render is the client's: a `.mp4` must draw `<video>`, never `<audio>`
+(the audio-container list is webm/ogg/oga/m4a only).
+
 What a part **is** comes from its streams, not its MIME type: a browser may send an
 `.mp4` as `audio/mp4`. A **video-first file** (`.mp4`, `.mov`, `.mkv`, …) that arrives
 alone is a clip: the stills path (or WeMM) must transcribe the sound **and** describe the

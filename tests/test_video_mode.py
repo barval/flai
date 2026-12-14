@@ -52,6 +52,15 @@ def test_the_threshold_setting_is_honoured():
 def test_the_panel_keys_exist_in_the_registry_and_the_config():
     registry = (ROOT / "app" / "settings_registry.py").read_text(encoding="utf-8")
     config = (ROOT / "app" / "config.py").read_text(encoding="utf-8")
-    for key in ("VIDEO_UNDERSTAND_MODE", "VIDEO_WEMM_MIN_VRAM_MB", "VIDEO_FRAMES_COUNT"):
+    for key in (
+        "VIDEO_UNDERSTAND_MODE",
+        "VIDEO_WEMM_MIN_VRAM_MB",
+        "VIDEO_FRAMES_COUNT",
+        "VIDEO_UPLOAD_TARGET_MB",
+        "VIDEO_UPLOAD_MAX_WIDTH",
+        "VIDEO_UPLOAD_MAX_SECONDS",
+        "VIDEO_TRANSCRIPT_MAX_SECONDS",
+        "MAX_CHUNKED_UPLOAD_MB",
+    ):
         assert f'"{key}"' in registry, key
         assert f'app.config["{key}"]' in config, key

@@ -306,7 +306,8 @@ hf download tencent/WeMM-Video-2B-GGUF --local-dir services/llamacpp/models/wemm
 ```
 
 Каталог git-ignored. `./deploy-ru.sh --with-video-understand [--download-models]`
-поднимает сайдкар и пишет `WEMM_VIDEO_URL`. Подробности →
+поднимает сайдкар и пишет `WEMM_VIDEO_URL`. `--models=none` (также `--no-models`)
+ничего не скачивает и оставляет выбор на Admin -> Model Hub. Подробности →
 [VIDEO_UNDERSTANDING-ru.md](VIDEO_UNDERSTANDING-ru.md).
 
 ## Настройка моделей в админ-панели

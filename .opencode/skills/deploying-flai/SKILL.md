@@ -106,7 +106,8 @@ The sidecar is CPU-only and its action is capped at one minute; it is never part
 | `--cpu` | CPU-only mode |
 | `--gpu-nvidia` / `--gpu-amd` / `--gpu-intel` | the platform (AMD and Intel are experimental) |
 | `--platform=NAME` | the same as one option: `auto|nvidia|amd|intel|cpu` |
-| `--download-models` | download the model files for the chosen profiles |
+| `--download-models` | download the model files for the chosen profiles (alias `--models=auto`) |
+| `--models=none` / `--no-models` | download nothing; pick models in Admin -> Model Hub |
 | `--run-tests` | run the test suite after deployment |
 | `--two-models` | keep the multimodal + reasoning pair instead of one universal model |
 | `--strict-stack` | switch off the services the flags do not name (without it an existing `.env` is additive) |

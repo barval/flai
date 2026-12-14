@@ -205,11 +205,20 @@ labelled?". Expect a description, the three labels, and a working image preview.
 | F53 | force an unexpected task failure (e.g. remove the soundtrack file between queueing and the mux) | the chat shows a localized `⚠️` sentence; no `[Errno …]`, no internal path, the traceback is in the log |
 | F54 | any audio/transcription request | the stage leaves `waiting_for_gpu` within seconds and the session list loses its 🎤 "transcribing" mark; a stage that stays while the GPU is idle is a deadlock, not a slow model |
 | F55 | `договор.docx` uploaded, then "Прочитай пункт 3 договора" | `read_document` returns the stored text (indexed chunks, or extracted on demand) and the answer names the clause; editing the upload is still refused with "make a new document" |
+| F56 | a 1080p clip heavier than 25 MB | stored file is an mp4 ≤480 px wide, CRF 30, mono 16 kHz (`ffprobe`); the chat shows `<video>` immediately, not `<audio>`; the «Видео уменьшено…» line stands **after** the user message |
+| F57 | a clip the browser labels `audio/mp4` (e.g. `01.mp4`) | first render is a video player; a reload does not change the player type |
+| F58 | a clip over 24 MB | requests go `/api/uploads/init` → `.chunk?index=N` → `/api/send_message` with `upload_id`; the bubble appears before the pieces end; `.chunks` is empty afterwards; the quota grows by the re-encoded size, not the original |
+| F59 | a clip longer than `VIDEO_UPLOAD_MAX_SECONDS` (1800 s) | stored copy is cut at the ceiling; the notice adds «обрезано до первых N минут» |
+| F60 | a clip longer than `VIDEO_TRANSCRIPT_MAX_SECONDS` (900 s) | the transcript covers its first 900 s and the prompt says how far it reached; the answer still uses the stills |
+| F61 | a 50 MB document, then one 1 MB larger | the first is accepted and indexed, the second is refused with the configured `MAX_DOCUMENT_SIZE_MB` |
+| F62 | `curl` a body over 256 MB to `/api/send_message` | JSON 413 with «⚠️ Запрос больше 256 МБ…», not an HTML page |
+| F63 | a montage clip | `VIDEO_FRAMES_COUNT` stills land on that many distinct scenes (ffmpeg scene cuts), and a clip with fewer scenes falls back to the equidistant midpoints |
 
 ### F.4 Refusals
 
 - Password-protected `.docx` → refused at upload.
-- 26 MB document → refused before writing.
+- a document one MB over `MAX_DOCUMENT_SIZE_MB` (50) → refused before writing.
+- a request body over `MAX_CONTENT_LENGTH_MB` (256) → JSON 413 `⚠️ Запрос больше 256 МБ; приложите файлы меньшего размера.`, never Flask's HTML page.
 - `.exe` / `.zip` → "Unsupported file type".
 - A second document in one message → localized refusal.
 - Five images in one message → localized refusal (limit 4).

@@ -1127,6 +1127,7 @@ backend (flai-sd_cpp:cuda/cpu, flai-ltxvideo:cuda/cpu) and coexist locally.
 Simply re-run ./deploy.sh (GPU) or ./deploy.sh --cpu (CPU) to switch.
   --models=auto       Download only the default models for THIS hardware (recommended)
   --models=none       Download no models; pick them in Admin -> Model Hub
+                      (also accepted as --no-models)
   --download-models   Alias for --models=auto
   --run-tests         Run unit tests after deployment
   --down              Stop the stack and exit (the main compose project and the

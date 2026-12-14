@@ -68,6 +68,22 @@ CLAIMS: tuple[Claim, ...] = (
         note="a generated file is indexed by the panel switch, never by the write call",
     ),
     Claim(
+        id="a-large-clip-arrives-in-pieces",
+        doc="docs/VIDEO_UNDERSTANDING.md",
+        doc_pattern=r"sent in 8 MB pieces",
+        code="app/chunked_upload.py",
+        code_must=r"def create_upload",
+        note="a clip over one request body is assembled from 8 MB pieces, and only the prepared copy is stored",
+    ),
+    Claim(
+        id="the-transcript-has-its-own-cap",
+        doc="docs/VIDEO_UNDERSTANDING.md",
+        doc_pattern=r"transcript is capped separately",
+        code="app/queue.py",
+        code_must=r'VIDEO_TRANSCRIPT_MAX_SECONDS',
+        note="measured 2026-12-14: Whisper's budget is a timeout, so an hour of audio returned an empty transcript",
+    ),
+    Claim(
         id="an-uploaded-clip-is-stored-smaller",
         doc="docs/VIDEO_UNDERSTANDING.md",
         doc_pattern=r"stored at a usable size",

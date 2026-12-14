@@ -50,6 +50,19 @@ def _is_video_attachment(file_type: str, file_name: str, data: bytes) -> bool:
     return probed
 
 
+def _part_bytes(value: str | bytes | None) -> bytes:
+    """The bytes of a stored part: the chat and the API send base64 text."""
+    if isinstance(value, bytes):
+        return value
+    text = str(value or "")
+    if text.startswith("data:") and "," in text:
+        text = text.split(",", 1)[1]
+    try:
+        return base64.b64decode(text)
+    except (ValueError, TypeError):
+        return b""
+
+
 def _lone_clip_stays_video(video_part: dict[str, str | None]) -> bool:
     """A lone video file is analysed, not demoted to a voice note.
 
@@ -62,7 +75,7 @@ def _lone_clip_stays_video(video_part: dict[str, str | None]) -> bool:
     ext = os.path.splitext(str(video_part.get("name") or ""))[1].lower()
     if ext not in VIDEO_FIRST_EXTENSIONS:
         return False
-    return has_video_stream(str(video_part.get("data")), str(video_part.get("name"))) is not False
+    return has_video_stream(_part_bytes(video_part.get("data")), str(video_part.get("name") or "")) is not False
 
 
 def _corpus_doc_ids(raw, user_id: str) -> list[str]:
@@ -358,7 +371,7 @@ def send_message():
                 if str(video_part["type"]).startswith("audio/"):
                     video_part["type"] = "video/" + str(video_part["type"]).split("/", 1)[1]
             else:
-                soundless = has_audio_stream(video_part["data"], video_part["name"]) is False
+                soundless = has_audio_stream(_part_bytes(video_part["data"]), str(video_part["name"])) is False
                 if not soundless:
                     demoted = dict(video_part)
                     demoted["role"] = "file"

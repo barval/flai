@@ -50,10 +50,10 @@ def available(force: bool = False) -> bool:
             _state["available"] = False
             _state["checked_at"] = time.monotonic()
         return False
-    ttl = float(setting("SVG_TRACE_HEALTH_TTL_S", _DEFAULT_HEALTH_TTL_S) or _DEFAULT_HEALTH_TTL_S)
+    ttl = float(str(setting("SVG_TRACE_HEALTH_TTL_S", _DEFAULT_HEALTH_TTL_S) or _DEFAULT_HEALTH_TTL_S))
     with _lock:
         cached = _state["available"]
-        fresh = cached is not None and (time.monotonic() - float(_state["checked_at"])) < ttl
+        fresh = cached is not None and (time.monotonic() - float(str(_state["checked_at"] or 0))) < ttl
     if cached is not None and fresh and not force:
         return bool(cached)
     try:

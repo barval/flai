@@ -4968,6 +4968,7 @@ class RedisRequestQueue:
             prompt_data, cpu_error = self._apply_video_limits(task, prompt_data, lang, session_id)
             if cpu_error:
                 return self._build_error_response(session_id, cpu_error, 0, lang)
+            prompt_data = prompt_data or {}
 
             gen_start = time.time()
             if task:
@@ -5398,6 +5399,7 @@ class RedisRequestQueue:
             prompt_data, cpu_error = self._apply_video_limits(task, prompt_data, lang, session_id)
             if cpu_error:
                 return self._build_error_response(session_id, cpu_error, 0, lang)
+            prompt_data = prompt_data or {}
 
             gen_start = time.time()
             if task:

@@ -605,19 +605,18 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
     "function": {
         "name": WRITE_DOCUMENT_TOOL,
         "description": (
-            "Save a document the user keeps: a report, a summary, a letter, a table. It joins the "
-            "user's library and is not searched until its index switch is ticked. Use it whenever "
-            "the answer is meant to be a file. The name is a display name without a path; the "
-            "extension follows the format.\n"
-            "csv/xlsx take rows (a list of rows, each a list of cells), never a hand-built string; every sheet needs at least one row (a header counts) — an empty sheet is a defect. "
-            "docx is for a Word document; pdf for a fixed look; "
-            "'# ' headings, '- ' bullets and **bold**/*italic* are kept. A '.doc' request is saved "
-            "as .docx. svg is a diagram, chart or icon: the whole markup in content, one string, "
-            "never separate title/desc/defs fields. A drawing to view is a ```svg block, not a "
-            "document; call this only to save or edit one. An HTML "
-            "page is answered as a ```html block, or saved with format html when the person names the file or asks to keep it; a name you invent is not a save request. NEVER call this for a page the person only asked to see. 'допиши/append to X' means "
-            "append=true with only the new "
-            "line; the whole text under the same name makes a second file. One call holds 256 KB of text (5 MB for containers); refuse or split more."
+            "Save a document the user keeps: a report, summary, letter or table. It joins the "
+            "library and is searchable only after its index switch is ticked. Use it whenever the "
+            "answer is a file. Name is a display name, no path; format sets the extension.\n"
+            "csv/xlsx take rows (a list of lists of cells), never a hand-built string; a sheet "
+            "needs at least one row. '# ' headings, '- ' bullets and **bold**/*italic* are kept. "
+            "A '.doc' request is saved as .docx. svg is a diagram, chart or icon: all markup in "
+            "content, one string, not title/desc/defs fields; a drawing to view is a ```svg "
+            "block, not a document. An HTML page is answered as a ```html block, or saved with "
+            "format html when the person names the file or asks to keep it; an invented name is "
+            "no save request. 'допиши/append to X' means append=true with the new line only; the "
+            "same name otherwise makes a second file. One call holds 256 KB of text (5 MB for "
+            "containers)."
         ),
         "parameters": {
             "type": "object",
@@ -628,10 +627,9 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
                     "type": "string",
                     "enum": ["md", "csv", "json", "txt", "svg", "html", "docx", "xlsx", "pdf"],
                     "description": (
-                        "md for prose, csv with rows, json (must parse), txt plain, svg vector "
-                        "graphics (diagrams, charts, icons), docx a Word document (text with "
-                        "headings and bullets), xlsx a spreadsheet (rows or sheets), pdf a "
-                        "fixed-layout document, html a page the person asked to keep"
+                        "md prose, csv with rows, json (must parse), txt plain, svg vector "
+                        "graphics, docx Word (headings and bullets), xlsx spreadsheet (rows or "
+                        "sheets), pdf fixed layout, html a page the person asked to keep"
                     ),
                 },
                 "rows": {
@@ -642,8 +640,7 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
                 "sheets": {
                     "type": "array",
                     "description": (
-                        "For xlsx only: several sheets, each {name, rows}. Use rows instead for "
-                        "a single sheet."
+                        "For xlsx: several sheets, each {name, rows}; otherwise use rows."
                     ),
                     "items": {
                         "type": "object",
@@ -660,8 +657,8 @@ _WRITE_DOCUMENT_DEFINITION: dict[str, Any] = {
                 "append": {
                     "type": "boolean",
                     "description": (
-                        "Add to a document this assistant already wrote instead of making "
-                        "another one. Use it for a log that grows."
+                        "Add to a document this assistant wrote instead of a new one; for a "
+                        "growing log."
                     ),
                 },
             },
@@ -2300,7 +2297,7 @@ def _exec_image_to_svg(ctx: dict[str, Any]) -> str:
 
     attachment = _message_image_attachment(session_id, ctx.get("current_message_id"))
     image_bytes = _attachment_bytes(app, attachment) if attachment else None
-    if not image_bytes:
+    if not attachment or not image_bytes:
         with force_locale(language):
             return _refusal(_("There is no image attached to this message. Attach the picture and ask again."))
 

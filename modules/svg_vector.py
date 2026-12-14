@@ -76,7 +76,7 @@ def _prepare(image_bytes: bytes, size: int) -> bytes:
             scale = size / max(image.size)
             image = image.resize(
                 (max(1, round(image.width * scale)), max(1, round(image.height * scale))),
-                Image.LANCZOS,
+                Image.Resampling.LANCZOS,
             )
         out = io.BytesIO()
         image.save(out, format="PNG")

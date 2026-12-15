@@ -173,6 +173,7 @@ docker exec flai-web flask admin-password '<password>'
 | Check | Pass looks like |
 |---|---|
 | Containers | every `flai-*` container `Up (healthy)` |
+| Image source | `docker inspect --format '{{.Config.Image}}' flai-web` names the release tag from `ghcr.io/barval` (or `docker.io/barval` when the mirror was used); a local build is expected only with `--build` or after both pulls failed — report which path ran |
 | `/health` | `status: ok`, and `services.database`, `redis`, `llamacpp` are `ok` |
 | Memory service | `services.slm` is `ok` when SLM is deployed — `daemon unreachable` means the daemon died, not that the install succeeded |
 | Login page | `GET /` answers `200` |

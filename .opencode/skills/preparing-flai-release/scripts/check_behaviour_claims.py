@@ -319,7 +319,7 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         id="deploy-pulls-prebuilt-by-default",
         doc="README.md",
-        doc_pattern=r"pulls the prebuilt service images",
+        doc_pattern=r"pulls prebuilt Docker images",
         code="deploy.sh",
         code_must=r"pull_prebuilt_images\(\) \{",
         note="deploy must pull the published images first and fall back to a local build",

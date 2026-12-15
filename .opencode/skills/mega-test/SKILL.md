@@ -144,6 +144,12 @@ this cheap baseline before the first case and again after cleanup:
   reversible work — `WOULD CLEAR` when the file exists, `WOULD RESTORE` when the path is
   missing — and after cleanup `SELECT COUNT(*) FROM messages WHERE file_data IS NOT NULL`
   is 0. Never clear a blob whose file is missing: the column is the last copy.
+- Prebuilt deployment images: `deploy.sh` pulls the release images from
+  `ghcr.io/barval/flai-*` (Docker Hub mirror `docker.io/barval/flai-*` as fallback) and
+  builds locally only with `--build` or when both registries are unreachable. Check the
+  running images with `docker inspect --format '{{.Config.Image}}' flai-web` (and a
+  sidecar such as `flai-piper`) — they must carry the release tag; report which path
+  (GHCR, mirror or local build) the installation actually used.
 
 ### 1. Language matrix (first, always)
 

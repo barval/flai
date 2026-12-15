@@ -12,15 +12,17 @@
 [English](README.md) | [Русский](README-ru.md)
 </div>
 
+FLAI is a self-hosted AI assistant that runs on your own computer or server. You talk to it in a browser like any chat app: it answers questions, reads your documents, works with images, video, voice and music, and searches the web — while your files stay on your machine.
+
 ## TL;DR
 
-- **Everything runs on your hardware.** Chat, reasoning, image and video generation, voice, document search and web search — no cloud service on the processing path (the only exception is optional web search through Tavily).
-- **One GPU queue, strictly serialized.** VRAM is cleaned unconditionally between GPU tasks; a model is loaded only after the previous one is gone.
-- **An LLM router decides what happens.** Every message is classified into one of fifteen categories — there is no keyword routing anywhere in the code.
-- **Multimodal, multilingual, persistent.** Images and scanned PDFs are read by a vision model, the UI is English/Russian, and long-term memory survives across sessions.
-- **A public OpenAI-compatible API.** `/v1/chat/completions`, embeddings, media, audio, files and RLM, with per-user keys and an interactive reference at `/v1/docs`. Multi-image chat, deep analysis with images and «draw something similar» references work through the API exactly like in the web chat.
-- **GPU or CPU.** 8 GB of VRAM runs the core stack; larger models and full-resolution video need more VRAM. CPU-only mode runs the same features, slower, with automatic downscaling for media.
-- **One command to deploy.** `./deploy.sh --download-models --with-image-gen …` builds, downloads models and starts everything.
+- **Everything runs on your computer.** Chat, reasoning, image and video generation, voice, document search and web search work locally; nothing is sent to a cloud service. The only optional exception is web search through Tavily.
+- **One model at a time.** Heavy AI models take turns on your graphics card, so even an 8 GB card can run the basics and your computer does not run out of video memory.
+- **The assistant decides how to answer.** A language model classifies every message into one of fifteen categories — there are no keyword rules in the code.
+- **Understands text, pictures and documents.** Images and scanned PDFs are read by a vision model, the interface is available in English and Russian, and the assistant remembers useful facts between conversations.
+- **Works with other programs.** A public OpenAI-compatible API gives scripts and apps access to chat, embeddings, images, video, audio and files, with per-user keys and an interactive reference at `/v1/docs`.
+- **Runs with or without a graphics card.** An NVIDIA GPU with 8 GB of video memory runs the core features; CPU-only mode runs the same features more slowly and automatically lowers media resolution to finish in time.
+- **One command to install.** `./deploy.sh --download-models` pulls prebuilt Docker images, downloads the models for your hardware and starts everything. Add `--build` if you want to build the images locally.
 
 ## 📑 Contents
 
@@ -82,6 +84,10 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v14.0
 
+- **Much faster installation.** `./deploy.sh` now pulls ready-made Docker images from GHCR (with Docker Hub as a mirror) instead of building every service on your machine; `--build` still builds locally when needed.
+- **Faster start and quieter idle time.** The application starts in about 2 seconds instead of ~30, hidden browser tabs stop polling the server, and optional voice, crawler and SVG helpers stop themselves after 30 minutes without use and wake up on the next request.
+- **Faster documents and pages.** Document indexing runs in batches, search statistics update incrementally, and static files are now compressed, so pages load faster. Old attachments stored in the database are cleaned up and missing files are restored.
+
 ## 🖼 Demo
 
 Four self-contained pages show the interface without installing anything — download a file
@@ -94,6 +100,8 @@ Everything is fictional except the interface and the data of the machine the dem
 on; every button answers with a notice instead of doing anything. → [DEMO.md](docs/DEMO.md)
 
 ## ✨ Features
+
+You do not need to enable everything: the basic installation already gives you chat, vision, tools, document search and more. Optional extras are added with `--with-...` flags whenever you need them.
 
 ### 💬 Chat & reasoning
 - **Intelligent chat** — the request kernel (or the marker router as its fallback) sends simple questions to a fast model and complex ones to a dedicated reasoning model, in one JSON decision.
@@ -202,6 +210,8 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 
 ## 🏗 Architecture Overview
 
+This section is for readers who want to know how FLAI works inside; you do not need it for normal use.
+
 ```
 Browser / API client
         │
@@ -231,6 +241,8 @@ The rules that matter most:
 Details: [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [VRAM_MANAGEMENT.md](docs/VRAM_MANAGEMENT.md).
 
 ## 🧭 Types of Requests & Search Mechanisms
+
+This is a technical reference for developers and advanced users; for everyday use you can skip it.
 
 Every message is classified by the router model into one of these categories. The category decides what runs before the answer and what context is injected into the prompt.
 
@@ -264,6 +276,8 @@ Every message is classified by the router model into one of these categories. Th
 Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 📋 System Requirements
+
+Not sure whether your computer is suitable? An NVIDIA graphics card with 8 GB of video memory or more can use GPU mode; without one, CPU mode works everywhere, just slower. Details below.
 
 ### Two deployment modes
 
@@ -403,14 +417,17 @@ your server: it detects the hardware, asks about the optional services, runs
 in this repository — [`.opencode/skills/deploying-flai/SKILL.md`](.opencode/skills/deploying-flai/SKILL.md) —
 so the same steps work for any agent, not one particular tool.
 
-### Option A — automated (recommended)
+### Option A — one command (recommended)
 
-One script generates `.env` with secure secrets, downloads the models, pulls the prebuilt service images (GHCR, with the Docker Hub mirror as a fallback) and starts everything. Pass `--build` to compile every service image locally instead — the images are tagged with the release version.
-`--download-models` (alias `--models=auto`) fetches only the default set for the hardware it detects;
-`--models=none` (also accepted as `--no-models`) downloads nothing and leaves the choice to **Admin → Model Hub**. A non-interactive
-run defaults to `none`, an interactive one asks. `--skip-disk-check` continues past the
-disk estimate: it counts a whole installation, so an update that already holds most of
-it can still fit (both numbers are printed either way).
+**What you need:** Linux with Docker Engine and Docker Compose (the supported path), at least 60 GB of free disk space for the base installation, and internet access for the first run. An NVIDIA graphics card is optional: if one is present, the script uses it automatically; otherwise add `--cpu`.
+
+You do not need to edit any configuration files. The script checks Docker and your hardware, creates `.env` with secure passwords, pulls the ready-made service images from GHCR (`ghcr.io/barval/...`) or, if they are unavailable, from the Docker Hub mirror (`docker.io/barval/...`), downloads the default models for your hardware and starts FLAI. To build the images locally instead, add `--build`.
+
+Useful options:
+- `--download-models` (or `--models=auto`) downloads only the default model set for your hardware. `--models=none` (also accepted as `--no-models`) skips the download and lets you pick models later in **Admin → Model Hub**; a non-interactive run defaults to `none`, an interactive run asks.
+- `--with-...` adds optional features. You can start with the base command and add more later; the examples below show the combinations that are commonly used.
+- `--cpu` is for computers without an NVIDIA graphics card.
+- `--skip-disk-check` ignores the disk-space estimate. It is meant for updates that already have most of the files on disk; both numbers are printed either way.
 
 ```bash
 git clone https://github.com/barval/flai.git
@@ -460,8 +477,15 @@ cd flai
 ./deploy.sh --download-models --with-image-gen --run-tests
 ```
 
-No NVIDIA GPU? Add `--cpu`; `docker-compose.cpu.yml` is then selected automatically. Music on CPU is
-slow — 4–5 minutes per song and 15 GB of RAM; the script warns when the host is close to that limit. Switching between GPU and CPU needs no rebuild — the images are tagged per backend and coexist locally.
+**After installation**, set an administrator password and open `http://localhost:5000`:
+
+```bash
+docker exec flai-web flask admin-password 'YourStrongPassword'
+```
+
+Log in as `admin` with that password. On first launch you can check the models in **Admin → Models** and create user accounts in **Admin → Users**.
+
+No NVIDIA graphics card? Add `--cpu`: the CPU configuration is chosen automatically. Everything works, just slower; music generation on CPU needs about 15 GB of RAM and takes several minutes per song. Switching between GPU and CPU later does not require rebuilding — both image variants are tagged separately and can stay on disk.
 
 ### Stopping the stack
 
@@ -537,7 +561,7 @@ docker compose -f docker-compose.gpu.yml --profile with-net-tools up -d
 docker compose -f docker-compose.cpu.yml up -d
 ```
 
-> ⏱️ The first build compiles stable-diffusion.cpp from source and takes a while; later builds use the cache.
+> 💡 By default the compose command pulls the ready-made images. If you want to build them from source, add `build` to the command (`docker compose ... build`); the first stable-diffusion.cpp build takes a long time, later builds reuse the cache.
 
 Set the admin password and open the instance:
 
@@ -551,9 +575,9 @@ Then log in as `admin` at `http://localhost:5000`:
 2. **Admin Panel → Users** — create accounts and assign service classes and camera permissions.
 3. **Send your first message** — the router picks the subsystem. Attach a document, an image or a voice message to see the other paths.
 
-### Everything is configured with environment variables
+### Configuration
 
-Every service has a profile, and most settings live in `.env`: compose profiles, timeouts, VRAM and memory limits, model URLs, search keys, Tavily and crawler settings, API rate limits, branding. Many runtime settings (models, users, backups, branding, cameras) are managed in the admin panel. The complete reference with defaults is in [CONFIGURATION.md](docs/CONFIGURATION.md).
+Most settings — models, users, backups, branding, cameras and many limits — are changed in the web admin panel, without editing files. Advanced settings live in the `.env` file: timeouts, memory limits, search keys, API limits and optional profiles. The complete reference with defaults is in [CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ### You're ready
 

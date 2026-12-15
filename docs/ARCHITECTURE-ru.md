@@ -127,6 +127,8 @@
 - `services/llamacpp/` — серверы llama.cpp
 - `llama-swap` — Docker-образ `ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973` (зафиксирован; в upstream в версии 243 изменился формат конфигурации, и плавающий тег `:cuda` сломал новые развёртывания — см. таблицу CUDA в README)
 
+Собственные образы сервисов FLAI собираются в `.github/workflows/images.yml` по релизным тегам `v*` (и вручную через `workflow_dispatch`) и публикуются в `ghcr.io/barval/flai-*` с зеркалом `docker.io/barval/flai-*` в Docker Hub. Compose-файлы задают их через `FLAI_IMAGE_REGISTRY` (по умолчанию `ghcr.io/barval`) и `FLAI_IMAGE_TAG` (по умолчанию `APP_VERSION`) и сохраняют `build:` для локального запасного пути; `deploy.sh` по умолчанию загружает образы, а `--build` собирает их локально (`docs/DEVELOPMENT.md`).
+
 **Профили Docker compose**: `with-image-gen`, `with-voice-piper`, `with-voice-kokoro`, `with-rag`, `with-video`, `with-slm`, `with-search`, `with-music`. (`with-voice` сохранён как псевдоним для `with-voice-piper`.)
 Любой голосовой профиль поднимает и `flai-voice-isolator` — CPU-сайдкар действия «выделить голос»; в путь распознавания он не входит. Необязательный профиль `with-stems` поднимает `flai-stem-separator` (Demucs `htdemucs`, MIT) — CPU-сайдкар, разделяющий песню на вокал и аккомпанемент и никогда не берущий GPU-блокировку.
 

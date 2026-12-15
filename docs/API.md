@@ -57,7 +57,7 @@ endpoint list and are kept in sync by `tests/test_api_docs.py`.
 | Deep analysis (RLM) | `POST /v1/flai/rlm` | Shipped |
 | Sessions and history | `/v1/flai/sessions*` (list, create, read, delete) | Shipped |
 | Interactive reference | `/v1/docs`, `/v1/openapi.json` | Shipped |
-| Documents, deep analysis UI | Web UI only | Web UI |
+| Web UI only features (see below) | — | Web UI |
 
 Endpoints that are not listed in this table do not exist yet. A client that
 needs them should watch `CHANGELOG.md`.
@@ -71,7 +71,8 @@ The API mirrors the assistant, not the panel. These are web-only by design:
 - the **admin panel** — users, settings, backups, Model Hub, monitoring and logs;
 - **document folders and sharing** (`folders`, sharing grants, the per-document index switch);
 - attaching a document to a single chat turn: upload it as a `/v1/files` document and the assistant searches it;
-- image to SVG tracing: attach the picture in the chat; the API has no attachment path for it yet;
+- **music generation**: a song is delivered as a separate audio message in the chat and has no `/v1` download endpoint yet;
+- the **Tasks tab**: background tasks are created and managed in the web UI, while `/v1/flai/tasks*` only tracks API requests;
 - theme, voice gender and the other profile switches.
 
 A capability missing from this section and from the endpoint sections above is a
@@ -245,6 +246,10 @@ multi-attachment chat): they are answered in one joint vision call, with a
 per-image fallback when the joint call fails. A request with more than the cap
 is rejected with `400`.
 
+An attached image can also be traced into SVG: ask to trace or vectorize the
+picture and the answer carries the SVG markup (or saves an SVG document when
+saving was requested, available through `/v1/files`).
+
 ### Video
 
 A clip is sent as a FLAI extension part, `video_url`, with an inline `data:`
@@ -273,6 +278,13 @@ sidecar when it is configured and the card can hold it, otherwise stills plus a
 Whisper transcript on the resident chat model. A host that can run neither answers as text, and a
 request with a clip is answered without streaming (the clip task returns one
 message), even when `stream: true` was asked for.
+
+Because `/v1/chat/completions` runs the same assistant as the web chat, its
+text-level tools are available through the API too: web and document search,
+reminders and scheduled actions, network diagnostics, camera snapshots (when
+the API key's user has camera permission) and document writing/editing. Files
+the assistant writes as documents are listed and downloadable through
+`/v1/files`.
 
 ### Accepted and ignored parameters
 

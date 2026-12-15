@@ -129,20 +129,23 @@ def api_sd_step():
             import redis as redis_lib
 
             r = redis_lib.from_url(current_app.config["REDIS_URL"], decode_responses=True)
-            key = f"task_progress:{task_id}"
-            pipe = r.pipeline()
-            pipe.hset(
-                key,
-                mapping={
-                    "type": "image_step",
-                    "step": str(step),
-                    "total": str(total),
-                    "percent": str(percent),
-                    "timestamp": str(__import__("time").time()),
-                },
-            )
-            pipe.expire(key, 1800)
-            pipe.execute()
+            try:
+                key = f"task_progress:{task_id}"
+                pipe = r.pipeline()
+                pipe.hset(
+                    key,
+                    mapping={
+                        "type": "image_step",
+                        "step": str(step),
+                        "total": str(total),
+                        "percent": str(percent),
+                        "timestamp": str(__import__("time").time()),
+                    },
+                )
+                pipe.expire(key, 1800)
+                pipe.execute()
+            finally:
+                r.close()
         except Exception:
             pass
 
@@ -158,7 +161,10 @@ def api_task_progress(task_id: str) -> flask.Response | tuple[flask.Response, in
     import redis as redis_lib
 
     r = redis_lib.from_url(current_app.config["REDIS_URL"], decode_responses=True)
-    data = r.hgetall(f"task_progress:{task_id}")
+    try:
+        data = r.hgetall(f"task_progress:{task_id}")
+    finally:
+        r.close()
     if not data:
         return jsonify({"progress": None})
 

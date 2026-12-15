@@ -20,22 +20,13 @@ from flask import Flask, jsonify
 
 
 def _cuda_usage_mb() -> tuple[int, int, int]:
-    """(allocated, reserved, device total) in MB, or zeros without CUDA.
+    """(allocated, reserved, device total) in MB.
 
-    The CPU image has no torch at all and the CUDA image imports it lazily, so a
-    missing torch is the normal CPU answer, not an error.
+    Always zeros: the model and its CUDA allocation live in the CLI child
+    process, so the parent has nothing allocated. Importing torch in the parent
+    to report its own zero would keep ~100 MB resident after the first probe.
     """
-    try:
-        import torch
-
-        if not torch.cuda.is_available():
-            return 0, 0, 0
-        allocated = int(torch.cuda.memory_allocated() / (1024 * 1024))
-        reserved = int(torch.cuda.memory_reserved() / (1024 * 1024))
-        total = int(torch.cuda.get_device_properties(0).total_memory / (1024 * 1024))
-        return allocated, reserved, total
-    except Exception:  # noqa: BLE001 - a CPU host is the expected path
-        return 0, 0, 0
+    return 0, 0, 0
 
 
 def register_lifecycle(

@@ -25,6 +25,19 @@
   (600 by default, `0` = never) and restarts on the next phrase, which returns
   the model's idle RPM while keeping synthesis quality
   (`services/kokoro/app.py`, `docs/VOICE.md`).
+- **Hidden tabs stop polling the queue.** `events.js` skips its 5 s reconcile poll
+  and fallback queue poll while `document.hidden` and refreshes queue state when
+  the tab becomes visible again; an open background tab no longer posts
+  `/api/queue/status` and `/api/queue/counts` every five seconds.
+- **The voice-isolator and stem-separator sidecars no longer import torch in
+  their parent process.** The model runs in a CLI child; the parent only needed
+  torch to answer `/health` and `/v1/vram_info`, keeping ~100 MB resident per
+  sidecar after the first probe. Idle memory measured live: voice-isolator
+  159.7 → 23.9 MiB, stem-separator 151.6 → 22.6 MiB (~265 MiB saved).
+- **Queue progress routes close their Redis clients.** Both progress handlers in
+  `app/routes/queue.py` created a client per request and left it open, a likely
+  source of the historical file-descriptor leak; `try/finally: close()` now
+  closes them.
 
 ## [v13.9] — 2026-12-14
 

@@ -36,17 +36,18 @@ MODELS_DIR = os.environ.get("VOICE_ISOLATOR_MODELS", "/models")
 
 
 def _device() -> str:
-    """The device the CLI will use: the configured one, else CUDA when present."""
+    """The device the CLI will use: the configured one, else CUDA when present.
+
+    The parent process never runs the model (the CLI child does), so it must
+    not import torch just to answer /health: the healthcheck hits it every 30 s
+    and the import costs ~100 MB resident for the whole container lifetime.
+    A CUDA device node is the same fact without loading the framework.
+    """
     configured = os.environ.get("VOICE_ISOLATOR_DEVICE", "").strip().lower()
     if configured in ("cpu", "cuda", "mps"):
         return configured
-    try:
-        import torch
-
-        if torch.cuda.is_available():
-            return "cuda"
-    except Exception:  # noqa: BLE001 - a missing torch is the CPU build
-        pass
+    if os.path.exists("/dev/nvidia0"):
+        return "cuda"
     return "cpu"
 
 app = Flask(__name__)

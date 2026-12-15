@@ -46,16 +46,16 @@ _active: subprocess.Popen | None = None
 
 
 def _device() -> str:
+    """The device the CLI will use, without importing torch in the parent.
+
+    The model runs in the CLI child; importing torch here only to answer
+    /health (every 30 s) or to pick --device would keep ~100 MB resident.
+    """
     configured = os.environ.get("STEM_DEVICE", "").strip().lower()
     if configured in ("cpu", "cuda"):
         return configured
-    try:
-        import torch
-
-        if torch.cuda.is_available():
-            return "cuda"
-    except Exception:  # noqa: BLE001 - a missing torch is the CPU build
-        pass
+    if os.path.exists("/dev/nvidia0"):
+        return "cuda"
     return "cpu"
 
 

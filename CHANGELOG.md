@@ -47,6 +47,13 @@
   from being stopped; the availability checks treat an intentionally idled
   container as available so the tools stay offered; stopping loses no data and
   changes no answer, only the first request after a long pause pays the cold start.
+- **Startup no longer parses whole GGUF files.** `_read_gguf_meta()` used
+  `gguf.GGUFReader`, which built every metadata field including tokenizer arrays:
+  measured 4–7 s per model and ~17 s inside `init_db`. It now reads only the
+  scalar header keys the context fitter needs and seeks over the rest.
+  `create_app()` measured 32.8 → 2.0 s; gunicorn start to `/health` 200 took ~2 s
+  instead of ~24 s; `model_configs.context_length` values stayed identical
+  (`tests/test_gguf_meta.py`).
 
 ## [v13.9] — 2026-12-14
 

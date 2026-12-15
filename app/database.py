@@ -219,95 +219,136 @@ def _find_gguf_file(model_name: str, models_dir: str = "/models") -> str | None:
     return None
 
 
+_GGUF_FIXED_SIZES = {
+    0: 1,  # UINT8
+    1: 1,  # INT8
+    2: 2,  # UINT16
+    3: 2,  # INT16
+    4: 4,  # UINT32
+    5: 4,  # INT32
+    6: 4,  # FLOAT32
+    7: 1, 10: 8, 11: 8, 12: 8,  # BOOL, UINT64, INT64, FLOAT64
+}
+_GGUF_SUFFIX_FIELDS = {
+    "block_count": "block_count",
+    "expert_count": "expert_count",
+    "attention.head_count_kv": "head_count_kv",
+    "attention.key_length": "key_length",
+    "attention.value_length": "value_length",
+    "full_attention_interval": "full_attention_interval",
+    "context_length": "arch_max_ctx",
+}
+
+
+def _gguf_read_string(handle) -> str:
+    import struct
+
+    length = struct.unpack("<Q", handle.read(8))[0]
+    raw: bytes = handle.read(length)
+    return raw.decode("utf-8", "replace")
+
+
+def _gguf_skip_value(handle, value_type: int) -> None:
+    import struct
+
+    if value_type in _GGUF_FIXED_SIZES:
+        handle.seek(_GGUF_FIXED_SIZES[value_type], 1)
+        return
+    if value_type == 8:  # string
+        length = struct.unpack("<Q", handle.read(8))[0]
+        handle.seek(length, 1)
+        return
+    if value_type == 9:  # array
+        element_type = struct.unpack("<I", handle.read(4))[0]
+        count = struct.unpack("<Q", handle.read(8))[0]
+        if element_type in _GGUF_FIXED_SIZES:
+            handle.seek(_GGUF_FIXED_SIZES[element_type] * count, 1)
+            return
+        if element_type == 8:
+            for _ in range(count):
+                length = struct.unpack("<Q", handle.read(8))[0]
+                handle.seek(length, 1)
+            return
+    raise ValueError(f"unsupported GGUF metadata type {value_type}")
+
+
+def _gguf_read_int(handle, value_type: int) -> int | None:
+    import struct
+
+    formats = {
+        0: "<B",
+        1: "<b",
+        2: "<H",
+        3: "<h",
+        4: "<I",
+        5: "<i",
+        7: "<B",
+        10: "<Q",
+        11: "<q",
+    }
+    if value_type in formats:
+        size = struct.calcsize(formats[value_type])
+        return int(struct.unpack(formats[value_type], handle.read(size))[0])
+    if value_type == 9:  # an array with one scalar value (head_count_kv etc.)
+        element_type = struct.unpack("<I", handle.read(4))[0]
+        count = struct.unpack("<Q", handle.read(8))[0]
+        if count == 1 and element_type in formats:
+            return _gguf_read_int(handle, element_type)
+        if element_type in _GGUF_FIXED_SIZES:
+            handle.seek(_GGUF_FIXED_SIZES[element_type] * count, 1)
+            return None
+        if element_type == 8:
+            for _ in range(count):
+                length = struct.unpack("<Q", handle.read(8))[0]
+                handle.seek(length, 1)
+            return None
+    _gguf_skip_value(handle, value_type)
+    return None
+
+
 def _read_gguf_meta(model_name: str, models_dir: str = "/models") -> dict:
-    """Read context_length (architectural max), file size and block_count
-    straight from the GGUF file header — no DB cache, safe during init_db."""
+    """Read the GGUF header fields the context fitter needs, without loading
+    the whole file.
+
+    ``gguf.GGUFReader`` builds every metadata field (including the tokenizer
+    arrays) and took 4-7 s per model — ~17 s inside ``init_db`` on startup.
+    Only a handful of scalar keys before the tokenizer section are needed; the
+    rest is skipped by seeking over the value bytes.
+    """
     path = _find_gguf_file(model_name, models_dir)
     if not path:
         return {}
     meta: dict = {"file_size_mb": os.path.getsize(path) / (1024 * 1024)}
     try:
-        from gguf import GGUFReader
-        from gguf.constants import GGML_QUANT_SIZES, GGMLQuantizationType
+        import struct
 
-        for _dt in range(42, 64):
-            if _dt not in GGMLQuantizationType._value2member_map_:
-                _m = int.__new__(GGMLQuantizationType, _dt)
-                _m._name_ = f"UNKNOWN_{_dt}"
-                _m._value_ = _dt
-                GGMLQuantizationType._member_map_[_dt] = _m  # type: ignore[index]
-                GGMLQuantizationType._value2member_map_[_dt] = _m
-                GGML_QUANT_SIZES[_m] = (1, 1)
-
-        orig_build_tensors = GGUFReader._build_tensors
-        GGUFReader._build_tensors = lambda self, *a, **kw: None  # type: ignore[method-assign]
-        try:
-            reader = GGUFReader(path)
-        finally:
-            GGUFReader._build_tensors = orig_build_tensors  # type: ignore[method-assign]
-        arch = None
-        for key in reader.fields:
-            if "." in key and not key.startswith("GGUF") and not key.startswith("general"):
-                arch = key.split(".")[0]
-                break
-        if arch:
-            bc_key = f"{arch}.block_count"
-            if bc_key in reader.fields:
-                raw = reader.fields[bc_key].parts[-1]
-                arr = raw.tolist() if hasattr(raw, "tolist") else None
-                if isinstance(arr, list) and len(arr) == 1:
-                    raw = arr[0]
-                try:
-                    meta["block_count"] = int(raw)
-                except (TypeError, ValueError):
-                    meta["block_count"] = None
-            ec_key = f"{arch}.expert_count"
-            if ec_key in reader.fields:
-                raw = reader.fields[ec_key].parts[-1]
-                arr = raw.tolist() if hasattr(raw, "tolist") else None
-                if isinstance(arr, list) and len(arr) == 1:
-                    raw = arr[0]
-                try:
-                    meta["expert_count"] = int(raw)
-                except (TypeError, ValueError):
-                    meta["expert_count"] = 0
-            for suffix, field_name in (
-                (".attention.head_count_kv", "head_count_kv"),
-                (".attention.key_length", "key_length"),
-                (".attention.value_length", "value_length"),
-                (".full_attention_interval", "full_attention_interval"),
-            ):
-                lookup = f"{arch}{suffix}"
-                if lookup in reader.fields:
-                    raw = reader.fields[lookup].parts[-1]
-                    arr = raw.tolist() if hasattr(raw, "tolist") else None
-                    if isinstance(arr, list) and len(arr) == 1:
-                        raw = arr[0]
-                    try:
-                        meta[field_name] = int(raw)
-                    except (TypeError, ValueError):
-                        meta[field_name] = None
-            mtp_key = f"{arch}.nextn_predict_layers"
-            if mtp_key in reader.fields:
-                raw = reader.fields[mtp_key].parts[-1]
-                arr = raw.tolist() if hasattr(raw, "tolist") else None
-                if isinstance(arr, list) and len(arr) == 1:
-                    raw = arr[0]
-                try:
-                    meta["supports_mtp"] = int(raw) > 0
-                except (TypeError, ValueError):
-                    meta["supports_mtp"] = False
-        for key in reader.fields:
-            if key.endswith(".context_length"):
-                raw = reader.fields[key].parts[-1]
-                arr = raw.tolist() if hasattr(raw, "tolist") else None
-                if isinstance(arr, list) and len(arr) == 1:
-                    raw = arr[0]
-                try:
-                    meta["arch_max_ctx"] = int(raw)
-                except (TypeError, ValueError):
-                    meta["arch_max_ctx"] = None
-                break
+        with open(path, "rb") as handle:
+            header = handle.read(24)
+            if len(header) < 24 or header[:4] != b"GGUF":
+                return meta
+            kv_count = struct.unpack_from("<Q", header, 16)[0]
+            arch: str | None = None
+            for _ in range(kv_count):
+                key = _gguf_read_string(handle)
+                value_type = struct.unpack("<I", handle.read(4))[0]
+                if key == "general.architecture" and value_type == 8:
+                    arch = _gguf_read_string(handle)
+                    continue
+                if arch and key.startswith(arch + "."):
+                    suffix = key[len(arch) + 1 :]
+                    if suffix in _GGUF_SUFFIX_FIELDS:
+                        value = _gguf_read_int(handle, value_type)
+                        if value is not None:
+                            meta[_GGUF_SUFFIX_FIELDS[suffix]] = value
+                        continue
+                    if suffix == "nextn_predict_layers":
+                        value = _gguf_read_int(handle, value_type)
+                        if value is not None:
+                            meta["supports_mtp"] = value > 0
+                        continue
+                if arch and key.startswith("tokenizer.") and "block_count" in meta and "arch_max_ctx" in meta:
+                    break
+                _gguf_skip_value(handle, value_type)
     except Exception:
         pass
     return meta

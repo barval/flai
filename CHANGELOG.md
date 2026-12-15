@@ -25,10 +25,16 @@
   (600 by default, `0` = never) and restarts on the next phrase, which returns
   the model's idle RPM while keeping synthesis quality
   (`services/kokoro/app.py`, `docs/VOICE.md`).
-- **Hidden tabs stop polling the queue.** `events.js` skips its 5 s reconcile poll
+- **Hidden tabs stop polling the queue.** `events.js` skips its reconcile poll
   and fallback queue poll while `document.hidden` and refreshes queue state when
   the tab becomes visible again; an open background tab no longer posts
-  `/api/queue/status` and `/api/queue/counts` every five seconds.
+  `/api/queue/status`.
+- **One poll feeds both the queue icons and the header counter.** The chat used
+  to fetch `/api/queue/status` and `/api/queue/counts` side by side every poll
+  cycle; the status response now carries the same two counters and the counter
+  renders them without its own request. The reconcile interval rose from 5 to 15
+  seconds — SSE events still refresh the queue immediately, the interval is only
+  the lost-event safety net.
 - **The voice-isolator and stem-separator sidecars no longer import torch in
   their parent process.** The model runs in a CLI child; the parent only needed
   torch to answer `/health` and `/v1/vram_info`, keeping ~100 MB resident per

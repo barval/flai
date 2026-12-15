@@ -139,7 +139,7 @@ function fetchQueueStatus() {
                 }
             });
 
-            updateUIFromQueueStatus();
+            updateUIFromQueueStatus(data.counts);
             // Ensure pending requests are restored after queue status update
             restorePendingRequests();
         })
@@ -152,14 +152,14 @@ function fetchQueueStatus() {
  * Uses JSON-based deduplication to avoid full DOM rebuild when
  * nothing meaningful changed (prevents flickering on slow/mobile connections).
  */
-function updateUIFromQueueStatus() {
+function updateUIFromQueueStatus(counts) {
     const sessions = sessionsForRender();
 
     // Skip full DOM rebuild if sessions data hasn't changed
     const sessionsJson = JSON.stringify(sessions);
     if (window._lastSessionsJson === sessionsJson) {
         // Only update the status counter — sessions list is unchanged
-        window.updateStatusCounter();
+        window.updateStatusCounter(counts);
         return;
     }
     window._lastSessionsJson = sessionsJson;
@@ -169,7 +169,7 @@ function updateUIFromQueueStatus() {
     }
 
     // Update status counter
-    window.updateStatusCounter();
+    window.updateStatusCounter(counts);
 }
 
 function setLocalTranscribing(sessionId, isTranscribing) {
@@ -197,7 +197,7 @@ function setLocalTranscribing(sessionId, isTranscribing) {
 // Make function globally accessible
 window.setLocalTranscribing = setLocalTranscribing;
 
-window.updateStatusCounter = function() {
+window.updateStatusCounter = function(counts) {
     if (window.IS_RELOADING) return;
     const counter = document.getElementById('status-counter');
     if (!counter) return;
@@ -205,6 +205,12 @@ window.updateStatusCounter = function() {
     // otherwise show the chat-request queue (0/0 is normal — tasks
     // do not live in the chat queue, only their media sub-tasks do).
     const isTask = typeof isTaskViewActive === 'function' && isTaskViewActive();
+    // A queue status poll already carried the two numbers; render them
+    // instead of spending a second request on the same Redis counters.
+    if (!isTask && counts) {
+        counter.textContent = '📊 ' + (counts.user_queued || 0) + '/' + (counts.total_queued || 0);
+        return;
+    }
     const url = isTask ? '/api/tasks/queue-count' : '/api/queue/counts';
     fetch(url)
         .then(response => {

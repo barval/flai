@@ -16,7 +16,7 @@ let rlmSuppressedPlainRequestIds = new Set();  // requestId -> { sessionId, time
 // If nothing arrives for SSE_WATCHDOG_TIMEOUT_MS, the connection is considered
 // dead (e.g. silently dropped by a reverse proxy) and is force-reconnected.
 const SSE_WATCHDOG_TIMEOUT_MS = 45000;
-const SSE_RECONCILE_INTERVAL_MS = 5000;
+const SSE_RECONCILE_INTERVAL_MS = 15000;
 let lastSseActivity = 0;
 let sseWatchdogTimer = null;
 let sseReconcileTimer = null;

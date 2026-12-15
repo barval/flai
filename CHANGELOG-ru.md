@@ -57,6 +57,10 @@
   `create_app()` замерен 32,8 → 2,0 с; от старта gunicorn до `/health` 200 — ~2 с
   вместо ~24 с; значения `model_configs.context_length` не изменились
   (`tests/test_gguf_meta.py`).
+- **Открытые файловые дескрипторы наблюдаемы.** `/metrics` теперь отдаёт
+  `flai_open_fds` (gauge из `/proc/self/fd` рабочего процесса), чтобы
+  историческую утечку дескрипторов было видно до достижения лимита процесса
+  (`tests/test_open_fds_metric.py`, `docs/MONITORING.md`).
 
 ## [v13.9] — 2026-12-14
 

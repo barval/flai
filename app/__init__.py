@@ -921,6 +921,17 @@ def create_app() -> FlaiApp:
         version = app.config["APP_VERSION"]
         metrics_output.append(f'flai_web_info{{version="{version}"}} 1')
 
+        # Open file descriptors of the serving worker: a descriptor leak grows
+        # this gauge between requests without changing any service status.
+        metrics_output.append("")
+        metrics_output.append("# HELP flai_open_fds Open file descriptors in the web worker process")
+        metrics_output.append("# TYPE flai_open_fds gauge")
+        try:
+            fd_count = len(os.listdir("/proc/self/fd"))
+        except OSError:
+            fd_count = -1
+        metrics_output.append(f"flai_open_fds {fd_count}")
+
         # Queue metrics
         try:
             queue_length = app.request_queue._ready_len(app.request_queue.queue_key)

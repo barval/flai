@@ -54,6 +54,10 @@
   `create_app()` measured 32.8 → 2.0 s; gunicorn start to `/health` 200 took ~2 s
   instead of ~24 s; `model_configs.context_length` values stayed identical
   (`tests/test_gguf_meta.py`).
+- **Open file descriptors are observable.** `/metrics` now exposes
+  `flai_open_fds` (gauge from `/proc/self/fd` of the serving worker) so the
+  historical descriptor leak can be watched before it reaches the process limit
+  (`tests/test_open_fds_metric.py`, `docs/MONITORING.md`).
 
 ## [v13.9] — 2026-12-14
 

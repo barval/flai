@@ -29,6 +29,10 @@ curl http://localhost:5000/health
 curl http://localhost:5000/metrics
 ```
 
+`flai_open_fds` is the serving worker's open file-descriptor count (a gauge read
+from `/proc/self/fd`); a growing value between requests exposes a descriptor leak
+before it reaches the process limit.
+
 ---
 
 ## Admin Monitoring Tab

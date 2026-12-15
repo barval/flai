@@ -688,6 +688,9 @@ def ensure_memory_schema(c):
 
 def init_db():
     """Initialize the PostgreSQL database (create tables)."""
+    from app.db import invalidate_branding_cache
+
+    invalidate_branding_cache()
     _init_postgresql()
 
 

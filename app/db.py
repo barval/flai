@@ -1646,8 +1646,30 @@ def _branding_now() -> str:
         return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+_BRANDING_CACHE: dict[str, Any] = {"at": 0.0, "data": None}
+_BRANDING_CACHE_TTL_S = 60.0
+
+
+def invalidate_branding_cache() -> None:
+    """Drop the cached branding row (writes, and a fresh database init)."""
+    _BRANDING_CACHE["at"] = 0.0
+    _BRANDING_CACHE["data"] = None
+
+
 def get_branding_settings() -> dict:
-    """Return the singleton branding row (always exists after init_db)."""
+    """Return the singleton branding row (always exists after init_db).
+
+    The row is read by the context processor on every rendered page, where it
+    changes only when an admin saves the Personalization tab — those writes
+    invalidate the cache themselves, so a short TTL is only the safety net for
+    a second worker process.
+    """
+    import time
+
+    now = time.monotonic()
+    cached = _BRANDING_CACHE["data"]
+    if cached is not None and now - _BRANDING_CACHE["at"] < _BRANDING_CACHE_TTL_S:
+        return dict(cached)
     with get_db() as conn:
         c = conn.cursor()
         c.execute(
@@ -1655,20 +1677,24 @@ def get_branding_settings() -> dict:
         )
         row = c.fetchone()
         if not row:
-            return {
+            data = {
                 "logo_path": None,
                 "logo_updated_at": None,
                 "site_name_ru": "",
                 "site_name_en": "",
                 "updated_at": None,
             }
-        return {
-            "logo_path": row["logo_path"],
-            "logo_updated_at": row["logo_updated_at"],
-            "site_name_ru": row["site_name_ru"] or "",
-            "site_name_en": row["site_name_en"] or "",
-            "updated_at": row["updated_at"],
-        }
+        else:
+            data = {
+                "logo_path": row["logo_path"],
+                "logo_updated_at": row["logo_updated_at"],
+                "site_name_ru": row["site_name_ru"] or "",
+                "site_name_en": row["site_name_en"] or "",
+                "updated_at": row["updated_at"],
+            }
+    _BRANDING_CACHE["at"] = now
+    _BRANDING_CACHE["data"] = data
+    return dict(data)
 
 
 def set_branding_logo(file_path: str | None) -> None:
@@ -1680,6 +1706,7 @@ def set_branding_logo(file_path: str | None) -> None:
             "UPDATE branding_settings SET logo_path = %s, logo_updated_at = %s, updated_at = %s WHERE id = 1",
             (file_path, now if file_path else None, now),
         )
+    invalidate_branding_cache()
 
 
 def set_branding_site_names(site_name_ru: str, site_name_en: str) -> None:
@@ -1690,6 +1717,7 @@ def set_branding_site_names(site_name_ru: str, site_name_en: str) -> None:
             "UPDATE branding_settings SET site_name_ru = %s, site_name_en = %s, updated_at = %s WHERE id = 1",
             (site_name_ru, site_name_en, _branding_now()),
         )
+    invalidate_branding_cache()
 
 
 # ── Knowledge graph (v13.2) ────────────────────────────────────────────

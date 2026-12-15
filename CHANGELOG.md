@@ -35,6 +35,12 @@
   renders them without its own request. The reconcile interval rose from 5 to 15
   seconds — SSE events still refresh the queue immediately, the interval is only
   the lost-event safety net.
+- **Branding is cached between page renders.** Every rendered page read the
+  `branding_settings` singleton row and resolved the logo path on disk. The row
+  is now cached for 60 seconds and invalidated by the two branding writers, so
+  an admin change still takes effect immediately in the worker that saved it;
+  the TTL only covers another worker process. Callers receive a copy, not the
+  cached dict (`app/db.py`, `tests/test_branding.py`).
 - **The voice-isolator and stem-separator sidecars no longer import torch in
   their parent process.** The model runs in a CLI child; the parent only needed
   torch to answer `/health` and `/v1/vram_info`, keeping ~100 MB resident per

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 
 import pytest
 
@@ -210,3 +211,41 @@ def test_a_user_scoped_server_does_not_hide_the_others():
 
     names = [item["function"]["name"] for item in tool_definitions(servers=[scoped, plain], client_factory=factory)]
     assert names == ["mcp__docs__ping"]
+
+
+@pytest.mark.unit
+def test_a_user_scoped_configuration_is_enumerated_once(monkeypatch, caplog):
+    """Every chat turn asked the configuration again and logged the same line.
+
+    An all-scoped configuration deterministically contributes no tools, so the
+    empty answer is cached for the TTL instead of being recomputed (and logged)
+    on each message.
+    """
+    raw = json.dumps([{"name": "rooms", "url": "http://rooms/mcp", "user_scoped": True}])
+    monkeypatch.setattr("app.mcp_registry._configured_servers_raw", lambda: raw)
+
+    def factory(server):
+        raise AssertionError("a user-scoped server must never be contacted")
+
+    with caplog.at_level(logging.INFO, logger="app.mcp_registry"):
+        assert tool_definitions(client_factory=factory) == []
+        assert tool_definitions(client_factory=factory) == []
+
+    logged = [record for record in caplog.records if "user_scoped" in record.message]
+    assert len(logged) == 1
+
+
+@pytest.mark.unit
+def test_a_down_server_is_retried_on_the_next_turn(monkeypatch):
+    """A failed enumeration is not cached: the server may be back a second later."""
+    raw = json.dumps([{"name": "docs", "url": "http://docs/mcp"}])
+    monkeypatch.setattr("app.mcp_registry._configured_servers_raw", lambda: raw)
+    attempts: list[str] = []
+
+    def factory(server):
+        attempts.append(server.name)
+        return _FakeClient([], error="connection refused")
+
+    assert tool_definitions(client_factory=factory) == []
+    assert tool_definitions(client_factory=factory) == []
+    assert attempts == ["docs", "docs"]

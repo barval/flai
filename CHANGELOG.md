@@ -41,6 +41,12 @@
   an admin change still takes effect immediately in the worker that saved it;
   the TTL only covers another worker process. Callers receive a copy, not the
   cached dict (`app/db.py`, `tests/test_branding.py`).
+- **A user-scoped MCP configuration is not re-read on every chat turn.** The
+  tool list was cached only when non-empty, so a configuration whose every
+  server is user-scoped re-parsed `MCP_SERVERS` and logged the same line on
+  every message. That deterministic empty result is now cached for the TTL; an
+  enumeration that failed because a server was down is still retried on the next
+  turn (`app/mcp_registry.py`, `tests/test_mcp_registry.py`).
 - **The voice-isolator and stem-separator sidecars no longer import torch in
   their parent process.** The model runs in a CLI child; the parent only needed
   torch to answer `/health` and `/v1/vram_info`, keeping ~100 MB resident per

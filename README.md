@@ -592,9 +592,10 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the wor
 ## 🙏 Acknowledgments
 
 - [@Andrey-1](https://github.com/Andrey-1) — extensive testing and valuable feedback
-- The llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro and SuperLocalMemory projects, and everyone who contributes to them
-- Key libraries: Flask, Flask-Babel, Flask-Limiter, Flask-WTF, gunicorn, gevent, requests, python-dotenv, PostgreSQL (psycopg2), Redis, qdrant-client, Pillow, trafilatura, pymorphy3, pendulum, pdfplumber, python-docx, ebooklib, odfpy, striprtf, python-magic, gguf, flasgger (Swagger UI), marked and DOMPurify
-- The Qwen, bge-m3, Flux.2 Klein, Z-Image-Turbo, gpt-oss and ruAccent models, hosted on Hugging Face
+- AI and media projects: llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Wan 2.2, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro, SuperLocalMemory, ACE-Step 1.5, Demucs, Unlimited-SVG, WeMM-Video 2B and Inworld Voice Isolator — and everyone who contributes to them
+- Command-line tools: FFmpeg, Poppler, nmap, mtr, iperf3, BIND (dig), whois, traceroute, netcat, curl and iputils
+- Key libraries: Flask, Werkzeug, Flask-Babel, Flask-Limiter, Flask-WTF, gunicorn, gevent, requests, python-dotenv, PostgreSQL (psycopg2), Redis, qdrant-client, Pillow, trafilatura, pymorphy3, pendulum, pytz, pdfplumber, reportlab, python-docx, openpyxl, xlrd, python-pptx, olefile, ebooklib, odfpy, striprtf, python-magic, gguf, networkx, tree-sitter, tree-sitter-javascript, vtracer, flasgger (Swagger UI), marked and DOMPurify
+- Models: Qwen (Qwen3VL, Qwen3.6, Qwen4), bge-m3, bge-reranker-v2-m3, Flux.2 Klein, Z-Image-Turbo, LTX-Video, Wan 2.2, gpt-oss and ruAccent, plus the weights of ACE-Step, Demucs, Unlimited-SVG and WeMM-Video — hosted on Hugging Face
 
 ## 📄 License
 

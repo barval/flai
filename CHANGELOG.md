@@ -38,6 +38,15 @@
   `app/routes/queue.py` created a client per request and left it open, a likely
   source of the historical file-descriptor leak; `try/finally: close()` now
   closes them.
+- **Idle optional sidecars are stopped and woken on demand.** `app/sidecar_idle.py`
+  runs a daemon that stops `flai-svg-trace`, `flai-whisper` and `flai-crawler`
+  after their configured idle timeout (`SVG_TRACE_IDLE_TIMEOUT_S`,
+  `WHISPER_IDLE_TIMEOUT_S`, `CRAWLER_IDLE_TIMEOUT_S`, 1800 s each, `0` = never)
+  and the next trace/transcription/page read starts the container through the
+  Docker socket and waits for its health URL. A busy flag keeps a running request
+  from being stopped; the availability checks treat an intentionally idled
+  container as available so the tools stay offered; stopping loses no data and
+  changes no answer, only the first request after a long pause pays the cold start.
 
 ## [v13.9] — 2026-12-14
 

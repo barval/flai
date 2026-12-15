@@ -408,6 +408,16 @@ def create_app() -> FlaiApp:
     # Initialize Redis queue (workers only in server processes, never in CLI)
     app.request_queue = RedisRequestQueue(app, start_workers=not _is_cli_process())
 
+    # Idle unload for the optional CPU sidecars (svg-trace, Whisper, crawler):
+    # optional per-sidecar timeout, disabled in CLI and test processes.
+    if not _is_cli_process() and not _is_test_process():
+        try:
+            from app.sidecar_idle import start_sidecar_idle_watcher
+
+            start_sidecar_idle_watcher(app)
+        except Exception as e:  # noqa: BLE001 — the watcher is an optimisation
+            app.logger.warning(f"Could not start sidecar idle watcher: {e}")
+
     # Background Tasks executor: one daemon thread, server processes only
     if app.config.get("TASKS_ENABLED") and not _is_cli_process():
         try:

@@ -46,9 +46,11 @@ It needs no GPU lock and works on a CPU-only installation.
 
 Set `SVG_TRACE_URL=http://flai-svg-trace:8010` (the deploy script's
 `--with-svg-trace` flag writes it) and keep `SVG_TRACE_ENABLED=1`. The tool is
-offered only while the sidecar answers `/health`, the same rule the camera and the
-stem separator follow. Other settings: `SVG_TRACE_TIMEOUT_S` (900),
-`SVG_TRACE_MAX_TOKENS` (12000), `SVG_TRACE_HEALTH_TTL_S` (60).
+offered only while the sidecar answers `/health` or was stopped by the idle
+watcher, the same rule the camera and the stem separator follow. Other settings:
+`SVG_TRACE_TIMEOUT_S` (900), `SVG_TRACE_MAX_TOKENS` (12000),
+`SVG_TRACE_HEALTH_TTL_S` (60), `SVG_TRACE_IDLE_TIMEOUT_S` (1800 s; the container
+is stopped after that idle time and started again on the next trace, `0` = never).
 
 ## Limits and safety
 

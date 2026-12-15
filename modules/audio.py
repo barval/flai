@@ -9,6 +9,7 @@ import tempfile
 
 import requests
 
+from app import sidecar_idle
 from app.mixins import TranslationMixin
 
 # Whisper invents a credit line when it hears music or silence. The Russian
@@ -121,13 +122,17 @@ class AudioModule(TranslationMixin):
         # Initial availability check with retries (Whisper may start slower than web app)
         from modules.base import wait_for_service
 
-        self.available = wait_for_service(
-            self.check_availability,
-            self.logger,
-            "Whisper API",
-            retries=app.config.get("SERVICE_RETRY_ATTEMPTS", 5),
-            delay=app.config.get("SERVICE_RETRY_DELAY", 2),
-        )
+        if sidecar_idle.is_sidecar_idled("whisper", app=app):
+            self.available = True
+            self.logger.info("Whisper API is idle-stopped; it will start on the first transcription")
+        else:
+            self.available = wait_for_service(
+                self.check_availability,
+                self.logger,
+                "Whisper API",
+                retries=app.config.get("SERVICE_RETRY_ATTEMPTS", 5),
+                delay=app.config.get("SERVICE_RETRY_DELAY", 2),
+            )
 
         if self.available:
             self.logger.info(
@@ -139,6 +144,9 @@ class AudioModule(TranslationMixin):
                 f"If you switched the compose profile, set WHISPER_GPU to match — the other endpoint is "
                 f"{whisper_service_url(not bool(app.config.get('WHISPER_GPU')))}."
             )
+
+    def _is_idle_stopped(self) -> bool:
+        return sidecar_idle.is_sidecar_idled("whisper", app=getattr(self, "app", None))
 
     def check_availability(self):
         """Check Whisper API availability"""
@@ -156,6 +164,7 @@ class AudioModule(TranslationMixin):
                 response = requests.get(health_url, timeout=3, allow_redirects=True)
                 if response.status_code == 200:
                     self.logger.info(f"Whisper API health check passed: {health_url}")
+                    sidecar_idle.clear_idle_marker("whisper", app=getattr(self, "app", None))
                     self.available = True
                     return True
             except Exception:
@@ -166,14 +175,19 @@ class AudioModule(TranslationMixin):
             # 200, 307, 404, 405 all indicate service is running
             if response.status_code in [200, 307, 404, 405]:
                 self.logger.info(f"Whisper API is reachable at {base_url} (status: {response.status_code})")
+                sidecar_idle.clear_idle_marker("whisper", app=getattr(self, "app", None))
                 self.available = True
                 return True
             # Check if we got redirected successfully
             elif response.history and response.history[-1].status_code == 307:
                 self.logger.info(f"Whisper API redirected (service is running): {base_url}")
+                sidecar_idle.clear_idle_marker("whisper", app=getattr(self, "app", None))
                 self.available = True
                 return True
             else:
+                if self._is_idle_stopped():
+                    self.available = True
+                    return True
                 self.logger.warning(f"Whisper API returned unexpected status: {response.status_code}")
                 self.available = False
                 return False
@@ -185,6 +199,9 @@ class AudioModule(TranslationMixin):
         except Exception as e:
             self.logger.error(f"Error checking Whisper API at {self.whisper_api_url}: {str(e)}")
 
+        if self._is_idle_stopped():
+            self.available = True
+            return True
         self.available = False
         return False
 
@@ -219,6 +236,16 @@ class AudioModule(TranslationMixin):
                 return handle.read(), "audio.mp3"
 
     def transcribe(
+        self, audio_data, audio_format="audio/webm", filename="audio.webm", lang="ru", timeout_s: int | None = None
+    ):
+        """Wake an idle-stopped Whisper container, then transcribe one file."""
+        with sidecar_idle.sidecar_activity("whisper"):
+            if not sidecar_idle.ensure_sidecar_running("whisper"):
+                self.logger.error("Whisper sidecar did not start")
+                return None
+            return self._transcribe_impl(audio_data, audio_format, filename, lang, timeout_s)
+
+    def _transcribe_impl(
         self, audio_data, audio_format="audio/webm", filename="audio.webm", lang="ru", timeout_s: int | None = None
     ):
         """

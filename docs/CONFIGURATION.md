@@ -112,6 +112,7 @@ SVG_TRACE_TIMEOUT_S=900            # one image trace, sidecar side
 SVG_TRACE_MAX_TOKENS=12000         # token ceiling for one traced SVG
 SVG_TRACE_DEADLINE_S=180          # wall-clock limit for one trace; a photo stops here
 SVG_TRACE_HEALTH_TTL_S=60          # how long an availability answer is trusted
+SVG_TRACE_IDLE_TIMEOUT_S=1800      # stop the container after this many idle seconds (0 = never; cold start ~14 s)
 WEMM_VIDEO_URL=                    # WeMM-Video sidecar; empty disables video understanding
 WEMM_VIDEO_ENABLED=1               # master switch
 WEMM_VIDEO_TIMEOUT_S=900           # one analysis, sidecar side
@@ -214,6 +215,7 @@ CRAWL_PAGE_TIMEOUT_S=30
 CRAWL_MAX_PAGE_CHARS=50000
 CRAWL_MAX_TOTAL_CHARS=1000000
 CRAWL_CONCURRENCY=2
+CRAWLER_IDLE_TIMEOUT_S=1800        # stop the container after this many idle seconds (0 = never)
 NET_TOOLS_ENABLED=false                  # Network diagnostics sidecar; enable with --with-net-tools
 NETDIAG_URL=http://flai-netdiag:8099
 NETDIAG_API_TOKEN=your_netdiag_token_here  # Shared with the container; the tools stay per-user in Admin -> Users
@@ -257,6 +259,7 @@ KERNEL_CONSTRAINED=1         # Ask the server for a JSON object reply; 0 only fo
 KERNEL_STRICT_SCHEMA=0       # Send the kernel's JSON Schema instead of JSON mode: an intent outside the list cannot be emitted. Measured neutral on the seed set, so it is off by default
 WHISPER_GPU=false           # Whisper on the GPU: start --profile with-whisper-gpu (with-tts-* for TTS); the model then keeps WHISPER_VRAM_MB of VRAM
 WHISPER_VRAM_MB=3000        # VRAM budget for the ASR container's CUDA context
+WHISPER_IDLE_TIMEOUT_S=1800 # stop the container after this many idle seconds (0 = never; first request reloads the model)
 CPU_REASONING_TTL=60          # CPU-only hosts: idle seconds before the reasoning model releases its RAM (unused when it fits next to the chat model)
 CPU_RAM_RESERVE_MB=4096       # RAM kept free for the OS when deciding that both CPU models fit
 MEMORY_EXTRACT_QUIET_S=45    # Memory extraction is interrupted by any chat/API request and waits this long before resuming

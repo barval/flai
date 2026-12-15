@@ -1,4 +1,5 @@
 # app/__init__.py
+import gzip
 import logging
 import mimetypes
 import os
@@ -114,6 +115,39 @@ def create_app() -> FlaiApp:
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(self), camera=(self)"
         return response
 
+    @app.after_request
+    def compress_text_responses(response):
+        """Gzip static assets and HTML pages for clients that accept it.
+
+        The static JS/CSS tree is ~1 MB uncompressed and the default Docker
+        install has no reverse proxy; browsers revalidate with ETag, so only a
+        cold load pays the compression. Streaming responses (SSE, media) are
+        never touched because only ``static`` and ``text/html`` are eligible.
+        """
+        if response.status_code != 200:
+            return response
+        if request.endpoint != "static" and response.mimetype != "text/html":
+            return response
+        if "gzip" not in (request.headers.get("Accept-Encoding") or "").lower():
+            return response
+        if response.headers.get("Content-Encoding") or request.headers.get("Range"):
+            return response
+        mimetype = response.mimetype or ""
+        if not (mimetype.startswith("text/") or mimetype in ("application/javascript", "application/json")):
+            return response
+        response.direct_passthrough = False
+        data = response.get_data()
+        if len(data) < 512:
+            return response
+        compressed = gzip.compress(data, compresslevel=6)
+        if len(compressed) >= len(data):
+            return response
+        response.set_data(compressed)
+        response.headers["Content-Encoding"] = "gzip"
+        response.headers["Content-Length"] = str(len(compressed))
+        response.headers.add("Vary", "Accept-Encoding")
+        return response
+
     # Explicit Babel configuration with absolute path
     translations_path = os.path.join(app.root_path, "..", "translations")
     app.config["BABEL_TRANSLATION_DIRECTORIES"] = translations_path
@@ -124,6 +158,8 @@ def create_app() -> FlaiApp:
     log_level = getattr(logging, log_level_str, logging.INFO)
     log_format = os.getenv("LOG_FORMAT", "text").lower()
 
+    initialized_format = "TEXT"
+    console_handler = logging.StreamHandler()
     if log_format == "json":
         # JSON structured logging for ELK, Splunk, etc.
         try:
@@ -133,25 +169,27 @@ def create_app() -> FlaiApp:
                 fmt="%(asctime)s %(name)s %(levelname)s %(message)s %(pathname)s %(lineno)d",
                 datefmt="%Y-%m-%d %H:%M:%S",
             )
-            console_handler = logging.StreamHandler()
             console_handler.setFormatter(json_formatter)
-            app.logger.info(f"Logging initialized with JSON format, level: {log_level_str}")
+            initialized_format = "JSON"
         except ImportError:
             # Fallback to text if python-json-logger not installed
             formatter = Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
-            console_handler = logging.StreamHandler()
             console_handler.setFormatter(formatter)
-            app.logger.info(f"Logging initialized with TEXT format (json not available), level: {log_level_str}")
+            initialized_format = "TEXT (json not available)"
     else:
         # Standard text logging
         formatter = Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
-        console_handler = logging.StreamHandler()
         console_handler.setFormatter(formatter)
-        app.logger.info(f"Logging initialized with TEXT format, level: {log_level_str}")
 
-    # Configure the root logger so that all modules inherit the level
+    # Configure the root logger so that all modules inherit the level.
     logging.root.setLevel(log_level)
     logging.root.handlers = [console_handler]
+    # Flask's own default handler stays on ``app.logger`` and would emit every
+    # app-level record a second time through the root logger (measured: every
+    # line appeared twice). Route app.logger through the root handler only.
+    app.logger.handlers.clear()
+    app.logger.propagate = True
+    app.logger.info(f"Logging initialized with {initialized_format} format, level: {log_level_str}")
 
     # A truncated .mo (an interrupted pybabel compile writes in place) used to make
     # every English page answer 500; the guard moves it aside so the interface
@@ -379,9 +417,10 @@ def create_app() -> FlaiApp:
     if modules.get("slm") and modules["slm"].available:
         _start_background_slm_import(app)
 
-    # Background SLM merge: queue merge task during idle time
+    # Background SLM merge: queue merge task during idle time (only with SLM)
     app._last_task_time = 0  # Allow merge on first idle check after startup
-    _start_slm_merge_watcher(app)
+    if modules.get("slm") and modules["slm"].available:
+        _start_slm_merge_watcher(app)
 
     # Watchdog: detect llama-swap crash loops and mark modules unhealthy
     if app.config.get("LLAMACP_BACKEND") == "llama-swap":
@@ -406,6 +445,16 @@ def create_app() -> FlaiApp:
 
     # Initialize Redis queue (workers only in server processes, never in CLI)
     app.request_queue = RedisRequestQueue(app, start_workers=not _is_cli_process())
+
+    # Idle unload for the optional CPU sidecars (svg-trace, Whisper, crawler):
+    # optional per-sidecar timeout, disabled in CLI and test processes.
+    if not _is_cli_process() and not _is_test_process():
+        try:
+            from app.sidecar_idle import start_sidecar_idle_watcher
+
+            start_sidecar_idle_watcher(app)
+        except Exception as e:  # noqa: BLE001 — the watcher is an optimisation
+            app.logger.warning(f"Could not start sidecar idle watcher: {e}")
 
     # Background Tasks executor: one daemon thread, server processes only
     if app.config.get("TASKS_ENABLED") and not _is_cli_process():
@@ -910,6 +959,17 @@ def create_app() -> FlaiApp:
         version = app.config["APP_VERSION"]
         metrics_output.append(f'flai_web_info{{version="{version}"}} 1')
 
+        # Open file descriptors of the serving worker: a descriptor leak grows
+        # this gauge between requests without changing any service status.
+        metrics_output.append("")
+        metrics_output.append("# HELP flai_open_fds Open file descriptors in the web worker process")
+        metrics_output.append("# TYPE flai_open_fds gauge")
+        try:
+            fd_count = len(os.listdir("/proc/self/fd"))
+        except OSError:
+            fd_count = -1
+        metrics_output.append(f"flai_open_fds {fd_count}")
+
         # Queue metrics
         try:
             queue_length = app.request_queue._ready_len(app.request_queue.queue_key)
@@ -1005,6 +1065,9 @@ def _start_slm_merge_watcher(app: FlaiApp) -> None:
                 if stop.wait(60):  # Check every minute
                     return
                 try:
+                    slm = app.modules.get("slm")
+                    if not slm or not getattr(slm, "available", False):
+                        continue
                     if not hasattr(app, "_last_task_time"):
                         continue
                     if (time.time() - app._last_task_time) < 300:  # 5 min idle threshold

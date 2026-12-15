@@ -17,6 +17,7 @@ import time
 
 import requests
 
+from app import sidecar_idle
 from app.config import setting
 
 logger = logging.getLogger(__name__)
@@ -59,8 +60,10 @@ def available(force: bool = False) -> bool:
     try:
         response = requests.get(f"{base}/health", timeout=_PROBE_TIMEOUT_S)
         ok = response.status_code == 200
+        if ok:
+            sidecar_idle.clear_idle_marker("svg-trace")
     except (requests.RequestException, OSError):
-        ok = False
+        ok = sidecar_idle.is_sidecar_idled("svg-trace")
     with _lock:
         _state["available"] = ok
         _state["checked_at"] = time.monotonic()
@@ -117,6 +120,14 @@ def extract_svg(text: str) -> str:
 
 
 def trace(image_bytes: bytes, mime: str = "image/png", *, timeout: float | None = None) -> str:
+    """Trace one image, waking the sidecar if the idle watcher stopped it."""
+    with sidecar_idle.sidecar_activity("svg-trace"):
+        if not sidecar_idle.ensure_sidecar_running("svg-trace"):
+            raise SvgTraceError("the SVG tracer did not start")
+        return _trace_impl(image_bytes, mime, timeout=timeout)
+
+
+def _trace_impl(image_bytes: bytes, mime: str = "image/png", *, timeout: float | None = None) -> str:
     """Trace one image; returns the SVG markup or raises ``SvgTraceError``."""
     base = _url()
     if not base:

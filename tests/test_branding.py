@@ -65,6 +65,13 @@ class TestBrandingDb:
         assert branding["site_name_ru"] == "ПЛИИ-Тест"
         assert branding["site_name_en"] == "FLAI-Test"
 
+    def test_cached_branding_is_a_copy(self, test_app):
+        from app import db
+
+        first = db.get_branding_settings()
+        first["site_name_ru"] = "changed by the caller"
+        assert db.get_branding_settings()["site_name_ru"] == ""
+
 
 @pytest.mark.unit
 class TestBrandingApi:

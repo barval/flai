@@ -16,7 +16,7 @@ let rlmSuppressedPlainRequestIds = new Set();  // requestId -> { sessionId, time
 // If nothing arrives for SSE_WATCHDOG_TIMEOUT_MS, the connection is considered
 // dead (e.g. silently dropped by a reverse proxy) and is force-reconnected.
 const SSE_WATCHDOG_TIMEOUT_MS = 45000;
-const SSE_RECONCILE_INTERVAL_MS = 5000;
+const SSE_RECONCILE_INTERVAL_MS = 15000;
 let lastSseActivity = 0;
 let sseWatchdogTimer = null;
 let sseReconcileTimer = null;
@@ -52,6 +52,9 @@ function startSseReconcile() {
     if (sseReconcileTimer) return;
     sseReconcileTimer = setInterval(function () {
         if (window.IS_RELOADING) return;
+        // A hidden tab receives focus/visibilitychange when the person comes
+        // back; polling it in the background only wakes the server and logs.
+        if (document.hidden) return;
         if (typeof fetchQueueStatus === 'function') fetchQueueStatus();
         if (typeof verifyPendingRequests === 'function') verifyPendingRequests();
     }, SSE_RECONCILE_INTERVAL_MS);
@@ -1784,15 +1787,17 @@ document.addEventListener('DOMContentLoaded', function () {
     connectEventStream();
 });
 
-// Reconnect SSE when tab becomes visible again (mobile fix)
+// Reconnect SSE and refresh queue state when the tab becomes visible again
 document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && (!eventSource || eventSource.readyState !== EventSource.OPEN)) {
+    if (document.hidden) return;
+    if (!eventSource || eventSource.readyState !== EventSource.OPEN) {
         dlog('Tab visible, reconnecting SSE...');
         connectEventStream();
         if (typeof loadSessionsFromServer === 'function') loadSessionsFromServer();
-        if (typeof fetchQueueStatus === 'function') fetchQueueStatus();
         if (typeof restoreTaskProgress === 'function') restoreTaskProgress();
     }
+    if (typeof fetchQueueStatus === 'function') fetchQueueStatus();
+    if (typeof verifyPendingRequests === 'function') verifyPendingRequests();
 });
 
 // Make functions globally accessible
@@ -1804,6 +1809,7 @@ window.restoreTaskProgress = restoreTaskProgress;
 
 // Fallback polling: refresh queue status every 5s while there are pending requests
 setInterval(function () {
+    if (document.hidden) return;
     if (Object.keys(pendingRequestIds).length > 0 && typeof fetchQueueStatus === 'function') {
         fetchQueueStatus();
     }

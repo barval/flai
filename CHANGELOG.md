@@ -1,3 +1,117 @@
+## [v14.0] — Unreleased
+
+### Changed
+
+- **Database connections are pooled.** `get_db()` reused nothing and opened a new
+  PostgreSQL connection per call; the Tasks executor alone asked for three
+  connections a second while idle. A LIFO pool (16 connections, 30 s acquire
+  timeout) now returns clean connections, rolls back on exceptions and discards
+  broken ones; test double creators are isolated. Commit/rollback semantics and
+  answers are unchanged (`app/database.py`, `tests/test_db_pool.py`).
+- **Documents are embedded and upserted in batches.** `RagModule.index_document`
+  processes 64 chunks at a time and keeps only one batch of vectors/points in
+  memory; point ids, payloads, vectors and the document centroid are unchanged,
+  and a failed batch deletes the partially written document points from Qdrant
+  (`modules/rag.py`, `tests/test_rag_batch_indexing.py`).
+- **BM25 statistics update incrementally.** Adding, re-indexing or deleting a
+  document applies only its term-frequency delta to `rag_term_df`; `n_chunks` and
+  `avgdl` stay the exact aggregate without the corpus-wide `unnest`/`group`. The
+  first document and a missing cache still rebuild fully, and ranking is unchanged
+  (`app/db.py`, `tests/test_rag_lexical_stats.py`).
+- **Less idle memory in the web process and sidecars.** The camera morphology and
+  the RAG lemmatizer share one pymorphy3 analyser; `python-docx` and `trafilatura`
+  load only when used; the SLM merge watcher starts only when SLM is configured.
+  Kokoro's torch worker is released after `KOKORO_WORKER_IDLE_TIMEOUT` seconds
+  (600 by default, `0` = never) and restarts on the next phrase, which returns
+  the model's idle RPM while keeping synthesis quality
+  (`services/kokoro/app.py`, `docs/VOICE.md`).
+- **Hidden tabs stop polling the queue.** `events.js` skips its reconcile poll
+  and fallback queue poll while `document.hidden` and refreshes queue state when
+  the tab becomes visible again; an open background tab no longer posts
+  `/api/queue/status`.
+- **One poll feeds both the queue icons and the header counter.** The chat used
+  to fetch `/api/queue/status` and `/api/queue/counts` side by side every poll
+  cycle; the status response now carries the same two counters and the counter
+  renders them without its own request. The reconcile interval rose from 5 to 15
+  seconds — SSE events still refresh the queue immediately, the interval is only
+  the lost-event safety net.
+- **Branding is cached between page renders.** Every rendered page read the
+  `branding_settings` singleton row and resolved the logo path on disk. The row
+  is now cached for 60 seconds and invalidated by the two branding writers, so
+  an admin change still takes effect immediately in the worker that saved it;
+  the TTL only covers another worker process. Callers receive a copy, not the
+  cached dict (`app/db.py`, `tests/test_branding.py`).
+- **A user-scoped MCP configuration is not re-read on every chat turn.** The
+  tool list was cached only when non-empty, so a configuration whose every
+  server is user-scoped re-parsed `MCP_SERVERS` and logged the same line on
+  every message. That deterministic empty result is now cached for the TTL; an
+  enumeration that failed because a server was down is still retried on the next
+  turn (`app/mcp_registry.py`, `tests/test_mcp_registry.py`).
+- **An idle task executor no longer looks for an answer that cannot exist.** The
+  resume query joins the task to `status = 'awaiting_user'`, so a cycle with no
+  such task could never return a row, yet paid for a two-table index lookup
+  every second. The in-progress tasks are read once and the answer lookup runs
+  only when a task is actually awaiting an answer. Measured on the live instance:
+  idle PostgreSQL transactions 11.4 → 3.4 per second (~70 % fewer) with no change
+  to the 1 s poll and no change in task start latency
+  (`app/tasks/executor.py`, `tests/test_tasks_executor.py`).
+- **The voice-isolator and stem-separator sidecars no longer import torch in
+  their parent process.** The model runs in a CLI child; the parent only needed
+  torch to answer `/health` and `/v1/vram_info`, keeping ~100 MB resident per
+  sidecar after the first probe. Idle memory measured live: voice-isolator
+  159.7 → 23.9 MiB, stem-separator 151.6 → 22.6 MiB (~265 MiB saved).
+- **Queue progress routes close their Redis clients.** Both progress handlers in
+  `app/routes/queue.py` created a client per request and left it open, a likely
+  source of the historical file-descriptor leak; `try/finally: close()` now
+  closes them.
+- **Idle optional sidecars are stopped and woken on demand.** `app/sidecar_idle.py`
+  runs a daemon that stops `flai-svg-trace`, `flai-whisper` and `flai-crawler`
+  after their configured idle timeout (`SVG_TRACE_IDLE_TIMEOUT_S`,
+  `WHISPER_IDLE_TIMEOUT_S`, `CRAWLER_IDLE_TIMEOUT_S`, 1800 s each, `0` = never)
+  and the next trace/transcription/page read starts the container through the
+  Docker socket and waits for its health URL. A busy flag keeps a running request
+  from being stopped; the availability checks treat an intentionally idled
+  container as available so the tools stay offered; stopping loses no data and
+  changes no answer, only the first request after a long pause pays the cold start.
+- **Startup no longer parses whole GGUF files.** `_read_gguf_meta()` used
+  `gguf.GGUFReader`, which built every metadata field including tokenizer arrays:
+  measured 4–7 s per model and ~17 s inside `init_db`. It now reads only the
+  scalar header keys the context fitter needs and seeks over the rest.
+  `create_app()` measured 32.8 → 2.0 s; gunicorn start to `/health` 200 took ~2 s
+  instead of ~24 s; `model_configs.context_length` values stayed identical
+  (`tests/test_gguf_meta.py`).
+- **Open file descriptors are observable.** `/metrics` now exposes
+  `flai_open_fds` (gauge from `/proc/self/fd` of the serving worker) so the
+  historical descriptor leak can be watched before it reaches the process limit
+  (`tests/test_open_fds_metric.py`, `docs/MONITORING.md`).
+- **Every log line is emitted once.** Flask's default handler on `app.logger`
+  emitted each application record once and the root handler emitted it again
+  (measured: 134 app lines and 134 duplicates in five minutes). `app.logger`
+  now propagates through the single root console handler
+  (`tests/test_logging_config.py`).
+- **Static text assets and HTML pages are gzipped** when the client accepts it:
+  the ~1 MB JS/CSS tree and rendered templates travel compressed (for example
+  `events.js` 50 547 → 19 394 bytes) with `Vary: Accept-Encoding`; streaming
+  responses (SSE, media) and binary files are untouched
+  (`tests/test_compression.py`).
+- **Legacy column base64 is cleaned without destroying missing files.** The
+  backfill command now clears `messages.file_data` only when the referenced file
+  exists, and writes the payload back to its recorded path when the file is
+  missing. On the live instance 12 redundant blobs were cleared and 7 missing
+  files restored (21 MB of base64 removed; `messages` 58 MB → 1.1 MB after
+  `VACUUM FULL`) (`app/cli.py`, `tests/test_cli.py`, `docs/DEVELOPMENT.md`).
+- **Prebuilt images are the default install path.** `deploy.sh` pulls the service
+  images (GHCR `ghcr.io/barval/flai-*`, Docker Hub mirror `docker.io/barval/flai-*`
+  as fallback, local build as the last fallback) instead of compiling every
+  service; `--build` forces the local build. Compose files keep `build:` for the
+  fallback and name images through `FLAI_IMAGE_REGISTRY` (default
+  `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default = `APP_VERSION`).
+  `.github/workflows/images.yml` publishes the image matrix on release tags `v*`
+  and manual `workflow_dispatch`, logging in with `GITHUB_TOKEN` and repository
+  secrets `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`; no secret is stored in the
+  repository (`tests/test_prebuilt_images.py`, `README.md`,
+  `docs/DEVELOPMENT.md`).
+
 ## [v13.9] — 2026-12-14
 
 ### Added

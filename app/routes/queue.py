@@ -129,20 +129,23 @@ def api_sd_step():
             import redis as redis_lib
 
             r = redis_lib.from_url(current_app.config["REDIS_URL"], decode_responses=True)
-            key = f"task_progress:{task_id}"
-            pipe = r.pipeline()
-            pipe.hset(
-                key,
-                mapping={
-                    "type": "image_step",
-                    "step": str(step),
-                    "total": str(total),
-                    "percent": str(percent),
-                    "timestamp": str(__import__("time").time()),
-                },
-            )
-            pipe.expire(key, 1800)
-            pipe.execute()
+            try:
+                key = f"task_progress:{task_id}"
+                pipe = r.pipeline()
+                pipe.hset(
+                    key,
+                    mapping={
+                        "type": "image_step",
+                        "step": str(step),
+                        "total": str(total),
+                        "percent": str(percent),
+                        "timestamp": str(__import__("time").time()),
+                    },
+                )
+                pipe.expire(key, 1800)
+                pipe.execute()
+            finally:
+                r.close()
         except Exception:
             pass
 
@@ -158,7 +161,10 @@ def api_task_progress(task_id: str) -> flask.Response | tuple[flask.Response, in
     import redis as redis_lib
 
     r = redis_lib.from_url(current_app.config["REDIS_URL"], decode_responses=True)
-    data = r.hgetall(f"task_progress:{task_id}")
+    try:
+        data = r.hgetall(f"task_progress:{task_id}")
+    finally:
+        r.close()
     if not data:
         return jsonify({"progress": None})
 
@@ -182,6 +188,11 @@ def api_queue_status():
     lang = session.get("language", "ru")
     status = current_app.request_queue.get_user_requests_status(user_id, lang=lang)
     queue_length = current_app.request_queue._ready_len(current_app.request_queue.queue_key)
+    # The chat polls this endpoint for its status icons and used to poll
+    # /api/queue/counts beside it just for the header counter. The same two
+    # numbers travel here, so one request serves both.
+    user_queued, total_queued = current_app.request_queue.get_user_queue_counts(user_id)
+    status["counts"] = {"user_queued": user_queued, "total_queued": total_queued}
     status["system"] = {
         "total_queued": queue_length,
         "current_load": "high" if queue_length > 10 else "normal",

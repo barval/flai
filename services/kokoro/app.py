@@ -38,6 +38,9 @@ _g2p_proc = None
 # Seconds without a ru request before unloading RUAccent (0 = never unload).
 G2P_IDLE_TIMEOUT = int(os.environ.get("KOKORO_G2P_IDLE_TIMEOUT", "300"))
 _last_ru_g2p_use = 0.0
+# Seconds without any TTS request before the torch worker (~1.5 GB) is
+# terminated; the next phrase starts a fresh worker and loads the model (~1.5 s).
+WORKER_IDLE_TIMEOUT = int(os.environ.get("KOKORO_WORKER_IDLE_TIMEOUT", "600"))
 
 
 def _get_en_g2p():
@@ -202,7 +205,9 @@ VOICE_CONFIG = {
 
 _request_queue = None
 _worker_proc = None
-_worker_lock = threading.Lock()
+_worker_lock = threading.RLock()
+_last_worker_use = 0.0
+_active_worker_requests = 0
 
 
 def _load_model(model_name):
@@ -290,10 +295,11 @@ def _drain_queue(q):
 
 
 def _start_worker(preload_model=None):
-    global _worker_proc, _request_queue
+    global _worker_proc, _request_queue, _last_worker_use
     with _worker_lock:
         if _request_queue is not None:
             _drain_queue(_request_queue)
+        _last_worker_use = time.time()
         _request_queue = mp.Queue()
         _worker_proc = mp.Process(target=_worker_main, args=(_request_queue, preload_model))
         _worker_proc.start()
@@ -308,14 +314,49 @@ def _ensure_worker():
         return True
 
 
+def _terminate_worker_if_idle() -> bool:
+    """Stop the torch worker after WORKER_IDLE_TIMEOUT with no TTS activity."""
+    global _worker_proc
+    if WORKER_IDLE_TIMEOUT <= 0:
+        return False
+    with _worker_lock:
+        if _worker_proc is None or not _worker_proc.is_alive():
+            return False
+        if _active_worker_requests:
+            return False
+        if (time.time() - _last_worker_use) < WORKER_IDLE_TIMEOUT:
+            return False
+        proc, _worker_proc = _worker_proc, None
+        if _request_queue is not None:
+            _drain_queue(_request_queue)
+    logger.info(f"Kokoro worker idle for {WORKER_IDLE_TIMEOUT}s; terminating to release RAM")
+    proc.terminate()
+    proc.join(timeout=10)
+    logger.info("Kokoro worker terminated")
+    return True
+
+
+def _worker_idle_sweeper():
+    while True:
+        time.sleep(30)
+        try:
+            _terminate_worker_if_idle()
+        except Exception as e:
+            logger.warning(f"Kokoro worker idle sweeper error: {e}")
+
+
 def _generate_in_worker(model_name, pack_path, ipa_str, speed, timeout=60):
     """Queue a task for the long-lived worker and wait for a WAV reply."""
+    global _last_worker_use, _active_worker_requests
+    _last_worker_use = time.time()
     _ensure_worker()
     parent_conn, child_conn = mp.Pipe(duplex=False)
     # NOTE: child_conn must NOT be closed here — mp.Queue serializes items in a
     # background feeder thread, so closing it right after put() races the pickle
     # of the pipe fd (OSError: handle is closed). It is closed after the reply.
     with _worker_lock:
+        _active_worker_requests += 1
+        _last_worker_use = time.time()
         _request_queue.put((child_conn, model_name, pack_path, ipa_str, speed))
 
     try:
@@ -331,6 +372,9 @@ def _generate_in_worker(model_name, pack_path, ipa_str, speed, timeout=60):
     finally:
         parent_conn.close()
         child_conn.close()
+        with _worker_lock:
+            _active_worker_requests -= 1
+            _last_worker_use = time.time()
 
 
 @app.route("/tts", methods=["POST"])
@@ -446,6 +490,8 @@ if __name__ == "__main__":
     # The sweeper prunes the idled worker every 30 s.
     sweeper = threading.Thread(target=_g2p_idle_sweeper, daemon=True)
     sweeper.start()
+    worker_sweeper = threading.Thread(target=_worker_idle_sweeper, daemon=True)
+    worker_sweeper.start()
 
     # Background warmup: spawn the G2P worker and run one full ru synthesis
     # (~15 s) right after startup so the first real ru phrase renders in

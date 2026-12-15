@@ -88,3 +88,7 @@ class TestMessagePagination:
         # Check queue status
         response = client.get("/api/queue/status")
         assert response.status_code == 200
+        # The header counter rides on the same response, so the chat does not
+        # poll /api/queue/counts beside it.
+        counts = response.get_json()["counts"]
+        assert set(counts) == {"user_queued", "total_queued"}

@@ -111,7 +111,7 @@ Speech-to-text via `faster_whisper` (see [openai-whisper/README.md](openai-whisp
 
 ## Piper TTS (Optional)
 
-ONNX Piper voices, port 8888 (see [piper/README.md](piper/README.md)). Since v11.2 Piper is the default TTS backend; **Kokoro** is the alternative (higher quality, selectable in Admin Panel → TTS): set `KOKORO_URL=http://flai-kokoro:8888/tts` and bring up `--profile with-voice-piper` / the kokoro service from `docker-compose.gpu.yml` (container `flai-kokoro`). Kokoro warms up one background Russian synthesis at startup (`KOKORO_WARMUP_G2P=1`) so the first ru phrase takes seconds, unloads the RUAccent G2P worker after idle (`KOKORO_G2P_IDLE_TIMEOUT`), and honors `KOKORO_TIMEOUT` (client synthesis timeout, seconds).
+ONNX Piper voices, port 8888 (see [piper/README.md](piper/README.md)). Since v11.2 Piper is the default TTS backend; **Kokoro** is the alternative (higher quality, selectable in Admin Panel → TTS): set `KOKORO_URL=http://flai-kokoro:8888/tts` and bring up `--profile with-voice-piper` / the kokoro service from `docker-compose.gpu.yml` (container `flai-kokoro`). Kokoro warms up one background Russian synthesis at startup (`KOKORO_WARMUP_G2P=1`) so the first ru phrase takes seconds, unloads the RUAccent G2P worker after idle (`KOKORO_G2P_IDLE_TIMEOUT`), unloads the torch synthesis worker after idle (`KOKORO_WORKER_IDLE_TIMEOUT`, default 600 s, restarted lazily on the next phrase), and honors `KOKORO_TIMEOUT` (client synthesis timeout, seconds). Compose passes these variables from `.env`.
 
 ## Room Snapshot API (Optional)
 

@@ -7,9 +7,9 @@ variants in user queries.
 """
 
 import logging
-from functools import lru_cache
+from typing import Any
 
-import pymorphy3
+from app.lemmatizer import get_morph
 
 logger = logging.getLogger(__name__)
 
@@ -23,10 +23,9 @@ _TARGET_CASES = ("nomn", "accs", "loct")
 _GENDER_CASES = {"masc", "femn", "neut"}
 
 
-@lru_cache(maxsize=1)
-def _get_morph() -> pymorphy3.MorphAnalyzer:
-    """Return singleton MorphAnalyzer instance."""
-    return pymorphy3.MorphAnalyzer()
+def _get_morph() -> Any:
+    """Return the process-wide MorphAnalyzer shared with the lemmatizer."""
+    return get_morph()
 
 
 def _extract_gramemes(tag_str: str) -> set[str]:

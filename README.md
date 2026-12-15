@@ -12,22 +12,24 @@
 [English](README.md) | [Русский](README-ru.md)
 </div>
 
+FLAI is a self-hosted AI assistant that runs on your own computer or server. You talk to it in a browser like any chat app: it answers questions, reads your documents, works with images, video, voice and music, and searches the web — while your files stay on your machine.
+
 ## TL;DR
 
-- **Everything runs on your hardware.** Chat, reasoning, image and video generation, voice, document search and web search — no cloud service on the processing path (the only exception is optional web search through Tavily).
-- **One GPU queue, strictly serialized.** VRAM is cleaned unconditionally between GPU tasks; a model is loaded only after the previous one is gone.
-- **An LLM router decides what happens.** Every message is classified into one of fifteen categories — there is no keyword routing anywhere in the code.
-- **Multimodal, multilingual, persistent.** Images and scanned PDFs are read by a vision model, the UI is English/Russian, and long-term memory survives across sessions.
-- **A public OpenAI-compatible API.** `/v1/chat/completions`, embeddings, media, audio, files and RLM, with per-user keys and an interactive reference at `/v1/docs`. Multi-image chat, deep analysis with images and «draw something similar» references work through the API exactly like in the web chat.
-- **GPU or CPU.** 8 GB of VRAM runs the core stack; larger models and full-resolution video need more VRAM. CPU-only mode runs the same features, slower, with automatic downscaling for media.
-- **One command to deploy.** `./deploy.sh --download-models --with-image-gen …` builds, downloads models and starts everything.
+- **Everything runs on your computer.** Chat, reasoning, image and video generation, voice, document search and web search work locally; nothing is sent to a cloud service. The only optional exception is web search through Tavily.
+- **One model at a time.** Heavy AI models take turns on your graphics card, so even an 8 GB card can run the basics and your computer does not run out of video memory.
+- **The assistant decides how to answer.** A language model classifies every message into one of fifteen categories — there are no keyword rules in the code.
+- **Understands text, pictures and documents.** Images and scanned PDFs are read by a vision model, the interface is available in English and Russian, and the assistant remembers useful facts between conversations.
+- **Works with other programs.** A public OpenAI-compatible API gives scripts and apps access to chat, embeddings, images, video, audio and files, with per-user keys and an interactive reference at `/v1/docs`.
+- **Runs with or without a graphics card.** NVIDIA cards with 8 GB of video memory or more are the recommended GPU option. AMD and Intel cards can run the core of FLAI on Vulkan, but that mode is still experimental. Without a graphics card, CPU-only mode runs the same features more slowly and automatically lowers media resolution to finish in time.
+- **One command to install.** `./deploy.sh --download-models` pulls prebuilt Docker images, downloads the models for your hardware and starts everything. Add `--build` if you want to build the images locally.
 
 ## 📑 Contents
 
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v13.9](#-whats-new-in-v139)
+- [🆕 What's New in v14.0](#-whats-new-in-v140)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -80,42 +82,11 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v13.9
+## 🆕 What's New in v14.0
 
-- **An attached clip is watched, not guessed at.** Upload a phone video and ask what happens or
-  what is said: the stills are taken one per scene (eight by default), the soundtrack is transcribed
-  up to 900 s, and on a host that can hold WeMM-Video 2B the sidecar reads frames and audio together.
-  A clip wider than 480 px or heavier than 25 MB is stored re-encoded (480 px, CRF 30, mono 16 kHz,
-  cut at 30 minutes), and one larger than the request body goes up in 8 MB pieces with a percentage
-  on the send button; the player appears at once and the reduced notice follows your message.
-  → [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md)
-
-- **A photograph becomes a vector drawing.** Ask for an SVG of an attached photo or logo and
-  `vtracer` traces it into polygons in about three seconds (a 1536×1024 photo measured 436 802
-  characters and 22.8 dB); a diagram with readable text goes to the Unlimited-SVG GGUF tracer, which
-  keeps editable `<text>`. The drawing is shown inline with enlarge, download and replay, and a
-  drawing the model pastes stays in the answer until you ask to keep it.
-  → [SVG_TRACE.md](docs/SVG_TRACE.md)
-
-- **Qwen4 GSQ-RCO is what a fresh install gets.** With 32 GB of RAM the 16 GB card seeds Qwen4
-  GSQ-RCO IQ3_XXS at **131 072 tokens** (measured 15 392 MiB, 102.5 t/s), a 24+ GB card reaches
-  256K with every layer on the GPU, and `deploy.sh --models=auto` downloads only that tier's set.
-  The n-gram table stays in RAM, not on the card. An existing installation keeps its own `.env`:
-  adopt the window in Admin → Models. → [MODELS.md](docs/MODELS.md)
-
-- **Bigger attachments, and a clear refusal.** A document or a clip may be 50 MB (was 25), the
-  request body is 256 MB, and an oversized request answers with a localized JSON message instead of
-  an HTML page. An HTML page the model writes is answered in the chat and saved only when you ask,
-  and `read_document` reads an uploaded file too. → [DOCUMENTS.md](docs/DOCUMENTS.md)
-
-- **The composer shows how full the context window is.** A badge right after the Deep Analysis
-  toggle turns amber and then red as the prompt grows, computed from real prompt tokens, so a long
-  session is visible before an answer is cut. → [CONTEXT.md](docs/CONTEXT.md)
-
-- **A scheduler webhook belongs to the account.** Each account sets its own destination and secret
-  in the profile popup; a delivery retries three times with backoff, carries
-  `X-FLAI-Timestamp`, signs `timestamp + "." + body`, and one that never lands goes to a bounded
-  dead-letter list. → [SCHEDULER.md](docs/SCHEDULER.md)
+- **Much faster installation.** `./deploy.sh` now pulls ready-made Docker images from GHCR (with Docker Hub as a mirror) instead of building every service on your machine; `--build` still builds locally when needed.
+- **Faster start and quieter idle time.** The application starts in about 2 seconds instead of ~30, hidden browser tabs stop polling the server, and optional voice, crawler and SVG helpers stop themselves after 30 minutes without use and wake up on the next request.
+- **Faster documents and pages.** Document indexing runs in batches, search statistics update incrementally, and static files are now compressed, so pages load faster. Old attachments stored in the database are cleaned up and missing files are restored.
 
 ## 🖼 Demo
 
@@ -129,6 +100,8 @@ Everything is fictional except the interface and the data of the machine the dem
 on; every button answers with a notice instead of doing anything. → [DEMO.md](docs/DEMO.md)
 
 ## ✨ Features
+
+You do not need to enable everything: the basic installation already gives you chat, vision, tools, document search and more. Optional extras are added with `--with-...` flags whenever you need them.
 
 ### 💬 Chat & reasoning
 - **Intelligent chat** — the request kernel (or the marker router as its fallback) sends simple questions to a fast model and complex ones to a dedicated reasoning model, in one JSON decision.
@@ -237,6 +210,8 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 
 ## 🏗 Architecture Overview
 
+This section is for readers who want to know how FLAI works inside; you do not need it for normal use.
+
 ```
 Browser / API client
         │
@@ -266,6 +241,8 @@ The rules that matter most:
 Details: [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [VRAM_MANAGEMENT.md](docs/VRAM_MANAGEMENT.md).
 
 ## 🧭 Types of Requests & Search Mechanisms
+
+This is a technical reference for developers and advanced users; for everyday use you can skip it.
 
 Every message is classified by the router model into one of these categories. The category decides what runs before the answer and what context is injected into the prompt.
 
@@ -300,10 +277,13 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 📋 System Requirements
 
+Not sure whether your computer is suitable? An NVIDIA graphics card with 8 GB of video memory or more is the recommended way to use GPU mode. AMD and Intel cards are an experimental option (see the note below). Without a supported graphics card, CPU mode works everywhere — it is simply slower.
+
 ### Two deployment modes
 
-- **GPU mode (NVIDIA, CUDA 12.2+)** — the recommended mode. The whole stack runs on CUDA builds with the NVIDIA Container Toolkit.
+- **GPU mode (NVIDIA, CUDA 12.2+)** — the recommended and tested GPU path. The whole stack runs on CUDA builds with the NVIDIA Container Toolkit.
 - **CPU-only mode** — the same feature set with no GPU. Everything is slower, so image and video generation automatically downscale to stay inside their time budget.
+- **AMD and Intel GPUs (Vulkan, experimental)** — the core runs through Vulkan, but this path has not been tested on real AMD or Intel hardware yet; details in the warning below.
 
 > ⚠️ **AMD and Intel GPUs are experimental.** `docker-compose.gpu-amd.yml` and `docker-compose.gpu-intel.yml` (`./deploy.sh --gpu-nvidia`, `--gpu-amd` / `--gpu-intel`) run llama.cpp on Vulkan (`services/llamacpp/Dockerfile.vulkan`). Those two files have never been run on real AMD or Intel hardware — only NVIDIA and CPU are tested in this project — and on them image generation, video and speech recognition stay on CPU, while Wan is refused. For a guaranteed result use GPU mode on NVIDIA or CPU-only mode.
 
@@ -406,8 +386,9 @@ Measured throughput for the default stack and every candidate model: [BENCHMARKS
 ### Software prerequisites
 
 - Linux server, Docker Engine ≥ 20.10, Docker Compose ≥ 2.0
-- **GPU mode:** NVIDIA drivers + NVIDIA Container Toolkit, GPU with 8 GB+ VRAM
-- **CPU-only mode:** plain Docker, no NVIDIA tooling
+- **NVIDIA GPU mode (recommended):** NVIDIA drivers + NVIDIA Container Toolkit, GPU with 8 GB+ VRAM
+- **AMD/Intel GPU mode (experimental):** Vulkan drivers, same VRAM tiers; see the warning above
+- **CPU-only mode:** plain Docker, no GPU tooling — works on any Linux host
 - Internet access is needed once, for model downloads — after that FLAI works fully offline
 
 ### CUDA driver compatibility
@@ -428,7 +409,7 @@ Deployment problems: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · auto-fit d
 
 ## 🚀 Quick Start
 
-> 💡 GPU deployment requires the **NVIDIA drivers** and the **NVIDIA Container Toolkit**.
+> 💡 For NVIDIA GPU acceleration you need the **NVIDIA drivers** and the **NVIDIA Container Toolkit**. AMD and Intel cards use an experimental Vulkan mode (see the note in System Requirements); without a supported card, CPU mode works everywhere.
 
 ### 🤖 Deploy with an AI agent
 
@@ -438,14 +419,17 @@ your server: it detects the hardware, asks about the optional services, runs
 in this repository — [`.opencode/skills/deploying-flai/SKILL.md`](.opencode/skills/deploying-flai/SKILL.md) —
 so the same steps work for any agent, not one particular tool.
 
-### Option A — automated (recommended)
+### Option A — one command (recommended)
 
-One script generates `.env` with secure secrets, downloads the models, builds the images and starts everything.
-`--download-models` (alias `--models=auto`) fetches only the default set for the hardware it detects;
-`--models=none` (also accepted as `--no-models`) downloads nothing and leaves the choice to **Admin → Model Hub**. A non-interactive
-run defaults to `none`, an interactive one asks. `--skip-disk-check` continues past the
-disk estimate: it counts a whole installation, so an update that already holds most of
-it can still fit (both numbers are printed either way).
+**What you need:** Linux with Docker Engine and Docker Compose (the supported path), at least 60 GB of free disk space for the base installation, and internet access for the first run. GPU acceleration is optional: with an NVIDIA card and the NVIDIA Container Toolkit the script uses GPU mode automatically; AMD and Intel cards use an experimental Vulkan mode; without a supported card add `--cpu`.
+
+You do not need to edit any configuration files. The script checks Docker and your hardware, creates `.env` with secure passwords, pulls the ready-made service images from GHCR (`ghcr.io/barval/...`) or, if they are unavailable, from the Docker Hub mirror (`docker.io/barval/...`), downloads the default models for your hardware and starts FLAI. To build the images locally instead, add `--build`.
+
+Useful options:
+- `--download-models` (or `--models=auto`) downloads only the default model set for your hardware. `--models=none` (also accepted as `--no-models`) skips the download and lets you pick models later in **Admin → Model Hub**; a non-interactive run defaults to `none`, an interactive run asks.
+- `--with-...` adds optional features. You can start with the base command and add more later; the examples below show the combinations that are commonly used.
+- `--cpu` is for computers without a graphics card (or when you prefer CPU mode).
+- `--skip-disk-check` ignores the disk-space estimate. It is meant for updates that already have most of the files on disk; both numbers are printed either way.
 
 ```bash
 git clone https://github.com/barval/flai.git
@@ -495,8 +479,15 @@ cd flai
 ./deploy.sh --download-models --with-image-gen --run-tests
 ```
 
-No NVIDIA GPU? Add `--cpu`; `docker-compose.cpu.yml` is then selected automatically. Music on CPU is
-slow — 4–5 minutes per song and 15 GB of RAM; the script warns when the host is close to that limit. Switching between GPU and CPU needs no rebuild — the images are tagged per backend and coexist locally.
+**After installation**, set an administrator password and open `http://localhost:5000`:
+
+```bash
+docker exec flai-web flask admin-password 'YourStrongPassword'
+```
+
+Log in as `admin` with that password. On first launch you can check the models in **Admin → Models** and create user accounts in **Admin → Users**.
+
+No NVIDIA graphics card, or don't want to try the experimental AMD/Intel mode? Add `--cpu`: the CPU configuration is chosen automatically. Everything works, just slower; music generation on CPU needs about 15 GB of RAM and takes several minutes per song. Switching between GPU and CPU later does not require rebuilding — both image variants are tagged separately and can stay on disk.
 
 ### Stopping the stack
 
@@ -519,9 +510,10 @@ document.
 ### Updating an installation
 
 Repeat the command you installed with — the same flags. `deploy.sh` keeps your `.env`,
-runs `docker compose build` for every service in those profiles and then `up -d`, so
-services whose code lives in an image (long-term memory, the web app) are rebuilt.
-`docker compose up -d` alone is not an update: it restarts the old images.
+pulls the prebuilt images for the new version (GHCR, then the Docker Hub mirror, then a
+local build as the last fallback) and restarts the stack with `up -d`. With `--build` it
+compiles every service image locally instead. `docker compose up -d` alone is not an
+update: it restarts the old images.
 
 An existing `.env` is never rewritten, and a run without the original flags no longer
 switches the optional services off — pass `--strict-stack` when turning services off
@@ -571,7 +563,7 @@ docker compose -f docker-compose.gpu.yml --profile with-net-tools up -d
 docker compose -f docker-compose.cpu.yml up -d
 ```
 
-> ⏱️ The first build compiles stable-diffusion.cpp from source and takes a while; later builds use the cache.
+> 💡 By default the compose command pulls the ready-made images. If you want to build them from source, add `build` to the command (`docker compose ... build`); the first stable-diffusion.cpp build takes a long time, later builds reuse the cache.
 
 Set the admin password and open the instance:
 
@@ -585,9 +577,9 @@ Then log in as `admin` at `http://localhost:5000`:
 2. **Admin Panel → Users** — create accounts and assign service classes and camera permissions.
 3. **Send your first message** — the router picks the subsystem. Attach a document, an image or a voice message to see the other paths.
 
-### Everything is configured with environment variables
+### Configuration
 
-Every service has a profile, and most settings live in `.env`: compose profiles, timeouts, VRAM and memory limits, model URLs, search keys, Tavily and crawler settings, API rate limits, branding. Many runtime settings (models, users, backups, branding, cameras) are managed in the admin panel. The complete reference with defaults is in [CONFIGURATION.md](docs/CONFIGURATION.md).
+Most settings — models, users, backups, branding, cameras and many limits — are changed in the web admin panel, without editing files. Advanced settings live in the `.env` file: timeouts, memory limits, search keys, API limits and optional profiles. The complete reference with defaults is in [CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ### You're ready
 
@@ -600,9 +592,10 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the wor
 ## 🙏 Acknowledgments
 
 - [@Andrey-1](https://github.com/Andrey-1) — extensive testing and valuable feedback
-- The llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro and SuperLocalMemory projects, and everyone who contributes to them
-- Key libraries: Flask, Flask-Babel, Flask-Limiter, Flask-WTF, gunicorn, gevent, requests, python-dotenv, PostgreSQL (psycopg2), Redis, qdrant-client, Pillow, trafilatura, pymorphy3, pendulum, pdfplumber, python-docx, ebooklib, odfpy, striprtf, python-magic, gguf, flasgger (Swagger UI), marked and DOMPurify
-- The Qwen, bge-m3, Flux.2 Klein, Z-Image-Turbo, gpt-oss and ruAccent models, hosted on Hugging Face
+- AI and media projects: llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Wan 2.2, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro, SuperLocalMemory, ACE-Step 1.5, Demucs, Unlimited-SVG, WeMM-Video 2B and Inworld Voice Isolator — and everyone who contributes to them
+- Command-line tools: FFmpeg, Poppler, nmap, mtr, iperf3, BIND (dig), whois, traceroute, netcat, curl and iputils
+- Key libraries: Flask, Werkzeug, Flask-Babel, Flask-Limiter, Flask-WTF, gunicorn, gevent, requests, python-dotenv, PostgreSQL (psycopg2), Redis, qdrant-client, Pillow, trafilatura, pymorphy3, pendulum, pytz, pdfplumber, reportlab, python-docx, openpyxl, xlrd, python-pptx, olefile, ebooklib, odfpy, striprtf, python-magic, gguf, networkx, tree-sitter, tree-sitter-javascript, vtracer, flasgger (Swagger UI), marked and DOMPurify
+- Models: Qwen (Qwen3VL, Qwen3.6, Qwen4), bge-m3, bge-reranker-v2-m3, Flux.2 Klein, Z-Image-Turbo, LTX-Video, Wan 2.2, gpt-oss and ruAccent, plus the weights of ACE-Step, Demucs, Unlimited-SVG and WeMM-Video — hosted on Hugging Face
 
 ## 📄 License
 

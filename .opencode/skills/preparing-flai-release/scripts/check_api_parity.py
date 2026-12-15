@@ -37,13 +37,15 @@ CAPABILITIES: dict[str, str] = {
     "deep-analysis": "/v1/flai/rlm",
     "sessions": "/v1/flai/sessions",
     "task-control": "/v1/flai/tasks",
+    "image-to-svg": "/v1/chat/completions",
 }
 
 # capability -> the phrase that must appear in each language's API document
 WEB_ONLY: dict[str, dict[str, str]] = {
     "admin-panel": {"en": "admin panel", "ru": "админ-панель"},
     "document-folders-and-sharing": {"en": "folders", "ru": "папки"},
-    "image-to-svg": {"en": "image to svg", "ru": "изображения в svg"},
+    "music-generation": {"en": "music generation", "ru": "генерация музыки"},
+    "background-tasks": {"en": "tasks tab", "ru": "вкладка «задачи»"},
 }
 
 DOCS = {

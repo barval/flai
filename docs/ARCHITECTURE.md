@@ -1,4 +1,4 @@
-# Architecture — FLAI v13.9
+# Architecture — FLAI v14.0
 
 This document describes the internal architecture of FLAI in detail. Read it when modifying core logic, queue, modules, or data flow.
 
@@ -94,9 +94,20 @@ Tasks are HMAC-signed JSON to prevent tampering.
 
 ## Database
 
-PostgreSQL only via `app/database.py:get_db()` context manager (psycopg2 RealDictCursor). `DATABASE_URL` required.
+PostgreSQL only via `app/database.py:get_db()`, a pooled context manager (up to 16 reused LIFO connections, 30 s acquire timeout; commit on success, rollback on exception, broken connections discarded; psycopg2 RealDictCursor). `DATABASE_URL` required.
+
+Document indexing is batched: `RagModule.index_document()` embeds and upserts 64 chunks at a time with the same point ids, payloads, vectors and centroid, and deletes partially written points when a batch fails. The lexical BM25 cache (`rag_stats`, `rag_term_df`) updates by the per-document term delta and refreshes exact totals on every chunk store, re-index or delete; the first document and a missing cache row still rebuild fully, and ranking is unchanged.
 
 **Tables**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
+
+## Performance and idle behaviour (v14.0)
+
+- **Startup:** `_read_gguf_meta()` in `app/database.py` reads only the scalar GGUF header keys the context fitter needs and seeks over the rest (tokenizer arrays); `create_app()` measured 32.8 → 2.0 s and the stored context windows stayed identical (`tests/test_gguf_meta.py`). Pooling, batched indexing and incremental BM25 live under Database.
+- **Legacy attachments:** `flask backfill-attachment-paths [--dry-run]` (`app/cli.py`) clears column-level `messages.file_data` only when the referenced file exists on disk; a missing file is restored from the payload first, never dropped.
+- **Logging and transport:** `app.logger` propagates through the single root console handler, so each record is written once (`tests/test_logging_config.py`). `create_app()` gzips static assets and HTML pages for clients that accept gzip; streaming responses and binary files are untouched (`tests/test_compression.py`).
+- **Idle chat and request polling:** hidden tabs skip the SSE reconcile poll and session check; `/api/queue/status` carries `counts` so the header counter does not poll a second endpoint, and the reconcile interval is 15 s while SSE events refresh immediately (`tests/test_idle_resource_guards.py`).
+- **Caching and executor:** `branding_settings` is cached 60 s and invalidated by both writers; a deterministic empty MCP tool list (every configured server `user_scoped`) is cached while a failed enumeration is retried next turn; the task executor reads in-progress tasks once and asks for an unanswered `user_input` only when a task is `awaiting_user` (`tests/test_branding.py`, `tests/test_mcp_registry.py`, `tests/test_tasks_executor.py`).
+- **Idle sidecars and observability:** `app/sidecar_idle.py` stops `flai-svg-trace`, `flai-whisper` and `flai-crawler` after `SVG_TRACE_IDLE_TIMEOUT_S`, `WHISPER_IDLE_TIMEOUT_S` and `CRAWLER_IDLE_TIMEOUT_S` (1800 s each, `0` = never) and the next use wakes them; `/metrics` exposes `flai_open_fds`, the worker's open descriptor count (`tests/test_sidecar_idle.py`, `tests/test_open_fds_metric.py`).
 
 ## Docker & Services
 
@@ -110,10 +121,12 @@ PostgreSQL only via `app/database.py:get_db()` context manager (psycopg2 RealDic
 - `services/qdrant/` — vector DB for RAG
 - `services/openai-whisper/` — speech-to-text
 - `services/piper/` — text-to-speech
-- `services/kokoro/` — text-to-speech (higher-quality alternative, selected at deploy time; cold-start warmup thread + RUAccent G2P worker unloaded after `KOKORO_G2P_IDLE_TIMEOUT`)
+- `services/kokoro/` — text-to-speech (higher-quality alternative, selected at deploy time; cold-start warmup thread, RUAccent G2P worker unloaded after `KOKORO_G2P_IDLE_TIMEOUT`, torch synthesis worker unloaded after `KOKORO_WORKER_IDLE_TIMEOUT` default 600 s and restarted on the next phrase)
 - `services/superlocalmemory/` — long-term memory (SLM)
 - `services/llamacpp/` — llama.cpp servers
 - `llama-swap` — Docker image `ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973` (pinned; upstream changed the config format in v243 and the floating `:cuda` tag then broke fresh deployments — see README CUDA table)
+
+FLAI's own service images are built by `.github/workflows/images.yml` on release tags `v*` (and manual `workflow_dispatch`) and pushed to `ghcr.io/barval/flai-*` with the Docker Hub mirror `docker.io/barval/flai-*`. The compose files name them through `FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default `APP_VERSION`) and keep `build:` for the local fallback; `deploy.sh` pulls by default and `--build` builds locally (`docs/DEVELOPMENT.md`).
 
 **Docker compose profiles**: `with-image-gen`, `with-voice-piper`, `with-voice-kokoro`, `with-rag`, `with-video`, `with-slm`, `with-search`, `with-music`. (`with-voice` is kept as an alias for `with-voice-piper`.)
 Every voice profile also starts `flai-voice-isolator`, the CPU sidecar behind the "isolate a voice" action; it is not part of the recognition path. The optional `with-stems` profile starts `flai-stem-separator` (Demucs `htdemucs`, MIT), a CPU sidecar that splits a song into vocals and accompaniment and never takes the GPU lock.

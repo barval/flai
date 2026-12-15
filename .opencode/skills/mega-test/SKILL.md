@@ -111,6 +111,46 @@ limit being tested, not a suggestion.
 List the enabled capabilities and the reachable sidecars. Anything a case needs but the
 installation does not have is marked `blocked` up front.
 
+### 0.5 Resource baseline
+
+Pooling, batching and idle-unload changes have no functional case of their own, so record
+this cheap baseline before the first case and again after cleanup:
+
+- `docker stats --no-stream` for `flai-web`, `flai-postgres`, `flai-redis` plus
+  `SELECT state, count(*) FROM pg_stat_activity WHERE datname='flai' GROUP BY state`:
+  idle PostgreSQL connections stay bounded (the pool holds at most 16) and do not grow
+  with the number of requests; `/health` still answers 200.
+- Document indexing (the F cases as a group) ends `indexed` and the facts are retrievable
+  through RAG; a re-upload of the same synthetic file also ends `indexed` with the same
+  answers.
+- If the `flai-kokoro` profile is running: one TTS synthesis succeeds; after
+  `KOKORO_WORKER_IDLE_TIMEOUT` (set it short for the sweep, or skip and mark not run)
+  `/health` reports `worker_alive: false` and the next phrase returns audio after the
+  cold reload; with Piper active this block is `N/A`.
+- `/metrics` exposes `flai_open_fds`; record it with the baseline and after cleanup —
+  a value that climbs between requests is a finding. `/metrics` also carries
+  `flai_web_info{version="..."}`.
+- Gzip and logging: `curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip'
+  http://127.0.0.1:5000/static/js/events.js` answers `Content-Encoding: gzip` and
+  `Vary: Accept-Encoding`, while the same request without the header is plain;
+  `docker logs flai-web` shows each application record once (no duplicate
+  `INFO in ...` + root-format pair for the same line).
+- Idle sidecars: `flai-svg-trace`, `flai-whisper` and `flai-crawler` stop after
+  `SVG_TRACE_IDLE_TIMEOUT_S` / `WHISPER_IDLE_TIMEOUT_S` / `CRAWLER_IDLE_TIMEOUT_S`
+  (shorten them for the sweep if needed) with a `sidecar-idle: stopped` line; a stopped
+  sidecar is not `blocked`: its first real use wakes it (`sidecar-idle: starting`), so
+  the case succeeds after the cold start. A sidecar that does not wake is a finding.
+- Legacy attachment hygiene: `flask backfill-attachment-paths --dry-run` reports only
+  reversible work — `WOULD CLEAR` when the file exists, `WOULD RESTORE` when the path is
+  missing — and after cleanup `SELECT COUNT(*) FROM messages WHERE file_data IS NOT NULL`
+  is 0. Never clear a blob whose file is missing: the column is the last copy.
+- Prebuilt deployment images: `deploy.sh` pulls the release images from
+  `ghcr.io/barval/flai-*` (Docker Hub mirror `docker.io/barval/flai-*` as fallback) and
+  builds locally only with `--build` or when both registries are unreachable. Check the
+  running images with `docker inspect --format '{{.Config.Image}}' flai-web` (and a
+  sidecar such as `flai-piper`) — they must carry the release tag; report which path
+  (GHCR, mirror or local build) the installation actually used.
+
 ### 1. Language matrix (first, always)
 
 For **each** language (`ru`, `en`), run the same eight probes: a greeting, a time

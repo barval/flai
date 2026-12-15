@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from app import sidecar_idle
 from app.crawler_guard import validate_url
 from app.web_requests import KIND_CRAWL, KIND_PAGE, PROVIDER_CRAWL4AI, record_request
 
@@ -37,7 +38,7 @@ class CrawlerModule:
             resp = requests.get(f"{self.app.config['CRAWLER_URL']}/health", timeout=3)
             return resp.status_code == 200
         except OSError:  # RequestException inherits from IOError/OSError
-            return False
+            return bool(sidecar_idle.is_sidecar_idled("crawler", app=self.app))
 
     def _timeout(self, key: str, default: int) -> int:
         return int(self.app.config.get(key, default))
@@ -49,17 +50,20 @@ class CrawlerModule:
     def read_page(self, url: str, max_chars: int | None = None, user_id: str | None = None) -> str:
         """Render one page in the browser and return its markdown."""
         clean = validate_url(url)
-        record_request(user_id, KIND_PAGE, PROVIDER_CRAWL4AI)
-        limit = max_chars or int(self.app.config.get("CRAWL_MAX_PAGE_CHARS", 50000))
-        resp = requests.post(
-            f"{self.app.config['CRAWLER_URL']}/md",
-            json={"url": clean},
-            headers=self._headers(),
-            timeout=self._timeout("CRAWL_PAGE_TIMEOUT_S", 30),
-        )
-        resp.raise_for_status()
-        markdown = resp.json().get("markdown") or ""
-        return markdown[:limit]
+        with sidecar_idle.sidecar_activity("crawler"):
+            if not sidecar_idle.ensure_sidecar_running("crawler"):
+                raise OSError("crawler sidecar did not start")
+            record_request(user_id, KIND_PAGE, PROVIDER_CRAWL4AI)
+            limit = max_chars or int(self.app.config.get("CRAWL_MAX_PAGE_CHARS", 50000))
+            resp = requests.post(
+                f"{self.app.config['CRAWLER_URL']}/md",
+                json={"url": clean},
+                headers=self._headers(),
+                timeout=self._timeout("CRAWL_PAGE_TIMEOUT_S", 30),
+            )
+            resp.raise_for_status()
+            markdown = resp.json().get("markdown") or ""
+            return markdown[:limit]
 
     def crawl_site(
         self,
@@ -135,28 +139,31 @@ class CrawlerModule:
 
     def _fetch_markdown(self, url: str) -> str:
         """Fetch one page with links preserved (raw filter) for the crawler BFS."""
-        try:
-            resp = requests.post(
-                f"{self.app.config['CRAWLER_URL']}/md",
-                json={"url": url, "f": "raw"},
-                headers=self._headers(),
-                timeout=self._timeout("CRAWL_PAGE_TIMEOUT_S", 30),
-            )
-            if resp.status_code == 502:
-                # Crawl4AI's anti-bot gate: the site answered, but with an
-                # empty JS shell / explicit block page, not with content.
-                with contextlib.suppress(OSError):
-                    detail = str(resp.json().get("detail", ""))[:200]
-                raise SiteBlockedError(detail or "blocked by anti-bot protection")
-            resp.raise_for_status()
-            markdown = resp.json().get("markdown") or ""
-            if self._looks_like_block_page(markdown):
-                raise SiteBlockedError("block page instead of content")
-            return markdown
-        except requests.HTTPError:
-            raise
-        except OSError:
-            return ""
+        with sidecar_idle.sidecar_activity("crawler"):
+            try:
+                if not sidecar_idle.ensure_sidecar_running("crawler"):
+                    return ""
+                resp = requests.post(
+                    f"{self.app.config['CRAWLER_URL']}/md",
+                    json={"url": url, "f": "raw"},
+                    headers=self._headers(),
+                    timeout=self._timeout("CRAWL_PAGE_TIMEOUT_S", 30),
+                )
+                if resp.status_code == 502:
+                    # Crawl4AI's anti-bot gate: the site answered, but with an
+                    # empty JS shell / explicit block page, not with content.
+                    with contextlib.suppress(OSError):
+                        detail = str(resp.json().get("detail", ""))[:200]
+                    raise SiteBlockedError(detail or "blocked by anti-bot protection")
+                resp.raise_for_status()
+                markdown = resp.json().get("markdown") or ""
+                if self._looks_like_block_page(markdown):
+                    raise SiteBlockedError("block page instead of content")
+                return markdown
+            except requests.HTTPError:
+                raise
+            except OSError:
+                return ""
 
     @staticmethod
     def _looks_like_block_page(markdown: str) -> bool:

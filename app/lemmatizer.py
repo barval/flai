@@ -21,10 +21,16 @@ _CYRILLIC_RE = re.compile(r"[а-яё]")
 
 
 @lru_cache(maxsize=1)
-def _morph():
+def get_morph():
+    """The process-wide pymorphy3 analyser (loading a dictionary costs ~25 MB)."""
     import pymorphy3
 
     return pymorphy3.MorphAnalyzer()
+
+
+def _morph():
+    """Backwards-compatible private name for :func:`get_morph`."""
+    return get_morph()
 
 
 @lru_cache(maxsize=200_000)

@@ -105,6 +105,7 @@ weights on first request, writes `VOICE_ISOLATION_URL`) and it is the only thing
 The sidecar is CPU-only and its action is capped at one minute; it is never part of the recognition path.
 | `--cpu` | CPU-only mode |
 | `--gpu-nvidia` / `--gpu-amd` / `--gpu-intel` | the platform (AMD and Intel are experimental) |
+| `--build` | build all service images locally instead of pulling the prebuilt ones (default: GHCR, with the Docker Hub mirror as a fallback) |
 | `--platform=NAME` | the same as one option: `auto|nvidia|amd|intel|cpu` |
 | `--download-models` | download the model files for the chosen profiles (alias `--models=auto`) |
 | `--models=none` / `--no-models` | download nothing; pick models in Admin -> Model Hub |
@@ -122,7 +123,9 @@ be run on a user's behalf without an explicit request.
 
 The script checks prerequisites, creates directories, writes `.env` from
 `.env.example` with a generated `SECRET_KEY`, resolves the compose file and
-profiles, generates the llama-swap config, downloads models and builds.
+profiles, generates the llama-swap config, downloads models and pulls the prebuilt
+service images (GHCR, then the Docker Hub mirror, then a local build as fallback;
+`--build` forces a local build).
 
 ## Phase 3 — Models and the operating mode
 
@@ -170,6 +173,7 @@ docker exec flai-web flask admin-password '<password>'
 | Check | Pass looks like |
 |---|---|
 | Containers | every `flai-*` container `Up (healthy)` |
+| Image source | `docker inspect --format '{{.Config.Image}}' flai-web` names the release tag from `ghcr.io/barval` (or `docker.io/barval` when the mirror was used); a local build is expected only with `--build` or after both pulls failed — report which path ran |
 | `/health` | `status: ok`, and `services.database`, `redis`, `llamacpp` are `ok` |
 | Memory service | `services.slm` is `ok` when SLM is deployed — `daemon unreachable` means the daemon died, not that the install succeeded |
 | Login page | `GET /` answers `200` |
@@ -190,17 +194,17 @@ git checkout <release branch or tag> && git pull --ff-only
 ./deploy.sh --download-models <the same flags as the install>
 ```
 
-It keeps the existing `.env`, runs `docker compose build` for **every service in those
-profiles**, then `up -d` — which is what rebuilds `web` and `services/*`, whose code
-lives in an image. `docker compose up -d` alone restarts the old images and is not an
-update. The script prints the compose command it used; take the file and profiles from
-that output, never from memory.
+It keeps the existing `.env`, pulls the prebuilt images for the new release tag
+(GHCR, then the Docker Hub mirror, then a local build as the last fallback) and runs
+`up -d`; `--build` builds every service locally instead. `docker compose up -d` alone
+restarts the old images and is not an update. The script prints the compose command it
+used; take the file and profiles from that output, never from memory.
 
-Without the script, the equivalent sequence — note `build` with no service list:
+Without the script, the equivalent sequence — note `pull` before `up -d`:
 
 ```bash
 docker compose -f <file> config >/dev/null        # catches a broken merge before it starts
-docker compose -f <file> build
+docker compose -f <file> pull
 docker compose -f <file> up -d
 ```
 
@@ -230,10 +234,10 @@ A service missing from that list means `.env` advertises a feature that is not r
 
 ## Phase 6 — Rollback
 
-Stop, then return the checkout to the previous tag or branch, rebuild the same
-services and `up -d`. Restore the database only on an explicit instruction, and
-only from a dump whose size was checked. Report what was lost between the backup
-and the rollback.
+Stop, then return the checkout to the previous tag or branch, pull the previous
+images (or rebuild the same services with `--build`) and `up -d`. Restore the database
+only on an explicit instruction, and only from a dump whose size was checked. Report
+what was lost between the backup and the rollback.
 
 ## Phase 7 — When something fails
 

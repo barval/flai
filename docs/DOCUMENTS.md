@@ -322,9 +322,12 @@ a BM25 without lemmatization (what Qdrant's native BM25 would give) was worse th
 BM25 needs three corpus-wide numbers per query — how many chunks the user has, their average lemma
 count, and how many chunks contain each query term. Counting them from `rag_chunks` on every search is
 linear in the corpus (measured: 16 ms at 1 000 chunks, 97 ms at 10 000), so they live in `rag_stats`
-and `rag_term_df` and are rebuilt when a document is stored or removed — the same transaction as the
-write. The query reads them by primary key and falls back to counting live for a user with no row,
-which also rebuilds it.
+and `rag_term_df`. When a document is stored, re-indexed or removed, only its term-frequency delta is
+applied to `rag_term_df`, while `n_chunks` and `avgdl` are refreshed by the exact aggregate over the
+user's chunks (no corpus-wide `unnest`/`group`); both happen in the same transaction as the write. A
+user with no cache row still falls back to counting live, which rebuilds it, and the first document
+rebuilds fully. Ranking is unchanged: the cached numbers are identical to a full rebuild. The query
+reads them by primary key.
 
 Existing documents are lemmatized with `flask rag-lemmatize-chunks --user <login>` (or re-mirrored
 with `flask rag-backfill-chunks --user <login>`); both refresh the statistics. `flask

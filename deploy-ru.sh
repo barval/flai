@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v13.9 — Скрипт развёртывания на одном сервере
+# FLAI v14.0 — Скрипт развёртывания на одном сервере
 
 set -euo pipefail
 
@@ -991,6 +991,13 @@ stop_stack() {
 }
 
 # ── Сборка и запуск ──
+pull_prebuilt_images() {
+    local registry="$1"
+    info "Загружаю готовые образы из $registry (тег $IMAGE_TAG)..."
+    FLAI_IMAGE_REGISTRY="$registry" FLAI_IMAGE_TAG="$IMAGE_TAG" \
+        docker compose -f "$COMPOSE_FILE" $PROFILES pull
+}
+
 build_and_launch() {
     # Определяем уровень VRAM (только в режиме GPU)
     local VRAM_MB=0
@@ -1013,8 +1020,26 @@ build_and_launch() {
     info "Останавливаю старые контейнеры (если есть)..."
     docker compose -f "$COMPOSE_FILE" down --remove-orphans 2>/dev/null || true
 
-    info "Собираю Docker-образы..."
-    docker compose -f "$COMPOSE_FILE" $PROFILES build
+    export FLAI_IMAGE_TAG="$IMAGE_TAG"
+    export FLAI_IMAGE_REGISTRY="$IMAGE_REGISTRY"
+    if [[ "$FORCE_BUILD" != "true" ]]; then
+        if pull_prebuilt_images "$IMAGE_REGISTRY"; then
+            info "Готовые образы загружены (тег $IMAGE_TAG)."
+        else
+            warn "Готовые образы недоступны в $IMAGE_REGISTRY — пробую зеркало $IMAGE_MIRROR..."
+            if pull_prebuilt_images "$IMAGE_MIRROR"; then
+                export FLAI_IMAGE_REGISTRY="$IMAGE_MIRROR"
+                info "Готовые образы загружены из зеркала (тег $IMAGE_TAG)."
+            else
+                warn "Готовые образы недоступны в обоих registry — собираю локально."
+                FORCE_BUILD=true
+            fi
+        fi
+    fi
+    if [[ "$FORCE_BUILD" == "true" ]]; then
+        info "Собираю Docker-образы локально..."
+        docker compose -f "$COMPOSE_FILE" $PROFILES build
+    fi
 
     # Компилируем .mo ДО первого старта: bind-mount ./translations скрывает .mo,
     # вшитые в образ, поэтому свежий клон не имеет скомпилированных каталогов и
@@ -1087,7 +1112,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "недоступен")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v13.9 запущен! Откройте http://localhost:5000 в браузере."
+        info "FLAI v14.0 запущен! Откройте http://localhost:5000 в браузере."
     else
         warn "Проверка здоровья: $STATUS — проверьте 'docker compose logs' для деталей."
     fi
@@ -1103,7 +1128,7 @@ run_tests() {
 # ── Справка ──
 usage() {
     cat <<'USAGE'
-FLAI v13.9 — Скрипт развёртывания
+FLAI v14.0 — Скрипт развёртывания
 
 Использование: ./deploy-ru.sh [ОПЦИИ]
 
@@ -1134,6 +1159,9 @@ FLAI v13.9 — Скрипт развёртывания
   --gpu-amd           Платформа AMD (Vulkan) — ЭКСПЕРИМЕНТАЛЬНО, не проверялась
   --gpu-intel         Платформа Intel (Vulkan) — ЭКСПЕРИМЕНТАЛЬНО, не проверялась
   --platform=ИМЯ      То же одной опцией: auto|nvidia|amd|intel|cpu
+  --build             Собрать образы всех сервисов локально вместо загрузки
+                      готовых (по умолчанию — загрузка из GHCR с зеркалом
+                      Docker Hub как запасным вариантом)
 
 Переключение между GPU и CPU происходит мгновенно (без пересборки): образы
 тегируются по бэкенду (flai-sd_cpp:cuda/cpu, flai-ltxvideo:cuda/cpu) и
@@ -1203,6 +1231,11 @@ SKIP_DISK_CHECK=false
 ENV_EXISTED=false
 FLAI_PLATFORM="${FLAI_PLATFORM:-}"
 PROFILES=""
+FORCE_BUILD=false
+IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
+IMAGE_MIRROR="${FLAI_IMAGE_MIRROR:-docker.io/barval}"
+DEFAULT_IMAGE_VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' app/config.py 2>/dev/null | head -1)
+IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.0}}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -1233,6 +1266,7 @@ for arg in "$@"; do
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
         --skip-disk-check)               SKIP_DISK_CHECK=true ;;
+        --build)                          FORCE_BUILD=true ;;
         --help|-h)                       usage; exit 0 ;;
     esac
 done
@@ -1281,7 +1315,7 @@ resolve_models_mode() {
 
 main() {
     echo "============================================"
-    echo "  FLAI v13.9 — Скрипт развёртывания"
+    echo "  FLAI v14.0 — Скрипт развёртывания"
     echo "============================================"
     echo ""
 

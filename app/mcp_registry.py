@@ -88,13 +88,16 @@ def load_servers(raw: str) -> list[McpServer]:
 
 
 # The last enumeration and when it was taken. A chat turn must not re-list every
-# configured server on every message.
-_cache: dict[str, Any] = {"at": 0.0, "definitions": [], "resolved": {}}
+# configured server on every message. ``valid`` marks a result worth reusing:
+# an empty list is cached only when it is deterministic (every configured
+# server is user-scoped), so a server that was merely down is retried on the
+# next turn instead of being hidden for the whole TTL.
+_cache: dict[str, Any] = {"at": 0.0, "definitions": [], "resolved": {}, "raw": None, "valid": False}
 
 
 def reset_cache() -> None:
     """Drop the cached enumeration (tests, and after a configuration change)."""
-    _cache.update({"at": 0.0, "definitions": [], "resolved": {}})
+    _cache.update({"at": 0.0, "definitions": [], "resolved": {}, "raw": None, "valid": False})
 
 
 def _client_for(server: McpServer) -> McpClient:
@@ -125,12 +128,19 @@ def tool_definitions(
     Never raises: a server that is down contributes nothing, because losing an
     external tool must not cost the user their answer.
     """
+    raw: str | None = None
     if servers is None:
-        servers = load_servers(_configured_servers_raw())
+        raw = _configured_servers_raw()
+        servers = load_servers(raw)
     if not servers:
         return []
     now = time.monotonic()
-    if _cache["definitions"] and now - _cache["at"] < ttl_s:
+    if (
+        _cache["valid"]
+        and raw is not None
+        and _cache["raw"] == raw
+        and now - _cache["at"] < ttl_s
+    ):
         return list(_cache["definitions"])
 
     factory = client_factory or _client_for
@@ -170,7 +180,11 @@ def tool_definitions(
             )
             resolved[full_name] = (server, tool_name)
 
-    _cache.update({"at": now, "definitions": definitions, "resolved": resolved})
+    # An explicit server list is a test/administration seam, not the configured
+    # set: never let it answer a later call that reads the configuration.
+    all_scoped = all(server.user_scoped for server in servers)
+    reusable = raw is not None and (bool(definitions) or all_scoped)
+    _cache.update({"at": now, "definitions": definitions, "resolved": resolved, "raw": raw, "valid": reusable})
     return list(definitions)
 
 

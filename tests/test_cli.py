@@ -119,6 +119,55 @@ class TestBackfillAttachmentPaths:
         ]
         assert not saved, "dry-run must not write any attachment file"
 
+    def _column_blob(self, test_app, message_id):
+        from app.database import get_db
+
+        with test_app.app_context(), get_db() as conn:
+            c = conn.cursor()
+            c.execute("SELECT file_data FROM messages WHERE id = %s", (message_id,))
+            return c.fetchone()["file_data"]
+
+    def test_column_base64_is_cleared_when_the_file_exists(self, runner, test_app):
+        payload = b64encode(PNG_1PX_RAW).decode("ascii")
+        session_id, msg_id = self._msg(test_app, _json.dumps([{"type": "text", "text": "q"}]))
+        rel = f"{session_id}/existing.png"
+        full = os.path.join(test_app.config["UPLOAD_FOLDER"], rel)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as f:
+            f.write(PNG_1PX_RAW)
+        from app.database import get_db
+
+        with test_app.app_context(), get_db() as conn:
+            c = conn.cursor()
+            c.execute("UPDATE messages SET file_path = %s, file_data = %s WHERE id = %s", (rel, payload, msg_id))
+            conn.commit()
+
+        result = runner.invoke(args=["backfill-attachment-paths"])
+        assert result.exit_code == 0, result.output
+        assert "Cleared: 1" in result.output
+        assert self._column_blob(test_app, msg_id) is None
+        assert os.path.isfile(full), "an existing file must not be touched"
+
+    def test_column_base64_restores_a_missing_file(self, runner, test_app):
+        payload = b64encode(PNG_1PX_RAW).decode("ascii")
+        session_id, msg_id = self._msg(test_app, _json.dumps([{"type": "text", "text": "q"}]))
+        rel = f"{session_id}/missing.png"
+        full = os.path.join(test_app.config["UPLOAD_FOLDER"], rel)
+        from app.database import get_db
+
+        with test_app.app_context(), get_db() as conn:
+            c = conn.cursor()
+            c.execute("UPDATE messages SET file_path = %s, file_data = %s WHERE id = %s", (rel, payload, msg_id))
+            conn.commit()
+        assert not os.path.exists(full)
+
+        result = runner.invoke(args=["backfill-attachment-paths"])
+        assert result.exit_code == 0, result.output
+        assert "Restored: 1" in result.output
+        with open(full, "rb") as f:
+            assert f.read() == PNG_1PX_RAW
+        assert self._column_blob(test_app, msg_id) is None
+
 
 class TestCleanupUploadsTaskMedia:
     """cleanup-uploads must keep task-generated files (task_steps.extra.media)

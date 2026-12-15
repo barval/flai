@@ -223,7 +223,7 @@ docker exec flai-web flask backfill-attachment-paths [--dry-run]
 docker exec flai-web flask import-history-to-slm [--force] [user_id]
 ```
 
-`backfill-attachment-paths` migrates legacy chat messages whose attachment payloads still live as base64 inside the content JSON: it saves each part to disk via `save_uploaded_file` (the primary part reuses the row-level `file_path`), replaces the payload with the saved relative path and clears the column `file_data` only where a `file_path` exists. It commits per row, is idempotent (a re-run updates 0 messages) and `--dry-run` reports without writing anything; take a database backup first.
+`backfill-attachment-paths` migrates legacy chat messages whose attachment payloads still live as base64 inside the content JSON: it saves each part to disk via `save_uploaded_file` (the primary part reuses the row-level `file_path`), replaces the payload with the saved relative path and clears the column `file_data` only where a `file_path` exists. Column-level base64 is cleared only when the referenced file exists on disk; if the file is missing, the payload is written back to its recorded path first, so the last copy of an attachment is never dropped. It commits per row, is idempotent (a re-run updates 0 messages) and `--dry-run` reports without writing anything; take a database backup first.
 
 Long-term memory maintenance talks to the SLM container directly:
 
@@ -261,6 +261,23 @@ case learned from a real conversation is worth more than ten invented ones.
 python wsgi.py                  # 0.0.0.0:5000, debug=True
 gunicorn -c gunicorn_config.py wsgi:app   # production: 1 worker, 900s timeout
 ```
+
+## Deployment images
+
+`.github/workflows/images.yml` builds the service images on a release tag `v*` or a
+manual `workflow_dispatch` and pushes each one to GHCR (`ghcr.io/barval/flai-*`) and
+the Docker Hub mirror (`docker.io/barval/flai-*`). It logs in with `GITHUB_TOKEN` for
+GHCR and the repository secrets `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` for Docker
+Hub; secrets are never stored in the repository. The image repos are `flai-web`,
+`flai-sd-cpp` (`-cuda`/`-cpu`/`-vulkan`), `flai-ltxvideo` (`-cuda`/`-cpu`),
+`flai-music` (`-cuda`/`-cpu`), `flai-wemm` (`-cuda`/`-cpu`), `flai-voice-isolator`
+(`-cuda`/`-cpu`), `flai-stem-separator`, `flai-kokoro`, `flai-piper`,
+`flai-superlocalmemory`, `flai-netdiag` and `flai-llamaswap` (`-vulkan`), all tagged
+with `APP_VERSION`. The compose files name the images through
+`FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default
+`14.0`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
+default (Docker Hub mirror as fallback, then a local build); `--build` forces a local
+build of every service.
 
 ## Documentation
 

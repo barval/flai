@@ -707,6 +707,7 @@ Version bump:
 - `README.md` and `README-ru.md`: What's New header.
 - `translations/{en,ru}/LC_MESSAGES/messages.po`: `Project-Id-Version` only.
 - `deploy.sh`, `deploy-ru.sh`: headers, success messages, usage text.
+- `docker-compose.*.yml`: the `FLAI_IMAGE_TAG:-X.Y` default (must match `APP_VERSION`; `tests/test_prebuilt_images.py`).
 - `docs/*.md`: titles and change notes.
 
 Verify:
@@ -946,6 +947,9 @@ Check and record evidence:
 | README TOC resolves | `check_readme_toc.py` | PASS / FAIL |
 | What's New | audit: every bullet traces to this release; no leftover, no minor fixes, no missing user-facing change | PASS / FAIL |
 | Focused tests | `pytest ...` | PASS / NOT VERIFIED |
+| Performance and idle guards (v14.0) | `tests/test_db_pool.py`, `tests/test_rag_batch_indexing.py`, `tests/test_rag_lexical_stats.py`, `tests/test_kokoro_idle.py`, `tests/test_sidecar_idle.py`, `tests/test_idle_resource_guards.py`, `tests/test_gguf_meta.py`, `tests/test_open_fds_metric.py`, `tests/test_compression.py`, `tests/test_logging_config.py` — one file per command | PASS / NOT VERIFIED |
+| Legacy attachment backfill is safe and idempotent | `tests/test_cli.py` (scratch `*_test` DB) plus a dry-run on the target install: `WOULD CLEAR` only when the file exists, `WOULD RESTORE` when missing; a second run changes 0 rows; `SELECT COUNT(*) FROM messages WHERE file_data IS NOT NULL` = 0 | PASS / NOT VERIFIED |
+| Idle/resource baseline observed live | `/metrics` exposes `flai_open_fds` and it stays stable between requests; hidden-tab polling is paused (no `/api/queue/status` from a hidden tab); an idle-stopped optional sidecar wakes on its first real request | PASS / NOT VERIFIED |
 | API docs (paths) | `tests/test_api_docs.py` | PASS / FAIL |
 | API contract (methods) | `tests/test_api_inventory.py` | PASS / FAIL |
 | API prose, spec structure, served spec | `check_api_docs.py` (with `--live` after rebuilding the image the instance runs) | PASS / FAIL |
@@ -957,6 +961,7 @@ Check and record evidence:
 | Numeric defaults match the template | `check_env_defaults.py` | PASS / FAIL |
 | Every capability is reachable by API or declared web-only | `check_api_parity.py` | PASS / FAIL |
 | Release strings agree | `check_version_markers.py --released --previous` | PASS / FAIL |
+| Prebuilt images published for the release | `.github/workflows/images.yml` ran on the `vX.Y` tag (or manual dispatch); `ghcr.io/barval/flai-*` and `docker.io/barval/flai-*` answer for the version tag; packages are public; compose default tags match `APP_VERSION` (`tests/test_prebuilt_images.py`) | PASS / NOT VERIFIED |
 | Prompt changes measured in both languages or reverted | run records in the report | PASS / NOT VERIFIED |
 | Tools compile on the image's Python | `python3.11 -m compileall -q app modules` | PASS / FAIL |
 | Tree clean | `git status --short`, `git diff --check` | PASS / FAIL |

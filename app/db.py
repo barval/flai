@@ -1646,8 +1646,30 @@ def _branding_now() -> str:
         return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+_BRANDING_CACHE: dict[str, Any] = {"at": 0.0, "data": None}
+_BRANDING_CACHE_TTL_S = 60.0
+
+
+def invalidate_branding_cache() -> None:
+    """Drop the cached branding row (writes, and a fresh database init)."""
+    _BRANDING_CACHE["at"] = 0.0
+    _BRANDING_CACHE["data"] = None
+
+
 def get_branding_settings() -> dict:
-    """Return the singleton branding row (always exists after init_db)."""
+    """Return the singleton branding row (always exists after init_db).
+
+    The row is read by the context processor on every rendered page, where it
+    changes only when an admin saves the Personalization tab — those writes
+    invalidate the cache themselves, so a short TTL is only the safety net for
+    a second worker process.
+    """
+    import time
+
+    now = time.monotonic()
+    cached = _BRANDING_CACHE["data"]
+    if cached is not None and now - _BRANDING_CACHE["at"] < _BRANDING_CACHE_TTL_S:
+        return dict(cached)
     with get_db() as conn:
         c = conn.cursor()
         c.execute(
@@ -1655,20 +1677,24 @@ def get_branding_settings() -> dict:
         )
         row = c.fetchone()
         if not row:
-            return {
+            data = {
                 "logo_path": None,
                 "logo_updated_at": None,
                 "site_name_ru": "",
                 "site_name_en": "",
                 "updated_at": None,
             }
-        return {
-            "logo_path": row["logo_path"],
-            "logo_updated_at": row["logo_updated_at"],
-            "site_name_ru": row["site_name_ru"] or "",
-            "site_name_en": row["site_name_en"] or "",
-            "updated_at": row["updated_at"],
-        }
+        else:
+            data = {
+                "logo_path": row["logo_path"],
+                "logo_updated_at": row["logo_updated_at"],
+                "site_name_ru": row["site_name_ru"] or "",
+                "site_name_en": row["site_name_en"] or "",
+                "updated_at": row["updated_at"],
+            }
+    _BRANDING_CACHE["at"] = now
+    _BRANDING_CACHE["data"] = data
+    return dict(data)
 
 
 def set_branding_logo(file_path: str | None) -> None:
@@ -1680,6 +1706,7 @@ def set_branding_logo(file_path: str | None) -> None:
             "UPDATE branding_settings SET logo_path = %s, logo_updated_at = %s, updated_at = %s WHERE id = 1",
             (file_path, now if file_path else None, now),
         )
+    invalidate_branding_cache()
 
 
 def set_branding_site_names(site_name_ru: str, site_name_en: str) -> None:
@@ -1690,6 +1717,7 @@ def set_branding_site_names(site_name_ru: str, site_name_en: str) -> None:
             "UPDATE branding_settings SET site_name_ru = %s, site_name_en = %s, updated_at = %s WHERE id = 1",
             (site_name_ru, site_name_en, _branding_now()),
         )
+    invalidate_branding_cache()
 
 
 # ── Knowledge graph (v13.2) ────────────────────────────────────────────
@@ -2319,6 +2347,8 @@ def store_rag_chunks(
             rows.append(
                 (user_id, doc_id, int(index), filename, chunk, lemmas if lemmas is not None else lemmatize(chunk))
             )
+        cached = refresh and _lexical_stats_present(cursor, user_id)
+        old_counts = _term_counts_for_document(cursor, user_id, doc_id) if cached else {}
         cursor.execute("DELETE FROM rag_chunks WHERE user_id = %s AND doc_id = %s", (user_id, doc_id))
         if rows:
             execute_values(
@@ -2329,19 +2359,49 @@ def store_rag_chunks(
                 page_size=500,
             )
         if refresh:
-            rebuild_lexical_stats(user_id, conn)
+            if cached:
+                new_counts = _term_counts_for_document(cursor, user_id, doc_id)
+                _refresh_lexical_totals(cursor, user_id)
+                _apply_rag_term_delta(cursor, user_id, old_counts, new_counts)
+            else:
+                _rebuild_lexical_stats(cursor, user_id)
 
 
 def delete_rag_chunks(user_id: str, doc_id: str, refresh: bool = True) -> None:
     """Remove one document's mirrored chunks and refresh the statistics."""
     with get_db() as conn:
-        conn.cursor().execute("DELETE FROM rag_chunks WHERE user_id = %s AND doc_id = %s", (user_id, doc_id))
+        cursor = conn.cursor()
+        cached = refresh and _lexical_stats_present(cursor, user_id)
+        old_counts = _term_counts_for_document(cursor, user_id, doc_id) if cached else {}
+        cursor.execute("DELETE FROM rag_chunks WHERE user_id = %s AND doc_id = %s", (user_id, doc_id))
         if refresh:
-            rebuild_lexical_stats(user_id, conn)
+            if cached:
+                _refresh_lexical_totals(cursor, user_id)
+                _apply_rag_term_delta(cursor, user_id, old_counts, {})
+            else:
+                _rebuild_lexical_stats(cursor, user_id)
 
 
-def _rebuild_lexical_stats(cursor, user_id: str) -> None:
-    """Rewrite one user's BM25 statistics through ``cursor``."""
+def _lexical_stats_present(cursor, user_id: str) -> bool:
+    cursor.execute("SELECT 1 FROM rag_stats WHERE user_id = %s", (user_id,))
+    return cursor.fetchone() is not None
+
+
+def _term_counts_for_document(cursor, user_id: str, doc_id: str) -> dict[str, int]:
+    cursor.execute(
+        """
+        SELECT term, count(*) AS n
+        FROM rag_chunks rc, unnest(rc.lemmas) AS term
+        WHERE rc.user_id = %s AND rc.doc_id = %s AND rc.lemmas IS NOT NULL
+        GROUP BY term
+        """,
+        (user_id, doc_id),
+    )
+    return {str(row["term"]): int(row["n"]) for row in cursor.fetchall()}
+
+
+def _refresh_lexical_totals(cursor, user_id: str) -> None:
+    """Refresh n_chunks/avgdl exactly as the live count does (no unnest)."""
     cursor.execute(
         """
         INSERT INTO rag_stats (user_id, n_chunks, avgdl)
@@ -2352,6 +2412,47 @@ def _rebuild_lexical_stats(cursor, user_id: str) -> None:
         """,
         (user_id, user_id),
     )
+
+
+def _apply_rag_term_delta(
+    cursor, user_id: str, old_counts: dict[str, int], new_counts: dict[str, int]
+) -> None:
+    """Apply only the changed term frequencies instead of regrouping the corpus."""
+    delta: dict[str, int] = {}
+    for term in old_counts.keys() | new_counts.keys():
+        change = new_counts.get(term, 0) - old_counts.get(term, 0)
+        if change:
+            delta[term] = change
+    if not delta:
+        return
+    positive = [(user_id, term, change) for term, change in delta.items() if change > 0]
+    negative = [(term, change) for term, change in delta.items() if change < 0]
+    negative_terms = [term for term, _change in negative]
+    negative_changes = [change for _term, change in negative]
+    if positive:
+        execute_values(
+            cursor,
+            "INSERT INTO rag_term_df (user_id, term, df) VALUES %s"
+            " ON CONFLICT (user_id, term) DO UPDATE SET df = rag_term_df.df + EXCLUDED.df",
+            positive,
+            page_size=500,
+        )
+    if negative_terms:
+        cursor.execute(
+            """
+            UPDATE rag_term_df AS t
+            SET df = t.df + v.delta
+            FROM unnest(%s::text[], %s::integer[]) AS v(term, delta)
+            WHERE t.user_id = %s AND t.term = v.term
+            """,
+            (negative_terms, negative_changes, user_id),
+        )
+        cursor.execute("DELETE FROM rag_term_df WHERE user_id = %s AND df <= 0", (user_id,))
+
+
+def _rebuild_lexical_stats(cursor, user_id: str) -> None:
+    """Rewrite one user's BM25 statistics through ``cursor``."""
+    _refresh_lexical_totals(cursor, user_id)
     cursor.execute("DELETE FROM rag_term_df WHERE user_id = %s", (user_id,))
     cursor.execute(
         """

@@ -31,6 +31,15 @@ CAMERA_API_URL=http://flai-room-snapshot-api:5000
  SLM_URL=http://flai-slm:8766                      # SuperLocalMemory long-term memory
  ```
 
+**Kokoro TTS (необязательный бэкенд):**
+```bash
+KOKORO_URL=http://flai-kokoro:8888/tts  # Эндпоинт Kokoro; по умолчанию используется Piper
+KOKORO_TIMEOUT=60                       # Таймаут синтеза на стороне клиента (секунды)
+KOKORO_WARMUP_G2P=1                     # Один фоновый русский синтез при старте контейнера; 0 — выключить
+KOKORO_G2P_IDLE_TIMEOUT=300             # Секунды без русских запросов до завершения G2P-воркера RUAccent (~3,1 ГБ); 0 — никогда
+KOKORO_WORKER_IDLE_TIMEOUT=600          # Секунды без любых TTS-запросов до завершения torch-воркера (~1,5 ГБ); следующая фраза загружает модель заново (~1,5 с); 0 — никогда
+```
+
 **Параметры изображений и видео по умолчанию:**
 ```bash
 SD_CPP_DEFAULT_WIDTH=1024
@@ -103,6 +112,7 @@ SVG_TRACE_TIMEOUT_S=900           # одна трассировка изобра
 SVG_TRACE_MAX_TOKENS=12000        # предел токенов на один трассированный SVG
 SVG_TRACE_DEADLINE_S=180         # предел времени на одну трассировку; фото здесь останавливается
 SVG_TRACE_HEALTH_TTL_S=60         # сколько доверять ответу о доступности
+SVG_TRACE_IDLE_TIMEOUT_S=1800     # останавливать контейнер после стольких секунд простоя (0 — никогда; холодный старт ~14 с)
 WEMM_VIDEO_URL=                   # сайдкар WeMM-Video; пусто выключает понимание видео
 WEMM_VIDEO_ENABLED=1              # главный переключатель
 WEMM_VIDEO_TIMEOUT_S=900          # один анализ на стороне сайдкара
@@ -207,6 +217,7 @@ CRAWL_PAGE_TIMEOUT_S=30
 CRAWL_MAX_PAGE_CHARS=50000
 CRAWL_MAX_TOTAL_CHARS=1000000
 CRAWL_CONCURRENCY=2
+CRAWLER_IDLE_TIMEOUT_S=1800        # останавливать контейнер после стольких секунд простоя (0 — никогда)
 NET_TOOLS_ENABLED=false                  # Сайдкар сетевой диагностики; включается флагом --with-net-tools
 NETDIAG_URL=http://flai-netdiag:8099
 NETDIAG_API_TOKEN=your_netdiag_token_here  # Общий с контейнером; сами инструменты выдаются пользователю в Админ -> Пользователи
@@ -250,6 +261,7 @@ KERNEL_CONSTRAINED=1         # Просить у сервера ответ в в
 KERNEL_STRICT_SCHEMA=0       # Передавать ядру его JSON-схему вместо JSON-режима: интент вне списка физически не может быть выдан. На сид-наборе замерено нейтрально, поэтому по умолчанию выключено
 WHISPER_GPU=false           # Whisper на GPU: запускайте --profile with-whisper-gpu (TTS — с --profile with-tts-*); модель занимает WHISPER_VRAM_MB видеопамяти
 WHISPER_VRAM_MB=3000        # Бюджет VRAM для CUDA-контекста ASR-контейнера
+WHISPER_IDLE_TIMEOUT_S=1800 # останавливать контейнер после стольких секунд простоя (0 — никогда; первый запрос перезагружает модель)
 CPU_REASONING_TTL=60          # Только CPU: секунды простоя до выгрузки модели рассуждений из RAM (не используется, если она помещается рядом с чат-моделью)
 CPU_RAM_RESERVE_MB=4096       # Сколько RAM оставлять ОС, решая, помещаются ли обе модели
 MEMORY_EXTRACT_QUIET_S=45    # Извлечение в память прерывается любым запросом чата/API и ждёт столько секунд тишины

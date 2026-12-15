@@ -11,7 +11,7 @@ from pytz.exceptions import UnknownTimeZoneError
 
 load_dotenv()
 
-APP_VERSION = "13.9"
+APP_VERSION = "14.0"
 
 
 def setting(name: str, default: Any = None) -> Any:
@@ -245,6 +245,9 @@ def load_config(app):
     # deadline ends the read and the closed stream cancels the generation.
     app.config["SVG_TRACE_DEADLINE_S"] = int(os.getenv("SVG_TRACE_DEADLINE_S", 180))
     app.config["SVG_TRACE_HEALTH_TTL_S"] = int(os.getenv("SVG_TRACE_HEALTH_TTL_S", 60))
+    # Stop the CPU tracer container after this many idle seconds (0 = never);
+    # the next trace starts it again through Docker (cold load ~14 s).
+    app.config["SVG_TRACE_IDLE_TIMEOUT_S"] = int(os.getenv("SVG_TRACE_IDLE_TIMEOUT_S", 1800))
     # Five minutes of audio costs 75-100 minutes on the CPU and the sidecar serves
     # one request at a time, so one account gets a daily ceiling in input seconds.
     # 0 disables it.
@@ -311,6 +314,8 @@ def load_config(app):
 
     # Timeouts for services (not model-specific, used for HTTP requests)
     app.config["WHISPER_API_TIMEOUT"] = int(os.getenv("WHISPER_API_TIMEOUT", 120))
+    # Stop an idle Whisper container to free its resident model (0 = never).
+    app.config["WHISPER_IDLE_TIMEOUT_S"] = int(os.getenv("WHISPER_IDLE_TIMEOUT_S", 1800))
 
     # Camera settings
     app.config["CAMERA_API_URL"] = os.getenv("CAMERA_API_URL", "http://flai-room-snapshot-api:5000")
@@ -380,6 +385,8 @@ def load_config(app):
     app.config["CRAWL_ENABLED"] = os.getenv("CRAWL_ENABLED", "false").lower() in ("true", "1", "yes")
     app.config["CRAWLER_URL"] = os.getenv("CRAWLER_URL", "http://flai-crawler:11235")
     app.config["CRAWL_API_TOKEN"] = os.getenv("CRAWL_API_TOKEN", "")
+    # Stop an idle Crawl4AI container to free its permanent Chromium (0 = never).
+    app.config["CRAWLER_IDLE_TIMEOUT_S"] = int(os.getenv("CRAWLER_IDLE_TIMEOUT_S", 1800))
 
     # Network diagnostics (optional netdiag sidecar; tools granted per user)
     app.config["NET_TOOLS_ENABLED"] = os.getenv("NET_TOOLS_ENABLED", "false").lower() in ("true", "1", "yes")

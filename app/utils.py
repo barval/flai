@@ -10,15 +10,17 @@ import time
 import uuid
 from datetime import datetime
 from io import BytesIO
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytz
-from docx import Document
 from flask import current_app
 from flask_babel import force_locale, gettext
 from PIL import Image
 
 from app.app_types import current_flai_app
+
+if TYPE_CHECKING:
+    from docx import Document
 
 PROMPTS_DIR = "prompts"
 
@@ -881,6 +883,8 @@ def extract_text_from_file(file_path: str) -> str | None:
         elif ext == ".doc":
             return _extract_doc(file_path)
         elif ext == ".docx":
+            from docx import Document
+
             doc = Document(file_path)
             return _docx_to_markdown(doc)
         elif ext == ".odt":
@@ -1115,7 +1119,7 @@ def _pdf_to_markdown(text: str) -> str:
     return "\n".join(md_lines)
 
 
-def _docx_to_markdown(doc: Document) -> str:  # type: ignore[valid-type]
+def _docx_to_markdown(doc: "Document") -> str:  # type: ignore[valid-type]
     """Convert DOCX paragraphs to Markdown."""
     md_parts = []
     for para in doc.paragraphs:  # type: ignore[attr-defined]

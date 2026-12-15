@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v13.9 — Single-Server Deployment Script
+# FLAI v14.0 — Single-Server Deployment Script
 
 set -euo pipefail
 
@@ -992,6 +992,13 @@ stop_stack() {
 }
 
 # ── Build & Launch ──
+pull_prebuilt_images() {
+    local registry="$1"
+    info "Pulling prebuilt images from $registry (tag $IMAGE_TAG)..."
+    FLAI_IMAGE_REGISTRY="$registry" FLAI_IMAGE_TAG="$IMAGE_TAG" \
+        docker compose -f "$COMPOSE_FILE" $PROFILES pull
+}
+
 build_and_launch() {
     # Detect GPU VRAM tier (GPU mode only)
     local VRAM_MB=0
@@ -1014,8 +1021,26 @@ build_and_launch() {
     info "Stopping old containers (if any)..."
     docker compose -f "$COMPOSE_FILE" down --remove-orphans 2>/dev/null || true
 
-    info "Building Docker images..."
-    docker compose -f "$COMPOSE_FILE" $PROFILES build
+    export FLAI_IMAGE_TAG="$IMAGE_TAG"
+    export FLAI_IMAGE_REGISTRY="$IMAGE_REGISTRY"
+    if [[ "$FORCE_BUILD" != "true" ]]; then
+        if pull_prebuilt_images "$IMAGE_REGISTRY"; then
+            info "Prebuilt images ready (tag $IMAGE_TAG)."
+        else
+            warn "Prebuilt images unavailable from $IMAGE_REGISTRY — trying mirror $IMAGE_MIRROR..."
+            if pull_prebuilt_images "$IMAGE_MIRROR"; then
+                export FLAI_IMAGE_REGISTRY="$IMAGE_MIRROR"
+                info "Prebuilt images ready from mirror (tag $IMAGE_TAG)."
+            else
+                warn "Prebuilt images unavailable from both registries — building locally."
+                FORCE_BUILD=true
+            fi
+        fi
+    fi
+    if [[ "$FORCE_BUILD" == "true" ]]; then
+        info "Building Docker images locally..."
+        docker compose -f "$COMPOSE_FILE" $PROFILES build
+    fi
 
     # Compile .mo translation files BEFORE the first start: the ./translations
     # bind-mount hides the .mo files baked into the image, so a fresh clone
@@ -1078,7 +1103,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "unreachable")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v13.9 is running! Open http://localhost:5000 in your browser."
+        info "FLAI v14.0 is running! Open http://localhost:5000 in your browser."
     else
         warn "Health check returned: $STATUS — check 'docker compose logs' for details."
     fi
@@ -1094,7 +1119,7 @@ run_tests() {
 # ── Usage ──
 usage() {
     cat <<'USAGE'
-FLAI v13.9 — Deployment Script
+FLAI v14.0 — Deployment Script
 
 Usage: ./deploy.sh [OPTIONS]
 
@@ -1125,6 +1150,9 @@ Options:
   --gpu-amd           AMD platform (Vulkan) — EXPERIMENTAL, not verified
   --gpu-intel         Intel platform (Vulkan) — EXPERIMENTAL, not verified
   --platform=NAME     The same as one option: auto|nvidia|amd|intel|cpu
+  --build             Build all service images locally instead of pulling the
+                      prebuilt ones (default: pull from GHCR, with the Docker
+                      Hub mirror as a fallback)
 
 Switching between GPU and CPU is instant (no rebuild): images are tagged per
 backend (flai-sd_cpp:cuda/cpu, flai-ltxvideo:cuda/cpu) and coexist locally.
@@ -1193,6 +1221,11 @@ SKIP_DISK_CHECK=false
 ENV_EXISTED=false
 FLAI_PLATFORM="${FLAI_PLATFORM:-}"
 PROFILES=""
+FORCE_BUILD=false
+IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
+IMAGE_MIRROR="${FLAI_IMAGE_MIRROR:-docker.io/barval}"
+DEFAULT_IMAGE_VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' app/config.py 2>/dev/null | head -1)
+IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.0}}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -1223,6 +1256,7 @@ for arg in "$@"; do
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
         --skip-disk-check)               SKIP_DISK_CHECK=true ;;
+        --build)                          FORCE_BUILD=true ;;
         --help|-h)                       usage; exit 0 ;;
     esac
 done
@@ -1271,7 +1305,7 @@ resolve_models_mode() {
 
 main() {
     echo "============================================"
-    echo "  FLAI v13.9 — Deployment Script"
+    echo "  FLAI v14.0 — Deployment Script"
     echo "============================================"
     echo ""
 

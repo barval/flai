@@ -47,6 +47,14 @@
   every message. That deterministic empty result is now cached for the TTL; an
   enumeration that failed because a server was down is still retried on the next
   turn (`app/mcp_registry.py`, `tests/test_mcp_registry.py`).
+- **An idle task executor no longer looks for an answer that cannot exist.** The
+  resume query joins the task to `status = 'awaiting_user'`, so a cycle with no
+  such task could never return a row, yet paid for a two-table index lookup
+  every second. The in-progress tasks are read once and the answer lookup runs
+  only when a task is actually awaiting an answer. Measured on the live instance:
+  idle PostgreSQL transactions 11.4 → 3.4 per second (~70 % fewer) with no change
+  to the 1 s poll and no change in task start latency
+  (`app/tasks/executor.py`, `tests/test_tasks_executor.py`).
 - **The voice-isolator and stem-separator sidecars no longer import torch in
   their parent process.** The model runs in a CLI child; the parent only needed
   torch to answer `/health` and `/v1/vram_info`, keeping ~100 MB resident per

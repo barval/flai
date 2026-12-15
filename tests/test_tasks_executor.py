@@ -151,6 +151,20 @@ def _cycle(test_app, gate=True):
 # ── 1. queued → active: selection order + step execution + completion ──
 
 
+def test_an_empty_cycle_does_not_query_user_input(db_env, test_app, gate_open, monkeypatch):
+    """No task exists, so no answer can be pending: the cycle skips that query.
+
+    The answer lookup joins ``tasks.status = 'awaiting_user'``, so an idle
+    system paid for a query that could never return a row.
+    """
+    calls: list[int] = []
+    monkeypatch.setattr(ex, "get_unprocessed_user_input", lambda: calls.append(1) or None)
+
+    _cycle(test_app)
+
+    assert calls == []
+
+
 def test_queued_to_active(db_env, test_app, gate_open, monkeypatch):
     """Executor picks the queued task, activates it and runs its steps to completion."""
     store = db_env

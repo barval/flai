@@ -2091,10 +2091,14 @@ class TaskExecutor:
             return
 
         # Gate open: consume the newest unprocessed user answer first (resume-
-        # preempted, spec §2 rule 6).
-        ui = get_unprocessed_user_input()
-        if ui is not None:
-            self._process_user_answer(ui)
+        # preempted, spec §2 rule 6). The answer lives on an awaiting task by
+        # definition (the query joins ``t.status = 'awaiting_user'``), so an
+        # idle system must not pay for that lookup on every cycle.
+        in_progress = get_in_progress_tasks()
+        if any(task.get("status") == "awaiting_user" for task in in_progress):
+            ui = get_unprocessed_user_input()
+            if ui is not None:
+                self._process_user_answer(ui)
 
         # Deferred subtasks (Task 8): with the gate open, the slow-worker guard
         # may have parked tagged media tasks — move them back onto the slow

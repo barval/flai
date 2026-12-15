@@ -21,7 +21,7 @@ FLAI is a self-hosted AI assistant that runs on your own computer or server. You
 - **The assistant decides how to answer.** A language model classifies every message into one of fifteen categories — there are no keyword rules in the code.
 - **Understands text, pictures and documents.** Images and scanned PDFs are read by a vision model, the interface is available in English and Russian, and the assistant remembers useful facts between conversations.
 - **Works with other programs.** A public OpenAI-compatible API gives scripts and apps access to chat, embeddings, images, video, audio and files, with per-user keys and an interactive reference at `/v1/docs`.
-- **Runs with or without a graphics card.** An NVIDIA GPU with 8 GB of video memory runs the core features; CPU-only mode runs the same features more slowly and automatically lowers media resolution to finish in time.
+- **Runs with or without a graphics card.** NVIDIA cards with 8 GB of video memory or more are the recommended GPU option. AMD and Intel cards can run the core of FLAI on Vulkan, but that mode is still experimental. Without a graphics card, CPU-only mode runs the same features more slowly and automatically lowers media resolution to finish in time.
 - **One command to install.** `./deploy.sh --download-models` pulls prebuilt Docker images, downloads the models for your hardware and starts everything. Add `--build` if you want to build the images locally.
 
 ## 📑 Contents
@@ -277,12 +277,13 @@ Full routing prompt and stage labels: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 📋 System Requirements
 
-Not sure whether your computer is suitable? An NVIDIA graphics card with 8 GB of video memory or more can use GPU mode; without one, CPU mode works everywhere, just slower. Details below.
+Not sure whether your computer is suitable? An NVIDIA graphics card with 8 GB of video memory or more is the recommended way to use GPU mode. AMD and Intel cards are an experimental option (see the note below). Without a supported graphics card, CPU mode works everywhere — it is simply slower.
 
 ### Two deployment modes
 
-- **GPU mode (NVIDIA, CUDA 12.2+)** — the recommended mode. The whole stack runs on CUDA builds with the NVIDIA Container Toolkit.
+- **GPU mode (NVIDIA, CUDA 12.2+)** — the recommended and tested GPU path. The whole stack runs on CUDA builds with the NVIDIA Container Toolkit.
 - **CPU-only mode** — the same feature set with no GPU. Everything is slower, so image and video generation automatically downscale to stay inside their time budget.
+- **AMD and Intel GPUs (Vulkan, experimental)** — the core runs through Vulkan, but this path has not been tested on real AMD or Intel hardware yet; details in the warning below.
 
 > ⚠️ **AMD and Intel GPUs are experimental.** `docker-compose.gpu-amd.yml` and `docker-compose.gpu-intel.yml` (`./deploy.sh --gpu-nvidia`, `--gpu-amd` / `--gpu-intel`) run llama.cpp on Vulkan (`services/llamacpp/Dockerfile.vulkan`). Those two files have never been run on real AMD or Intel hardware — only NVIDIA and CPU are tested in this project — and on them image generation, video and speech recognition stay on CPU, while Wan is refused. For a guaranteed result use GPU mode on NVIDIA or CPU-only mode.
 
@@ -385,8 +386,9 @@ Measured throughput for the default stack and every candidate model: [BENCHMARKS
 ### Software prerequisites
 
 - Linux server, Docker Engine ≥ 20.10, Docker Compose ≥ 2.0
-- **GPU mode:** NVIDIA drivers + NVIDIA Container Toolkit, GPU with 8 GB+ VRAM
-- **CPU-only mode:** plain Docker, no NVIDIA tooling
+- **NVIDIA GPU mode (recommended):** NVIDIA drivers + NVIDIA Container Toolkit, GPU with 8 GB+ VRAM
+- **AMD/Intel GPU mode (experimental):** Vulkan drivers, same VRAM tiers; see the warning above
+- **CPU-only mode:** plain Docker, no GPU tooling — works on any Linux host
 - Internet access is needed once, for model downloads — after that FLAI works fully offline
 
 ### CUDA driver compatibility
@@ -407,7 +409,7 @@ Deployment problems: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · auto-fit d
 
 ## 🚀 Quick Start
 
-> 💡 GPU deployment requires the **NVIDIA drivers** and the **NVIDIA Container Toolkit**.
+> 💡 For NVIDIA GPU acceleration you need the **NVIDIA drivers** and the **NVIDIA Container Toolkit**. AMD and Intel cards use an experimental Vulkan mode (see the note in System Requirements); without a supported card, CPU mode works everywhere.
 
 ### 🤖 Deploy with an AI agent
 
@@ -419,14 +421,14 @@ so the same steps work for any agent, not one particular tool.
 
 ### Option A — one command (recommended)
 
-**What you need:** Linux with Docker Engine and Docker Compose (the supported path), at least 60 GB of free disk space for the base installation, and internet access for the first run. An NVIDIA graphics card is optional: if one is present, the script uses it automatically; otherwise add `--cpu`.
+**What you need:** Linux with Docker Engine and Docker Compose (the supported path), at least 60 GB of free disk space for the base installation, and internet access for the first run. GPU acceleration is optional: with an NVIDIA card and the NVIDIA Container Toolkit the script uses GPU mode automatically; AMD and Intel cards use an experimental Vulkan mode; without a supported card add `--cpu`.
 
 You do not need to edit any configuration files. The script checks Docker and your hardware, creates `.env` with secure passwords, pulls the ready-made service images from GHCR (`ghcr.io/barval/...`) or, if they are unavailable, from the Docker Hub mirror (`docker.io/barval/...`), downloads the default models for your hardware and starts FLAI. To build the images locally instead, add `--build`.
 
 Useful options:
 - `--download-models` (or `--models=auto`) downloads only the default model set for your hardware. `--models=none` (also accepted as `--no-models`) skips the download and lets you pick models later in **Admin → Model Hub**; a non-interactive run defaults to `none`, an interactive run asks.
 - `--with-...` adds optional features. You can start with the base command and add more later; the examples below show the combinations that are commonly used.
-- `--cpu` is for computers without an NVIDIA graphics card.
+- `--cpu` is for computers without a graphics card (or when you prefer CPU mode).
 - `--skip-disk-check` ignores the disk-space estimate. It is meant for updates that already have most of the files on disk; both numbers are printed either way.
 
 ```bash
@@ -485,7 +487,7 @@ docker exec flai-web flask admin-password 'YourStrongPassword'
 
 Log in as `admin` with that password. On first launch you can check the models in **Admin → Models** and create user accounts in **Admin → Users**.
 
-No NVIDIA graphics card? Add `--cpu`: the CPU configuration is chosen automatically. Everything works, just slower; music generation on CPU needs about 15 GB of RAM and takes several minutes per song. Switching between GPU and CPU later does not require rebuilding — both image variants are tagged separately and can stay on disk.
+No NVIDIA graphics card, or don't want to try the experimental AMD/Intel mode? Add `--cpu`: the CPU configuration is chosen automatically. Everything works, just slower; music generation on CPU needs about 15 GB of RAM and takes several minutes per song. Switching between GPU and CPU later does not require rebuilding — both image variants are tagged separately and can stay on disk.
 
 ### Stopping the stack
 

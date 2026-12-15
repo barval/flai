@@ -101,6 +101,15 @@
 
 **Таблицы**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
 
+## Производительность и поведение в простое (v14.0)
+
+- **Старт:** `_read_gguf_meta()` в `app/database.py` читает только нужные скалярные ключи заголовка GGUF и пропускает остальное через seek (массивы токенизатора); `create_app()` замерен 32,8 → 2,0 с, сохранённые окна контекста не изменились (`tests/test_gguf_meta.py`). Пул соединений, батчевая индексация и инкрементальный BM25 описаны в разделе «База данных».
+- **Старые вложения:** `flask backfill-attachment-paths [--dry-run]` (`app/cli.py`) очищает колоночный `messages.file_data` только когда файл по указанному пути существует на диске; пропавший файл сначала восстанавливается из payload, а не удаляется.
+- **Логи и транспорт:** `app.logger` пишет через единственный консольный обработчик root, поэтому каждая запись выводится один раз (`tests/test_logging_config.py`). `create_app()` сжимает gzip статику и HTML-страницы для принимающих клиентов; потоковые ответы и бинарные файлы не затрагиваются (`tests/test_compression.py`).
+- **Простой чата и опросы:** скрытые вкладки пропускают reconcile-опрос SSE и проверку сессии; `/api/queue/status` несёт `counts`, чтобы счётчик в шапке не опрашивал второй endpoint, а интервал reconcile — 15 с, при этом события SSE обновляют UI сразу (`tests/test_idle_resource_guards.py`).
+- **Кеши и исполнитель:** `branding_settings` кешируется на 60 с и сбрасывается обоими писателями; детерминированный пустой список MCP-инструментов (все серверы `user_scoped`) кешируется, а неудачное перечисление повторяется на следующем ходу; исполнитель задач читает задачи в работе один раз и запрашивает необработанный `user_input` только когда задача в `awaiting_user` (`tests/test_branding.py`, `tests/test_mcp_registry.py`, `tests/test_tasks_executor.py`).
+- **Простаивающие сайдкары и наблюдаемость:** `app/sidecar_idle.py` останавливает `flai-svg-trace`, `flai-whisper` и `flai-crawler` после `SVG_TRACE_IDLE_TIMEOUT_S`, `WHISPER_IDLE_TIMEOUT_S` и `CRAWLER_IDLE_TIMEOUT_S` (по 1800 с, `0` — никогда), а следующее использование поднимает их; `/metrics` отдаёт `flai_open_fds` — число открытых дескрипторов рабочего процесса (`tests/test_sidecar_idle.py`, `tests/test_open_fds_metric.py`).
+
 ## Docker и сервисы
 
 **Монтирования**:

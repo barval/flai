@@ -127,6 +127,23 @@ this cheap baseline before the first case and again after cleanup:
   `KOKORO_WORKER_IDLE_TIMEOUT` (set it short for the sweep, or skip and mark not run)
   `/health` reports `worker_alive: false` and the next phrase returns audio after the
   cold reload; with Piper active this block is `N/A`.
+- `/metrics` exposes `flai_open_fds`; record it with the baseline and after cleanup —
+  a value that climbs between requests is a finding. `/metrics` also carries
+  `flai_web_info{version="..."}`.
+- Gzip and logging: `curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip'
+  http://127.0.0.1:5000/static/js/events.js` answers `Content-Encoding: gzip` and
+  `Vary: Accept-Encoding`, while the same request without the header is plain;
+  `docker logs flai-web` shows each application record once (no duplicate
+  `INFO in ...` + root-format pair for the same line).
+- Idle sidecars: `flai-svg-trace`, `flai-whisper` and `flai-crawler` stop after
+  `SVG_TRACE_IDLE_TIMEOUT_S` / `WHISPER_IDLE_TIMEOUT_S` / `CRAWLER_IDLE_TIMEOUT_S`
+  (shorten them for the sweep if needed) with a `sidecar-idle: stopped` line; a stopped
+  sidecar is not `blocked`: its first real use wakes it (`sidecar-idle: starting`), so
+  the case succeeds after the cold start. A sidecar that does not wake is a finding.
+- Legacy attachment hygiene: `flask backfill-attachment-paths --dry-run` reports only
+  reversible work — `WOULD CLEAR` when the file exists, `WOULD RESTORE` when the path is
+  missing — and after cleanup `SELECT COUNT(*) FROM messages WHERE file_data IS NOT NULL`
+  is 0. Never clear a blob whose file is missing: the column is the last copy.
 
 ### 1. Language matrix (first, always)
 

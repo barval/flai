@@ -100,6 +100,15 @@ Document indexing is batched: `RagModule.index_document()` embeds and upserts 64
 
 **Tables**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
 
+## Performance and idle behaviour (v14.0)
+
+- **Startup:** `_read_gguf_meta()` in `app/database.py` reads only the scalar GGUF header keys the context fitter needs and seeks over the rest (tokenizer arrays); `create_app()` measured 32.8 → 2.0 s and the stored context windows stayed identical (`tests/test_gguf_meta.py`). Pooling, batched indexing and incremental BM25 live under Database.
+- **Legacy attachments:** `flask backfill-attachment-paths [--dry-run]` (`app/cli.py`) clears column-level `messages.file_data` only when the referenced file exists on disk; a missing file is restored from the payload first, never dropped.
+- **Logging and transport:** `app.logger` propagates through the single root console handler, so each record is written once (`tests/test_logging_config.py`). `create_app()` gzips static assets and HTML pages for clients that accept gzip; streaming responses and binary files are untouched (`tests/test_compression.py`).
+- **Idle chat and request polling:** hidden tabs skip the SSE reconcile poll and session check; `/api/queue/status` carries `counts` so the header counter does not poll a second endpoint, and the reconcile interval is 15 s while SSE events refresh immediately (`tests/test_idle_resource_guards.py`).
+- **Caching and executor:** `branding_settings` is cached 60 s and invalidated by both writers; a deterministic empty MCP tool list (every configured server `user_scoped`) is cached while a failed enumeration is retried next turn; the task executor reads in-progress tasks once and asks for an unanswered `user_input` only when a task is `awaiting_user` (`tests/test_branding.py`, `tests/test_mcp_registry.py`, `tests/test_tasks_executor.py`).
+- **Idle sidecars and observability:** `app/sidecar_idle.py` stops `flai-svg-trace`, `flai-whisper` and `flai-crawler` after `SVG_TRACE_IDLE_TIMEOUT_S`, `WHISPER_IDLE_TIMEOUT_S` and `CRAWLER_IDLE_TIMEOUT_S` (1800 s each, `0` = never) and the next use wakes them; `/metrics` exposes `flai_open_fds`, the worker's open descriptor count (`tests/test_sidecar_idle.py`, `tests/test_open_fds_metric.py`).
+
 ## Docker & Services
 
 **Mounts**:

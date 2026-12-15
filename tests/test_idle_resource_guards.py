@@ -24,6 +24,18 @@ def _load_module(monkeypatch, name: str, path: Path):
 
 
 @pytest.mark.unit
+def test_queue_status_feeds_the_counter_and_reconcile_is_slower():
+    events = (JS_DIR / "events.js").read_text(encoding="utf-8")
+    queue = (JS_DIR / "chat-queue.js").read_text(encoding="utf-8")
+
+    assert "const SSE_RECONCILE_INTERVAL_MS = 15000;" in events
+    assert "updateUIFromQueueStatus(data.counts)" in queue
+    assert "if (!isTask && counts)" in queue
+    status_route = (ROOT / "app" / "routes" / "queue.py").read_text(encoding="utf-8")
+    assert 'status["counts"]' in status_route
+
+
+@pytest.mark.unit
 def test_hidden_tabs_do_not_poll_queue_status():
     source = (JS_DIR / "events.js").read_text(encoding="utf-8")
 

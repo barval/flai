@@ -276,6 +276,46 @@ CLAIMS: tuple[Claim, ...] = (
         code_must=r"def _uploaded_text",
         note="reading is not editing: an upload's text is readable while every write path refuses it",
     ),
+    Claim(
+        id="backfill-restores-missing-files",
+        doc="docs/DEVELOPMENT.md",
+        doc_pattern=r"written back to its recorded path",
+        code="app/cli.py",
+        code_must=r"os\.path\.isfile\(dest\)",
+        note="column base64 is the last copy when the file is missing; clearing it blindly destroys the attachment",
+    ),
+    Claim(
+        id="app-logger-emits-once",
+        doc="docs/ARCHITECTURE.md",
+        doc_pattern=r"single root console handler",
+        code="app/__init__.py",
+        code_must=r"app\.logger\.handlers\.clear\(\)",
+        note="Flask's default handler plus the root handler wrote every application record twice",
+    ),
+    Claim(
+        id="static-assets-are-gzipped",
+        doc="docs/ARCHITECTURE.md",
+        doc_pattern=r"gzips static assets and HTML pages",
+        code="app/__init__.py",
+        code_must=r"gzip\.compress",
+        note="the static tree is ~1 MB uncompressed and direct Docker installs have no nginx gzip",
+    ),
+    Claim(
+        id="hidden-tabs-skip-reconcile-poll",
+        doc="docs/ARCHITECTURE.md",
+        doc_pattern=r"hidden tabs skip the SSE reconcile poll",
+        code="app/static/js/events.js",
+        code_must=r"if \(document\.hidden\) return;",
+        note="an open background tab must not poll queue status every interval",
+    ),
+    Claim(
+        id="idle-sidecars-wake-on-use",
+        doc="docs/ARCHITECTURE.md",
+        doc_pattern=r"stops `flai-svg-trace`",
+        code="app/sidecar_idle.py",
+        code_must=r"def ensure_sidecar_running",
+        note="an idle-stopped sidecar must be started again by its first real request",
+    ),
 )
 
 @dataclass(frozen=True)

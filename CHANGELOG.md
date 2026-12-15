@@ -100,6 +100,17 @@
   missing. On the live instance 12 redundant blobs were cleared and 7 missing
   files restored (21 MB of base64 removed; `messages` 58 MB → 1.1 MB after
   `VACUUM FULL`) (`app/cli.py`, `tests/test_cli.py`, `docs/DEVELOPMENT.md`).
+- **Prebuilt images are the default install path.** `deploy.sh` pulls the service
+  images (GHCR `ghcr.io/barval/flai-*`, Docker Hub mirror `docker.io/barval/flai-*`
+  as fallback, local build as the last fallback) instead of compiling every
+  service; `--build` forces the local build. Compose files keep `build:` for the
+  fallback and name images through `FLAI_IMAGE_REGISTRY` (default
+  `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default = `APP_VERSION`).
+  `.github/workflows/images.yml` publishes the image matrix on release tags `v*`
+  and manual `workflow_dispatch`, logging in with `GITHUB_TOKEN` and repository
+  secrets `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`; no secret is stored in the
+  repository (`tests/test_prebuilt_images.py`, `README.md`,
+  `docs/DEVELOPMENT.md`).
 
 ## [v13.9] — 2026-12-14
 

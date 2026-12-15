@@ -106,6 +106,18 @@
   восстановлено 7 пропавших файлов (удалено 21 MB base64; таблица `messages`
   58 MB → 1,1 MB после `VACUUM FULL`) (`app/cli.py`, `tests/test_cli.py`,
   `docs/DEVELOPMENT.md`).
+- **Готовые образы стали основным путём установки.** `deploy.sh` загружает образы
+  сервисов (GHCR `ghcr.io/barval/flai-*`, зеркало Docker Hub
+  `docker.io/barval/flai-*` как запасное, локальная сборка — последний запасной
+  вариант) вместо сборки каждого сервиса; `--build` принудительно собирает
+  локально. Compose-файлы сохраняют `build:` для запасного пути и называют образы
+  через `FLAI_IMAGE_REGISTRY` (по умолчанию `ghcr.io/barval`) и
+  `FLAI_IMAGE_TAG` (по умолчанию = `APP_VERSION`).
+  `.github/workflows/images.yml` публикует матрицу образов по релизным тегам `v*`
+  и вручную через `workflow_dispatch`, входя по `GITHUB_TOKEN` и секретам
+  репозитория `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`; секреты в репозитории не
+  хранятся (`tests/test_prebuilt_images.py`, `README.md`,
+  `docs/DEVELOPMENT.md`).
 
 ## [v13.9] — 2026-12-14
 

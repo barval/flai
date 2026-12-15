@@ -405,7 +405,7 @@ so the same steps work for any agent, not one particular tool.
 
 ### Option A — automated (recommended)
 
-One script generates `.env` with secure secrets, downloads the models, builds the images and starts everything.
+One script generates `.env` with secure secrets, downloads the models, pulls the prebuilt service images (GHCR, with the Docker Hub mirror as a fallback) and starts everything. Pass `--build` to compile every service image locally instead — the images are tagged with the release version.
 `--download-models` (alias `--models=auto`) fetches only the default set for the hardware it detects;
 `--models=none` (also accepted as `--no-models`) downloads nothing and leaves the choice to **Admin → Model Hub**. A non-interactive
 run defaults to `none`, an interactive one asks. `--skip-disk-check` continues past the
@@ -484,9 +484,10 @@ document.
 ### Updating an installation
 
 Repeat the command you installed with — the same flags. `deploy.sh` keeps your `.env`,
-runs `docker compose build` for every service in those profiles and then `up -d`, so
-services whose code lives in an image (long-term memory, the web app) are rebuilt.
-`docker compose up -d` alone is not an update: it restarts the old images.
+pulls the prebuilt images for the new version (GHCR, then the Docker Hub mirror, then a
+local build as the last fallback) and restarts the stack with `up -d`. With `--build` it
+compiles every service image locally instead. `docker compose up -d` alone is not an
+update: it restarts the old images.
 
 An existing `.env` is never rewritten, and a run without the original flags no longer
 switches the optional services off — pass `--strict-stack` when turning services off

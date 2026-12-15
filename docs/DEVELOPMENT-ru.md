@@ -261,6 +261,23 @@ python wsgi.py                  # 0.0.0.0:5000, debug=True
 gunicorn -c gunicorn_config.py wsgi:app   # production: 1 worker, 900s timeout
 ```
 
+## Образы развёртывания
+
+`.github/workflows/images.yml` собирает образы сервисов по релизному тегу `v*` или
+вручную через `workflow_dispatch` и отправляет каждый в GHCR (`ghcr.io/barval/flai-*`)
+и в зеркало Docker Hub (`docker.io/barval/flai-*`). В GitHub Container Registry он
+входит по `GITHUB_TOKEN`, в Docker Hub — по секретам репозитория `DOCKERHUB_USERNAME`
+и `DOCKERHUB_TOKEN`; в репозитории секреты не хранятся. Репозитории образов:
+`flai-web`, `flai-sd-cpp` (`-cuda`/`-cpu`/`-vulkan`), `flai-ltxvideo`
+(`-cuda`/`-cpu`), `flai-music` (`-cuda`/`-cpu`), `flai-wemm` (`-cuda`/`-cpu`),
+`flai-voice-isolator` (`-cuda`/`-cpu`), `flai-stem-separator`, `flai-kokoro`,
+`flai-piper`, `flai-superlocalmemory`, `flai-netdiag` и `flai-llamaswap` (`-vulkan`),
+все с тегом `APP_VERSION`. Compose-файлы задают образы через
+`FLAI_IMAGE_REGISTRY` (по умолчанию `ghcr.io/barval`) и `FLAI_IMAGE_TAG` (по
+умолчанию `14.0`), сохраняя `build:` для локальной сборки. `deploy.sh` по умолчанию
+загружает готовые образы (при неудаче — зеркало Docker Hub, затем локальная сборка);
+`--build` принудительно собирает все сервисы локально.
+
 ## Документация
 
 Документация уровня README ориентирована на пользователя и переводится. Документация уровня кода — только на английском. См. правило 6 в [../AGENTS.md](../AGENTS.md).

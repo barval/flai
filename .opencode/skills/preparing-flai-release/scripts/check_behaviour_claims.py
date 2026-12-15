@@ -316,6 +316,14 @@ CLAIMS: tuple[Claim, ...] = (
         code_must=r"def ensure_sidecar_running",
         note="an idle-stopped sidecar must be started again by its first real request",
     ),
+    Claim(
+        id="deploy-pulls-prebuilt-by-default",
+        doc="README.md",
+        doc_pattern=r"pulls the prebuilt service images",
+        code="deploy.sh",
+        code_must=r"pull_prebuilt_images\(\) \{",
+        note="deploy must pull the published images first and fall back to a local build",
+    ),
 )
 
 @dataclass(frozen=True)

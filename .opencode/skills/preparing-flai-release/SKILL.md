@@ -707,6 +707,7 @@ Version bump:
 - `README.md` and `README-ru.md`: What's New header.
 - `translations/{en,ru}/LC_MESSAGES/messages.po`: `Project-Id-Version` only.
 - `deploy.sh`, `deploy-ru.sh`: headers, success messages, usage text.
+- `docker-compose.*.yml`: the `FLAI_IMAGE_TAG:-X.Y` default (must match `APP_VERSION`; `tests/test_prebuilt_images.py`).
 - `docs/*.md`: titles and change notes.
 
 Verify:
@@ -960,6 +961,7 @@ Check and record evidence:
 | Numeric defaults match the template | `check_env_defaults.py` | PASS / FAIL |
 | Every capability is reachable by API or declared web-only | `check_api_parity.py` | PASS / FAIL |
 | Release strings agree | `check_version_markers.py --released --previous` | PASS / FAIL |
+| Prebuilt images published for the release | `.github/workflows/images.yml` ran on the `vX.Y` tag (or manual dispatch); `ghcr.io/barval/flai-*` and `docker.io/barval/flai-*` answer for the version tag; packages are public; compose default tags match `APP_VERSION` (`tests/test_prebuilt_images.py`) | PASS / NOT VERIFIED |
 | Prompt changes measured in both languages or reverted | run records in the report | PASS / NOT VERIFIED |
 | Tools compile on the image's Python | `python3.11 -m compileall -q app modules` | PASS / FAIL |
 | Tree clean | `git status --short`, `git diff --check` | PASS / FAIL |

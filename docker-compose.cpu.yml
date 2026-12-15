@@ -7,6 +7,7 @@ services:
   # WEB APPLICATION (Required)
   # ============================================================
   web:
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-web:${FLAI_IMAGE_TAG:-14.0}
     build: .
     container_name: flai-web
     ports:
@@ -148,7 +149,7 @@ services:
   # STABLE-DIFFUSION.CPP (Optional - Image Generation, CPU mode)
   # ============================================================
   sd_cpp:
-    image: flai-sd_cpp:cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.0}-cpu
     build:
       context: ./services/sd_cpp
       dockerfile: Dockerfile.sd_cpp
@@ -195,7 +196,7 @@ services:
   # LTX-VIDEO (Optional - Video Generation, CPU mode)
   # ============================================================
   ltxvideo:
-    image: flai-ltxvideo:cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.0}-cpu
     build:
       context: ./services/ltx_video
       dockerfile: Dockerfile.ltx_video
@@ -247,7 +248,7 @@ services:
   # MUSIC (Optional - ACE-Step 1.5, CPU mode)
   # ============================================================
   music:
-    image: flai-music:cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-music:${FLAI_IMAGE_TAG:-14.0}-cpu
     build:
       context: ./services/music
       dockerfile: Dockerfile.cpu
@@ -299,7 +300,7 @@ services:
   # evicting it. The web app treats an absent container as "feature off".
   voice-isolator:
     build: ./services/voice-isolator
-    image: flai-voice-isolator:cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-voice-isolator:${FLAI_IMAGE_TAG:-14.0}-cpu
     container_name: flai-voice-isolator
     environment:
       - VOICE_ISOLATOR_MAX_MB=100
@@ -336,6 +337,7 @@ services:
       - with-whisper-gpu
 
   stem-separator:
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-stem-separator:${FLAI_IMAGE_TAG:-14.0}
     build: ./services/stem-separator
     container_name: flai-stem-separator
     environment:
@@ -414,7 +416,7 @@ services:
     profiles:
       - with-svg-trace
   wemm:
-    image: flai-wemm:cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-wemm:${FLAI_IMAGE_TAG:-14.0}-cpu
     container_name: flai-wemm
     # WeMM-Video 2B watches a clip (frames + soundtrack) and answers in text.
     # The runtime is Tencent's wemm-native, built in the image from a pinned
@@ -493,6 +495,7 @@ services:
   # KOKORO TTS (Optional - Speech Synthesis, selectable backend)
   # ============================================================
   kokoro:
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-kokoro:${FLAI_IMAGE_TAG:-14.0}
     build:
       context: ./services/kokoro
       dockerfile: Dockerfile.kokoro
@@ -540,6 +543,7 @@ services:
   # PIPER TTS (Optional - Speech Synthesis, selectable backend)
   # ============================================================
   piper:
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-piper:${FLAI_IMAGE_TAG:-14.0}
     build:
       context: ./services/piper
       dockerfile: Dockerfile.piper
@@ -612,6 +616,7 @@ services:
   # SUPERLOCALMEMORY (Optional - Long-term memory)
   # ============================================================
   superlocalmemory:
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-superlocalmemory:${FLAI_IMAGE_TAG:-14.0}
     build:
       context: ./services/superlocalmemory
       dockerfile: Dockerfile.slm
@@ -739,7 +744,7 @@ services:
   netdiag:
     build:
       context: ./services/netdiag
-    image: flai_netdiag:latest
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-netdiag:${FLAI_IMAGE_TAG:-14.0}
     container_name: flai-netdiag
     profiles: ["with-net-tools"]
     networks: [netdiag_network]

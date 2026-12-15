@@ -262,6 +262,23 @@ python wsgi.py                  # 0.0.0.0:5000, debug=True
 gunicorn -c gunicorn_config.py wsgi:app   # production: 1 worker, 900s timeout
 ```
 
+## Deployment images
+
+`.github/workflows/images.yml` builds the service images on a release tag `v*` or a
+manual `workflow_dispatch` and pushes each one to GHCR (`ghcr.io/barval/flai-*`) and
+the Docker Hub mirror (`docker.io/barval/flai-*`). It logs in with `GITHUB_TOKEN` for
+GHCR and the repository secrets `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` for Docker
+Hub; secrets are never stored in the repository. The image repos are `flai-web`,
+`flai-sd-cpp` (`-cuda`/`-cpu`/`-vulkan`), `flai-ltxvideo` (`-cuda`/`-cpu`),
+`flai-music` (`-cuda`/`-cpu`), `flai-wemm` (`-cuda`/`-cpu`), `flai-voice-isolator`
+(`-cuda`/`-cpu`), `flai-stem-separator`, `flai-kokoro`, `flai-piper`,
+`flai-superlocalmemory`, `flai-netdiag` and `flai-llamaswap` (`-vulkan`), all tagged
+with `APP_VERSION`. The compose files name the images through
+`FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default
+`14.0`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
+default (Docker Hub mirror as fallback, then a local build); `--build` forces a local
+build of every service.
+
 ## Documentation
 
 Readme-level documentation is user-facing and translated. Code-level documentation is English-only. See [../AGENTS.md](../AGENTS.md) rule 6.

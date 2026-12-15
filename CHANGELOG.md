@@ -84,6 +84,22 @@
   `flai_open_fds` (gauge from `/proc/self/fd` of the serving worker) so the
   historical descriptor leak can be watched before it reaches the process limit
   (`tests/test_open_fds_metric.py`, `docs/MONITORING.md`).
+- **Every log line is emitted once.** Flask's default handler on `app.logger`
+  emitted each application record once and the root handler emitted it again
+  (measured: 134 app lines and 134 duplicates in five minutes). `app.logger`
+  now propagates through the single root console handler
+  (`tests/test_logging_config.py`).
+- **Static text assets and HTML pages are gzipped** when the client accepts it:
+  the ~1 MB JS/CSS tree and rendered templates travel compressed (for example
+  `events.js` 50 547 → 19 394 bytes) with `Vary: Accept-Encoding`; streaming
+  responses (SSE, media) and binary files are untouched
+  (`tests/test_compression.py`).
+- **Legacy column base64 is cleaned without destroying missing files.** The
+  backfill command now clears `messages.file_data` only when the referenced file
+  exists, and writes the payload back to its recorded path when the file is
+  missing. On the live instance 12 redundant blobs were cleared and 7 missing
+  files restored (21 MB of base64 removed; `messages` 58 MB → 1.1 MB after
+  `VACUUM FULL`) (`app/cli.py`, `tests/test_cli.py`, `docs/DEVELOPMENT.md`).
 
 ## [v13.9] — 2026-12-14
 

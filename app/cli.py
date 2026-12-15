@@ -1,3 +1,4 @@
+import base64
 import contextlib
 import logging
 import os
@@ -566,8 +567,10 @@ def backfill_attachment_paths(dry_run):
     directly inside the content JSON without a part-level file_path, so opening
     such a session shipped megabytes of base64. This command saves every such
     part to UPLOAD_FOLDER via save_uploaded_file, replaces the payload with the
-    saved relative file_path, and clears the now-redundant column base64.
-    Idempotent: re-running it changes nothing. Run a database backup first.
+    saved relative file_path, and clears the now-redundant column base64. A
+    column payload whose file is missing on disk is written back to its path
+    instead of being dropped. Idempotent: re-running it changes nothing. Run a
+    database backup first.
     """
     import json
 
@@ -578,6 +581,8 @@ def backfill_attachment_paths(dry_run):
 
     updated = 0
     skipped = 0
+    cleared = 0
+    restored = 0
 
     with get_db() as conn:
         c = conn.cursor()
@@ -667,17 +672,56 @@ def backfill_attachment_paths(dry_run):
             conn.commit()
             updated += 1
 
-        if not dry_run:
-            # Clear any remaining column base64 for rows that already have a file.
-            c.execute("UPDATE messages SET file_data = NULL WHERE file_path IS NOT NULL AND file_data IS NOT NULL")
+        # Column-level base64 from the pre-redesign schema. The payload is
+        # redundant only when the referenced file still exists; when the file
+        # is gone the column is the last copy and must be restored, never
+        # cleared (the old blind UPDATE destroyed attachments whose file had
+        # been removed).
+        root = os.path.realpath(upload_folder)
+        c.execute("SELECT id, file_path, file_data FROM messages WHERE file_data IS NOT NULL")
+        for row in c.fetchall():
+            rel = row["file_path"]
+            if not rel:
+                skipped += 1
+                continue
+            dest = os.path.realpath(os.path.join(upload_folder, rel))
+            if not dest.startswith(root + os.sep):
+                skipped += 1
+                continue
+            if os.path.isfile(dest) and os.path.getsize(dest) > 0:
+                if dry_run:
+                    click.echo(f"  WOULD CLEAR column base64 id={row['id']}")
+                    cleared += 1
+                    continue
+                c.execute("UPDATE messages SET file_data = NULL WHERE id = %s", (row["id"],))
+                conn.commit()
+                click.echo(f"  CLEARED column base64 id={row['id']}")
+                cleared += 1
+                continue
+            if dry_run:
+                click.echo(f"  WOULD RESTORE id={row['id']} -> {rel}")
+                restored += 1
+                continue
+            try:
+                raw = base64.b64decode(row["file_data"])
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with open(dest, "wb") as f:
+                    f.write(raw)
+            except Exception as exc:
+                logger.warning(f"backfill: message {row['id']}: failed to restore attachment: {exc}")
+                skipped += 1
+                continue
+            c.execute("UPDATE messages SET file_data = NULL WHERE id = %s", (row["id"],))
             conn.commit()
+            click.echo(f"  RESTORED id={row['id']} -> {rel}")
+            restored += 1
 
     if dry_run:
-        click.echo(f"\nWould update: {updated}, Skipped: {skipped}")
+        click.echo(f"\nWould update: {updated}, Skipped: {skipped}, Would clear: {cleared}, Would restore: {restored}")
         click.echo("(dry-run, no changes made)")
         return
 
-    click.echo(f"\nUpdated: {updated}, Skipped: {skipped}")
+    click.echo(f"\nUpdated: {updated}, Skipped: {skipped}, Cleared: {cleared}, Restored: {restored}")
 
 
 @click.command("net-audit")

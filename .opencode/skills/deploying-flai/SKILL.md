@@ -55,7 +55,7 @@ What the answers decide:
 | NVIDIA with `nvidia-smi` and the nvidia runtime | GPU mode, `docker-compose.gpu.yml` |
 | No NVIDIA, but `amdgpu`/`vulkaninfo` | Vulkan (experimental) — confirm first |
 | No GPU at all | `--cpu`, slower, media downscales automatically |
-| Free RAM under ~16 GB | A smaller profile; SLM and Kokoro are the first to drop |
+| Free RAM under ~16 GB | A smaller profile; the memory-embedding sidecar (`with-slm`) and Kokoro are the first to drop |
 | Free disk under ~40 GB | Models will not fit; ask before starting |
 | `.env` exists | An update, not an install — back up first |
 | Containers already running | An update; never `down -v` |
@@ -102,7 +102,7 @@ The full key set, and every one of them is a documented flag of the script:
 
 Every voice profile above also starts `flai-voice-isolator` (Inworld Voice Isolator v1, ~245 MB of
 weights on first request, writes `VOICE_ISOLATION_URL`) and it is the only thing that writes that key.
-The sidecar is CPU-only and its action is capped at one minute; it is never part of the recognition path.
+The sidecar runs on CPU on CPU/AMD/Intel hosts and on CUDA on NVIDIA hosts; its action is capped at five minutes (`VOICE_ISOLATION_ACTION_MAX_SECONDS`, default 300) and it is never part of the recognition path.
 | `--cpu` | CPU-only mode |
 | `--gpu-nvidia` / `--gpu-amd` / `--gpu-intel` | the platform (AMD and Intel are experimental) |
 | `--build` | build all service images locally instead of pulling the prebuilt ones (default: GHCR, with the Docker Hub mirror as a fallback) |

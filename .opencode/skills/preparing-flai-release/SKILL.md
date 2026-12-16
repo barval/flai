@@ -275,13 +275,13 @@ places from drifting apart again.
 
 ```bash
 ruff check .
-python3.11 -m compileall -q app modules   # the image is python:3.11-slim; the venv is newer
-mypy app/ modules/        # advisory; CI runs it with `|| true`
+python3.13 -m compileall -q app modules   # the image is python:3.13-slim; CI runs the same version
+mypy app/ modules/        # blocks CI
 git diff --check
 ```
 
-The container runs Python 3.11 and the development venv is newer, so `python -m compileall`
-tests the wrong language version. A module using a 3.12 API passes every local gate and
+The container and CI run Python 3.13, so compile with `python3.13` (or the image interpreter);
+a module that uses an unsupported newer API passes a local run on a newer interpreter and
 fails at the first import on a real installation.
 
 ### English-only scan
@@ -332,7 +332,7 @@ demo page carries «Русский» because a language switcher must name each 
 Classify every remaining hit:
 
 - Allowed: `prompts/ru/**`, `translations/ru/**`, `README-ru.md`, `docs/*-ru.md`, `CHANGELOG-ru.md`, `LICENSE-ru`, `CONTRIBUTING-ru.md`, `deploy-ru.sh`.
-- Allowed as data: Russian regexes, word lists, month/weekday names, stop words, SLM/Kokoro/search fixtures and assertions that exercise Russian behavior.
+- Allowed as data: Russian regexes, word lists, month/weekday names, stop words, memory/Kokoro/search fixtures and assertions that exercise Russian behavior.
 - The only Cyrillic allowed in `app/` is the language-switcher labels in `base.html` and `header.js`.
 - A Russian comment, docstring, log message or test name in English code is a defect.
 - A Russian quote in an English document is a defect; describe the meaning in English instead.
@@ -969,7 +969,8 @@ Check and record evidence:
 | Release strings agree | `check_version_markers.py --released --previous` | PASS / FAIL |
 | Prebuilt images published for the release | `.github/workflows/images.yml` ran on the `vX.Y` tag (or manual dispatch); `ghcr.io/barval/flai-*` and `docker.io/barval/flai-*` answer for the version tag; packages are public; compose default tags match `APP_VERSION` (`tests/test_prebuilt_images.py`) | PASS / NOT VERIFIED |
 | Prompt changes measured in both languages or reverted | run records in the report | PASS / NOT VERIFIED |
-| Tools compile on the image's Python | `python3.11 -m compileall -q app modules` | PASS / FAIL |
+| Tools compile on the image's Python | `python3.13 -m compileall -q app modules` | PASS / FAIL |
+| Runtime, lock, compose and sidecar pins agree | `tests/test_runtime_pins.py`, `tests/test_llama_swap_pins.py` | PASS / FAIL |
 | Tree clean | `git status --short`, `git diff --check` | PASS / FAIL |
 
 Final report:
@@ -1028,7 +1029,7 @@ Commit and push only with approval. Commit messages are English. Push to `origin
 | "The saved HTML file works, so the preview does." | The preview is served through `_ensure_three_importmap()`. Measured 2026-12-06 it rewrote a CDN URL in a classic loader's string array to the bare specifier `three`, so `s.src='three'` requested `/api/html-preview/three` (404 JSON) and the page reported the CDN unreachable while the saved file worked. Open the preview URL in a browser and read its network log. |
 | "The answer ended, so the context fitted." | A cut reply is visible in its counters: two cut turns read 17 050 + 11 192 and 23 140 + 5 205 against a 24 576 window (measured 2026-12-06), because the allocator reserved the reply but not the 7 348-token thinking cap. Check `prompt_tokens + completion_tokens` against the window. |
 | "The poll says completed, so the file is downloadable." | The content endpoint has its own lookup. v13.7 answered `202`, then `completed`, then `404` on the download, because the lookup filtered the message type out. A media feature is signed off by downloading the file. |
-| "It compiles locally, so the image will start." | The image is `python:3.11-slim` and the venv is newer. Compile with `python3.11`. |
+| "It compiles locally, so the image will start." | The image is `python:3.13-slim` and the venv may be newer. Compile with `python3.13` (or inside the image). |
 | "The profile is in the compose file, so it is documented." | The reverse check had no guard: `with-tts-kokoro` started a container and appeared in no document. Run `check_compose_profiles.py`. |
 | "The requirement line names a build, so it is current." | A prose sentence can name a build the image does not carry: MODELS/UPGRADES said `b12977` while the image pinned `b12973`, and the 16 GB tier's 24 GB RAM had no explanation. Run `check_model_requirements.py`. |
 | "The feature works in the UI, so it ships." | The public API is a separate surface with its own reachability: serve it by `/v1` or name it web-only in both API documents. `check_api_parity.py` is the comparison. |

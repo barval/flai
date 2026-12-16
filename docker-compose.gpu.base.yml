@@ -729,7 +729,7 @@ services:
   # CRAWLER (Optional - Crawl4AI for deep page reading)
   # ============================================================
   crawler:
-    image: unclecode/crawl4ai:0.9.5
+    image: unclecode/crawl4ai:0.9.6
     container_name: flai-crawler
     profiles: ["with-crawler"]
     networks: [flai_network]

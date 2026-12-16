@@ -713,7 +713,7 @@ services:
   # so the CPU stack runs the same image as the NVIDIA one. `web` receives the
   # token as CRAWL_API_TOKEN above; the container's own token is the same value.
   crawler:
-    image: unclecode/crawl4ai:0.9.5
+    image: unclecode/crawl4ai:0.9.6
     container_name: flai-crawler
     profiles: ["with-crawler"]
     networks: [flai_network]

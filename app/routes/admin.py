@@ -92,15 +92,22 @@ def _database_sizes() -> tuple[int, int]:
 
 
 def _memory_fact_counts() -> dict[str, int]:
-    """Return active long-term-memory entry counts per user from PostgreSQL."""
+    """Return active long-term-memory counts per user from PostgreSQL.
+
+    The total combines free-text ``memory_entries`` (notes and profile blocks)
+    with currently valid typed ``memory_facts`` rows.
+    """
     from app.database import get_db
 
     counts: dict[str, int] = {}
     try:
         with get_db() as conn, conn.cursor() as c:
             c.execute(
-                "SELECT user_id, COUNT(*) AS count FROM memory_entries "
-                "WHERE archived_at IS NULL GROUP BY user_id"
+                "SELECT user_id, COUNT(*) AS count FROM ("
+                "SELECT user_id FROM memory_entries WHERE archived_at IS NULL "
+                "UNION ALL "
+                "SELECT user_id FROM memory_facts WHERE valid_until IS NULL"
+                ") AS memory_rows GROUP BY user_id"
             )
             for row in c.fetchall() or []:
                 counts[str(row["user_id"])] = int(row["count"])
@@ -361,10 +368,12 @@ def get_users():
                 u_dict["has_tavily_key"] = bool(u_dict.pop("tavily_api_key", None))
                 u_dict.setdefault("api_keys_count", 0)
 
-                # Long-term memory entries now live in PostgreSQL; count them
-                # once for the whole user list.
+                # Long-term memory rows live in PostgreSQL (free-text entries
+                # and typed facts); count them once for the whole user list.
                 counts = _memory_fact_counts()
-                u_dict["slm_facts_count"] = counts.get(u["login"], 0)
+                u_dict["memory_facts_count"] = counts.get(u["login"], 0)
+                # Keep the historical admin API key for callers outside this page.
+                u_dict["slm_facts_count"] = u_dict["memory_facts_count"]
 
                 if u_dict["camera_permissions"]:
                     try:

@@ -3139,8 +3139,8 @@ msgid "Network tools"
 msgstr "Network tools"
 
 #: app/templates/admin.html:66 app/templates/admin.html:1183
-msgid "SLM Facts"
-msgstr "SLM Facts"
+msgid "Memory facts"
+msgstr "Memory facts"
 
 #: app/templates/admin.html:67 app/templates/admin.html:1185
 msgid "Tavily API"

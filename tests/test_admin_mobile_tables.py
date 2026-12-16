@@ -117,7 +117,7 @@ def test_users_become_cards_with_their_own_headings():
     assert "'Outgoing tokens'" in js and "'Camera access'" in js
 
     html = ADMIN_HTML
-    for label in ("Outgoing tokens", "Incoming tokens", "SLM Facts", "Tavily API", "Camera access"):
+    for label in ("Outgoing tokens", "Incoming tokens", "Memory facts", "Tavily API", "Camera access"):
         assert f"'{label}': {{{{ _('{label}')|tojson }}}}" in html, f"{label} is not in TRANSLATIONS"
 
 

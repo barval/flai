@@ -3168,8 +3168,8 @@ msgid "Network tools"
 msgstr "Сетевые инструменты"
 
 #: app/templates/admin.html:66 app/templates/admin.html:1183
-msgid "SLM Facts"
-msgstr "SLM факты"
+msgid "Memory facts"
+msgstr "Факты памяти"
 
 #: app/templates/admin.html:67 app/templates/admin.html:1185
 msgid "Tavily API"

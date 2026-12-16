@@ -4161,6 +4161,9 @@ msgstr "Символов на весь обход"
 msgid "Parallel crawl requests"
 msgstr "Параллельных запросов при обходе"
 
+msgid "Stop the Crawl4AI container after this many idle seconds (0 = never)"
+msgstr "Останавливать контейнер Crawl4AI после стольких секунд простоя (0 — никогда)"
+
 #: app/templates/admin.html:794
 msgid "Characters of document context passed to the model"
 msgstr "Символов контекста документов для модели"
@@ -4829,6 +4832,9 @@ msgstr "Таймаут синтеза Kokoro (секунды)"
 msgid "Whisper speech-recognition URL"
 msgstr "Адрес распознавания речи Whisper"
 
+msgid "Stop the Whisper container after this many idle seconds (0 = never)"
+msgstr "Останавливать контейнер Whisper после стольких секунд простоя (0 — никогда)"
+
 #: app/templates/admin.html:943
 msgid "Transcription timeout (seconds)"
 msgstr "Таймаут расшифровки (секунды)"
@@ -4946,6 +4952,9 @@ msgstr "Наибольшая длительность записи для выд
 #: app/templates/admin.html:969
 msgid "How long an SVG tracer availability answer is trusted (seconds)"
 msgstr "Сколько доверять ответу о доступности SVG-трассировщика (секунды)"
+
+msgid "Stop the SVG tracing container after this many idle seconds (0 = never)"
+msgstr "Останавливать контейнер трассировки SVG после стольких секунд простоя (0 — никогда)"
 
 #: app/templates/admin.html:970
 msgid "VRAM the isolation call reserves on a card (MB)"

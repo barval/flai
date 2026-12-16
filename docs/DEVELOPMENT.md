@@ -275,7 +275,7 @@ Hub; secrets are never stored in the repository. The image repos are `flai-web`,
 `flai-superlocalmemory`, `flai-netdiag` and `flai-llamaswap` (`-vulkan`), all tagged
 with `APP_VERSION`. The compose files name the images through
 `FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default
-`14.0`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
+`14.1`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
 default (Docker Hub mirror as fallback, then a local build); `--build` forces a local
 build of every service.
 

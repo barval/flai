@@ -29,7 +29,7 @@ FLAI is a self-hosted AI assistant that runs on your own computer or server. You
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v14.0](#-whats-new-in-v140)
+- [🆕 What's New in v14.1](#-whats-new-in-v141)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -82,11 +82,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v14.0
-
-- **Much faster installation.** `./deploy.sh` now pulls ready-made Docker images from GHCR (with Docker Hub as a mirror) instead of building every service on your machine; `--build` still builds locally when needed.
-- **Faster start and quieter idle time.** The application starts in about 2 seconds instead of ~30, hidden browser tabs stop polling the server, and optional voice, crawler and SVG helpers stop themselves after 30 minutes without use and wake up on the next request.
-- **Faster documents and pages.** Document indexing runs in batches, search statistics update incrementally, and static files are now compressed, so pages load faster. Old attachments stored in the database are cleaned up and missing files are restored.
+## 🆕 What's New in v14.1
 
 ## 🖼 Demo
 

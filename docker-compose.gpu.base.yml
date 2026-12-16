@@ -14,7 +14,7 @@ services:
   # WEB APPLICATION (Required)
   # ============================================================
   web:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-web:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-web:${FLAI_IMAGE_TAG:-14.1}
     build: .
     container_name: flai-web
     ports:
@@ -148,7 +148,7 @@ services:
   # `--profile with-video-wan` starts it without image generation.
   # ============================================================
   sd_cpp:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.0}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.1}-cuda
     build:
       context: ./services/sd_cpp
       dockerfile: Dockerfile.sd_cpp
@@ -202,7 +202,7 @@ services:
   # LTX-VIDEO (Optional - Video Generation)
   # ============================================================
   stem-separator:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-stem-separator:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-stem-separator:${FLAI_IMAGE_TAG:-14.1}
     build: ./services/stem-separator
     container_name: flai-stem-separator
     environment:
@@ -314,7 +314,7 @@ services:
     profiles:
       - with-video-understand
   ltxvideo:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.0}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.1}-cuda
     build:
       context: ./services/ltx_video
       dockerfile: Dockerfile.ltx_video
@@ -360,7 +360,7 @@ services:
   # ACE-STEP 1.5 (Optional - Music Generation)
   # ============================================================
   music:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-music:${FLAI_IMAGE_TAG:-14.0}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-music:${FLAI_IMAGE_TAG:-14.1}-cuda
     build:
       context: ./services/music
       dockerfile: Dockerfile
@@ -513,7 +513,7 @@ services:
   # names on purpose: profiles are additive, so both would run if both profile
   # families were selected, and only one may answer on a port.
   kokoro:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-kokoro:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-kokoro:${FLAI_IMAGE_TAG:-14.1}
     build:
       context: ./services/kokoro
       dockerfile: Dockerfile.kokoro
@@ -559,7 +559,7 @@ services:
   # PIPER TTS (Optional - Speech Synthesis, selectable backend)
   # ============================================================
   piper:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-piper:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-piper:${FLAI_IMAGE_TAG:-14.1}
     build:
       context: ./services/piper
       dockerfile: Dockerfile.piper
@@ -632,7 +632,7 @@ services:
   # SUPERLOCALMEMORY (Optional - Long-term memory)
   # ============================================================
   superlocalmemory:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-superlocalmemory:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-superlocalmemory:${FLAI_IMAGE_TAG:-14.1}
     build:
       context: ./services/superlocalmemory
       dockerfile: Dockerfile.slm
@@ -763,7 +763,7 @@ services:
   netdiag:
     build:
       context: ./services/netdiag
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-netdiag:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-netdiag:${FLAI_IMAGE_TAG:-14.1}
     container_name: flai-netdiag
     profiles: ["with-net-tools"]
     networks: [netdiag_network]

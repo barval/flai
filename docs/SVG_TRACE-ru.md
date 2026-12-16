@@ -33,7 +33,7 @@ FLAI умеет перерисовывать приложенную картин
 декодером, ~0,5 млрд активных из 3,34 млрд параметров. Она читает изображение
 2048×2048 с серым паддингом и отвечает SVG-разметкой. FLAI запускает Q8 GGUF
 (`markldn/Unlimited-SVG-GGUF`, 3,0 ГБ) с проектором 0,8 ГБ через llama.cpp
-`b12973` в необязательном контейнере `with-svg-trace`:
+`b13360` в необязательном контейнере `with-svg-trace`:
 
 ```bash
 docker compose -f docker-compose.gpu.yml --profile with-svg-trace up -d svg-trace

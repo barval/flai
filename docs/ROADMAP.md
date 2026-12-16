@@ -98,7 +98,7 @@ Qwen4 PLE table) stay in the planned list below. No next release line is open ye
   in English, the chat model answers in the user's language.
 
 - **SenseNova Loop 9B — parked until upstream llama.cpp merges it** — measured 2026-12-04 (see
-  `BENCHMARKS.md`): the file declares `sensenova_loop`, the pinned build b12407 has no such
+  `BENCHMARKS.md`): the file declares `sensenova_loop`, the measured build b12407 has no such
   architecture, support is an unmerged pull request, and the best published fork number is 18–21 t/s
   on an 8 GB card against 72.6 t/s for the incumbent there. What would unpark it: the architecture
   merged with a CUDA kernel path, plus one `llama-bench` run on this card.

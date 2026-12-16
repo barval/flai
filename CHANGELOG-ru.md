@@ -34,6 +34,20 @@
   `memory_entries` и `memory_facts`, а `/health` отдельно сообщает о хранилище и
   сайдкаре.
 
+- **Обновление зависимостей и рантайма v14.1.** `flai-web` переведён с Python
+  3.11.16 на **Python 3.13.18** (`python:3.13-slim` закреплён по digest); `requirements.lock`
+  перегенерирован на 3.13 (97 пакетов, OSV чист; networkx 3.7, qdrant-client 1.20.1,
+  trafilatura 2.4.0, reportlab 5.1.3, urllib3 2.8.1, pdfplumber 0.11.11).
+  Crawl4AI переведён на **0.9.6** (security-релиз), PostgreSQL — на **18.7**, Redis — на
+  **8.12.0**, сервер Qdrant — на **1.20.4**, SearXNG — на **2026.12.12** (с digest),
+  Whisper — на **v1.11.0** (healthcheck переведён с удалённого curl на python; v2.0.1
+  отложен), а пины llama-swap/Vulkan выровнены на **v283 / llama.cpp b13360** (исправлен
+  дрейф deploy-скриптов, которые ещё указывали на v273/b12407). Сайдкары memory-embed,
+  Kokoro, voice-isolator и stem-separator переведены на Python 3.12 с закреплёнными базами
+  и зависимостями; netdiag/wemm обновлены до Flask 3.1.3 и gunicorn 26.2.0. Тесты CI
+  теперь ставят `requirements.lock` перед тестовым инструментарием, а матрица image-scan
+  отслеживает новые пины.
+
 ## [v14.0] — 2026-12-16
 
 ### Изменено

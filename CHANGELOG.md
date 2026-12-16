@@ -33,6 +33,20 @@
   `memory_entries` from PostgreSQL, backups include `memory_entries` and
   `memory_facts`, and `/health` reports the memory store and sidecar separately.
 
+- **Dependency and runtime refresh for v14.1.** `flai-web` moved from Python
+  3.11.16 to **Python 3.13.18** (`python:3.13-slim` digest-pinned); `requirements.lock`
+  was regenerated on 3.13 (97 packages, OSV clean; networkx 3.7, qdrant-client 1.20.1,
+  trafilatura 2.4.0, reportlab 5.1.3, urllib3 2.8.1, pdfplumber 0.11.11).
+  Crawl4AI moved to **0.9.6** (security release), PostgreSQL to **18.7**, Redis to
+  **8.12.0**, Qdrant server to **1.20.4**, SearXNG to **2026.12.12** (digest-pinned),
+  Whisper to **v1.11.0** (healthcheck moved from the removed curl binary to python;
+  v2.0.1 deferred), and the llama-swap/Vulkan pins were aligned to **v283 /
+  llama.cpp b13360** (fixing the deploy-script drift that still pointed to v273/b12407).
+  Sidecars memory-embed, Kokoro, voice-isolator and stem-separator moved to Python 3.12
+  with pinned bases and requirements; netdiag/wemm updated to Flask 3.1.3 and gunicorn
+  26.2.0. CI tests now install `requirements.lock` before test tooling, and the image
+  scan matrix tracks the new pins.
+
 ## [v14.0] — 2026-12-16
 
 ### Changed

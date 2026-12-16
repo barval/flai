@@ -125,9 +125,9 @@ Measured 2026-12-04 on this installation:
 
 - The published GGUF declares `general.architecture = sensenova_loop` (read
   directly from the file header).
-- The llama.cpp build FLAI pins — **b12407, commit `e574a17b0`, 2026-11-15** — has
+- The build used for this measurement — **b12407, commit `e574a17b0`, 2026-11-15** — has
   no `sensenova` string in its binary at all, so it cannot dispatch the
-  architecture. `llama-server` on the file stops in the loader.
+  architecture. `llama-server` on the file stops in the loader. The current pin is b13360; this model was not re-measured on it.
 - Upstream support is an **unmerged** pull request (ggml-org/llama.cpp #32588,
   open on 2026-12-03); the model card itself says a fork build is required. The PR
   adds no backend-specific kernels, and the maintainers split it up for review.

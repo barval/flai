@@ -1384,7 +1384,7 @@ class BaseModule(TranslationMixin):
         user_name: str = "",
         graph_section: str = "",
         on_prompt_ready: Callable[[int], None] | None = None,
-    ) -> Generator[str, None, None]:
+    ) -> Generator[str]:
         """Build prompt and stream reasoning model response.
 
         ensure_vram=False reuses an already-loaded reasoning model (used by the

@@ -712,7 +712,7 @@ class AbstractLlamaBackend:
         status_callback: Callable[[str], None] | None = None,
         tool_choice: str | None = None,
         tool_call_started: Callable[[str, str], bool] | None = None,
-    ) -> Generator[str | dict[str, Any], None, None]:
+    ) -> Generator[str | dict[str, Any]]:
         raise NotImplementedError
 
     def get_embeddings(self, texts: list[str], model: str, config: dict, timeout: int) -> list[list[float]] | None:
@@ -856,7 +856,7 @@ class DirectLlamaBackend(AbstractLlamaBackend):
         status_callback: Callable[[str], None] | None = None,
         tool_choice: str | None = None,
         tool_call_started: Callable[[str, str], bool] | None = None,
-    ) -> Generator[str | dict[str, Any], None, None]:
+    ) -> Generator[str | dict[str, Any]]:
         base_url = self.get_base_url()
         context = config.get("context_length", 4096)
         temp = temperature if temperature is not None else config.get("temperature", 0.7)
@@ -1349,7 +1349,7 @@ class LlamaSwapBackend(AbstractLlamaBackend):
         status_callback: Callable[[str], None] | None = None,
         tool_choice: str | None = None,
         tool_call_started: Callable[[str, str], bool] | None = None,
-    ) -> Generator[str | dict[str, Any], None, None]:
+    ) -> Generator[str | dict[str, Any]]:
         base_url = self.get_base_url()
         temp = temperature if temperature is not None else config.get("temperature", 0.7)
         top_p = config.get("top_p", 0.9)
@@ -1935,7 +1935,7 @@ class LlamaCppClient:
         status_callback: Callable[[str], None] | None = None,
         tool_choice: str | None = None,
         tool_call_started: Callable[[str, str], bool] | None = None,
-    ) -> Generator[str | dict[str, Any], None, None]:
+    ) -> Generator[str | dict[str, Any]]:
         if validate:
             error = self._validate_prompt(messages, model_type, lang)
             if error:
@@ -2001,7 +2001,7 @@ class LlamaCppClient:
 
     def chat_with_images_stream(
         self, text: str, images: list[str], model_type: str = "multimodal", lang: str = "ru"
-    ) -> Generator[str, None, None]:
+    ) -> Generator[str]:
         """Streaming variant of chat_with_images."""
         content: list[dict[str, Any]] = [{"type": "text", "text": text}, *self._image_url_parts(images)]
         messages = [{"role": "user", "content": content}]
@@ -2009,7 +2009,7 @@ class LlamaCppClient:
 
     def chat_with_image_stream(
         self, text: str, image_base64: str, model_type: str = "multimodal", lang: str = "ru"
-    ) -> Generator[str, None, None]:
+    ) -> Generator[str]:
         """Streaming variant of chat_with_image."""
         yield from self.chat_with_images_stream(text, [image_base64], model_type=model_type, lang=lang)
 
@@ -2052,7 +2052,7 @@ class LlamaCppClient:
         temperature: float | None = None,
         response_format: dict | None = None,
         tool_choice: str | None = None,
-    ) -> str | dict[str, Any] | Generator[str | dict[str, Any], None, None]:
+    ) -> str | dict[str, Any] | Generator[str | dict[str, Any]]:
         if stream:
             return self.chat_stream(
                 messages,

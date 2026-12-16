@@ -15,8 +15,8 @@ def _read(name: str) -> str:
 def test_gpu_and_cpu_compose_use_the_same_v283_build():
     gpu = _read("docker-compose.gpu.base.yml")
     cpu = _read("docker-compose.cpu.yml")
-    assert f"llama-swap:v283-cuda-b13360" in gpu
-    assert f"llama-swap:v283-cpu-b13360" in cpu
+    assert "llama-swap:v283-cuda-b13360" in gpu
+    assert "llama-swap:v283-cpu-b13360" in cpu
     assert "llama-swap:v279" not in gpu
     assert "llama-swap:v279" not in cpu
 

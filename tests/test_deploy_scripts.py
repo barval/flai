@@ -72,3 +72,15 @@ def test_with_crawler_forces_the_key_and_supplies_the_token(name: str) -> None:
 
     assert "set_env_key_value CRAWL_ENABLED true" in text
     assert "ensure_env_key CRAWL4AI_API_TOKEN flai-crawler-token" in text
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", SCRIPTS)
+def test_memory_sidecar_flag_writes_the_new_memory_embedding_key(name: str) -> None:
+    """`--with-slm` now controls the optional FastEmbed sidecar, not the removed SuperLocalMemory."""
+    text = (ROOT / name).read_text(encoding="utf-8")
+    assert 'ensure_env_key MEMORY_EMBED_URL "http://flai-memory-embed:8767"' in text
+    assert 'disable_env_key MEMORY_EMBED_URL' in text
+    assert "SLM_URL" not in text
+    assert "flai-slm" not in text
+    assert "--profile with-slm" in text

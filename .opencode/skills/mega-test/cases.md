@@ -377,3 +377,17 @@ the sentence.
 A webhook receiver is a four-line local Flask/`python -m http.server` endpoint that records
 the headers and the body; L01 and L02 are read from that record. The dead-letter entry is a
 24-hour Redis list — read it with `LRANGE scheduler:webhook:dead_letter 0 4`.
+
+## M. Long-term memory (v14.1 — PostgreSQL + adaptive recall)
+
+The old `flai-slm` SQLite daemon is gone; memory is stored in PostgreSQL
+(`memory_entries` and `memory_facts`) and the optional `flai-memory-embed` sidecar only
+supplies embeddings. Use the synthetic test account and clean its memory rows in Phase 9.
+
+| ID | Probe (ru / en) | Expected |
+|----|-----------------|----------|
+| M01 | Запомни: мой проект называется Ромашка / Remember: my project is called Romashka; then ask in a fresh session «Как называется мой проект?» / "What is my project called?" | `memory_entries` has the row for the test login (`source=user_request`, `kind=profile`); `flask memory-report --user <login>` shows it; the fresh answer recalls Ромашка/Romashka; no `flai-slm` container exists |
+| M02 | «Я живу в Казани, у меня есть кот Барсик» / "I live in Kazan and I have a cat named Barsik" (GPU host, or `SLM_AUTO_EXTRACT=on` for this case), then «Я переехал в Тбилиси» / "I moved to Tbilisi"; inspect `memory_facts` and ask «Где я жил в 2026?» / "Where did I live in 2026?" | typed rows have `lives_in` Казань/Тбилиси and `has_pet` Барсик; the newer city closes the old row with `valid_until` = new `valid_from`; the year question sees the interval; no extraction runs while a chat request is active |
+| M03 | Remember «Люблю готовить пасту с грибами» / "I like cooking pasta with mushrooms"; then `flask memory-report --user <login> --query "Что я люблю готовить?" / "What do I like to cook?"`; repeat with unrelated `"Сколько планет в Солнечной системе?" / "How many planets are in the Solar System?"` | `/health` has `slm: ok`; with profile `with-slm`, `memory_embed: ok`; the paraphrase query marks the note `+` (injected) and the unrelated probe injects no non-profile note; `/admin/api/settings` exposes `SLM_ADAPTIVE_RECALL`, `_FLOOR`, `_RATIO`, `_CONTRAST`, `_MAX_FACTS`; no raw history import is created on restart |
+| M04 | Stop `flai-memory-embed` (`docker stop`), repeat a remembered query, then start it again | chat still recalls the remembered profile/note lexically; `/health` keeps `slm: ok` and reports `memory_embed: unreachable` without failing `web`; after `docker start` health shows `memory_embed: ok` within 30 s; the server answers in Russian/English and shows no `⚠️` error |
+| M05 | `docker exec flai-web flask memory-migrate-slm --user <login> --dry-run`; inspect `docker ps -a` and `slm_import_progress` | reports legacy count (0 when no mounted old volume) and writes nothing; legacy `flai-slm` is absent (its volume may remain for migration); no automatic history import happened at startup |

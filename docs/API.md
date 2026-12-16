@@ -138,7 +138,9 @@ per room or per device.
 The conversation is also visible in the web chat: an API turn is saved as a
 normal message pair with the API user's login, so a request made by a script
 shows up in that user's history and triggers the same unread badge as a web
-message.
+message. Chat requests use the same routing, RAG and PostgreSQL-backed
+long-term memory as the web chat; the optional memory embedding sidecar is
+shared and does not change the API contract.
 
 ---
 

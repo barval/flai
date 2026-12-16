@@ -59,7 +59,7 @@ sidecars, localisation and the UI — the way a person meets it.
 ## Before the first request
 
 1. `docker ps` — which sidecars are up (sd, ltx, wemm, music, stems, whisper, piper,
-   isolator, svg-trace, crawler, netdiag, searxng, slm, camera). A case whose service is
+   isolator, svg-trace, crawler, netdiag, searxng, memory-embed, camera). A case whose service is
    down is `blocked`, not `failed`.
 2. `/health` returns 200; `/v1/models` answers.
 3. Note the switches that change routing: `KERNEL_ENABLED`, `NET_TOOLS_ENABLED`,
@@ -99,6 +99,7 @@ register, domain, cities, image) and then the cases:
 | H | API surface | — |
 | I | negative and boundary cases | — |
 | J | router parity and languages | — |
+| M | long-term memory — PostgreSQL store, typed facts, adaptive recall, optional embedding sidecar | — |
 
 Keep the counts: a chat request may spend at most **3** tool actions, a task at most
 **5** plan steps. A case that needs a sixth step is split into two tasks — that is the
@@ -140,6 +141,12 @@ this cheap baseline before the first case and again after cleanup:
   (shorten them for the sweep if needed) with a `sidecar-idle: stopped` line; a stopped
   sidecar is not `blocked`: its first real use wakes it (`sidecar-idle: starting`), so
   the case succeeds after the cold start. A sidecar that does not wake is a finding.
+- Long-term memory baseline: `/health` reports `services.slm: ok` (the PostgreSQL store
+  is always enabled) and, when `--with-slm` was deployed, `services.memory_embed: ok`;
+  `flai-memory-embed` is `Up (healthy)`, no `flai-slm` container exists. Read-only
+  checks: `flask memory-report --user <login> --limit 5` and
+  `SELECT count(*) FROM memory_entries` / `memory_facts` in production PostgreSQL. The
+  old SQLite `atomic_facts` volume is legacy only, not the live store.
 - Legacy attachment hygiene: `flask backfill-attachment-paths --dry-run` reports only
   reversible work — `WOULD CLEAR` when the file exists, `WOULD RESTORE` when the path is
   missing — and after cleanup `SELECT COUNT(*) FROM messages WHERE file_data IS NOT NULL`
@@ -247,6 +254,27 @@ final answer, and the budget. Exercise stop, retry, delete and one clarifying qu
 
 Repeat five representative chat cases with the kernel on and off. The route must not
 change; a difference is a finding, not noise.
+
+### 6.5 Long-term memory (block M)
+
+The PostgreSQL store is part of `flai-web`; the sidecar is only the optional embedding
+model. Read every verdict from PostgreSQL, CLI output or `/health`, never from the
+model's sentence.
+
+- **Remember/profile:** explicit remember creates a `memory_entries` row for the
+  user and a fresh session recalls it; `flask memory-report --user <login>` shows the
+  row and an injected query; the old `flai-slm` container is absent.
+- **Typed facts:** on a GPU host (or with `SLM_AUTO_EXTRACT=on` for the case) a personal
+  statement produces `memory_facts` rows with open/closed `valid_until` intervals as
+  described in M02; extraction is still lowest priority and never blocks chat.
+- **Adaptive recall and sidecar:** `SLM_ADAPTIVE_*` values are visible in
+  `/admin/api/settings`; a paraphrase query retrieves the remembered note and an
+  unrelated probe injects no non-profile note; with `--with-slm`, `/health`
+  `memory_embed` is `ok`. M04 proves that stopping the sidecar degrades recall to
+  lexical instead of breaking memory or making `web` unhealthy.
+- **Migration/cleanup:** `memory-migrate-slm --dry-run` reports without writing;
+  startup creates no automatic history import. Remove the synthetic memory rows during
+  Phase 9 or delete the synthetic account (account deletion erases both tables).
 
 ### 7. API
 

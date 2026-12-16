@@ -65,7 +65,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Voice: Whisper, Piper, Kokoro | [VOICE.md](docs/VOICE.md) | [VOICE-ru.md](docs/VOICE-ru.md) |
 | Image to SVG tracing (Unlimited-SVG) | [SVG_TRACE.md](docs/SVG_TRACE.md) | [SVG_TRACE-ru.md](docs/SVG_TRACE-ru.md) |
 | Camera integration | [CAMERA.md](docs/CAMERA.md) | [CAMERA-ru.md](docs/CAMERA-ru.md) |
-| Long-term memory (SLM) | [MEMORY.md](docs/MEMORY.md) | [MEMORY-ru.md](docs/MEMORY-ru.md) |
+| Long-term memory (PostgreSQL) | [MEMORY.md](docs/MEMORY.md) | [MEMORY-ru.md](docs/MEMORY-ru.md) |
 | Documents, RAG, PDF OCR, writing and editing | [DOCUMENTS.md](docs/DOCUMENTS.md) | [DOCUMENTS-ru.md](docs/DOCUMENTS-ru.md) |
 | Music generation (ACE-Step 1.5 sidecar) | [MUSIC.md](docs/MUSIC.md) | [MUSIC-ru.md](docs/MUSIC-ru.md) |
 | Entities, relations, the knowledge-graph view | [GRAPH.md](docs/GRAPH.md) | [GRAPH-ru.md](docs/GRAPH-ru.md) |
@@ -171,8 +171,8 @@ reports hit@k, MRR, nDCG and latency, and the decision log lives in [RAG_EVAL.md
 together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 
 ### 🧠 Memory & context
-- **Long-term memory (SLM)** — rule-based, CPU-only fact extraction and merging with semantic deduplication; a profile per user, erased with the account. → [MEMORY.md](docs/MEMORY.md)
-- **Context budgeting** — real token costs, not guesses: SLM facts first, then search, then a rolling summary, then history. → [CONTEXT.md](docs/CONTEXT.md)
+- **Long-term memory** — PostgreSQL-backed notes and typed facts with validity intervals; model extraction in the background, optional CPU FastEmbed/ONNX embedding sidecar, adaptive recall threshold and per-user erasure. → [MEMORY.md](docs/MEMORY.md)
+- **Context budgeting** — real token costs, not guesses: long-term memory facts first, then search, then a rolling summary, then history. → [CONTEXT.md](docs/CONTEXT.md)
 - **Per-request token counts** — every answer header shows the real output and input tokens. → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ### 🗣️ Voice, camera & web UI
@@ -244,21 +244,21 @@ Every message is classified by the router model into one of these categories. Th
 
 | Category (marker) | Route | What runs | Injected into the prompt |
 |---|---|---|---|
-| `[-RAG-]` | **Document search** | Vector search in Qdrant (embeddings + score filter) | RAG chunks + SLM facts + session summary + history |
-| `[-SEARCH-]` | **Web search** | Tavily first (per-user key), then SearXNG (parallel fetch, text extraction) | Web results (~30% of the budget) + SLM + summary + history |
-| `[-HISTORY-]` | **History search** | Ranked PostgreSQL full-text search across prior sessions | History fragments + SLM + summary + current session |
-| `[-REASONING-]` | **Complex reasoning** | The reasoning model directly, no external data | SLM facts + summary + history |
-| `[-REASONING-WEB-]` | **Reasoning with fresh data** | Web search → reasoning over the results | Web results + SLM + summary + history |
-| `[-CRAWL-]` | **Deep site study** | Crawl4AI crawls the site → replaces the domain document → indexes it → reasons over the corpus | Crawled pages as `## <url>` sections (budget-capped) + SLM + summary + history |
-| `[-CAMERA-]` | **Camera snapshot** | Room-snapshot API grabs the current frame; the vision model analyses it | Snapshot description + SLM + history |
-| `[-REMEMBER-]` | **Remember a fact** | Rule-based SLM extraction (background, CPU-only) | — (writes to long-term memory) |
+| `[-RAG-]` | **Document search** | Vector search in Qdrant (embeddings + score filter) | RAG chunks + long-term memory facts + session summary + history |
+| `[-SEARCH-]` | **Web search** | Tavily first (per-user key), then SearXNG (parallel fetch, text extraction) | Web results (~30% of the budget) + long-term memory + summary + history |
+| `[-HISTORY-]` | **History search** | Ranked PostgreSQL full-text search across prior sessions | History fragments + long-term memory + summary + current session |
+| `[-REASONING-]` | **Complex reasoning** | The reasoning model directly, no external data | long-term memory facts + summary + history |
+| `[-REASONING-WEB-]` | **Reasoning with fresh data** | Web search → reasoning over the results | Web results + long-term memory + summary + history |
+| `[-CRAWL-]` | **Deep site study** | Crawl4AI crawls the site → replaces the domain document → indexes it → reasons over the corpus | Crawled pages as `## <url>` sections (budget-capped) + long-term memory + summary + history |
+| `[-CAMERA-]` | **Camera snapshot** | Room-snapshot API grabs the current frame; the vision model analyses it | Snapshot description + long-term memory + history |
+| `[-REMEMBER-]` | **Remember a fact** | Model extraction in the background into PostgreSQL memory | — (writes to long-term memory) |
 | `[-IMAGE-]` / `[-VIDEO-]` | **Media generation** | stable-diffusion.cpp (images, and Wan video) / LTX-Video in their own GPU containers | — (no LLM context) |
-| `[-NET-]` | **Network diagnostics** | One typed `net_*` tool through the sidecar (dig, whois, ping, mtr, nmap, iperf3) — no shell | Tool result + SLM + history |
+| `[-NET-]` | **Network diagnostics** | One typed `net_*` tool through the sidecar (dig, whois, ping, mtr, nmap, iperf3) — no shell | Tool result + long-term memory + history |
 | `[-SCHEDULE-]` | **Reminder or scheduled action** | Ordinary chat with `schedule_reminder` / `schedule_action` | The tool's confirmation naming the stored moment |
 | `[-WRITE-]` | **Create a document** | Ordinary chat with `write_document` | The tool's confirmation naming the file |
 | `[-VOICE-]` | **Isolate a voice from a recording** | Ordinary chat with `isolate_voice` over the attached audio | Audio message with the cleaned file, a player and a download |
 | `[-MUSIC-]` | **Song or instrumental music** | Ordinary chat with `generate_music` (lyrics are optional: empty means instrumental) | Audio message with the player, the lyrics and the file |
-| `none` | **Chat with tools** | Multimodal model + native tool calling | Tool results + SLM + history |
+| `none` | **Chat with tools** | Multimodal model + native tool calling | Tool results + long-term memory + history |
 
 **How it behaves in practice:**
 
@@ -345,7 +345,7 @@ behind the planner in `resource_manager.py`. Add them to the base tier you run.
 | **Image generation** (`with-image-gen`) | ~1.5 GB | up to ~10 GB | sd.cpp, Z-Image Turbo Q8; SD and video never overlap |
 | **LTX-Video** (`with-video`) | ~1 GB resident | **3.1 GB peak** | measured pipeline peak, not the old 8 GB constant |
 | **Wan video** (`with-video-wan`) | ~1 GB (GPU) / **~10 GB** when the encoder is offloaded | **15.0 GB** at 832×480×121; **9.0 GB** with `--offload-to-cpu` | measured 209 s per 5-second clip on a 16 GB card; **recommended from 24 GB VRAM** |
-| **Memory embeddings** (`with-slm`) | ~0.2 GB | — | CPU ONNX embeddings (PostgreSQL memory store is built in) |
+| **Memory embeddings** (`with-slm`, optional) | ~0.2 GB | — | CPU ONNX embeddings; the PostgreSQL memory store is built in and works lexically without this sidecar |
 | **Network diagnostics** (`with-net-tools`) | **~11 MiB** | — | the sidecar measured idle; no published port, no route to PostgreSQL or Redis |
 | **Reranker** (optional, off by default) | ~0.9 GB | — | `bge-reranker-v2-m3`, `cpu_only` group, never takes a GPU slot |
 | **Music** (`with-music`) | GPU: ~6 GB resident (offloaded weights) / CPU: **15 GB** | **6.9 GB peak** (5.5 GB idle) | ACE-Step 1.5 2B turbo + 0.6B LM; 30 s Russian song in 12–15 s on a 16 GB card, 4–5 min on CPU (~8x real time). Image 20.8 GB (GPU) or 11.8 GB (CPU), weights 11 GB |
@@ -375,7 +375,7 @@ measured ~98 s for a single 256×192 second and needs more than 12 GB of RAM at 
 | Music — songs from lyrics | ⚠️ 2B turbo fits, but the chat model must be evicted | ✅ 2B turbo (6.9 GB peak) | ✅ 2B turbo (12–15 s per 30 s song) | ⚠️ CPU path: ~4 min per song and 15 GB RAM |
 | Voice (Whisper + TTS) | ✅ CPU | ✅ CPU | ✅ CPU | ✅ CPU |
 | Document search (Qdrant) | ✅ | ✅ | ✅ | ✅ |
-| Long-term memory (SLM) | ✅ CPU | ✅ CPU | ✅ CPU | ✅ CPU |
+| Long-term memory (PostgreSQL) | ✅ CPU | ✅ CPU | ✅ CPU | ✅ CPU |
 
 Measured throughput for the default stack and every candidate model: [BENCHMARKS.md](docs/BENCHMARKS.md).
 

@@ -171,6 +171,14 @@ DATABASE_URL=postgresql://flai:<password>@<postgres-host>:5432/flai_test pytest 
 
 16 tests for pymorphy3 morphological analysis of camera room names.
 
+`tests/test_memory_store.py` **(NEW in v14.1)**
+
+25 tests for the PostgreSQL memory store: tokenization and keyword scoring, recency and temporal windows, cosine similarity, adaptive recall cutoff and settings, legacy SQLite migration, and structural completeness of the `flai-memory-embed` replacement.
+
+`tests/test_slm_module.py` / `tests/test_slm_warmup.py` **(UPDATED in v14.1)**
+
+19 + 2 tests for the `SlmModule` PostgreSQL interface, profile isolation, archiving, similarity, adaptive recall/embedding behavior and database-or-sidecar warm-up.
+
 `tests/test_slm_rules.py` **(NEW in v9.0)**
 
 29 tests for rule-based SLM fact extraction: sentence splitting, scoring by category patterns (preferences, facts, instructions, personality), text normalization, Levenshtein similarity, fact extraction, deduplication, and explicit remember parsing.
@@ -183,7 +191,7 @@ DATABASE_URL=postgresql://flai:<password>@<postgres-host>:5432/flai_test pytest 
 
 Fixed in v9.0:
 `Babel(flask_app)` added to `app` fixture (was causing KeyError 'babel')
-`test_restore_backup` fixed via `dirs_exist_ok=True` in `app/routes/backups.py:restore_backup()` (was causing `shutil.copytree FileExistsError` on `data/slm`)
+`test_restore_backup` fixed via `dirs_exist_ok=True` in `app/routes/backups.py:restore_backup()` (legacy `data/slm` files are now only optional compatibility data)
 
 `tests/test_api_docs.py` **(NEW in v12.3)**
 

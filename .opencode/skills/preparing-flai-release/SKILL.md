@@ -293,7 +293,7 @@ Russian camera configs and its own `README-ru.md`) — and buries the real findi
 ```bash
 git ls-files 'app/*.py' 'modules/*.py' 'tests/*.py' 'services/*' 'prompts/*' \
   | xargs -r grep -lP '[\x{0400}-\x{04FF}]' \
-  | grep -vE '^(prompts/ru/|services/kokoro/ru_g2p\.py|services/superlocalmemory/)'
+  | grep -vE '^(prompts/ru/|services/kokoro/ru_g2p\.py)'
 
 git ls-files 'AGENTS.md' 'CHANGELOG.md' 'README.md' 'docs/*' \
   | grep -vE '(README-ru\.md|.*-ru\.md)$' \
@@ -506,7 +506,12 @@ release changed: `list_release_tests.py` prints it, and the workflow runs it one
 time. This is not optional — two tests had been red since v13.5 and no gate ever ran them,
 because the short list was written when the project was smaller.
 
-- Add the test files for changed areas.
+- Add the test files for changed areas. Memory changes run
+  `tests/test_memory_store.py`, `tests/test_slm_module.py`,
+  `tests/test_slm_warmup.py`, `tests/test_memory_facts.py`,
+  `tests/test_memory_triples.py`; any threshold change (`SLM_ADAPTIVE_*`) must also
+  be measured with `flask memory-eval` or the synthetic recall benchmark and its
+  numbers recorded in `CHANGELOG*.md`. `phase 0.5` covers `memory_postgres` wiring.
 - Run the printed list before the gate, **one file per `pytest` command**:
 
   ```bash
@@ -804,11 +809,12 @@ release is a separate question, and no test answers it:
 
 **A restart is not a deploy for a baked-in service.** `./app`, `./modules` and
 `./prompts` are bind-mounted; `services/*` and the wrapper beside them are not.
-`superlocalmemory` is the measured case: its code lives in the image, so a fixed
-bug keeps running until `docker compose build superlocalmemory`. For every service
-whose code changed, rebuild it, restart it and confirm the change is live
-(`/health`, a log line, the field that was fixed) — a container that reports
-healthy says nothing about the code inside it.
+`memory-embed` (`flai-memory-embed`) is the current example: its code lives in the
+image, so a fixed bug keeps running until `docker compose build memory-embed`. For
+every service whose code changed, rebuild it, restart it and confirm the change is
+live (`/health`, a log line, the field that was fixed) — a container that reports
+healthy says nothing about the code inside it. The long-term-memory store itself is
+PostgreSQL code in `flai-web`; its schema is created by `init_db()` on startup.
 
 Compare the image with the commit, not with the container's uptime:
 `docker image inspect <image> --format '{{.Created}}'` must be later than

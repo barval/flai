@@ -1,0 +1,30 @@
+# Update Docker Hub repository metadata automatically on release tags.
+# Descriptions, overviews and categories come from .github/dockerhub-metadata.json.
+name: Update Docker Hub metadata
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: python -m pip install requests
+
+      - name: Update Docker Hub repository metadata
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: python .github/scripts/update_dockerhub_metadata.py

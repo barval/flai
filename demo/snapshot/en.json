@@ -3965,13 +3965,22 @@
      {
       "fields": [
        {
-        "default": "http://flai-slm:8766",
-        "description": "SuperLocalMemory service URL",
+        "default": "http://flai-memory-embed:8767",
+        "description": "Memory embedding sidecar URL",
         "has_value": true,
-        "key": "SLM_URL",
+        "key": "MEMORY_EMBED_URL",
         "kind": "str",
         "secret": false,
-        "value": "http://flai-slm:8766"
+        "value": "http://flai-memory-embed:8767"
+       },
+       {
+        "default": 10.0,
+        "description": "Memory embedding timeout (seconds)",
+        "has_value": true,
+        "key": "MEMORY_EMBED_TIMEOUT_S",
+        "kind": "float",
+        "secret": false,
+        "value": 10.0
        },
        {
         "default": 7,
@@ -4017,6 +4026,51 @@
         "kind": "float",
         "secret": false,
         "value": 0.5
+       },
+       {
+        "default": "1",
+        "description": "Adaptive memory recall threshold (relative to the query)",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_RECALL",
+        "kind": "str",
+        "secret": false,
+        "value": "1"
+       },
+       {
+        "default": 0.4,
+        "description": "Minimum score for a recalled fact (adaptive floor)",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_FLOOR",
+        "kind": "float",
+        "secret": false,
+        "value": 0.4
+       },
+       {
+        "default": 0.75,
+        "description": "A recalled fact must reach this share of the best score",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_RATIO",
+        "kind": "float",
+        "secret": false,
+        "value": 0.75
+       },
+       {
+        "default": 0.05,
+        "description": "Minimum gap between the best recalled fact and the background",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_CONTRAST",
+        "kind": "float",
+        "secret": false,
+        "value": 0.05
+       },
+       {
+        "default": 3,
+        "description": "Most non-profile facts injected per message",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_MAX_FACTS",
+        "kind": "int",
+        "secret": false,
+        "value": 3
        },
        {
         "default": 45,
@@ -9600,13 +9654,22 @@
      {
       "fields": [
        {
-        "default": "http://flai-slm:8766",
-        "description": "SuperLocalMemory service URL",
+        "default": "http://flai-memory-embed:8767",
+        "description": "Memory embedding sidecar URL",
         "has_value": true,
-        "key": "SLM_URL",
+        "key": "MEMORY_EMBED_URL",
         "kind": "str",
         "secret": false,
-        "value": "http://flai-slm:8766"
+        "value": "http://flai-memory-embed:8767"
+       },
+       {
+        "default": 10.0,
+        "description": "Memory embedding timeout (seconds)",
+        "has_value": true,
+        "key": "MEMORY_EMBED_TIMEOUT_S",
+        "kind": "float",
+        "secret": false,
+        "value": 10.0
        },
        {
         "default": 7,
@@ -9652,6 +9715,51 @@
         "kind": "float",
         "secret": false,
         "value": 0.5
+       },
+       {
+        "default": "1",
+        "description": "Adaptive memory recall threshold (relative to the query)",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_RECALL",
+        "kind": "str",
+        "secret": false,
+        "value": "1"
+       },
+       {
+        "default": 0.4,
+        "description": "Minimum score for a recalled fact (adaptive floor)",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_FLOOR",
+        "kind": "float",
+        "secret": false,
+        "value": 0.4
+       },
+       {
+        "default": 0.75,
+        "description": "A recalled fact must reach this share of the best score",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_RATIO",
+        "kind": "float",
+        "secret": false,
+        "value": 0.75
+       },
+       {
+        "default": 0.05,
+        "description": "Minimum gap between the best recalled fact and the background",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_CONTRAST",
+        "kind": "float",
+        "secret": false,
+        "value": 0.05
+       },
+       {
+        "default": 3,
+        "description": "Most non-profile facts injected per message",
+        "has_value": true,
+        "key": "SLM_ADAPTIVE_MAX_FACTS",
+        "kind": "int",
+        "secret": false,
+        "value": 3
        },
        {
         "default": 45,

@@ -195,7 +195,7 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 - **Backups** — full or per-user backup and restore from the admin panel.
 - **Personalization** — your own header logo and localized site names, included in full backups.
 - **Monitoring** — hardware and database overview plus a usage tab: storage, sessions, messages, tasks, tokens, files, documents and internet requests per user over 1 h – 30 d. → [MONITORING.md](docs/MONITORING.md)
-- **CLI tools** — admin password, upload cleanup, message-format migration, SLM import and cleanup. → [DEVELOPMENT.md](docs/DEVELOPMENT.md)
+- **CLI tools** — admin password, upload cleanup, message-format migration, memory migration and maintenance (PostgreSQL). → [DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
 ### 🔒 Privacy & security
 - 100% local processing; nothing leaves your network except the search services you configure.
@@ -345,7 +345,7 @@ behind the planner in `resource_manager.py`. Add them to the base tier you run.
 | **Image generation** (`with-image-gen`) | ~1.5 GB | up to ~10 GB | sd.cpp, Z-Image Turbo Q8; SD and video never overlap |
 | **LTX-Video** (`with-video`) | ~1 GB resident | **3.1 GB peak** | measured pipeline peak, not the old 8 GB constant |
 | **Wan video** (`with-video-wan`) | ~1 GB (GPU) / **~10 GB** when the encoder is offloaded | **15.0 GB** at 832×480×121; **9.0 GB** with `--offload-to-cpu` | measured 209 s per 5-second clip on a 16 GB card; **recommended from 24 GB VRAM** |
-| **Memory embeddings** (`with-slm`, optional) | ~0.2 GB | — | CPU ONNX embeddings; the PostgreSQL memory store is built in and works lexically without this sidecar |
+| **Memory embeddings** (`with-slm`, optional) | ~0.6 GB (measured 591 MiB, 1 GiB limit) | — | CPU ONNX embeddings; the PostgreSQL memory store is built in and works lexically without this sidecar |
 | **Network diagnostics** (`with-net-tools`) | **~11 MiB** | — | the sidecar measured idle; no published port, no route to PostgreSQL or Redis |
 | **Reranker** (optional, off by default) | ~0.9 GB | — | `bge-reranker-v2-m3`, `cpu_only` group, never takes a GPU slot |
 | **Music** (`with-music`) | GPU: ~6 GB resident (offloaded weights) / CPU: **15 GB** | **6.9 GB peak** (5.5 GB idle) | ACE-Step 1.5 2B turbo + 0.6B LM; 30 s Russian song in 12–15 s on a 16 GB card, 4–5 min on CPU (~8x real time). Image 20.8 GB (GPU) or 11.8 GB (CPU), weights 11 GB |

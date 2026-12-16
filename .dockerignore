@@ -66,3 +66,7 @@ htmlcov/
 # Log and temp files
 *.log
 *.tmp
+# Local backups and working notes
+backups/
+.superpowers/
+graphify-out/

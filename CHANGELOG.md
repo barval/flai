@@ -45,7 +45,10 @@
   Sidecars memory-embed, Kokoro, voice-isolator and stem-separator moved to Python 3.12
   with pinned bases and requirements; netdiag/wemm updated to Flask 3.1.3 and gunicorn
   26.2.0. CI tests now install `requirements.lock` before test tooling, and the image
-  scan matrix tracks the new pins.
+  scan matrix tracks the new pins. The Kokoro image now keeps its preloaded
+  RUAccent cache in `/app/hf-cache`, so the first Russian phrase works offline
+  without a runtime download, and `.dockerignore` excludes local backups and
+  working notes from the web build context.
 
 ## [v14.0] — 2026-12-16
 

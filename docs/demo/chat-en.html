@@ -20220,7 +20220,7 @@ let rlmSuppressedPlainRequestIds = new Set();  // requestId -> { sessionId, time
 // If nothing arrives for SSE_WATCHDOG_TIMEOUT_MS, the connection is considered
 // dead (e.g. silently dropped by a reverse proxy) and is force-reconnected.
 const SSE_WATCHDOG_TIMEOUT_MS = 45000;
-const SSE_RECONCILE_INTERVAL_MS = 5000;
+const SSE_RECONCILE_INTERVAL_MS = 15000;
 let lastSseActivity = 0;
 let sseWatchdogTimer = null;
 let sseReconcileTimer = null;
@@ -20256,6 +20256,9 @@ function startSseReconcile() {
     if (sseReconcileTimer) return;
     sseReconcileTimer = setInterval(function () {
         if (window.IS_RELOADING) return;
+        // A hidden tab receives focus/visibilitychange when the person comes
+        // back; polling it in the background only wakes the server and logs.
+        if (document.hidden) return;
         if (typeof fetchQueueStatus === 'function') fetchQueueStatus();
         if (typeof verifyPendingRequests === 'function') verifyPendingRequests();
     }, SSE_RECONCILE_INTERVAL_MS);
@@ -21988,15 +21991,17 @@ document.addEventListener('DOMContentLoaded', function () {
     connectEventStream();
 });
 
-// Reconnect SSE when tab becomes visible again (mobile fix)
+// Reconnect SSE and refresh queue state when the tab becomes visible again
 document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && (!eventSource || eventSource.readyState !== EventSource.OPEN)) {
+    if (document.hidden) return;
+    if (!eventSource || eventSource.readyState !== EventSource.OPEN) {
         dlog('Tab visible, reconnecting SSE...');
         connectEventStream();
         if (typeof loadSessionsFromServer === 'function') loadSessionsFromServer();
-        if (typeof fetchQueueStatus === 'function') fetchQueueStatus();
         if (typeof restoreTaskProgress === 'function') restoreTaskProgress();
     }
+    if (typeof fetchQueueStatus === 'function') fetchQueueStatus();
+    if (typeof verifyPendingRequests === 'function') verifyPendingRequests();
 });
 
 // Make functions globally accessible
@@ -22008,6 +22013,7 @@ window.restoreTaskProgress = restoreTaskProgress;
 
 // Fallback polling: refresh queue status every 5s while there are pending requests
 setInterval(function () {
+    if (document.hidden) return;
     if (Object.keys(pendingRequestIds).length > 0 && typeof fetchQueueStatus === 'function') {
         fetchQueueStatus();
     }
@@ -22154,7 +22160,7 @@ function fetchQueueStatus() {
                 }
             });
 
-            updateUIFromQueueStatus();
+            updateUIFromQueueStatus(data.counts);
             // Ensure pending requests are restored after queue status update
             restorePendingRequests();
         })
@@ -22167,14 +22173,14 @@ function fetchQueueStatus() {
  * Uses JSON-based deduplication to avoid full DOM rebuild when
  * nothing meaningful changed (prevents flickering on slow/mobile connections).
  */
-function updateUIFromQueueStatus() {
+function updateUIFromQueueStatus(counts) {
     const sessions = sessionsForRender();
 
     // Skip full DOM rebuild if sessions data hasn't changed
     const sessionsJson = JSON.stringify(sessions);
     if (window._lastSessionsJson === sessionsJson) {
         // Only update the status counter — sessions list is unchanged
-        window.updateStatusCounter();
+        window.updateStatusCounter(counts);
         return;
     }
     window._lastSessionsJson = sessionsJson;
@@ -22184,7 +22190,7 @@ function updateUIFromQueueStatus() {
     }
 
     // Update status counter
-    window.updateStatusCounter();
+    window.updateStatusCounter(counts);
 }
 
 function setLocalTranscribing(sessionId, isTranscribing) {
@@ -22212,7 +22218,7 @@ function setLocalTranscribing(sessionId, isTranscribing) {
 // Make function globally accessible
 window.setLocalTranscribing = setLocalTranscribing;
 
-window.updateStatusCounter = function() {
+window.updateStatusCounter = function(counts) {
     if (window.IS_RELOADING) return;
     const counter = document.getElementById('status-counter');
     if (!counter) return;
@@ -22220,6 +22226,12 @@ window.updateStatusCounter = function() {
     // otherwise show the chat-request queue (0/0 is normal — tasks
     // do not live in the chat queue, only their media sub-tasks do).
     const isTask = typeof isTaskViewActive === 'function' && isTaskViewActive();
+    // A queue status poll already carried the two numbers; render them
+    // instead of spending a second request on the same Redis counters.
+    if (!isTask && counts) {
+        counter.textContent = '📊 ' + (counts.user_queued || 0) + '/' + (counts.total_queued || 0);
+        return;
+    }
     const url = isTask ? '/api/tasks/queue-count' : '/api/queue/counts';
     fetch(url)
         .then(response => {

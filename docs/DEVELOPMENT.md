@@ -34,11 +34,11 @@ manifest in a scratch container, frozen into the lock, and then rebuilt so the i
 match it:
 
 ```bash
-docker run --rm -v "$PWD":/src -w /src python:3.11-slim \
+docker run --rm -v "$PWD":/src -w /src python:3.13-slim \
   sh -c "pip install -q --no-cache-dir -r requirements.txt && pip freeze" > requirements.lock
 docker compose -f docker-compose.gpu.yml build web
 docker run --rm flai-web:latest pip freeze > /tmp/lock-check
-diff <(grep -v '^setuptools==' requirements.lock | sort) <(sort /tmp/lock-check)   # must be empty
+diff <(sort requirements.lock) <(sort /tmp/lock-check)   # must be empty
 ```
 
 `setuptools` is the one deliberate exception to "the lock is a frozen environment": the base image
@@ -49,7 +49,7 @@ the line.
 CI audits `requirements.lock` with `pip-audit`, so a version that carries a known vulnerability is
 bumped in the manifest, the lock and the image tag together. The pinned images are scanned with
 Trivy as a report: they are published by third parties and a finding in them is fixed by a rebuild
-upstream, not here. Base images that publish a floating tag (`python:3.11-slim`, `searxng`) are pinned
+upstream, not here. Base images that publish a floating tag (`python:3.13-slim`, `searxng`) are pinned
 by digest, which is why a deliberate bump replaces a `sha256:` value rather than a version number. The
 scanning action is pinned by commit for the same reason: the March 2026 Trivy compromise force-pushed
 its version tags.

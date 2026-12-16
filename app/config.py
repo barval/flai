@@ -356,6 +356,11 @@ def load_config(app):
     app.config["MEMORY_EXTRACT_QUIET_S"] = int(os.getenv("MEMORY_EXTRACT_QUIET_S", "45"))
     app.config["SLM_AUTO_EXTRACT"] = os.getenv("SLM_AUTO_EXTRACT", "auto")
     app.config["SLM_MIN_RECALL_SCORE"] = float(os.getenv("SLM_MIN_RECALL_SCORE", "0.5"))
+    app.config["SLM_ADAPTIVE_RECALL"] = os.getenv("SLM_ADAPTIVE_RECALL", "1")
+    app.config["SLM_ADAPTIVE_FLOOR"] = float(os.getenv("SLM_ADAPTIVE_FLOOR", "0.40"))
+    app.config["SLM_ADAPTIVE_RATIO"] = float(os.getenv("SLM_ADAPTIVE_RATIO", "0.75"))
+    app.config["SLM_ADAPTIVE_CONTRAST"] = float(os.getenv("SLM_ADAPTIVE_CONTRAST", "0.05"))
+    app.config["SLM_ADAPTIVE_MAX_FACTS"] = int(os.getenv("SLM_ADAPTIVE_MAX_FACTS", "3"))
     app.config["SLM_TEMPORAL_DECAY_DAYS"] = int(os.getenv("SLM_TEMPORAL_DECAY_DAYS", 90))
     app.config["SLM_MIN_CONFIDENCE_FOR_DECAY"] = float(os.getenv("SLM_MIN_CONFIDENCE_FOR_DECAY", 0.5))
 

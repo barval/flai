@@ -272,3 +272,52 @@ class TestReplacementCompleteness:
         assert "requests" not in source
         assert "MemoryRepository" in source
         assert "MEMORY_EMBED_URL" in source
+
+
+class TestAdaptiveRecall:
+    def test_adaptive_settings_defaults_and_overrides(self):
+        from app.memory_store import adaptive_recall_settings
+
+        defaults = adaptive_recall_settings({})
+        assert defaults["adaptive"] is True
+        assert defaults["adaptive_floor"] == 0.40
+        assert defaults["adaptive_ratio"] == 0.75
+        assert defaults["adaptive_contrast"] == 0.05
+        assert defaults["adaptive_max_facts"] == 3
+
+        custom = adaptive_recall_settings(
+            {
+                "SLM_ADAPTIVE_RECALL": "0",
+                "SLM_ADAPTIVE_FLOOR": "0.5",
+                "SLM_ADAPTIVE_RATIO": "0.8",
+                "SLM_ADAPTIVE_CONTRAST": "0.1",
+                "SLM_ADAPTIVE_MAX_FACTS": "2",
+            }
+        )
+        assert custom == {
+            "adaptive": False,
+            "adaptive_floor": 0.5,
+            "adaptive_ratio": 0.8,
+            "adaptive_contrast": 0.1,
+            "adaptive_max_facts": 2,
+        }
+
+    def test_adaptive_cutoff_requires_absolute_floor(self):
+        from app.memory_store import adaptive_cutoff
+
+        assert adaptive_cutoff([], floor=0.4, ratio=0.75, contrast=0.05) is None
+        assert adaptive_cutoff([0.39, 0.2, 0.1], floor=0.4, ratio=0.75, contrast=0.05) is None
+
+    def test_adaptive_cutoff_requires_contrast_over_background(self):
+        from app.memory_store import adaptive_cutoff
+
+        # best clears the floor but the rest of the store is almost as close
+        assert adaptive_cutoff([0.55, 0.52, 0.51], floor=0.4, ratio=0.75, contrast=0.05) is None
+
+    def test_adaptive_cutoff_uses_ratio_for_multiple_facts(self):
+        from app.memory_store import adaptive_cutoff
+
+        cutoff = adaptive_cutoff([0.8, 0.65, 0.2], floor=0.4, ratio=0.75, contrast=0.05)
+        assert cutoff == pytest.approx(0.6)
+        cutoff = adaptive_cutoff([0.45, 0.2, 0.1], floor=0.4, ratio=0.75, contrast=0.05)
+        assert cutoff == 0.4

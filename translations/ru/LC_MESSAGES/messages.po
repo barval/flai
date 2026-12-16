@@ -4980,6 +4980,26 @@ msgstr "Режим автоматического извлечения факт�
 msgid "Minimum recall score for non-profile facts"
 msgstr "Минимальный балл recall для фактов, кроме профиля"
 
+#: app/templates/admin.html
+msgid "Adaptive memory recall threshold (relative to the query)"
+msgstr "Адаптивный порог recall памяти (относительно запроса)"
+
+#: app/templates/admin.html
+msgid "Minimum score for a recalled fact (adaptive floor)"
+msgstr "Минимальный балл факта recall (адаптивный пол)"
+
+#: app/templates/admin.html
+msgid "A recalled fact must reach this share of the best score"
+msgstr "Факт recall должен набрать эту долю лучшего балла"
+
+#: app/templates/admin.html
+msgid "Minimum gap between the best recalled fact and the background"
+msgstr "Минимальный отрыв лучшего факта от фонового балла"
+
+#: app/templates/admin.html
+msgid "Most non-profile facts injected per message"
+msgstr "Максимум фактов не из профиля на сообщение"
+
 #: app/templates/admin.html:975
 msgid "Quiet window before fact extraction starts (seconds)"
 msgstr "Тихий интервал перед извлечением фактов (сек)"

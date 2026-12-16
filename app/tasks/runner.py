@@ -87,10 +87,13 @@ def recall_slm_facts(app: FlaiApp, query: str, user_id: str, lang: str, limit: i
         return ""
     base = app.modules.get("base")
     if base is not None and hasattr(base, "select_recalled_facts"):
+        from app.memory_store import adaptive_recall_settings
+
         all_facts = base.select_recalled_facts(
             raw,
             limit=limit,
             min_score=float(app.config.get("SLM_MIN_RECALL_SCORE", 0.5)),
+            **adaptive_recall_settings(app.config),
         )
     else:
         all_facts = raw[:limit]

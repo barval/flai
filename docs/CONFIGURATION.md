@@ -265,6 +265,11 @@ CPU_RAM_RESERVE_MB=4096       # RAM kept free for the OS when deciding that both
 MEMORY_EXTRACT_QUIET_S=45    # Memory extraction is interrupted by any chat/API request and waits this long before resuming
 SLM_AUTO_EXTRACT=auto        # 'auto' extracts after each personal message where a GPU keeps the model resident; 'on' also on CPU
 SLM_MIN_RECALL_SCORE=0.5     # Non-profile facts below this recall score are not injected
+SLM_ADAPTIVE_RECALL=1        # adaptive cutoff relative to the query (0 = fixed SLM_MIN_RECALL_SCORE)
+SLM_ADAPTIVE_FLOOR=0.40      # absolute minimum score for a semantic recall
+SLM_ADAPTIVE_RATIO=0.75      # keep facts within this share of the best candidate
+SLM_ADAPTIVE_CONTRAST=0.05   # best candidate must beat the background median by this
+SLM_ADAPTIVE_MAX_FACTS=3     # cap on non-profile facts injected per message
 ROUTER_SLM_FACTS=2           # Long-term-memory facts added to the router context
 ```
 

@@ -19,6 +19,7 @@ import json
 import logging
 import math
 import re
+import statistics
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -301,6 +302,7 @@ def hybrid_rank(
     entries: list[dict[str, Any]],
     query_embedding: list[float] | None = None,
     limit: int = 7,
+    min_candidate_score: float = 0.3,
 ) -> list[dict[str, Any]]:
     """Rank active entries for a query: profile block first, then scored matches.
 
@@ -329,7 +331,7 @@ def hybrid_rank(
         semantic = _cosine(query_embedding, fact.get("embedding"))
         boost = _recency_boost(fact.get("created_at"))
         combined = min(1.0, max(kw * boost, semantic * boost if semantic else 0.0))
-        if combined >= 0.3:
+        if combined >= min_candidate_score:
             scored.append((combined, {**fact, "score": round(combined, 4)}))
     scored.sort(key=lambda pair: pair[0], reverse=True)
     ranked = [fact for _, fact in scored[:limit]]
@@ -344,3 +346,41 @@ def lexical_similarity(a: str, b: str) -> float:
     if not left or not right:
         return 0.0
     return difflib.SequenceMatcher(None, left, right).ratio()
+
+def _config_flag(value: Any, default: bool = True) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def adaptive_recall_settings(config: Any) -> dict[str, Any]:
+    """Read the adaptive-recall parameters from an app config mapping."""
+    get = getattr(config, "get", lambda *_: None)
+    return {
+        "adaptive": _config_flag(get("SLM_ADAPTIVE_RECALL", True)),
+        "adaptive_floor": float(get("SLM_ADAPTIVE_FLOOR", 0.40) or 0.40),
+        "adaptive_ratio": float(get("SLM_ADAPTIVE_RATIO", 0.75) or 0.75),
+        "adaptive_contrast": float(get("SLM_ADAPTIVE_CONTRAST", 0.05) or 0.0),
+        "adaptive_max_facts": int(get("SLM_ADAPTIVE_MAX_FACTS", 3) or 3),
+    }
+
+
+def adaptive_cutoff(scores: list[float], floor: float, ratio: float, contrast: float) -> float | None:
+    """Cutoff for non-profile facts, relative to this query's best/background scores.
+
+    ``floor`` protects against unrelated queries, while ``ratio`` and
+    ``contrast`` adapt to the score distribution of this particular query.
+    Returns None when even the best candidate is not worth injecting.
+    """
+    if not scores:
+        return None
+    ordered = sorted((max(0.0, float(score)) for score in scores), reverse=True)
+    best = ordered[0]
+    if best < floor:
+        return None
+    background = statistics.median(ordered[1:]) if len(ordered) > 1 else 0.0
+    if contrast > 0 and best - background < contrast:
+        return None
+    return max(floor, best * ratio)

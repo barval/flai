@@ -31,6 +31,8 @@ class SlmModule(TranslationMixin):
         self.logger = logging.getLogger(__name__)
         self.available = False
         self.recall_limit = 7
+        self.adaptive_recall = True
+        self.candidate_floor = 0.3
         self.repo = repository or MemoryRepository()
         self.embedder = embedder
         self.url = None
@@ -41,6 +43,10 @@ class SlmModule(TranslationMixin):
         """Initialize from Flask config; the store itself needs no health probe."""
         self.url = app.config.get("MEMORY_EMBED_URL")
         self.recall_limit = app.config.get("SLM_RECALL_LIMIT", 7)
+        from app.memory_store import _config_flag
+
+        self.adaptive_recall = _config_flag(app.config.get("SLM_ADAPTIVE_RECALL", True))
+        self.candidate_floor = 0.1 if self.adaptive_recall else 0.3
         if self.embedder is None:
             self.embedder = MemoryEmbedder(
                 self.url,
@@ -120,7 +126,13 @@ class SlmModule(TranslationMixin):
         if not entries:
             return []
         query_embedding = self._embed_text(query) if semantic or self.embedder is not None else None
-        ranked = hybrid_rank(query, entries, query_embedding=query_embedding, limit=limit)
+        ranked = hybrid_rank(
+            query,
+            entries,
+            query_embedding=query_embedding,
+            limit=limit,
+            min_candidate_score=self.candidate_floor,
+        )
         return [{k: v for k, v in fact.items() if k not in ("embedding", "embedding_model")} for fact in ranked]
 
     def warmup(self) -> bool:

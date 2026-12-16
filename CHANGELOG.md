@@ -17,6 +17,15 @@
   recall when the sidecar is down or not configured. The `with-slm` profile now
   starts this sidecar instead of SuperLocalMemory; images workflow and Docker Hub
   metadata publish `flai-memory-embed`.
+- **Adaptive memory recall threshold.** Instead of dropping every non-profile
+  fact below a fixed 0.5 score, recall now requires the best candidate to clear
+  an absolute floor (`SLM_ADAPTIVE_FLOOR`, default 0.40), stand out from the
+  query's background median (`SLM_ADAPTIVE_CONTRAST`, 0.05), and keeps facts
+  within `SLM_ADAPTIVE_RATIO` (0.75) of the best, capped at
+  `SLM_ADAPTIVE_MAX_FACTS` (3). A 300-fact/300-question synthetic benchmark with
+  the real sidecar and 1200 unrelated probes raised production hit@1 from 0.50
+  (fixed 0.5) to 0.66 (adaptive 0.40), with noise 8.4% of unrelated probes.
+  `SLM_ADAPTIVE_RECALL=0` restores the fixed threshold.
 - **Memory migration and cleanup.** `flask memory-migrate-slm` imports active
   rows from a legacy SuperLocalMemory SQLite database (optionally with the
   wrapper metadata side store). Automatic history import on startup is gone;

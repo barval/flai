@@ -147,7 +147,12 @@ ones. The year is the deterministic anchor for both failures.
 MEMORY_EMBED_URL=http://flai-memory-embed:8767   # optional semantic recall sidecar
 MEMORY_EMBED_TIMEOUT_S=10
 SLM_RECALL_LIMIT=7
-SLM_MIN_RECALL_SCORE=0.5
+SLM_MIN_RECALL_SCORE=0.5   # fixed fallback / hard score when adaptive is off
+SLM_ADAPTIVE_RECALL=1      # cutoff relative to the query (0 = fixed threshold)
+SLM_ADAPTIVE_FLOOR=0.40    # absolute minimum score for a semantic recall
+SLM_ADAPTIVE_RATIO=0.75    # keep facts within this share of the best score
+SLM_ADAPTIVE_CONTRAST=0.05 # best candidate must stand out from the background
+SLM_ADAPTIVE_MAX_FACTS=3   # cap on non-profile facts per message
 ROUTER_SLM_FACTS=2
 
 # Rule-based extraction and merge

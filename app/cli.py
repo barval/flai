@@ -1251,10 +1251,13 @@ def memory_report(user, query, limit):
 
     if query:
         raw = slm.recall(query, limit=int(current_app.config.get("SLM_RECALL_LIMIT", 7)) * 2, profile=user)
+        from app.memory_store import adaptive_recall_settings
+
         selected = BaseModule.select_recalled_facts(
             raw,
             limit=int(current_app.config.get("SLM_RECALL_LIMIT", 7)),
             min_score=float(current_app.config.get("SLM_MIN_RECALL_SCORE", 0.5)),
+            **adaptive_recall_settings(current_app.config),
         )
         chosen = {id(fact) for fact in selected}
         click.echo(f"recall for {query!r}: {len(raw)} candidates, {len(selected)} injected")
@@ -1680,7 +1683,11 @@ def memory_eval(user, dataset, k, out, no_profile):
             raw = slm.recall(question, limit=max(top_k * 2, 6), profile=user)
         except Exception:
             raw = []
-        selected = BaseModule.select_recalled_facts(raw, limit=top_k, min_score=min_score)
+        from app.memory_store import adaptive_recall_settings
+
+        selected = BaseModule.select_recalled_facts(
+            raw, limit=top_k, min_score=min_score, **adaptive_recall_settings(current_app.config)
+        )
         if no_profile:
             # The profile block is always injected, so scoring it together with
             # recall saturates hit@k: every question "hits" the same block.

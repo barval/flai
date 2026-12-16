@@ -315,3 +315,68 @@ def test_session_summary_is_not_rescheduled_when_it_already_covers_the_cut(base_
         base_module._get_session_summary_section("s1", 40, "ru")
 
     base_module.app.request_queue.add_session_summary_task.assert_not_called()
+
+
+@pytest.mark.unit
+def test_adaptive_selection_injects_relative_matches_and_caps_them():
+    from modules.base import BaseModule
+
+    facts = [
+        {"content": "Пользователь живёт в Москве", "score": 0.62, "source": "llm_extract", "kind": "note"},
+        {"content": "Пользователь любит кофе", "score": 0.48, "source": "llm_extract", "kind": "note"},
+        {"content": "Пользователь любит чай", "score": 0.35, "source": "llm_extract", "kind": "note"},
+    ]
+    selected = BaseModule.select_recalled_facts(
+        facts,
+        limit=7,
+        adaptive=True,
+        adaptive_floor=0.4,
+        adaptive_ratio=0.75,
+        adaptive_contrast=0.05,
+        adaptive_max_facts=3,
+    )
+    assert [f["content"] for f in selected] == ["Пользователь живёт в Москве", "Пользователь любит кофе"]
+
+
+@pytest.mark.unit
+def test_adaptive_selection_drops_noise_when_best_does_not_stand_out():
+    from modules.base import BaseModule
+
+    facts = [
+        {"content": "Факт A", "score": 0.55, "source": "llm_extract"},
+        {"content": "Факт B", "score": 0.53, "source": "llm_extract"},
+        {"content": "Факт C", "score": 0.52, "source": "llm_extract"},
+    ]
+    selected = BaseModule.select_recalled_facts(
+        facts,
+        adaptive=True,
+        adaptive_floor=0.4,
+        adaptive_ratio=0.75,
+        adaptive_contrast=0.05,
+        adaptive_max_facts=3,
+    )
+    assert selected == []
+
+
+@pytest.mark.unit
+def test_adaptive_selection_keeps_profile_and_honours_trust_and_cap():
+    from modules.base import BaseModule
+
+    facts = [
+        {"content": "Profile", "score": 0.0, "kind": "profile", "source": "profile_consolidation"},
+        {"content": "Imported", "score": 0.99, "source": "auto_import"},
+        {"content": "History", "score": 0.99, "source": "llm_extract", "kind": "profile_history"},
+        {"content": "A", "score": 0.8, "source": "llm_extract"},
+        {"content": "B", "score": 0.75, "source": "llm_extract"},
+        {"content": "C", "score": 0.7, "source": "llm_extract"},
+    ]
+    selected = BaseModule.select_recalled_facts(
+        facts,
+        limit=7,
+        adaptive=True,
+        adaptive_floor=0.4,
+        adaptive_ratio=0.75,
+        adaptive_contrast=0.05,
+        adaptive_max_facts=2,
+    )
+    assert [f["content"] for f in selected] == ["Profile", "A", "B"]

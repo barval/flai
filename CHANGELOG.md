@@ -1,5 +1,29 @@
 ## [v14.1] — Unreleased
 
+### Changed
+
+- **Long-term memory now lives in PostgreSQL and no longer needs a torch sidecar.**
+  Free-text notes, the always-injected profile block and its closed history moved
+  from the SuperLocalMemory SQLite daemon into `memory_entries`, beside the typed
+  `memory_facts` intervals. `SlmModule` keeps its interface and now talks to
+  PostgreSQL directly (`app/memory_store.py`); the old `flai-slm` container,
+  its named volume and the per-user SQLite files are gone. Recall ranks the
+  profile block first, then lexical token matches with recency and optional
+  cosine similarity.
+- **Lightweight CPU embedding sidecar for semantic recall.** `services/memory-embed`
+  serves `intfloat/multilingual-e5-small` through FastEmbed/ONNX on
+  `POST /embed`; `MEMORY_EMBED_URL` / `MEMORY_EMBED_TIMEOUT_S` configure the client
+  in `app/memory_embed.py`, whose 60-second circuit breaker falls back to lexical
+  recall when the sidecar is down or not configured. The `with-slm` profile now
+  starts this sidecar instead of SuperLocalMemory; images workflow and Docker Hub
+  metadata publish `flai-memory-embed`.
+- **Memory migration and cleanup.** `flask memory-migrate-slm` imports active
+  rows from a legacy SuperLocalMemory SQLite database (optionally with the
+  wrapper metadata side store). Automatic history import on startup is gone;
+  `flask import-history-to-slm` remains explicit. Admin user counts read
+  `memory_entries` from PostgreSQL, backups include `memory_entries` and
+  `memory_facts`, and `/health` reports the memory store and sidecar separately.
+
 ## [v14.0] — 2026-12-16
 
 ### Changed

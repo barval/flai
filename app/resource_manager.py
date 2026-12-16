@@ -364,7 +364,7 @@ class ResourceManager:
             logger.debug(f"estimate_cpu_ram_mb[{model_type}]: {e}")
             return 0
 
-    RAM_BUDGETS_MB = {"whisper": 2000, "slm": 2000, "postgres": 1024, "kokoro": 2000, "reranker": 1000}
+    RAM_BUDGETS_MB = {"whisper": 2000, "memory_embed": 1024, "postgres": 1024, "kokoro": 2000, "reranker": 1000}
 
     def ram_need_for(self, service: str) -> int:
         """Resident RAM a non-llama service needs, overridable per deployment."""

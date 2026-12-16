@@ -4965,8 +4965,12 @@ msgid "Format of the cleaned file: mp3 or wav"
 msgstr "Формат очищенного файла: mp3 или wav"
 
 #: app/templates/admin.html:972
-msgid "SuperLocalMemory service URL"
-msgstr "Адрес сервиса SuperLocalMemory"
+msgid "Memory embedding sidecar URL"
+msgstr "Адрес сайдкара эмбеддингов памяти"
+
+#: app/templates/admin.html
+msgid "Memory embedding timeout (seconds)"
+msgstr "Таймаут эмбеддинга памяти (сек)"
 
 #: app/templates/admin.html:973
 msgid "Automatic fact extraction mode (auto, on, off)"

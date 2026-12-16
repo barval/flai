@@ -56,7 +56,7 @@ setup_env() {
 # ── Директории данных ──
 setup_dirs() {
     info "Создаю директории данных..."
-    mkdir -p data/uploads data/documents data/db_backups data/slm data/branding
+    mkdir -p data/uploads data/documents data/db_backups data/branding
     chown -R 1000:1000 data 2>/dev/null || warn "Не удалось изменить владельца data/ — выполните с sudo."
 }
 
@@ -207,9 +207,10 @@ enable_env_features() {
         disable_env_key NET_TOOLS_ENABLED "Отключаю сетевую диагностику (netdiag) в .env..."
     fi
     if [[ "$WITH_SLM" == "true" ]]; then
-        enable_env_key SLM_URL "Включаю долговременную память (SLM) в .env..."
+        ensure_env_key MEMORY_EMBED_URL "http://flai-memory-embed:8767"
+        info "Включаю сайдкар эмбеддингов памяти в .env..."
     else
-        disable_env_key SLM_URL "Отключаю долговременную память (SLM) в .env..."
+        disable_env_key MEMORY_EMBED_URL "Отключаю сайдкар эмбеддингов памяти в .env..."
     fi
     if [[ "$VOICE_BACKEND" == "kokoro" ]]; then
         enable_env_key KOKORO_URL "Включаю TTS (Kokoro) в .env..."
@@ -362,7 +363,7 @@ check_resources() {
     [[ "$WITH_IMAGE_GEN" == "true" ]] && need_gb=$((need_gb + 35))
     [[ "$WITH_VIDEO" == "true" ]] && need_gb=$((need_gb + 30))
     [[ "$WITH_MUSIC" == "true" ]] && need_gb=$((need_gb + 35))
-    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 5))
+    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 2))
     [[ "$WITH_CRAWLER" == "true" ]] && need_gb=$((need_gb + 5))
 
     info "Ресурсы: ${cores} ядер CPU, ${ram_gb} ГБ RAM, ${disk_gb} ГБ свободно на диске, ${vram_mb} МБ VRAM; нужно ~${need_gb} ГБ диска."
@@ -1152,7 +1153,8 @@ FLAI v14.1 — Скрипт развёртывания
   --with-stems        Развернуть разделение дорожек Demucs (вокал / аккомпанемент)
   --with-svg-trace    Развернуть перевод изображений в SVG (Unlimited-SVG, CPU-сайдкар)
   --with-video-understand  Развернуть понимание видео (WeMM-Video 2B, GPU-сайдкар)
-  --with-slm          Развернуть SuperLocalMemory для долговременной памяти
+  --with-slm          Развернуть лёгкий CPU-сайдкар эмбеддингов
+                      для семантической долговременной памяти
                       (по умолчанию: выключено, используйте флаг для включения)
   --cpu               Принудительный режим только CPU (GPU не требуется)
   --gpu-nvidia        Платформа NVIDIA/CUDA (по умолчанию, если найден nvidia-smi)
@@ -1203,7 +1205,7 @@ FLAI v14.1 — Скрипт развёртывания
   T5 text encoder (PixArt T5-XXL)     ~18 ГБ (на диске, float32)
   TTS (Piper)                         ~0,2 ГБ
   TTS (Kokoro)                        ~1 ГБ
-  SLM embedding model                ~0,5 ГБ (предзагружается при сборке Docker-образа)
+  Модель эмбеддингов памяти (ONNX)    ~0,2 ГБ (предзагружается при сборке)
 USAGE
 }
 

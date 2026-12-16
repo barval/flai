@@ -4918,8 +4918,12 @@ msgid "Format of the cleaned file: mp3 or wav"
 msgstr "Format of the cleaned file: mp3 or wav"
 
 #: app/templates/admin.html:972
-msgid "SuperLocalMemory service URL"
-msgstr "SuperLocalMemory service URL"
+msgid "Memory embedding sidecar URL"
+msgstr "Memory embedding sidecar URL"
+
+#: app/templates/admin.html
+msgid "Memory embedding timeout (seconds)"
+msgstr "Memory embedding timeout (seconds)"
 
 #: app/templates/admin.html:973
 msgid "Automatic fact extraction mode (auto, on, off)"

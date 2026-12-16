@@ -226,7 +226,7 @@ hit@k, MRR, nDCG и задержку, а журнал решений — в [RAG
                           _gpu_lock (единственный)
                                   │
    modules/ ── llama.cpp (мультимодальность, рассуждения, эмбеддинги) · sd.cpp (+ видео Wan) · LTX-Video
-          ── Whisper · Piper/Kokoro · SearXNG/Tavily/Crawl4AI · SuperLocalMemory
+          ── Whisper · Piper/Kokoro · SearXNG/Tavily/Crawl4AI · FastEmbed
 ```
 
 Правила, которые важнее всего:
@@ -348,7 +348,7 @@ Qwen3.6/Qwen3.8, gemma-4 и сборку Qwen3-VL, в chat-шаблоне кот
 | **Генерация изображений** (`with-image-gen`) | ~1,5 ГБ | до ~10 ГБ | sd.cpp, Z-Image Turbo Q8; SD и видео никогда не пересекаются |
 | **LTX-Video** (`with-video`) | ~1 ГБ резидентно | **пик 3,1 ГБ** | измеренный пик конвейера, а не прежняя константа 8 ГБ |
 | **Wan видео** (`with-video-wan`) | ~1 ГБ (GPU) / **~10 ГБ** при выгруженном энкодере | **15,0 ГБ** на 832×480×121; **9,0 ГБ** с `--offload-to-cpu` | измерено 209 с на 5-секундный клип на карте 16 ГБ; **рекомендуется от 24 ГБ VRAM** |
-| **SuperLocalMemory** (`with-slm`) | ~0,5 ГБ (бюджет планировщика 2 ГБ) | — | эмбеддинги на CPU |
+| **Эмбеддинги памяти** (`with-slm`) | ~0,2 ГБ | — | CPU ONNX-эмбеддинги (хранилище памяти в PostgreSQL встроено) |
 | **Сетевая диагностика** (`with-net-tools`) | **~11 МиБ** | — | сайдкар, замер в покое; портов не публикует, маршрута к PostgreSQL и Redis нет |
 | **Реранкер** (опция, по умолчанию выключен) | ~0,9 ГБ | — | `bge-reranker-v2-m3`, группа `cpu_only`, не занимает слот GPU |
 | **Музыка** (`with-music`) | GPU: ~6 ГБ резидентно (веса выгружены) / CPU: **15 ГБ** | **6,9 ГБ пик** (5,5 ГБ простой) | ACE-Step 1.5 2B turbo + LM 0.6B; русская песня 30 с за 12–15 с на карте 16 ГБ, 4–5 мин на CPU (~8× реального времени). Образ 20,8 ГБ (GPU) или 11,8 ГБ (CPU), веса 11 ГБ |
@@ -591,7 +591,7 @@ docker exec flai-web flask admin-password YourSecurePassword123
 ## 🙏 Благодарности
 
 - [@Andrey-1](https://github.com/Andrey-1) — масштабное тестирование и ценная обратная связь
-- ИИ- и медиапроекты: llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Wan 2.2, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro, SuperLocalMemory, ACE-Step 1.5, Demucs, Unlimited-SVG, WeMM-Video 2B и Inworld Voice Isolator — и все, кто вносит в них вклад
+- ИИ- и медиапроекты: llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Wan 2.2, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro, FastEmbed, ACE-Step 1.5, Demucs, Unlimited-SVG, WeMM-Video 2B и Inworld Voice Isolator — и все, кто вносит в них вклад
 - Инструменты командной строки: FFmpeg, Poppler, nmap, mtr, iperf3, BIND (dig), whois, traceroute, netcat, curl и iputils
 - Ключевые библиотеки: Flask, Werkzeug, Flask-Babel, Flask-Limiter, Flask-WTF, gunicorn, gevent, requests, python-dotenv, PostgreSQL (psycopg2), Redis, qdrant-client, Pillow, trafilatura, pymorphy3, pendulum, pytz, pdfplumber, reportlab, python-docx, openpyxl, xlrd, python-pptx, olefile, ebooklib, odfpy, striprtf, python-magic, gguf, networkx, tree-sitter, tree-sitter-javascript, vtracer, flasgger (Swagger UI), marked и DOMPurify
 - Модели Qwen (Qwen3VL, Qwen3.6, Qwen4), bge-m3, bge-reranker-v2-m3, Flux.2 Klein, Z-Image-Turbo, LTX-Video, Wan 2.2, gpt-oss и ruAccent, а также веса ACE-Step, Demucs, Unlimited-SVG и WeMM-Video, размещённые на Hugging Face

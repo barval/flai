@@ -53,7 +53,7 @@ setup_env() {
 # ── Data directories ──
 setup_dirs() {
     info "Creating data directories..."
-    mkdir -p data/uploads data/documents data/db_backups data/slm data/branding
+    mkdir -p data/uploads data/documents data/db_backups data/branding
     chown -R 1000:1000 data 2>/dev/null || warn "Could not chown data/ — run with sudo if needed."
 }
 
@@ -204,9 +204,10 @@ enable_env_features() {
         disable_env_key NET_TOOLS_ENABLED "Disabling network diagnostics (netdiag) in .env..."
     fi
     if [[ "$WITH_SLM" == "true" ]]; then
-        enable_env_key SLM_URL "Enabling long-term memory (SLM) in .env..."
+        ensure_env_key MEMORY_EMBED_URL "http://flai-memory-embed:8767"
+        info "Enabling memory embedding sidecar in .env..."
     else
-        disable_env_key SLM_URL "Disabling long-term memory (SLM) in .env..."
+        disable_env_key MEMORY_EMBED_URL "Disabling memory embedding sidecar in .env..."
     fi
     if [[ "$VOICE_BACKEND" == "kokoro" ]]; then
         enable_env_key KOKORO_URL "Enabling TTS (Kokoro) in .env..."
@@ -361,7 +362,7 @@ check_resources() {
     [[ "$WITH_IMAGE_GEN" == "true" ]] && need_gb=$((need_gb + 35))
     [[ "$WITH_VIDEO" == "true" ]] && need_gb=$((need_gb + 30))
     [[ "$WITH_MUSIC" == "true" ]] && need_gb=$((need_gb + 35))
-    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 5))
+    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 2))
     [[ "$WITH_CRAWLER" == "true" ]] && need_gb=$((need_gb + 5))
 
     info "Resources: ${cores} CPU cores, ${ram_gb} GB RAM, ${disk_gb} GB free disk, ${vram_mb} MB VRAM; need ~${need_gb} GB disk."
@@ -1143,8 +1144,8 @@ Options:
   --with-crawler      Deploy Crawl4AI for deep site reading (default: disabled)
   --with-music        Deploy ACE-Step 1.5 music generation (songs from lyrics)
                       (adds the flai-music container; ~11 GB of weights on first start)
-  --with-slm          Deploy SuperLocalMemory for long-term memory
-                      (default: disabled, use this flag to enable)
+  --with-slm          Deploy the lightweight CPU memory-embedding sidecar
+                      for semantic long-term memory (default: disabled)
   --cpu               Force CPU-only mode (no GPU required)
   --gpu-nvidia        NVIDIA/CUDA platform (default when nvidia-smi is present)
   --gpu-amd           AMD platform (Vulkan) — EXPERIMENTAL, not verified
@@ -1193,7 +1194,7 @@ Model Download Sizes (approximate):
   Wan VAE + umt5-xxl encoder         ~1.4 GB + ~6 GB
   TTS (Piper)                        ~0.2 GB
   TTS (Kokoro)                       ~1 GB
-  SLM embedding model                ~0.5 GB (pre-downloaded during Docker build)
+  Memory embedding model (ONNX)       ~0.2 GB (pre-downloaded during Docker build)
 USAGE
 }
 

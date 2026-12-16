@@ -225,14 +225,13 @@ docker exec flai-web flask import-history-to-slm [--force] [user_id]
 
 `backfill-attachment-paths` migrates legacy chat messages whose attachment payloads still live as base64 inside the content JSON: it saves each part to disk via `save_uploaded_file` (the primary part reuses the row-level `file_path`), replaces the payload with the saved relative path and clears the column `file_data` only where a `file_path` exists. Column-level base64 is cleared only when the referenced file exists on disk; if the file is missing, the payload is written back to its recorded path first, so the last copy of an attachment is never dropped. It commits per row, is idempotent (a re-run updates 0 messages) and `--dry-run` reports without writing anything; take a database backup first.
 
-Long-term memory maintenance talks to the SLM container directly:
+Long-term memory maintenance uses the web container's CLI against PostgreSQL:
 
 ```bash
-# All users
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
-
-# Single user
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({'profile':'<login>'}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
+docker exec flai-web flask memory-report --user <login>
+docker exec flai-web flask memory-profile --user <login> [--apply]
+docker exec flai-web flask memory-eval --user <login> --dataset /app/data/q.jsonl
+docker exec flai-web flask memory-migrate-slm --user <login> --sqlite /app/data/slm-readonly/memory.db --meta /app/data/slm-readonly/flai_fact_meta.db
 ```
 
 ### Scoring the request kernel
@@ -272,7 +271,7 @@ Hub; secrets are never stored in the repository. The image repos are `flai-web`,
 `flai-sd-cpp` (`-cuda`/`-cpu`/`-vulkan`), `flai-ltxvideo` (`-cuda`/`-cpu`),
 `flai-music` (`-cuda`/`-cpu`), `flai-wemm` (`-cuda`/`-cpu`), `flai-voice-isolator`
 (`-cuda`/`-cpu`), `flai-stem-separator`, `flai-kokoro`, `flai-piper`,
-`flai-superlocalmemory`, `flai-netdiag` and `flai-llamaswap` (`-vulkan`), all tagged
+`flai-memory-embed`, `flai-netdiag` and `flai-llamaswap` (`-vulkan`), all tagged
 with `APP_VERSION`. The compose files name the images through
 `FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default
 `14.1`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by

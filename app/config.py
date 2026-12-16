@@ -336,8 +336,9 @@ def load_config(app):
     # preview, and a cat on the floor is a few pixels at that size.
     app.config["CAMERA_ANALYSIS_WIDTH"] = int(os.getenv("CAMERA_ANALYSIS_WIDTH", 1024))
 
-    # SuperLocalMemory (long-term memory) settings
-    app.config["SLM_URL"] = os.getenv("SLM_URL")
+    # Long-term memory settings (PostgreSQL store + optional CPU embedding sidecar)
+    app.config["MEMORY_EMBED_URL"] = os.getenv("MEMORY_EMBED_URL", "")
+    app.config["MEMORY_EMBED_TIMEOUT_S"] = float(os.getenv("MEMORY_EMBED_TIMEOUT_S", "10"))
     app.config["SLM_RECALL_LIMIT"] = int(os.getenv("SLM_RECALL_LIMIT", 7))
     app.config["SLM_DATA_DIR"] = "/app/data/slm"
 

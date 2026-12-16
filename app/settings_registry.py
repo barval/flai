@@ -343,7 +343,8 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
     "memory": (
         "Memory and history",
         [
-            "SLM_URL",
+            "MEMORY_EMBED_URL",
+            "MEMORY_EMBED_TIMEOUT_S",
             "SLM_RECALL_LIMIT",
             "SLM_SIMILARITY_THRESHOLD",
             "SLM_MIN_CONFIDENCE_FOR_DECAY",
@@ -757,7 +758,8 @@ DESCRIPTIONS: dict[str, str] = {
     "WHISPER_VRAM_MB": "VRAM budget for the Whisper container (MB)",
     "WHISPER_API_TIMEOUT": "Transcription timeout (seconds)",
     "WHISPER_IDLE_TIMEOUT_S": "Stop the Whisper container after this many idle seconds (0 = never)",
-    "SLM_URL": "SuperLocalMemory service URL",
+    "MEMORY_EMBED_URL": "Memory embedding sidecar URL",
+    "MEMORY_EMBED_TIMEOUT_S": "Memory embedding timeout (seconds)",
     "SLM_RECALL_LIMIT": "Facts recalled per message",
     "SLM_SIMILARITY_THRESHOLD": "Minimum similarity for a recalled fact",
     "SLM_AUTO_EXTRACT": "Automatic fact extraction mode (auto, on, off)",

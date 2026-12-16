@@ -383,7 +383,7 @@ def import_history_to_slm(dry_run, force, user_id):
 
     slm = current_app.modules.get("slm")
     if not slm or not slm.available:
-        click.echo("Error: SLM module is not available. Is SLM_URL configured and flai-slm running?")
+        click.echo("Error: memory module is not available (is PostgreSQL reachable?)")
         return
 
     if force:
@@ -1299,6 +1299,45 @@ def memory_purge(user, source, yes):
         if slm.delete_fact(str(fact.get("fact_id")), profile=user):
             removed += 1
     click.echo(f"deleted {removed} facts")
+
+
+@click.command("memory-migrate-slm")
+@click.option("--sqlite", "sqlite_path", default="/app/data/slm-readonly/memory.db", show_default=True)
+@click.option("--meta", "meta_path", default="/app/data/slm-readonly/flai_fact_meta.db", show_default=True)
+@click.option("--user", required=True, help="FLAI login that receives the migrated facts")
+@click.option("--source-profile", default="", help="Legacy SLM profile to read (default: same as --user)")
+@click.option("--dry-run", is_flag=True, help="Only report what would be migrated")
+@with_appcontext
+def memory_migrate_slm(sqlite_path, meta_path, user, source_profile, dry_run):
+    """Migrate free-text facts from a legacy SuperLocalMemory SQLite store.
+
+    Run once on an upgraded installation before the old data volume is removed:
+    active atomic_facts rows become memory_entries rows in PostgreSQL.
+    """
+    from app.slm_import import read_legacy_slm_facts
+
+    slm = current_app.modules.get("slm")
+    if not slm or not slm.available:
+        raise click.ClickException("memory module is not available")
+    rows = read_legacy_slm_facts(sqlite_path, source_profile or user, meta_path)
+    migrated = 0
+    for row in rows:
+        if not row["content"]:
+            continue
+        if dry_run:
+            migrated += 1
+            continue
+        if slm.remember(
+            row["content"],
+            metadata={
+                "kind": row["kind"],
+                "source": row["source"],
+                "confidence": row["confidence"],
+            },
+            profile=user,
+        ):
+            migrated += 1
+    click.echo(f"legacy facts: {len(rows)}, {'would migrate' if dry_run else 'migrated'}: {migrated}")
 
 
 @click.command("memory-profile")

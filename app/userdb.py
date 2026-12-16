@@ -192,6 +192,7 @@ def delete_user(login):
         # new account the entities, descriptions and relations of the old one.
         for table in (
             "memory_facts",
+            "memory_entries",
             "kg_edges",
             "kg_occurrences",
             "kg_nodes",

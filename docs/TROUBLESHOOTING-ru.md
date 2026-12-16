@@ -154,8 +154,8 @@ curl -s "localhost:8080/search?q=test&format=json" | head -c 300
 ### Долговременная память ничего не запоминает
 
 ```bash
-grep -E "^SLM_URL" .env                 # commented out means memory is off
-docker inspect --format '{{.State.Health.Status}}' flai-slm
+grep -E "^MEMORY_EMBED_URL" .env        # необязательный семантический сайдкар (память работает и лексически)
+docker inspect --format '{{.State.Health.Status}}' flai-memory-embed
 ```
 
 Обратите внимание: `docker-compose.gpu.yml` настраивает контейнер SLM с `SLM_PORT=8765`, тогда как его healthcheck опрашивает **8766**. Если healthcheck сообщает об unhealthy — причина в этом несовпадении; сначала посмотрите собственные логи контейнера, а не ищите проблему в ПЛИИ. См. [MEMORY-ru.md](MEMORY-ru.md).

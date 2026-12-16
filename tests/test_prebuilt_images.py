@@ -58,7 +58,7 @@ def test_every_buildable_service_has_a_prebuilt_image_and_version_tag():
         ("flai-stem-separator", ""),
         ("flai-kokoro", ""),
         ("flai-piper", ""),
-        ("flai-superlocalmemory", ""),
+        ("flai-memory-embed", ""),
         ("flai-netdiag", ""),
         ("flai-llamaswap", "-vulkan"),
     }

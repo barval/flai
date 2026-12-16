@@ -684,6 +684,31 @@ def ensure_memory_schema(c):
         "CREATE INDEX IF NOT EXISTS idx_memory_facts_active ON memory_facts (user_id, predicate) "
         "WHERE valid_until IS NULL"
     )
+    # Free-text memories: notes, the always-injected profile block and its
+    # closed history. These were the SuperLocalMemory daemon's SQLite rows; they
+    # now live in PostgreSQL beside the typed facts.
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS memory_entries (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id TEXT NOT NULL,
+            text TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'note',
+            source TEXT NOT NULL DEFAULT 'manual',
+            confidence REAL NOT NULL DEFAULT 0.7,
+            session_id TEXT,
+            metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+            embedding JSONB,
+            embedding_model TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            archived_at TIMESTAMPTZ,
+            archive_reason TEXT,
+            merged_into UUID
+        )
+    """)
+    c.execute(
+        "CREATE INDEX IF NOT EXISTS idx_memory_entries_active "
+        "ON memory_entries (user_id, created_at DESC) WHERE archived_at IS NULL"
+    )
 
 
 def init_db():

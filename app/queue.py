@@ -8296,7 +8296,8 @@ class RedisRequestQueue:
         Never counted against the user's queue counters, never published as a
         chat message: the user sees nothing, the memory simply improves.
         """
-        if not self.app.config.get("SLM_URL"):
+        slm = self.app.modules.get("slm")
+        if not slm or not slm.available:
             return None
         try:
             from app.memory_facts import auto_extract_enabled

@@ -2,30 +2,30 @@
 
 FLAI remembers facts across sessions. Every user has a persistent memory profile; facts extracted from conversation are recalled into the reasoning context of later requests.
 
-The engine is **SuperLocalMemory (SLM)** — an optional sidecar container. The extraction and merge logic that decides *what* is worth remembering lives in FLAI itself (`app/slm_rules.py`) and runs on CPU, with no LLM call.
+The memory store lives in **PostgreSQL** (`memory_entries` for notes and the profile block, `memory_facts` for typed facts with validity intervals). The old SuperLocalMemory sidecar container is gone: extraction and merge logic stay in FLAI, and semantic recall uses an optional lightweight CPU embedding sidecar (`services/memory-embed`, FastEmbed/ONNX). Without the sidecar, recall falls back to lexical matching — memory works without any extra container.
 
 ## Enabling
 
-Memory is optional and off by default. Start the profile:
+The PostgreSQL store is always enabled. The semantic embedding sidecar is optional and off by default:
 
 ```bash
 docker compose -f docker-compose.gpu.yml --profile with-slm up -d
 ```
 
-Then set the variables in `.env`:
+Then set the variable in `.env`:
 
 ```bash
-SLM_URL=http://flai-slm:8766
-SLM_RECALL_LIMIT=7
+MEMORY_EMBED_URL=http://flai-memory-embed:8767
+MEMORY_EMBED_TIMEOUT_S=10
 ```
 
-Restart the web container so it picks up `SLM_URL`:
+Restart the web container so it picks up `MEMORY_EMBED_URL`:
 
 ```bash
 docker compose -f docker-compose.gpu.yml restart web
 ```
 
-Without `SLM_URL` the instance is fully functional — facts are simply never extracted, and no memory facts are injected into prompts.
+Without `MEMORY_EMBED_URL` the instance is fully functional: facts are stored and recalled lexically through PostgreSQL.
 
 ## How a fact is remembered
 
@@ -41,7 +41,8 @@ Without `SLM_URL` the instance is fully functional — facts are simply never ex
    The rule-based extractor this replaced fired on 0 of 30 real messages.
 3. **Dedup and merge.** A new fact is compared against the store (`0.85` similarity)
    before it is written; near-duplicates are folded in by edit distance, and
-   fragment facts are merged into a stronger existing statement.
+   fragment facts are merged into a stronger existing statement. Similarity uses
+   the embedding sidecar when present and lexical comparison otherwise.
 4. **Recall.** The profile block (the newest `kind=profile` facts) is injected on
    every request regardless of the query wording; other facts only above
    `SLM_MIN_RECALL_SCORE` (0.5), so a recalled sentence that did not score costs
@@ -143,7 +144,8 @@ ones. The year is the deterministic anchor for both failures.
 
 ```bash
 # Recall
-SLM_URL=http://flai-slm:8766
+MEMORY_EMBED_URL=http://flai-memory-embed:8767   # optional semantic recall sidecar
+MEMORY_EMBED_TIMEOUT_S=10
 SLM_RECALL_LIMIT=7
 SLM_MIN_RECALL_SCORE=0.5
 ROUTER_SLM_FACTS=2
@@ -160,11 +162,11 @@ MERGE_FACT_MAX_CHARS=120
 MERGE_MAX_FIT_FACTS=62
 ```
 
-`MERGE_MAX_FIT_FACTS` is auto-calculated from `MERGE_CONTEXT_SIZE` — set it only if you need to override.
+`SLM_*` names are historical compatibility keys for memory thresholds; the store itself is PostgreSQL and needs no URL. `MERGE_MAX_FIT_FACTS` is auto-calculated from `MERGE_CONTEXT_SIZE` — set it only if you need to override.
 
 ## Memory is per user
 
-Each FLAI account owns one SLM profile, keyed by the user's login. Deleting a user erases the corresponding SLM profile in the same operation (`userdb.delete_user()` calls the wrapper's `/delete-profile` route and warns if it fails), along with the on-disk profile directory under `data/slm/<login>/`. This is part of the GDPR erasure path — see [ADMINISTRATION.md](ADMINISTRATION.md).
+Every FLAI account owns its rows in PostgreSQL (`memory_entries.user_id` / `memory_facts.user_id`). Deleting a user removes both tables' rows in the same transaction (`userdb.delete_user()`); legacy `data/slm/<login>/` directories are also removed when present. This is part of the GDPR erasure path — see [ADMINISTRATION.md](ADMINISTRATION.md).
 
 ## Maintenance
 
@@ -182,33 +184,30 @@ docker exec flai-web flask memory-purge --user <login> --source auto_import     
 docker exec flai-web flask memory-purge --user <login> --source auto_import --yes  # delete
 ```
 
-Import past conversations into memory:
+Import past conversations into memory (explicit command; no longer runs on startup):
 
 ```bash
 docker exec flai-web flask import-history-to-slm [--force] [user_id]
 ```
 
-Prune and merge memories, either for everyone or for one profile:
+Prune and merge memories on the background queue (or via `flask` commands above). The optional semantic sidecar is checked with:
 
 ```bash
-# All users
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
-
-# Single user
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({'profile':'<login>'}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
+docker inspect --format '{{.State.Health.Status}}' flai-memory-embed
+docker logs flai-memory-embed --tail 50
 ```
 
-The SLM container runs two processes: the SuperLocalMemory daemon on **8765** and the profile wrapper
-that FLAI talks to on **8766**. The healthcheck polls the wrapper, which is the only port the web
-container uses. Check it before assuming memory is broken:
+To move notes from an old SuperLocalMemory SQLite volume into PostgreSQL:
 
 ```bash
-docker inspect --format '{{.State.Health.Status}}' flai-slm
-docker logs flai-slm --tail 50
+docker exec flai-web flask memory-migrate-slm --user <login> \
+  --sqlite /app/data/slm-readonly/memory.db --meta /app/data/slm-readonly/flai_fact_meta.db
 ```
+
+Add `--dry-run` to see the count first; `--source-profile` selects the old profile when it differs from the login.
 
 ## See also
 
 - [DOCUMENTS.md](DOCUMENTS.md) — RAG over uploaded documents (different mechanism: vector search over files, not learned facts)
 - [ADMINISTRATION.md](ADMINISTRATION.md) — user deletion and the GDPR erasure path
-- [../CHANGELOG.md](../CHANGELOG.md) — when rule-based extraction and merge landed
+- [../CHANGELOG.md](../CHANGELOG.md) — when PostgreSQL-backed memory replaced the sidecar

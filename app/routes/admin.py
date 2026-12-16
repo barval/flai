@@ -3,7 +3,6 @@ import json
 import logging
 import os
 import re
-import subprocess
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
@@ -92,47 +91,22 @@ def _database_sizes() -> tuple[int, int]:
         return 0, 0
 
 
-def _slm_fact_counts() -> dict[str, int]:
-    """Return per-profile active fact counts from the SLM daemon DB.
+def _memory_fact_counts() -> dict[str, int]:
+    """Return active long-term-memory entry counts per user from PostgreSQL."""
+    from app.database import get_db
 
-    The daemon ``memory.db`` lives on a root-owned named volume reachable only
-    inside flai-slm, so the counts are fetched with one docker call using a
-    GROUP BY query. Returns an empty dict when the daemon is unreachable.
-    """
-    script = (
-        "import sqlite3;"
-        "c=sqlite3.connect('file:/root/.superlocalmemory/memory.db?mode=ro',uri=True);"
-        "print('\\n'.join('|'.join(map(str,r)) for r in "
-        'c.execute("SELECT profile_id, COUNT(*) FROM atomic_facts '
-        "WHERE lifecycle='active' GROUP BY profile_id\") or []))"
-    )
-    try:
-        result = subprocess.run(
-            [
-                "docker",
-                "exec",
-                "flai-slm",
-                "python3",
-                "-c",
-                script,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-    except Exception as e:
-        logger.warning(f"SLM fact count via docker failed: {e}")
-        return {}
-    if result.returncode != 0:
-        logger.warning(f"SLM fact count via docker failed: {result.stderr[:300]}")
-        return {}
     counts: dict[str, int] = {}
-    for line in result.stdout.splitlines():
-        profile, _, count = line.partition("|")
-        try:
-            counts[profile] = int(count)
-        except ValueError:
-            continue
+    try:
+        with get_db() as conn, conn.cursor() as c:
+            c.execute(
+                "SELECT user_id, COUNT(*) AS count FROM memory_entries "
+                "WHERE archived_at IS NULL GROUP BY user_id"
+            )
+            for row in c.fetchall() or []:
+                counts[str(row["user_id"])] = int(row["count"])
+    except Exception as e:
+        logger.warning(f"memory fact count failed: {e}")
+        return {}
     return counts
 
 
@@ -387,10 +361,9 @@ def get_users():
                 u_dict["has_tavily_key"] = bool(u_dict.pop("tavily_api_key", None))
                 u_dict.setdefault("api_keys_count", 0)
 
-                # SLM fact count lives in the daemon memory.db on a
-                # root-owned named volume reachable only inside flai-slm;
-                # fetch all profiles in one docker call.
-                counts = _slm_fact_counts()
+                # Long-term memory entries now live in PostgreSQL; count them
+                # once for the whole user list.
+                counts = _memory_fact_counts()
                 u_dict["slm_facts_count"] = counts.get(u["login"], 0)
 
                 if u_dict["camera_permissions"]:

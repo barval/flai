@@ -1,208 +1,174 @@
-# modules/slm.py
-"""
-Long-term memory module via SuperLocalMemory (SLM).
+"""Long-term memory module (PostgreSQL + optional CPU embedding sidecar).
 
-Provides persistent, cross-session memory for AI conversations using
-local-only zero-LLM retrieval (Fisher-Rao metric, SQLite-backed).
-Each user gets their own isolated database via SLM_DATA_DIR.
+Replaces the SuperLocalMemory container: facts are rows in PostgreSQL
+(``memory_entries``, beside typed intervals in ``memory_facts``), the merge and
+extraction logic stays in FLAI, and semantic recall uses a lightweight ONNX
+embedding sidecar when configured. The class keeps the ``SlmModule`` name and
+method contract so every caller (chat, tasks, CLI, routes) is unchanged; the
+HTTP wrapper and its SQLite daemon are gone.
 """
+
+from __future__ import annotations
 
 import logging
 from typing import Any
 
-import requests
-
+from app.memory_embed import MemoryEmbedder
+from app.memory_store import (
+    MemoryRepository,
+    _cosine,
+    hybrid_rank,
+    lexical_similarity,
+    normalize_profile,
+)
 from app.mixins import TranslationMixin
 
 
 class SlmModule(TranslationMixin):
-    """Interface to SuperLocalMemory for long-term cross-session memory."""
+    """Interface to PostgreSQL-backed long-term cross-session memory."""
 
-    def __init__(self, app=None):
+    def __init__(self, app: Any = None, repository: MemoryRepository | None = None, embedder: MemoryEmbedder | None = None):
         self.logger = logging.getLogger(__name__)
-        self.url = None
         self.available = False
-        self.recall_limit = 3
-
-        if app:
+        self.recall_limit = 7
+        self.repo = repository or MemoryRepository()
+        self.embedder = embedder
+        self.url = None
+        if app is not None:
             self.init_app(app)
 
-    def init_app(self, app):
-        """Initialize with Flask app config."""
-        self.url = app.config.get("SLM_URL", "http://flai-slm:8766").rstrip("/")
-        self.recall_limit = app.config.get("SLM_RECALL_LIMIT", 3)
-        self.check_availability()
+    def init_app(self, app: Any) -> None:
+        """Initialize from Flask config; the store itself needs no health probe."""
+        self.url = app.config.get("MEMORY_EMBED_URL")
+        self.recall_limit = app.config.get("SLM_RECALL_LIMIT", 7)
+        if self.embedder is None:
+            self.embedder = MemoryEmbedder(
+                self.url,
+                timeout_s=float(app.config.get("MEMORY_EMBED_TIMEOUT_S", 10) or 10),
+            )
+        self.available = True
 
     def check_availability(self) -> bool:
-        """Check if SLM MCP server is reachable."""
-        if not self.url:
-            self.available = False
-            return False
+        """Kept for callers that re-check; PostgreSQL needs no network probe."""
+        return bool(self.available)
+
+    def _embed_text(self, text: str) -> list[float] | None:
+        if self.embedder is None or not getattr(self.embedder, "available", False):
+            return None
         try:
-            resp = requests.get(f"{self.url}/health", timeout=5)
-            self.available = resp.status_code == 200
-            if self.available:
-                self.logger.info(f"SuperLocalMemory available at {self.url}")
-            else:
-                self.logger.warning(f"SuperLocalMemory health failed: {resp.status_code}")
-            return self.available  # type: ignore[no-any-return]
+            vectors = self.embedder.embed([text])
         except Exception as e:
-            self.logger.warning(f"SuperLocalMemory not available: {e}")
-            self.available = False
+            self.logger.debug(f"memory embed failed: {e}")
+            return None
+        if vectors and vectors[0]:
+            return vectors[0]
+        return None
+
+    def remember(
+        self,
+        text: str,
+        metadata: dict[str, Any] | None = None,
+        profile: str | None = None,
+    ) -> bool:
+        """Persist one free-text memory fact for a user account."""
+        if not self.available:
             return False
-
-    def remember(self, text: str, metadata: dict[str, Any] | None = None, profile: str | None = None) -> bool:
-        """Save a fact to long-term memory.
-
-        Args:
-            text: The fact string to store.
-            metadata: Optional dict with session_id, type, etc.
-            profile: User ID for per-user database isolation.
-
-        Returns:
-            True if saved successfully.
-        """
-        if not self.available and not self.check_availability():
+        body = str(text or "").strip()
+        if not body:
             return False
-        payload: dict[str, Any] = {"text": text}
-        if metadata:
-            payload["metadata"] = metadata
-        if profile:
-            payload["profile"] = profile
+        meta = dict(metadata or {})
+        kind = str(meta.get("kind") or "note")
+        source = str(meta.get("source") or "manual")
         try:
-            resp = requests.post(f"{self.url}/remember", json=payload, timeout=300)
-            if resp.status_code != 200:
-                return False
-            # The wrapper answers 200 even when the daemon refused the write; the
-            # body is the only place that says so. Checking the status code alone
-            # reported every fact as saved while the daemon was down, and the
-            # store quietly stopped growing for days.
-            try:
-                body = resp.json()
-            except ValueError:
-                return True
-            return bool(body.get("success", True))
+            confidence = float(meta.get("confidence", 0.7) if meta.get("confidence") is not None else 0.7)
+        except (TypeError, ValueError):
+            confidence = 0.7
+        vector = self._embed_text(body)
+        try:
+            stored = self.repo.add_entry(
+                normalize_profile(profile),
+                body,
+                kind=kind,
+                source=source,
+                confidence=confidence,
+                session_id=meta.get("session_id") or None,
+                metadata=meta,
+                embedding=vector,
+                embedding_model=str(meta.get("embedding_model") or ("memory-embed" if vector else "")),
+            )
+            return stored is not None
         except Exception as e:
-            self.logger.warning(f"SLM remember failed: {e}")
+            self.logger.warning(f"memory remember failed: {e}")
             return False
 
     def recall(
-        self, query: str, limit: int | None = None, profile: str | None = None, semantic: bool = False
+        self,
+        query: str,
+        limit: int | None = None,
+        profile: str | None = None,
+        semantic: bool = False,
     ) -> list[dict[str, Any]]:
-        """Retrieve relevant facts from long-term memory.
-
-        Args:
-            query: Search query string.
-            limit: Max results to return.
-            profile: User ID for per-user database isolation.
-            semantic: If True, use full semantic search (subprocess, slower).
-                      If False, read latest facts via direct SQLite (fast).
-
-        Returns:
-            List of dicts with 'text', 'score' keys.
-        """
-        if not self.available and not self.check_availability():
+        """Hybrid lexical + semantic recall, scoped to one user profile."""
+        if not self.available:
             return []
-        limit = limit or self.recall_limit
-        payload: dict[str, Any] = {"query": query, "limit": limit, "semantic": semantic}
-        if profile:
-            payload["profile"] = profile
+        limit = int(limit or self.recall_limit or 7)
         try:
-            resp = requests.post(
-                f"{self.url}/recall",
-                json=payload,
-                timeout=15,
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                return data.get("data", {}).get("results", [])  # type: ignore[no-any-return]
-            return []
+            entries = self.repo.list_entries(normalize_profile(profile), limit=500)
         except Exception as e:
-            self.logger.warning(f"SLM recall failed: {e}")
+            self.logger.warning(f"memory recall failed: {e}")
             return []
+        if not entries:
+            return []
+        query_embedding = self._embed_text(query) if semantic or self.embedder is not None else None
+        ranked = hybrid_rank(query, entries, query_embedding=query_embedding, limit=limit)
+        return [{k: v for k, v in fact.items() if k not in ("embedding", "embedding_model")} for fact in ranked]
 
     def warmup(self) -> bool:
-        """One recall to load the daemon's index before the first real question.
-
-        Measured 2026-12-13: the first recall after a restart took longer than
-        the 15 s request timeout, so that one answer ran without long-term
-        memory. The warm-up runs in the background with a generous timeout.
-        """
-        if not self.available and not self.check_availability():
+        """Load the embedding sidecar's model when one is configured."""
+        if not self.available:
             return False
+        if self.embedder is None or not getattr(self.embedder, "configured", False):
+            return True
         try:
-            resp = requests.post(
-                f"{self.url}/recall",
-                json={"query": "warmup", "limit": 1, "profile": "__warmup__"},
-                timeout=90,
-            )
-            return resp.status_code == 200
+            return bool(self.embedder.warmup())
         except Exception as e:
-            self.logger.debug(f"SLM warm-up failed: {e}")
+            self.logger.debug(f"memory warm-up failed: {e}")
             return False
 
     def forget(self, query: str, profile: str | None = None) -> bool:
-        """Delete memories matching a query (fuzzy delete).
-
-        Args:
-            query: Query to match memories for deletion.
-            profile: User ID for per-user database isolation.
-
-        Returns:
-            True if forgotten successfully.
-        """
+        """Archive memories matching a query."""
         if not self.available:
             return False
-        payload: dict[str, Any] = {"query": query}
-        if profile:
-            payload["profile"] = profile
         try:
-            resp = requests.post(f"{self.url}/forget", json=payload, timeout=30)
-            return resp.status_code == 200
+            matches = self.recall(query, limit=20, profile=profile)
+            for fact in matches:
+                fact_id = fact.get("fact_id") or fact.get("id")
+                if fact_id:
+                    self.delete_fact(str(fact_id), profile=profile, reason="forget")
+            return True
         except Exception as e:
-            self.logger.warning(f"SLM forget failed: {e}")
+            self.logger.warning(f"memory forget failed: {e}")
             return False
 
     def list_facts(self, limit: int = 20, profile: str | None = None) -> list[dict[str, Any]]:
-        """List recent memories chronologically.
-
-        Args:
-            limit: Max number of facts to return.
-            profile: User ID for per-user database isolation.
-
-        Returns:
-            List of dicts with fact details.
-        """
+        """List active memories chronologically (newest first)."""
         if not self.available:
             return []
-        payload: dict[str, Any] = {"limit": limit}
-        if profile:
-            payload["profile"] = profile
         try:
-            resp = requests.post(f"{self.url}/list", json=payload, timeout=10)
-            if resp.status_code == 200:
-                data = resp.json()
-                return data.get("data", {}).get("results", [])  # type: ignore[no-any-return]
-            return []
+            return self.repo.list_entries(normalize_profile(profile), limit=int(limit or 20))
         except Exception as e:
-            self.logger.warning(f"SLM list failed: {e}")
+            self.logger.warning(f"memory list failed: {e}")
             return []
 
     def fact_meta_ids(self, profile: str, source: str) -> list[str]:
-        """Ids of facts written by one source, from the wrapper's metadata store."""
-        if not self.available and not self.check_availability():
+        """Ids of active facts written by one source."""
+        if not self.available:
             return []
         try:
-            resp = requests.post(
-                f"{self.url}/facts-by-source",
-                json={"profile": profile, "source": source},
-                timeout=10,
-            )
-            if resp.status_code == 200:
-                return resp.json().get("fact_ids", [])  # type: ignore[no-any-return]
+            return self.repo.source_ids(normalize_profile(profile), source)
         except Exception as e:
-            self.logger.warning(f"SLM facts-by-source failed: {e}")
-        return []
+            self.logger.warning(f"memory source ids failed: {e}")
+            return []
 
     def delete_fact(
         self,
@@ -211,83 +177,46 @@ class SlmModule(TranslationMixin):
         reason: str | None = None,
         merged_into: str | None = None,
     ) -> bool:
-        """Retire a fact: the daemon archives it rather than dropping the row.
-
-        Args:
-            fact_id: The ID of the fact to retire.
-            profile: User ID for per-user database isolation.
-            reason: Why it was retired (duplicate, decayed, model_response, superseded).
-            merged_into: The id of the fact that replaced it, when one did.
-
-        Returns:
-            True if archived successfully.
-        """
+        """Retire a fact by archiving it (nothing is physically deleted)."""
         if not self.available:
             return False
-        payload: dict[str, Any] = {"id": fact_id}
-        if profile:
-            payload["profile"] = profile
-        if reason:
-            payload["reason"] = reason
-        if merged_into:
-            payload["merged_into"] = merged_into
         try:
-            resp = requests.post(f"{self.url}/delete", json=payload, timeout=30)
-            return resp.status_code == 200
+            return self.repo.archive_entry(str(fact_id), normalize_profile(profile), reason, merged_into)
         except Exception as e:
-            self.logger.warning(f"SLM delete_fact failed: {e}")
+            self.logger.warning(f"memory delete failed: {e}")
             return False
 
     def delete_profile(self, profile: str) -> bool:
-        """Permanently delete a user's SLM profile and all its facts.
-
-        Routes through the HTTP proxy which performs a daemon-side GDPR
-        erasure (facts, embeddings, indexes) and removes the profile row.
-        Non-existent profiles are reported as a failure, never an error.
-
-        Args:
-            profile: User ID (profile name) to delete.
-
-        Returns:
-            True if the profile was fully removed.
-        """
+        """Permanently delete all memory facts of an account (GDPR erasure)."""
         if not profile:
             return False
-        if not self.available and not self.check_availability():
+        if not self.available:
             return False
         try:
-            resp = requests.post(f"{self.url}/delete-profile", json={"profile": profile}, timeout=60)
-            if resp.status_code == 200:
-                return bool(resp.json().get("success", False))
-            return False
+            return self.repo.delete_profile(normalize_profile(profile))
         except Exception as e:
-            self.logger.warning(f"SLM delete_profile failed for {profile}: {e}")
+            self.logger.warning(f"memory delete_profile failed for {profile}: {e}")
             return False
 
     def check_similarity(self, text: str, profile: str | None = None) -> float:
-        """Check semantic similarity of text against existing facts.
-
-        Uses the SLM daemon's embedding model to find the closest fact
-        and returns its similarity score (0.0–1.0).
-
-        Args:
-            text: Candidate text to check.
-            profile: User ID for per-user database isolation.
-
-        Returns:
-            Similarity score (0.0 = no match, 1.0 = identical).
-        """
-        if not self.available and not self.check_availability():
+        """Closest similarity of ``text`` to any active fact (0.0–1.0)."""
+        if not self.available:
             return 0.0
-        payload: dict[str, Any] = {"text": text}
-        if profile:
-            payload["profile"] = profile
         try:
-            resp = requests.post(f"{self.url}/similarity", json=payload, timeout=10)
-            if resp.status_code == 200:
-                data = resp.json()
-                return data.get("max_similarity", 0.0)  # type: ignore[no-any-return]
-            return 0.0
+            entries = self.repo.list_entries(normalize_profile(profile), limit=500)
         except Exception as e:
-            self.logger.warning(f"SLM check_similarity failed: {e}")
+            self.logger.warning(f"memory similarity failed: {e}")
             return 0.0
+        if not entries:
+            return 0.0
+        query_vector = self._embed_text(text)
+        best = 0.0
+        for entry in entries:
+            lexical = lexical_similarity(text, str(entry.get("content") or ""))
+            if lexical > best:
+                best = lexical
+            if query_vector and entry.get("embedding"):
+                semantic = _cosine(query_vector, entry.get("embedding"))
+                if semantic > best:
+                    best = semantic
+        return round(min(1.0, max(0.0, best)), 4)

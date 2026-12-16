@@ -28,7 +28,7 @@ QDRANT_URL=http://flai-qdrant:6333
 QDRANT_API_KEY=your_qdrant_api_key
 CAMERA_API_URL=http://flai-room-snapshot-api:5000
  LTX_VIDEO_WRAPPER_URL=http://flai-ltxvideo:7872  # LTX-Video video generation
- SLM_URL=http://flai-slm:8766                      # SuperLocalMemory long-term memory
+ MEMORY_EMBED_URL=http://flai-memory-embed:8767    # optional memory embedding sidecar
  ```
 
 **Kokoro TTS (optional backend):**
@@ -335,7 +335,7 @@ the environment, and the ↺ button next to a field drops the override so the `.
 
 `deploy.sh` (and its Russian twin `deploy-ru.sh`) still edit `.env`: `--with-search`,
 `--with-crawler`, `--with-slm` and the voice backend flags comment or uncomment `SEARXNG_URL`,
-`CRAWL_ENABLED`, `SLM_URL`, `KOKORO_URL` and `PIPER_URL`. `--with-crawler` also appends
+`CRAWL_ENABLED`, `MEMORY_EMBED_URL`, `KOKORO_URL` and `PIPER_URL`. `--with-crawler` also appends
 `CRAWL_ENABLED=true` and the shared `CRAWL4AI_API_TOKEN` when an older `.env` never had them.
 On an existing `.env`, `--strict-stack` does the opposite of the additive default: optional services this deployment does not ask for are switched off instead of kept.
 
@@ -430,7 +430,7 @@ docker compose -f docker-compose.gpu.yml --profile with-voice-piper up -d
 # Video generation
 docker compose -f docker-compose.gpu.yml --profile with-video up -d
 
-# Long-term memory (SuperLocalMemory)
+# Long-term memory embedding sidecar (the PostgreSQL store is always on)
 docker compose -f docker-compose.gpu.yml --profile with-slm up -d
 
 # Network diagnostics (dig, whois, ping, mtr, nmap, iperf3); then grant the tools per user

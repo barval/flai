@@ -145,9 +145,9 @@ jobs:
             file: services/piper/Dockerfile.piper
             suffix: ""
             build_args: ""
-          - name: flai-superlocalmemory
-            context: services/superlocalmemory
-            file: services/superlocalmemory/Dockerfile.slm
+          - name: flai-memory-embed
+            context: services/memory-embed
+            file: services/memory-embed/Dockerfile
             suffix: ""
             build_args: ""
           - name: flai-netdiag

@@ -38,7 +38,6 @@ services:
       - ./services/llamacpp/models:/models:rw
       - ./llama-swap-config:/config
       - /var/run/docker.sock:/var/run/docker.sock
-      - slm_data:/app/data/slm-readonly:ro
       # Directory mounts for hot-reloading (no rebuild needed)
       - ./app:/app/app
       - ./modules:/app/modules
@@ -629,38 +628,34 @@ services:
       - with-search
 
   # ============================================================
-  # SUPERLOCALMEMORY (Optional - Long-term memory)
+  # MEMORY EMBEDDINGS (Optional - semantic long-term memory)
   # ============================================================
-  superlocalmemory:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-superlocalmemory:${FLAI_IMAGE_TAG:-14.1}
+  memory-embed:
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-memory-embed:${FLAI_IMAGE_TAG:-14.1}
     build:
-      context: ./services/superlocalmemory
-      dockerfile: Dockerfile.slm
-    container_name: flai-slm
+      context: ./services/memory-embed
+      dockerfile: Dockerfile
+    container_name: flai-memory-embed
     environment:
-      - SLM_MODE=a
-      - SLM_PORT=8765
-      - SLM_HOST=0.0.0.0
-    volumes:
-      - slm_data:/root/.superlocalmemory
-      - ./data/slm/:/app/data/slm/
+      - MEMORY_EMBED_MODEL=${MEMORY_EMBED_MODEL:-intfloat/multilingual-e5-small}
+      - FASTEMBED_CACHE_PATH=/app/models
     networks:
       - flai_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8766/health', timeout=5)"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8767/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 45s
+      start_period: 30s
     deploy:
       resources:
         limits:
-          cpus: '2.0'
-          memory: 2G
+          cpus: '1.0'
+          memory: 1G
         reservations:
-          cpus: '0.5'
-          memory: 512M
+          cpus: '0.25'
+          memory: 128M
     profiles:
       - with-slm
 
@@ -797,4 +792,3 @@ volumes:
   redis_data:
   postgres_data:
   qdrant_data:
-  slm_data:

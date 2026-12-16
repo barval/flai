@@ -224,7 +224,7 @@ Browser / API client
                           _gpu_lock (single)
                                   │
    modules/ ── llama.cpp (multimodal, reasoning, embedding) · sd.cpp (+ Wan video) · LTX-Video
-          ── Whisper · Piper/Kokoro · SearXNG/Tavily/Crawl4AI · SuperLocalMemory
+          ── Whisper · Piper/Kokoro · SearXNG/Tavily/Crawl4AI · FastEmbed
 ```
 
 The rules that matter most:
@@ -345,7 +345,7 @@ behind the planner in `resource_manager.py`. Add them to the base tier you run.
 | **Image generation** (`with-image-gen`) | ~1.5 GB | up to ~10 GB | sd.cpp, Z-Image Turbo Q8; SD and video never overlap |
 | **LTX-Video** (`with-video`) | ~1 GB resident | **3.1 GB peak** | measured pipeline peak, not the old 8 GB constant |
 | **Wan video** (`with-video-wan`) | ~1 GB (GPU) / **~10 GB** when the encoder is offloaded | **15.0 GB** at 832×480×121; **9.0 GB** with `--offload-to-cpu` | measured 209 s per 5-second clip on a 16 GB card; **recommended from 24 GB VRAM** |
-| **SuperLocalMemory** (`with-slm`) | ~0.5 GB (planner budget 2 GB) | — | CPU embeddings |
+| **Memory embeddings** (`with-slm`) | ~0.2 GB | — | CPU ONNX embeddings (PostgreSQL memory store is built in) |
 | **Network diagnostics** (`with-net-tools`) | **~11 MiB** | — | the sidecar measured idle; no published port, no route to PostgreSQL or Redis |
 | **Reranker** (optional, off by default) | ~0.9 GB | — | `bge-reranker-v2-m3`, `cpu_only` group, never takes a GPU slot |
 | **Music** (`with-music`) | GPU: ~6 GB resident (offloaded weights) / CPU: **15 GB** | **6.9 GB peak** (5.5 GB idle) | ACE-Step 1.5 2B turbo + 0.6B LM; 30 s Russian song in 12–15 s on a 16 GB card, 4–5 min on CPU (~8x real time). Image 20.8 GB (GPU) or 11.8 GB (CPU), weights 11 GB |
@@ -588,7 +588,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the wor
 ## 🙏 Acknowledgments
 
 - [@Andrey-1](https://github.com/Andrey-1) — extensive testing and valuable feedback
-- AI and media projects: llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Wan 2.2, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro, SuperLocalMemory, ACE-Step 1.5, Demucs, Unlimited-SVG, WeMM-Video 2B and Inworld Voice Isolator — and everyone who contributes to them
+- AI and media projects: llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Wan 2.2, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro, FastEmbed, ACE-Step 1.5, Demucs, Unlimited-SVG, WeMM-Video 2B and Inworld Voice Isolator — and everyone who contributes to them
 - Command-line tools: FFmpeg, Poppler, nmap, mtr, iperf3, BIND (dig), whois, traceroute, netcat, curl and iputils
 - Key libraries: Flask, Werkzeug, Flask-Babel, Flask-Limiter, Flask-WTF, gunicorn, gevent, requests, python-dotenv, PostgreSQL (psycopg2), Redis, qdrant-client, Pillow, trafilatura, pymorphy3, pendulum, pytz, pdfplumber, reportlab, python-docx, openpyxl, xlrd, python-pptx, olefile, ebooklib, odfpy, striprtf, python-magic, gguf, networkx, tree-sitter, tree-sitter-javascript, vtracer, flasgger (Swagger UI), marked and DOMPurify
 - Models: Qwen (Qwen3VL, Qwen3.6, Qwen4), bge-m3, bge-reranker-v2-m3, Flux.2 Klein, Z-Image-Turbo, LTX-Video, Wan 2.2, gpt-oss and ruAccent, plus the weights of ACE-Step, Demucs, Unlimited-SVG and WeMM-Video — hosted on Hugging Face

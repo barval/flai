@@ -28,7 +28,7 @@ QDRANT_URL=http://flai-qdrant:6333
 QDRANT_API_KEY=your_qdrant_api_key
 CAMERA_API_URL=http://flai-room-snapshot-api:5000
  LTX_VIDEO_WRAPPER_URL=http://flai-ltxvideo:7872  # LTX-Video video generation
- SLM_URL=http://flai-slm:8766                      # SuperLocalMemory long-term memory
+ MEMORY_EMBED_URL=http://flai-memory-embed:8767    # optional memory embedding sidecar
  ```
 
 **Kokoro TTS (необязательный бэкенд):**
@@ -337,7 +337,7 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
 
 `deploy.sh` (и его русский близнец `deploy-ru.sh`) по-прежнему правит `.env`: флаги
 `--with-search`, `--with-crawler`, `--with-slm` и выбор голосового движка комментируют или
-раскомментируют `SEARXNG_URL`, `CRAWL_ENABLED`, `SLM_URL`, `KOKORO_URL` и `PIPER_URL`.
+раскомментируют `SEARXNG_URL`, `CRAWL_ENABLED`, `MEMORY_EMBED_URL`, `KOKORO_URL` и `PIPER_URL`.
 `--with-crawler` также добавляет `CRAWL_ENABLED=true` и общий `CRAWL4AI_API_TOKEN`, если
 в старом `.env` этих ключей не было. На существующем `.env` `--strict-stack` делает
 обратное дополняющему поведению по умолчанию: необязательные сервисы, которые это
@@ -434,7 +434,7 @@ docker compose -f docker-compose.gpu.yml --profile with-voice-piper up -d
 # Video generation
 docker compose -f docker-compose.gpu.yml --profile with-video up -d
 
-# Long-term memory (SuperLocalMemory)
+# Сайдкар эмбеддингов долговременной памяти (хранилище в PostgreSQL включено всегда)
 docker compose -f docker-compose.gpu.yml --profile with-slm up -d
 
 # Сетевая диагностика (dig, whois, ping, mtr, nmap, iperf3); затем выдайте инструменты пользователю

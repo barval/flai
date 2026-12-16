@@ -1,0 +1,26 @@
+# Lightweight CPU embedding sidecar for long-term memory (FastEmbed / ONNX).
+FROM python:3.11-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    libgomp1 && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
+ENV FASTEMBED_CACHE_PATH=/app/models \
+    MEMORY_EMBED_MODEL=intfloat/multilingual-e5-small \
+    MEMORY_EMBED_PORT=8767
+
+# Pre-download the ONNX model during the build for offline use at runtime.
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='intfloat/multilingual-e5-small', cache_dir='/app/models')"
+
+COPY app.py /app/app.py
+
+EXPOSE 8767
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=30s \
+    CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8767/health', timeout=5)"
+
+CMD ["python3", "/app/app.py"]

@@ -1,28 +1,51 @@
-"""The SLM recall is warmed before the first question.
+"""Memory warm-up now only pre-loads the optional embedding sidecar.
 
-Measured 2026-12-13: the first recall after a restart exceeded the 15 s request
-timeout, so that answer ran without long-term memory.
+The PostgreSQL store has no cold start; the warm-up remains for the ONNX
+embedding model so the first chat after a restart does not pay model load.
 """
 
 from __future__ import annotations
 
-from unittest.mock import Mock, patch
+from types import SimpleNamespace
 
 import pytest
 
 pytestmark = pytest.mark.unit
 
 
-def test_warmup_calls_recall_with_a_long_timeout():
+def test_warmup_without_embedding_sidecar_is_a_noop_success():
     from modules.slm import SlmModule
 
-    module = SlmModule.__new__(SlmModule)
-    module.url = "http://slm:8766"
-    module.available = True
-    module.logger = Mock()
-    response = Mock(status_code=200)
-    with patch("modules.slm.requests.post", return_value=response) as post:
-        assert module.warmup() is True
-    kwargs = post.call_args.kwargs
-    assert kwargs["timeout"] >= 60
-    assert post.call_args.args[0].endswith("/recall")
+    module = SlmModule(
+        app=SimpleNamespace(config={"MEMORY_EMBED_URL": "", "SLM_RECALL_LIMIT": 7, "MEMORY_EMBED_TIMEOUT_S": 10}),
+        repository=SimpleNamespace(),
+    )
+    assert module.warmup() is True
+
+
+def test_warmup_embeds_a_tiny_probe():
+    from modules.slm import SlmModule
+
+    class Embedder:
+        configured = True
+        available = True
+
+        def __init__(self):
+            self.calls = []
+
+        def embed(self, texts):
+            self.calls.append(texts)
+            return [[1.0, 0.0]]
+
+        def warmup(self):
+            self.calls.append(["warmup"])
+            return True
+
+    embedder = Embedder()
+    module = SlmModule(
+        app=SimpleNamespace(config={"MEMORY_EMBED_URL": "http://embed", "SLM_RECALL_LIMIT": 7, "MEMORY_EMBED_TIMEOUT_S": 10}),
+        repository=SimpleNamespace(),
+        embedder=embedder,
+    )
+    assert module.warmup() is True
+    assert embedder.calls == [["warmup"]]

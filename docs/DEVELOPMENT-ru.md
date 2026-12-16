@@ -224,14 +224,13 @@ docker exec flai-web flask import-history-to-slm [--force] [user_id]
 
 `backfill-attachment-paths` переносит на диск вложения старых сообщений чата, которые всё ещё лежат base64 внутри JSON-контента: каждая часть сохраняется через `save_uploaded_file` (первичная переиспользует `file_path` строки), полезная нагрузка заменяется сохранённым относительным путём, а колонка `file_data` очищается только там, где есть `file_path`. Base64 на уровне колонки очищается только когда файл по указанному пути существует на диске; если файл пропал, полезная нагрузка сначала записывается обратно по сохранённому пути, чтобы последняя копия вложения никогда не терялась. Коммит по строкам, идемпотентность (повторный запуск обновляет 0 строк), `--dry-run` только отчитывается без записи; сначала — резервная копия БД.
 
-Обслуживание долговременной памяти обращается к контейнеру SLM напрямую:
+Обслуживание долговременной памяти идёт через CLI веб-контейнера и PostgreSQL:
 
 ```bash
-# All users
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
-
-# Single user
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({'profile':'<login>'}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
+docker exec flai-web flask memory-report --user <login>
+docker exec flai-web flask memory-profile --user <login> [--apply]
+docker exec flai-web flask memory-eval --user <login> --dataset /app/data/q.jsonl
+docker exec flai-web flask memory-migrate-slm --user <login> --sqlite /app/data/slm-readonly/memory.db --meta /app/data/slm-readonly/flai_fact_meta.db
 ```
 
 ### Оценка ядра запросов
@@ -271,7 +270,7 @@ gunicorn -c gunicorn_config.py wsgi:app   # production: 1 worker, 900s timeout
 `flai-web`, `flai-sd-cpp` (`-cuda`/`-cpu`/`-vulkan`), `flai-ltxvideo`
 (`-cuda`/`-cpu`), `flai-music` (`-cuda`/`-cpu`), `flai-wemm` (`-cuda`/`-cpu`),
 `flai-voice-isolator` (`-cuda`/`-cpu`), `flai-stem-separator`, `flai-kokoro`,
-`flai-piper`, `flai-superlocalmemory`, `flai-netdiag` и `flai-llamaswap` (`-vulkan`),
+`flai-piper`, `flai-memory-embed`, `flai-netdiag` и `flai-llamaswap` (`-vulkan`),
 все с тегом `APP_VERSION`. Compose-файлы задают образы через
 `FLAI_IMAGE_REGISTRY` (по умолчанию `ghcr.io/barval`) и `FLAI_IMAGE_TAG` (по
 умолчанию `14.1`), сохраняя `build:` для локальной сборки. `deploy.sh` по умолчанию

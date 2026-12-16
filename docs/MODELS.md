@@ -191,7 +191,7 @@ for a host that runs nothing else).
 `--ple <table.gguf>` loads a table from any path and lets the precision be swapped
 independently of the quant (BF16 for lossless, Q8_0, Q5_1, IQ4_NL); the quant's own
 second file may then be absent. It needs a llama.cpp build with Qwen4 support —
-`qwen4exp` exists in b12407 but its tokenizer does not, so b12973 or newer is
+`qwen4exp` exists in b12407 but its tokenizer does not, so b13360 or newer is
 required. `--lazy-mode` reads a table on demand for SSD offload.
 
 The reranker is optional: ~0.42 GB on disk, and a resident CPU llama-server holds about **0.9 GB of RAM**

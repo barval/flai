@@ -16,29 +16,7 @@ Qwen4 PLE table) stay in the planned list below. No next release line is open ye
 
 ## 📅 Planned
 
-- **llama.cpp, llama-swap and the Qwen4 MTP files are behind** — checked
-  2026-12-11. The pinned `llama-swap:v279-cuda13-b12973` runs llama.cpp b12973;
-  upstream is at b13171 (198 commits), and several of them matter to the models
-  this install serves: qwen4exp normalises the MTP hidden input over the full
-  `hc*n_embd` width, packs `eh_proj` as one matmul over all streams and tokens,
-  fixes fused QKV, reads the QSA selection through K/V row lists, runs the PLE
-  conv through `ggml_conv_2d_dw_direct`, and a Qwen3.5 change adds a draft-vocabulary
-  trim for MTP speculation; CUDA also gained sparse-FA decode on a `q8_0` K/V cache
-  and several fusion fixes. llama-swap is at v281 (2026-12-11) and has moved to
-  **nightly unified images** (`unified-cuda13`), so the old `vXXX-cuda13-bYYYY` tag
-  is frozen — an upgrade has to pin a digest. Qwen4 moved too: the base repo updated
-  its MTP weights on 2026-12-08, and Unsloth rebuilt `UD-IQ2_XS` shard 1 on
-  2026-12-07 (current LFS `790e2aa9…`; the local copy is `cce1a248…` from the
-  previous commit `d49b0dd6`, while shard 2 `419b9385…` is already current). Unsloth
-  states every quant carries an MTP layer, and the updated one measures 2.51 → 3.07
-  accepted tokens (1.31× → 1.51× on one B200 with 3 draft tokens); standalone
-  `MTP/mtp-*.gguf` (Q4_K, 1.58 GB) is optional, and the DFlash2 drafters are
-  Apache-2.0 (Q4_K_M, 240 MB). The build predates the MTP fixes, so the model file
-  and the runtime must move together. Next: patch shard 1 with a graft script that
-  is not written yet (it would download only the MTP bytes and verify both hashes) or
-  re-download it, move
-  the image to a pinned digest, then measure tokens/s and acceptance on the
-  reference card.
+- **llama.cpp, llama-swap and the Qwen4 MTP files** — the runtime pin moved in v14.1 to `llama-swap:v283-cuda13-b13360` (llama.cpp b13360), with deploy scripts and the Vulkan Dockerfile aligned to the same build. Remaining: the updated Qwen4 MTP model weights and a separate measurement of MTP acceptance remain open.
 
 - **A second serving engine: BigMoeOnEdge and the alternatives (research)** — one
   item for every engine that could serve FLAI beside llama.cpp + llama-swap, with

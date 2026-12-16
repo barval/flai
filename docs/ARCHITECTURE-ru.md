@@ -125,7 +125,7 @@
 - `services/kokoro/` — синтез речи (более качественная альтернатива, выбирается при развёртывании; фоновый прогрев при старте, воркер G2P RUAccent выгружается после `KOKORO_G2P_IDLE_TIMEOUT`, torch-воркер синтеза выгружается после `KOKORO_WORKER_IDLE_TIMEOUT` (по умолчанию 600 с) и поднимается заново на следующей фразе)
 - `services/memory-embed/` — необязательный CPU-сайдкар эмбеддингов для долговременной памяти (хранилище в PostgreSQL)
 - `services/llamacpp/` — серверы llama.cpp
-- `llama-swap` — Docker-образ `ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973` (зафиксирован; в upstream в версии 243 изменился формат конфигурации, и плавающий тег `:cuda` сломал новые развёртывания — см. таблицу CUDA в README)
+- `llama-swap` — Docker-образ `ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360` (зафиксирован; в upstream в версии 243 изменился формат конфигурации, и плавающий тег `:cuda` сломал новые развёртывания — см. таблицу CUDA в README)
 
 Собственные образы сервисов FLAI собираются в `.github/workflows/images.yml` по релизным тегам `v*` (и вручную через `workflow_dispatch`) и публикуются в `ghcr.io/barval/flai-*` с зеркалом `docker.io/barval/flai-*` в Docker Hub. Compose-файлы задают их через `FLAI_IMAGE_REGISTRY` (по умолчанию `ghcr.io/barval`) и `FLAI_IMAGE_TAG` (по умолчанию `APP_VERSION`) и сохраняют `build:` для локального запасного пути; `deploy.sh` по умолчанию загружает образы, а `--build` собирает их локально (`docs/DEVELOPMENT.md`).
 

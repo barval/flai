@@ -115,7 +115,7 @@ services:
   # LLAMA-SWAP (Required - LLM Proxy, CPU mode)
   # ============================================================
   llama-swap:
-    image: ghcr.io/mostlygeek/llama-swap:v279-cpu-b12973
+    image: ghcr.io/mostlygeek/llama-swap:v283-cpu-b13360
     container_name: flai-llamaswap
     volumes:
       - ./services/llamacpp/models:/models:ro
@@ -369,7 +369,7 @@ services:
     profiles:
       - with-stems
   svg-trace:
-    image: ghcr.io/mostlygeek/llama-swap:v279-cpu-b12973
+    image: ghcr.io/mostlygeek/llama-swap:v283-cpu-b13360
     container_name: flai-svg-trace
     # Unlimited-SVG redraws a raster image as editable SVG. CPU-only: the vision
     # encoder wants ~1.2 GB of CUDA the chat model may hold, and the measured CPU

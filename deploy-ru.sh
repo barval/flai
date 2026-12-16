@@ -767,10 +767,10 @@ except Exception as e:
 detect_cuda() {
     CUDA_VERSION_SD=""
     UBUNTU_VERSION_SD=""
-    # Зафиксированная версия llama-swap (v273): плавающие теги :cuda/:cuda13
+    # Зафиксированная версия llama-swap (v283): плавающие теги :cuda/:cuda13
     # переезжают с каждым релизом апстрима, и крупные изменения формата
     # (например, макро-движок v243) ломают развёртывание. Обновляем осознанно.
-    LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v273-cuda-b12407"
+    LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360"
     LLAMA_SWAP_DISABLE_REQUIRE=0
     LTX_DISABLE_REQUIRE=0
     SD_DISABLE_REQUIRE=0
@@ -791,7 +791,7 @@ detect_cuda() {
 
     if [[ "$cuda_major" -ge 13 ]]; then
         CUDA_VERSION_SD="13.0.1"; UBUNTU_VERSION_SD="24.04"
-        LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v273-cuda13-b12407"
+        LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v283-cuda13-b13360"
         info "CUDA драйвер ${cuda_full}: использую CUDA 13 образы (штатное развертывание)."
     elif [[ "$cuda_major" -eq 12 && "$cuda_minor" -ge 8 ]]; then
         CUDA_VERSION_SD="12.8.1"; UBUNTU_VERSION_SD="24.04"

@@ -124,7 +124,7 @@ Document indexing is batched: `RagModule.index_document()` embeds and upserts 64
 - `services/kokoro/` — text-to-speech (higher-quality alternative, selected at deploy time; cold-start warmup thread, RUAccent G2P worker unloaded after `KOKORO_G2P_IDLE_TIMEOUT`, torch synthesis worker unloaded after `KOKORO_WORKER_IDLE_TIMEOUT` default 600 s and restarted on the next phrase)
 - `services/memory-embed/` — optional CPU embedding sidecar for long-term memory (PostgreSQL store)
 - `services/llamacpp/` — llama.cpp servers
-- `llama-swap` — Docker image `ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973` (pinned; upstream changed the config format in v243 and the floating `:cuda` tag then broke fresh deployments — see README CUDA table)
+- `llama-swap` — Docker image `ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360` (pinned; upstream changed the config format in v243 and the floating `:cuda` tag then broke fresh deployments — see README CUDA table)
 
 FLAI's own service images are built by `.github/workflows/images.yml` on release tags `v*` (and manual `workflow_dispatch`) and pushed to `ghcr.io/barval/flai-*` with the Docker Hub mirror `docker.io/barval/flai-*`. The compose files name them through `FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default `APP_VERSION`) and keep `build:` for the local fallback; `deploy.sh` pulls by default and `--build` builds locally (`docs/DEVELOPMENT.md`).
 

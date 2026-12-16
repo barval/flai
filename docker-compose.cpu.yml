@@ -647,7 +647,7 @@ services:
   # QDRANT (Optional - Vector DB for RAG)
   # ============================================================
   qdrant:
-    image: qdrant/qdrant:v1.20.0
+    image: qdrant/qdrant:v1.20.4
     container_name: flai-qdrant
     volumes:
       - qdrant_data:/qdrant/storage

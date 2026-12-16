@@ -278,6 +278,12 @@ gunicorn -c gunicorn_config.py wsgi:app   # production: 1 worker, 900s timeout
 загружает готовые образы (при неудаче — зеркало Docker Hub, затем локальная сборка);
 `--build` принудительно собирает все сервисы локально.
 
+`.github/workflows/dockerhub-metadata.yml` запускается по релизным тегам и вручную:
+он читает `.github/dockerhub-metadata.json` и обновляет в Docker Hub описание
+репозитория, overview и категории, используя те же секреты
+`DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` (для обновления метаданных токену нужен
+scope `repo:admin`).
+
 ## Документация
 
 Документация уровня README ориентирована на пользователя и переводится. Документация уровня кода — только на английском. См. правило 6 в [../AGENTS.md](../AGENTS.md).

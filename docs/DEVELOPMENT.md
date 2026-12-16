@@ -279,6 +279,12 @@ with `APP_VERSION`. The compose files name the images through
 default (Docker Hub mirror as fallback, then a local build); `--build` forces a local
 build of every service.
 
+`.github/workflows/dockerhub-metadata.yml` runs on release tags and on manual
+dispatch: it reads `.github/dockerhub-metadata.json` and updates the Docker Hub
+repository description, overview and categories with the same
+`DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets (the token needs the
+`repo:admin` scope for that metadata update).
+
 ## Documentation
 
 Readme-level documentation is user-facing and translated. Code-level documentation is English-only. See [../AGENTS.md](../AGENTS.md) rule 6.

@@ -1,0 +1,91 @@
+{
+  "repositories": {
+    "flai-web": {
+      "description": "FLAI: self-hosted multimodal AI assistant - web UI, API, RAG, tasks",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"},
+        {"name": "Web servers", "slug": "web-servers"}
+      ],
+      "full_description": "# FLAI Web\n\nThe main web application and API of **FLAI**, a self-hosted multimodal AI assistant for a single consumer GPU or CPU-only Linux host.\n\n## Features\n\n- Chat with vision, documents, RAG, web search, deep analysis and background tasks\n- Image, video, music and speech generation through local sidecars\n- OpenAI-compatible `/v1` API with per-user API keys\n- Admin panel, Model Hub, scheduler, skills and monitoring\n- Single-binary Docker image; models stay on the host\n\n## Image tags\n\n- `14.0` - FLAI v14.0\n\n## Usage\n\nFLAI is normally deployed with the project's `deploy.sh` / Docker Compose stack, which pulls this image and starts the services on your host:\n\n```bash\ngit clone https://github.com/barval/flai.git\ncd flai\n./deploy.sh\n```\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation, hardware tiers, configuration and documentation.\n"
+    },
+    "flai-sd-cpp": {
+      "description": "FLAI image generation and editing sidecar (stable-diffusion.cpp)",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"}
+      ],
+      "full_description": "# FLAI stable-diffusion.cpp sidecar\n\nImage generation and editing backend for **FLAI**, built on [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). It serves text-to-image and image-edit requests from the FLAI queue.\n\n## Image tags\n\n- `14.0-cuda` - NVIDIA CUDA build\n- `14.0-cpu` - CPU build\n- `14.0-vulkan` - Vulkan build for AMD/Intel hosts (experimental)\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-image-gen`). Models are mounted from the host under `services/sd_cpp/models`.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-ltxvideo": {
+      "description": "FLAI video generation sidecar (LTX-Video)",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"}
+      ],
+      "full_description": "# FLAI LTX-Video sidecar\n\nVideo generation backend for **FLAI**, built on LTX-Video. It handles text-to-video and image-to-video clips from the FLAI queue.\n\n## Image tags\n\n- `14.0-cuda` - NVIDIA CUDA build\n- `14.0-cpu` - CPU build\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-video`). Models are mounted from the host under `services/ltx_video/models`.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-music": {
+      "description": "FLAI music generation sidecar (ACE-Step 1.5)",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"}
+      ],
+      "full_description": "# FLAI music generation sidecar\n\nMusic generation backend for **FLAI**, built on ACE-Step 1.5. It turns lyrics and a style prompt into a song through the FLAI queue.\n\n## Image tags\n\n- `14.0-cuda` - NVIDIA CUDA build\n- `14.0-cpu` - CPU build\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-music`). Weights are stored on the host under `services/music/models`.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-wemm": {
+      "description": "FLAI video understanding sidecar (WeMM-Video 2B)",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"}
+      ],
+      "full_description": "# FLAI WeMM-Video sidecar\n\nVideo understanding backend for **FLAI**, built on Tencent WeMM-Video 2B with llama.cpp. It accepts an uploaded clip and returns a text description or answer about its content.\n\n## Image tags\n\n- `14.0-cuda` - NVIDIA CUDA build\n- `14.0-cpu` - CPU build\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-video-understand`). Model files are mounted read-only from the host under `services/llamacpp/models/wemm`.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-voice-isolator": {
+      "description": "FLAI voice isolation sidecar (Inworld Voice Isolator v1)",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"}
+      ],
+      "full_description": "# FLAI voice isolation sidecar\n\nSpeech cleanup backend for **FLAI**, built on Inworld Voice Isolator v1. It removes music, traffic and other voices from a recording on request and returns the cleaned audio.\n\n## Image tags\n\n- `14.0-cuda` - NVIDIA CUDA build\n- `14.0-cpu` - CPU build\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack with any voice profile. See the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-stem-separator": {
+      "description": "FLAI stem separation sidecar (Demucs htdemucs)",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"}
+      ],
+      "full_description": "# FLAI stem separation sidecar\n\nSource separation backend for **FLAI**, built on Demucs v4 `htdemucs`. It splits a song into a vocals and accompaniment zip archive on request.\n\n## Image tags\n\n- `14.0` - CPU build\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-stems`). Checkpoints are downloaded on first use under `data/stem-separator`.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-kokoro": {
+      "description": "FLAI TTS sidecar using Kokoro-82M voices",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"}
+      ],
+      "full_description": "# FLAI Kokoro TTS sidecar\n\nSpeech synthesis backend for **FLAI**, built on Kokoro-82M with Russian and English voices and RUAccent stress marking. It unloads idle workers to return memory to the host.\n\n## Image tags\n\n- `14.0`\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-voice-kokoro`). Models, voices and espeak data are mounted from `services/kokoro`.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-piper": {
+      "description": "FLAI TTS sidecar using Piper voices",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"}
+      ],
+      "full_description": "# FLAI Piper TTS sidecar\n\nSpeech synthesis backend for **FLAI**, built on Piper with English and Russian voices. Piper is the default TTS backend in FLAI.\n\n## Image tags\n\n- `14.0`\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-voice-piper`). Voice files are mounted from `services/piper/piper_models`.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-superlocalmemory": {
+      "description": "FLAI long-term memory sidecar (SuperLocalMemory)",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"}
+      ],
+      "full_description": "# FLAI long-term memory sidecar\n\nLong-term memory service for **FLAI**, wrapping SuperLocalMemory. It stores and recalls facts per user account and is queried by the FLAI assistant.\n\n## Image tags\n\n- `14.0`\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-slm`). The model is pre-downloaded into the image for offline use.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-netdiag": {
+      "description": "FLAI network diagnostics sidecar (dig, whois, ping, mtr, nmap, iperf3)",
+      "categories": [
+        {"name": "Networking", "slug": "networking"},
+        {"name": "Developer tools", "slug": "developer-tools"}
+      ],
+      "full_description": "# FLAI network diagnostics sidecar\n\nTyped network diagnostics service for **FLAI**. It exposes DNS, whois, ping, traceroute, port scan, HTTP and speed checks through a validated API without accepting command lines.\n\n## Image tags\n\n- `14.0`\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-net-tools`). Access is granted per user in the admin panel and every call is audited.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    },
+    "flai-llamaswap": {
+      "description": "FLAI llama-swap with a Vulkan llama.cpp build for AMD/Intel hosts",
+      "categories": [
+        {"name": "Machine learning & AI", "slug": "machine-learning-and-ai"},
+        {"name": "Developer tools", "slug": "developer-tools"}
+      ],
+      "full_description": "# FLAI llama-swap (Vulkan)\n\nModel-swapping proxy for **FLAI** on AMD and Intel hosts, pairing llama-swap v273 with the Vulkan build of llama.cpp (b12407). NVIDIA hosts use the upstream CUDA llama-swap image instead.\n\n## Image tags\n\n- `14.0-vulkan`\n\n## Usage\n\nThis image is used by the FLAI experimental Vulkan stacks (`--gpu-amd` / `--gpu-intel`). See the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+    }
+  }
+}

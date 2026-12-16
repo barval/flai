@@ -3,7 +3,7 @@
 # One program per tool, no shell: the Flask app in app.py validates every field and
 # runs the command as a list. NET_RAW is added by compose for ping, mtr and SYN
 # scanning; nothing else in here needs a capability.
-FROM debian:trixie-slim
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \

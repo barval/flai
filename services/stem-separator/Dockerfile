@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # ffmpeg decodes every container the chat accepts and writes the two mp3 stems;
 # ffprobe answers the duration before any work starts.
@@ -17,7 +17,7 @@ ENV PYTHONUNBUFFERED=1 \
 # wheel carries CUDA, and then reports device: cuda.
 ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir --index-url ${TORCH_INDEX_URL} \
-      "torch>=2.1" "torchaudio>=2.1"
+      "torch==2.15.0" "torchaudio==2.11.1"
 
 # Demucs is installed without its dependency list so pip cannot replace the torch
 # build above with a CUDA one; its own requirements are listed explicitly.

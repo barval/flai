@@ -1,5 +1,6 @@
 # piper
-FROM python:3.11-slim
+# Piper 1.2.0 is pinned for licensing; piper-phonemize 1.1.0 has Linux wheels only through cp311.
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 
 WORKDIR /app
 

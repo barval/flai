@@ -744,7 +744,7 @@ download_whisper_models() {
     info "Скачиваю ~1.5 ГБ — это может занять несколько минут..."
     docker run --rm \
         -v "$(pwd)/$CACHE_DIR:/cache" \
-        python:3.11-slim \
+        python:3.13-slim \
         bash -c "
 pip install -q --disable-pip-version-check --root-user-action=ignore huggingface_hub && python3 -c '
 from huggingface_hub import snapshot_download

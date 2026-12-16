@@ -11,11 +11,11 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 ENV FASTEMBED_CACHE_PATH=/app/models \
-    MEMORY_EMBED_MODEL=intfloat/multilingual-e5-small \
+    MEMORY_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
     MEMORY_EMBED_PORT=8767
 
 # Pre-download the ONNX model during the build for offline use at runtime.
-RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='intfloat/multilingual-e5-small', cache_dir='/app/models')"
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', cache_dir='/app/models')"
 
 COPY app.py /app/app.py
 

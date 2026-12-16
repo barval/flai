@@ -130,7 +130,7 @@
           "slug": "machine-learning-and-ai"
         }
       ],
-      "full_description": "# FLAI memory embedding sidecar\n\nLightweight ONNX embedding service for **FLAI** long-term memory (FastEmbed, `intfloat/multilingual-e5-small`). It replaces the torch-based memory daemon: FLAI keeps facts and vectors in PostgreSQL and calls this sidecar only to embed a query or a new fact.\n\n## Image tags\n\n- `14.1`\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-slm` / profile `with-slm`). The ONNX model is pre-downloaded during the image build for offline use.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
+      "full_description": "# FLAI memory embedding sidecar\n\nLightweight ONNX embedding service for **FLAI** long-term memory (FastEmbed, `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`). It replaces the torch-based memory daemon: FLAI keeps facts and vectors in PostgreSQL and calls this sidecar only to embed a query or a new fact.\n\n## Image tags\n\n- `14.1`\n\n## Usage\n\nThe sidecar is started by the FLAI Docker Compose stack (`--with-slm` / profile `with-slm`). The ONNX model is pre-downloaded during the image build for offline use.\n\nSee the [FLAI repository](https://github.com/barval/flai) for installation and documentation.\n"
     }
   }
 }

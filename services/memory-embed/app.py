@@ -14,7 +14,7 @@ import threading
 from fastembed import TextEmbedding
 from flask import Flask, jsonify, request
 
-MODEL_NAME = os.environ.get("MEMORY_EMBED_MODEL", "intfloat/multilingual-e5-small")
+MODEL_NAME = os.environ.get("MEMORY_EMBED_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
 CACHE_DIR = os.environ.get("FASTEMBED_CACHE_PATH", "/app/models")
 MAX_TEXTS = 64
 MAX_CHARS = 4000

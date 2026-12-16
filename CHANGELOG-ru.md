@@ -11,7 +11,7 @@
   ведёт блоком профиля, затем лексическими совпадениями с учётом свежести и
   необязательного косинусного сходства.
 - **Лёгкий CPU-сайдкар эмбеддингов для семантического recall.**
-  `services/memory-embed` отдаёт `intfloat/multilingual-e5-small` через
+  `services/memory-embed` отдаёт `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` через
   FastEmbed/ONNX на `POST /embed`; `MEMORY_EMBED_URL` / `MEMORY_EMBED_TIMEOUT_S`
   настраивают клиент в `app/memory_embed.py`, чей 60-секундный предохранитель
   откатывается на лексический recall, если сайдкар недоступен или не настроен.

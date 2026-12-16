@@ -11,7 +11,7 @@
   profile block first, then lexical token matches with recency and optional
   cosine similarity.
 - **Lightweight CPU embedding sidecar for semantic recall.** `services/memory-embed`
-  serves `intfloat/multilingual-e5-small` through FastEmbed/ONNX on
+  serves `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` through FastEmbed/ONNX on
   `POST /embed`; `MEMORY_EMBED_URL` / `MEMORY_EMBED_TIMEOUT_S` configure the client
   in `app/memory_embed.py`, whose 60-second circuit breaker falls back to lexical
   recall when the sidecar is down or not configured. The `with-slm` profile now

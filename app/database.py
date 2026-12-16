@@ -702,7 +702,7 @@ def ensure_memory_schema(c):
             created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             archived_at TIMESTAMPTZ,
             archive_reason TEXT,
-            merged_into UUID
+            merged_into TEXT
         )
     """)
     c.execute(

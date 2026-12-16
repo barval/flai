@@ -39,7 +39,7 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 | Qdrant | 1.20.0 | 1.20.0 | Up to date, client included |
 | llama-swap | v283 (`v283-cuda-b13360`, `v283-cuda13-b13360`, `v283-cpu-b13360`, `v283-vulkan-b13360`) | v283 | Moved on 2026-12-16 together with the deploy-script and Vulkan pins; v283 bundles llama.cpp **b13360**, which loads Qwen4 and carries the 1.2.0-line fixes. `deploy.sh`/`deploy-ru.sh` and `Dockerfile.vulkan` now match the compose pins |
 | llama.cpp | b13360 (in llama-swap v283) | v1.2.0 / b13370 (2026-12-16) | The v283 images bundle b13360; v1.2.0 exists upstream, while b13360 is the build carried by the published v283 images. **Qwen4:** b12407 rejects the GGUF with `unknown pre-tokenizer type: 'qwen4'`; b13360 loads it, so the pinned runtime has Qwen4 support |
-| Whisper ASR | v1.10.0 | v1.10.0 | Up to date; the deploy now prefetches `large-v3-turbo`, the model the container actually loads |
+| Whisper ASR | v1.11.0 | v1.11.0 | Updated on 2026-12-16 with the healthcheck moved from the removed `curl` binary to `python`; a 12 s Russian clip took 3.2 s on v1.10.0 and 3.5 s on v1.11.0 with the same transcript. The v1.11.0 image has no `curl`, so all Whisper healthchecks use `urllib`. v2.0.1 is deferred because its `/asr` JSON and default-engine changes need a client migration |
 | Crawl4AI | 0.9.5 | 0.9.5 | Up to date |
 | Voice isolator | `inworld-voice-isolation` 1.0.0 (Apache-2.0) on the torch CPU or CUDA wheel | 1.0.0 | New in v13.7; 245 MB of weights from the Hub, cached in `data/voice-isolator` |
 | SearXNG | `2026.11.6-ac11e14c5` + digest | 2026.11.6 | Pinned by dated tag and digest since 2026-11-07 (was a three-month-old digest) |

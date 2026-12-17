@@ -50,16 +50,24 @@
   without a runtime download, and `.dockerignore` excludes local backups and
   working notes from the web build context.
 
-- **Raised upload, storage and API limits.** `MAX_IMAGE_SIZE_MB`,
-  `MAX_AUDIO_SIZE_MB` and `MAX_VOICE_SIZE_MB` rose to **15 MB**,
-  `MAX_DOCUMENTS_PER_USER` to **1000**, `MAX_DOCUMENTS_STORAGE_MB` and
-  `MAX_UPLOAD_STORAGE_MB` to **1024 MB**, and `API_RATE_LIMIT` to
-  **120 per minute;5000 per hour**. Measured on the reference host: a 12.7 MB
-  7000×5000 image decodes and resizes to 1536 px in 0.39 s (1024 px: 0.37 s),
-  so the 1536/1024 px image targets were kept; a 15 s/30 MB 1080p clip
-  re-encodes at 480 px in 0.75 s to 0.20 MB (360 px: 0.66 s/0.15 MB; 320 px:
-  0.64 s/0.13 MB), so the 480 px stored-video target was kept; Whisper took
-  6.9/7.2/13.8 s for 30/60/120 s audio after a ~7 s cold start (RTF 0.11–0.12).
+- **Raised upload, storage and API limits; tuned image, video and audio ceilings.**
+  `MAX_IMAGE_SIZE_MB`, `MAX_AUDIO_SIZE_MB` and `MAX_VOICE_SIZE_MB` rose to
+  **15 MB**, `MAX_DOCUMENTS_PER_USER` to **1000**, `MAX_DOCUMENTS_STORAGE_MB`
+  and `MAX_UPLOAD_STORAGE_MB` to **1024 MB**, and `API_RATE_LIMIT` to
+  **120 per minute;5000 per hour**. `MAX_IMAGE_SIZE` rose from 1536 to
+  **2048 px** (`MAX_IMAGE_SIZE_MULTI` stays 1024 px), `VIDEO_UPLOAD_MAX_WIDTH`
+  from 480 to **768 px**, `WHISPER_API_TIMEOUT` from 120 to **600 s**, and the
+  new `MAX_AUDIO_DURATION_SECONDS` caps transcription at **1800 s (30 min;
+  0 = unlimited)** with a localized refusal before Whisper is woken. Measured
+  on the reference host: a 12.7 MB 7000×5000 image resizes to 2048 px in 0.21 s,
+  and vision receives 2104 prompt tokens at 2048 px and the same 2104 at
+  2560–3840 px and the unscaled photo (2048 px call: 2.60 s; 1536 px: 2.12 s),
+  so larger images add no detail; a 15 s/30 MB 1080p clip re-encodes at 768 px
+  in 1.05 s to 0.47 MB and gives 8 hybrid stills 2743 vision tokens in 3.63 s
+  against 1015 tokens / 2.93 s at 480 px (1080/1920 px give the same 768 px
+  stills because the frame cap is 768); Whisper took 6.9/7.2/13.8 s for
+  30/60/120 s audio after a ~7 s cold start (RTF 0.11–0.12), so 30 minutes need
+  about 200–230 s.
 
 ## [v14.0] — 2026-12-16
 

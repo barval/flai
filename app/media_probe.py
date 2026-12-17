@@ -52,6 +52,30 @@ def video_duration_seconds(path: str, timeout_s: float = 20) -> float | None:
         return None
 
 
+def media_duration_seconds(data: bytes, file_name: str | None = None, timeout_s: float = 20) -> float | None:
+    """Length of media bytes in seconds, or ``None`` when ffprobe cannot say.
+
+    Used to refuse audio longer than the transcription ceiling before Whisper
+    is woken. ``None`` means unanswerable and never refuses the file; the HTTP
+    timeout remains the final guard.
+    """
+    if not data or not shutil.which("ffprobe"):
+        return None
+    suffix = os.path.splitext(file_name or "")[1] or ".bin"
+    path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as handle:
+            handle.write(data)
+            path = handle.name
+        return video_duration_seconds(path, timeout_s=timeout_s)
+    except OSError:
+        return None
+    finally:
+        if path:
+            with contextlib.suppress(OSError):
+                os.unlink(path)
+
+
 def _stream_type(data: bytes, file_name: str | None, selector: str, timeout_s: float) -> bytes | None:
     """The ``codec_type`` lines of the selected stream, or ``None`` when unanswerable.
 

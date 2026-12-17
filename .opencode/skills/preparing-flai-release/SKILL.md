@@ -682,7 +682,12 @@ release, or stale with a named owner. "Looks fine" is not a verdict.
 limit or a default must match `app/routes/documents.py`, `app/settings_registry.py` and `app/config.py`.
 When the release changes one of them, grep the whole tree for the old values — the same list is usually
 repeated in the READMEs, `DEEP_ANALYSIS` and `TROUBLESHOOTING`, and a stale copy keeps advertising a
-format or a key the code now refuses:
+format or a key the code now refuses. Media limits are repeated in many places: for v14.1's tuned
+ceilings verify `MAX_IMAGE_SIZE` (2048 px), `MAX_IMAGE_SIZE_MULTI` (1024 px),
+`VIDEO_UPLOAD_MAX_WIDTH` (768 px), `WHISPER_API_TIMEOUT` (600 s) and
+`MAX_AUDIO_DURATION_SECONDS` (1800 s) against `app/config.py`, `.env.example`, `CONFIGURATION*`,
+`IMAGE_GENERATION*`, `VIDEO_UNDERSTANDING*`, `VOICE*`, `FAQ*`, `API*`, `openapi-v1.yaml`, `AGENTS.md`,
+the READMEs, `CHANGELOG*` and the mega-test skill:
 
 ```bash
 grep -rn "PDF, DOC," README*.md docs/*.md AGENTS.md

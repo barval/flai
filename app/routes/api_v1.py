@@ -743,7 +743,7 @@ def image_edits():
         file_data,
         file_type,
         filename,
-        current_app.config.get("MAX_IMAGE_SIZE", 1536),
+        current_app.config.get("MAX_IMAGE_SIZE", 2048),
     )
     image_size = int(len(file_data) * 3 / 4)
     valid, validation_error = multimodal.validate_image(
@@ -1246,6 +1246,21 @@ def audio_transcriptions():
     if not file_bytes:
         return api_error(400, "invalid_request_error", "invalid_input", _("Uploaded file is empty"))
 
+    limit_seconds = int(current_app.config.get("MAX_AUDIO_DURATION_SECONDS", 1800) or 0)
+    if limit_seconds > 0:
+        from app.media_probe import media_duration_seconds
+
+        duration = media_duration_seconds(file_bytes, f.filename)
+        if duration is not None and duration > limit_seconds:
+            return api_error(
+                400,
+                "invalid_request_error",
+                "audio_too_long",
+                _("The recording is {seconds} seconds long; the limit is {limit} seconds.").format(
+                    seconds=round(duration), limit=limit_seconds
+                ),
+            )
+
     file_data = b64encode(file_bytes).decode("ascii")
     language = request.form.get("language", g.api_user.get("language", "ru"))
     if language not in ("ru", "en"):
@@ -1396,7 +1411,7 @@ def _api_upload_document():
     image_mime = magic.from_buffer(file_content[:2048], mime=True) if file_content[:2048] else None
     if image_mime and image_mime.startswith("image/"):
         is_image = True
-        max_image_size = current_app.config.get("MAX_IMAGE_SIZE", 1536)
+        max_image_size = current_app.config.get("MAX_IMAGE_SIZE", 2048)
         file_b64 = b64encode(file_content).decode("ascii")
         file_b64, _ftype, _img_orig_name, _resized, _od, _nd = resize_image_if_needed(
             file_b64, image_mime, filename, max_image_size
@@ -1586,7 +1601,7 @@ def api_rlm_analysis():
             if quota_error:
                 return api_error(413, "invalid_request_error", "upload_quota_exceeded", quota_error)
         file_data, file_type, file_name, _resized, _orig_dims, _new_dims = resize_image_if_needed(
-            file_data, file_type, file_name, current_app.config.get("MAX_IMAGE_SIZE", 1536)
+            file_data, file_type, file_name, current_app.config.get("MAX_IMAGE_SIZE", 2048)
         )
         file_path = save_uploaded_file(
             file_data=file_data,
@@ -1602,7 +1617,7 @@ def api_rlm_analysis():
         if quota_error:
             return api_error(413, "invalid_request_error", "upload_quota_exceeded", quota_error)
         n_data, n_type, n_name, _r, _od, _nd = resize_image_if_needed(
-            part["file_data"], part["file_type"], part["file_name"], current_app.config.get("MAX_IMAGE_SIZE", 1536)
+            part["file_data"], part["file_type"], part["file_name"], current_app.config.get("MAX_IMAGE_SIZE", 2048)
         )
         n_path = save_uploaded_file(
             file_data=n_data,

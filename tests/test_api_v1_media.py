@@ -360,6 +360,17 @@ class TestTranscriptionValidation:
         assert response.status_code == 503
         assert transcribe_stub == {}
 
+    def test_audio_over_duration_limit_is_rejected_before_enqueue(
+        self, client, api_user, transcribe_stub, monkeypatch
+    ):
+        monkeypatch.setattr("app.media_probe.media_duration_seconds", lambda data, name=None: 1801.0)
+        response = post_audio(client, api_user, filename="long.mp3", content_type="audio/mpeg")
+        assert response.status_code == 400
+        error = response.get_json()["error"]
+        assert error["code"] == "audio_too_long"
+        assert "1801" in error["message"] and "1800" in error["message"]
+        assert transcribe_stub == {}
+
 
 @pytest.mark.unit
 class TestTranscriptionEnqueue:
@@ -587,6 +598,18 @@ class TestTranscriptionQueueTask:
         assert result["is_error"] is True
         assert result["error"].startswith("⚠️ ")
         assert "private whisper backend path" not in result["error"]
+
+    def test_too_long_audio_is_a_localized_error(self):
+        from modules.audio import AudioTooLongError
+
+        audio = Mock()
+        audio.transcribe.side_effect = AudioTooLongError(1801, 1800)
+        result = self._queue(self._app(audio), audio)._process_api_transcribe_task(
+            self._task(file_data="AAAA", file_type="audio/wav", file_name="a.wav")
+        )
+        assert result["is_error"] is True
+        assert result["error"].startswith("⚠️ ")
+        assert "1801" in result["error"] and "1800" in result["error"]
 
     def test_missing_audio_data_is_rejected_before_calling_whisper(self):
         audio = Mock()

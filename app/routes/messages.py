@@ -340,7 +340,7 @@ def send_message():
                 raw_clip,
                 suffix=os.path.splitext(str(video_part.get("name") or "clip.mp4"))[1] or ".mp4",
                 target_mb=int(current_app.config.get("VIDEO_UPLOAD_TARGET_MB", 25) or 25),
-                max_width=int(current_app.config.get("VIDEO_UPLOAD_MAX_WIDTH", 480) or 480),
+                max_width=int(current_app.config.get("VIDEO_UPLOAD_MAX_WIDTH", 768) or 768),
                 max_seconds=int(current_app.config.get("VIDEO_UPLOAD_MAX_SECONDS", 1800) or 0),
             )
             if prepared_clip is not None:
@@ -401,7 +401,7 @@ def send_message():
                 upload_id = str(data.get("upload_id") or "").strip()
                 if upload_id:
                     # A clip too large for one body arrived in 8 MB pieces. Only
-                    # its prepared (480 px, cut) copy is stored and charged.
+                    # its prepared (768 px, cut) copy is stored and charged.
                     from app.chunked_upload import discard_upload, finish_upload
                     from app.utils import check_upload_quota
                     from app.video_prepare import prepare_clip
@@ -416,7 +416,7 @@ def send_message():
                     prepared_clip = prepare_clip(
                         str(assembled),
                         target_mb=int(current_app.config.get("VIDEO_UPLOAD_TARGET_MB", 25) or 25),
-                        max_width=int(current_app.config.get("VIDEO_UPLOAD_MAX_WIDTH", 480) or 480),
+                        max_width=int(current_app.config.get("VIDEO_UPLOAD_MAX_WIDTH", 768) or 768),
                         max_seconds=int(current_app.config.get("VIDEO_UPLOAD_MAX_SECONDS", 1800) or 0),
                     )
                     discard_upload(upload_folder, upload_id, user_id)
@@ -484,6 +484,23 @@ def send_message():
         # transcripts become the question. A document or an image attached to
         # the same message is carried along and answered in the same chain.
         request_type = "audio"
+        limit_seconds = int(current_app.config.get("MAX_AUDIO_DURATION_SECONDS", 1800) or 0)
+        if limit_seconds > 0:
+            from app.media_probe import media_duration_seconds
+
+            candidates = []
+            if voice_file_data:
+                candidates.append((voice_file_data, voice_file_name))
+            candidates.extend((part["data"], part["name"]) for part in audio_parts)
+            for candidate_data, candidate_name in candidates:
+                duration = media_duration_seconds(_part_bytes(candidate_data), str(candidate_name or ""))
+                if duration is not None and duration > limit_seconds:
+                    lang_hdr = session.get("language", "ru")
+                    with force_locale(lang_hdr):
+                        error_text = _(
+                            "The recording is {seconds} seconds long; the limit is {limit} seconds."
+                        ).format(seconds=round(duration), limit=limit_seconds)
+                    return jsonify({"error": error_text}), 400
     elif doc_part is not None:
         # Document attached in chat: index it into RAG first, then answer the
         # question over it (images, if any, provide the visual context).
@@ -517,7 +534,7 @@ def send_message():
     # their own save logic below.
     is_image = bool(file_data and file_type and file_type.startswith("image/"))
     if is_image:
-        max_size = current_app.config.get("MAX_IMAGE_SIZE", 1536)
+        max_size = current_app.config.get("MAX_IMAGE_SIZE", 2048)
         if len(extra_images) > 0:
             # several images: keep the context budget, downscale harder
             max_size = current_app.config.get("MAX_IMAGE_SIZE_MULTI", 1024)
@@ -536,7 +553,7 @@ def send_message():
 
     # Downscale every extra image with the same cap.
     resized_extra: list[dict[str, str | None]] = []
-    max_size = current_app.config.get("MAX_IMAGE_SIZE", 1536)
+    max_size = current_app.config.get("MAX_IMAGE_SIZE", 2048)
     if len(extra_images) > 0:
         max_size = current_app.config.get("MAX_IMAGE_SIZE_MULTI", 1024)
     for part in extra_images:

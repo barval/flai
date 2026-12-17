@@ -443,7 +443,9 @@ curl http://localhost:5000/v1/audio/transcriptions \
 | `model` | Принимается и игнорируется; ПЛИИ использует настроенный сервис Whisper. |
 
 Файлы больше `MAX_CONTENT_LENGTH` Flask получают `413 request_too_large` в конверте
-ошибок OpenAI. Распознавание, превысившее `API_SYNC_MAX_WAIT`, возвращает
+ошибок OpenAI. Аудио длиннее `MAX_AUDIO_DURATION_SECONDS` (по умолчанию 1800 с / 30 минут;
+`0` отключает потолок) отклоняется до постановки в очередь с `400 invalid_request_error`
+и кодом `audio_too_long`. Распознавание, превысившее `API_SYNC_MAX_WAIT`, возвращает
 `408 task_timeout`; его задача в очереди продолжается, но этот эндпоинт без состояния
 не сохраняет транскрипт в чат.
 

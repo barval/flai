@@ -189,7 +189,9 @@ def load_config(app):
     # re-encoded when it is wider than the cap or heavier than the target, and
     # cut at the seconds ceiling (app/video_prepare.py).
     app.config["VIDEO_UPLOAD_TARGET_MB"] = int(os.getenv("VIDEO_UPLOAD_TARGET_MB", 25))
-    app.config["VIDEO_UPLOAD_MAX_WIDTH"] = int(os.getenv("VIDEO_UPLOAD_MAX_WIDTH", 480))
+    # The hybrid path extracts stills at up to 768 px, so a wider stored copy
+    # gives the model no extra detail (measured 2026-12-17).
+    app.config["VIDEO_UPLOAD_MAX_WIDTH"] = int(os.getenv("VIDEO_UPLOAD_MAX_WIDTH", 768))
     app.config["VIDEO_UPLOAD_MAX_SECONDS"] = int(os.getenv("VIDEO_UPLOAD_MAX_SECONDS", 1800))
     app.config["VIDEO_TRANSCRIPT_MAX_SECONDS"] = int(os.getenv("VIDEO_TRANSCRIPT_MAX_SECONDS", 900))
     app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
@@ -282,7 +284,9 @@ def load_config(app):
     app.config["MAX_IMAGE_WIDTH"] = int(os.getenv("MAX_IMAGE_WIDTH", 3840))
     app.config["MAX_IMAGE_HEIGHT"] = int(os.getenv("MAX_IMAGE_HEIGHT", 2160))
     app.config["MAX_IMAGE_SIZE_MB"] = int(os.getenv("MAX_IMAGE_SIZE_MB", 15))
-    app.config["MAX_IMAGE_SIZE"] = int(os.getenv("MAX_IMAGE_SIZE", 1536))
+    # 2048 px is where the vision model stops receiving more image tokens;
+    # larger inputs cost transfer time and storage without extra detail.
+    app.config["MAX_IMAGE_SIZE"] = int(os.getenv("MAX_IMAGE_SIZE", 2048))
     # Multi-image messages: when more than one image is attached, every image is
     # downscaled to this long side first — 4 images × ~1–4K vision tokens must
     # fit small context windows too.
@@ -296,6 +300,9 @@ def load_config(app):
     app.config["MAX_DOCUMENT_SIZE_MB"] = int(os.getenv("MAX_DOCUMENT_SIZE_MB", 50))
     app.config["MAX_VOICE_SIZE_MB"] = int(os.getenv("MAX_VOICE_SIZE_MB", 15))
     app.config["MAX_AUDIO_SIZE_MB"] = int(os.getenv("MAX_AUDIO_SIZE_MB", 15))
+    # 15 MB of a low-bitrate MP3 can hold more than an hour, so size alone is
+    # not a transcription budget. 0 disables the duration ceiling.
+    app.config["MAX_AUDIO_DURATION_SECONDS"] = int(os.getenv("MAX_AUDIO_DURATION_SECONDS", 1800))
     # A soundtrack attached to a message is not a voice note: 300 s of mp3
     # does not fit the 15 MB voice/audio cap, and a still-image video is capped here.
     app.config["MAX_SOUNDTRACK_SIZE_MB"] = int(os.getenv("MAX_SOUNDTRACK_SIZE_MB", 25))
@@ -313,7 +320,9 @@ def load_config(app):
     app.config["WHISPER_API_URL"] = os.getenv("WHISPER_API_URL", "")
 
     # Timeouts for services (not model-specific, used for HTTP requests)
-    app.config["WHISPER_API_TIMEOUT"] = int(os.getenv("WHISPER_API_TIMEOUT", 120))
+    # 30 minutes of audio measures ~200-230 s on the reference CPU
+    # (RTF 0.11-0.12), so 600 s leaves room for a cold start and a slower host.
+    app.config["WHISPER_API_TIMEOUT"] = int(os.getenv("WHISPER_API_TIMEOUT", 600))
     # Stop an idle Whisper container to free its resident model (0 = never).
     app.config["WHISPER_IDLE_TIMEOUT_S"] = int(os.getenv("WHISPER_IDLE_TIMEOUT_S", 1800))
 

@@ -216,13 +216,25 @@ the clip), and the chat name must be readable (`clip-audio-<date>.mp4`, `music-<
 never a UUID — including in the browser's "Save link as…" dialog.
 
 **An uploaded clip is stored at a usable size, not at the size the phone recorded.**
-Wider than `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than
-`VIDEO_UPLOAD_TARGET_MB` (25 MB) and the stored copy must be a 480 px mp4 (CRF 30,
+Wider than `VIDEO_UPLOAD_MAX_WIDTH` (768 px) or heavier than
+`VIDEO_UPLOAD_TARGET_MB` (25 MB) and the stored copy must be a 768 px mp4 (CRF 30,
 mono 16 kHz audio); longer than `VIDEO_UPLOAD_MAX_SECONDS` (1800 s) and it must be
 cut there, with the system line «Видео уменьшено до W×H…» **after** the user's
 message and before the answer (a notice above the message is a finding — measured
 2026-12-14: it was written first). A lone small narrow clip must be stored
-untouched (no second lossy pass). A clip over 24 MB goes up in 8 MB pieces
+untouched (no second lossy pass). The 768 px width matches the hybrid still cap;
+1080/1920 px stored copies would give the model the same stills (F56/F63).
+
+**Uploaded images and audio have explicit ceilings.** A single photo larger than
+`MAX_IMAGE_SIZE` (2048 px on the longest side) is resized proportionally to 2048 px
+with the localized reduction notice; a multi-image message resizes every image to
+`MAX_IMAGE_SIZE_MULTI` (1024 px). Audio longer than `MAX_AUDIO_DURATION_SECONDS`
+(1800 s / 30 min; `0` disables) is refused **before** Whisper is woken, with a
+localized `⚠️` sentence naming the duration and the limit; a 15 MB low-bitrate MP3
+is not automatically short enough. A clip used as a soundtrack is not transcribed
+and is governed by the video/mux limits, not this transcription ceiling.
+
+A clip over 24 MB goes up in 8 MB pieces
 (`/api/uploads/init`, `.chunk?index=N`, then a JSON message with `upload_id`): the
 bubble with the player must appear before the pieces finish, the percentage ticks on
 the send button, and after `send_message` the `<upload folder>/.chunks` directory

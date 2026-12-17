@@ -21,6 +21,7 @@ import redis
 from flask_babel import force_locale
 
 from app import db
+from modules.audio import AudioTooLongError
 
 from .code_check import check_answer
 from .db import (
@@ -8816,6 +8817,11 @@ class RedisRequestQueue:
 
         try:
             text = audio_module.transcribe(file_data, file_type, file_name, lang=lang)
+        except AudioTooLongError as exc:
+            error = self.app.modules["base"]._(
+                "The recording is {seconds} seconds long; the limit is {limit} seconds.", lang=lang
+            ).format(seconds=round(exc.duration), limit=exc.limit)
+            return {"error": f"⚠️ {error}", "is_error": True}
         except Exception:
             self.app.logger.exception("API transcription failed")
             error = self.app.modules["base"]._("Failed to recognize speech", lang=lang)
@@ -9634,7 +9640,27 @@ class RedisRequestQueue:
                 "message_id": message_id,
             }
 
-        transcribed_text = audio_module.transcribe(file_data, file_type, file_name, lang=lang)
+        try:
+            transcribed_text = audio_module.transcribe(file_data, file_type, file_name, lang=lang)
+        except AudioTooLongError as exc:
+            error_text = self.app.modules["base"]._(
+                "The recording is {seconds} seconds long; the limit is {limit} seconds.", lang=lang
+            ).format(seconds=round(exc.duration), limit=exc.limit)
+            error_msg = "⚠️ " + error_text
+            process_time = round(time.time() - process_start_time, 1)
+            completion_time_for_db = get_current_time_in_timezone_for_db(self.app)
+            message_id = save_message(
+                session_id, "assistant", error_msg, model_name="system", response_time=str(process_time)
+            )
+            return {
+                "response": error_msg,
+                "session_id": session_id,
+                "model_used": "system",
+                "assistant_timestamp": completion_time_for_db,
+                "response_time": process_time,
+                "is_error": True,
+                "message_id": message_id,
+            }
         process_time = round(time.time() - process_start_time, 1)
 
         if transcribed_text is None:
@@ -9833,13 +9859,23 @@ class RedisRequestQueue:
         file_is_soundtrack = bool(asks_for_media)
 
         transcribed: list[str] = []
+        too_long_errors: list[str] = []
         process_time = 0.0
         transcribed_message_id = None
         for audio in audios:
             if file_is_soundtrack and str(audio.get("role") or "") != "voice":
                 continue
             started = time.time()
-            text = audio_module.transcribe(audio.get("data"), audio.get("type"), audio.get("name"), lang=lang)
+            try:
+                text = audio_module.transcribe(audio.get("data"), audio.get("type"), audio.get("name"), lang=lang)
+            except AudioTooLongError as exc:
+                process_time += time.time() - started
+                too_long_errors.append(
+                    self.app.modules["base"]._(
+                        "The recording is {seconds} seconds long; the limit is {limit} seconds.", lang=lang
+                    ).format(seconds=round(exc.duration), limit=exc.limit)
+                )
+                continue
             process_time += time.time() - started
             text = str(text or "").strip()
             if not text:
@@ -9859,11 +9895,19 @@ class RedisRequestQueue:
                 response_time=str(round(process_time, 1)),
             )
 
+        if too_long_errors and (transcribed or str(request_data.get("text") or "").strip() or file_is_soundtrack):
+            for error_text in too_long_errors:
+                save_message(
+                    session_id, "assistant", "⚠️ " + error_text, model_name="system", response_time="0"
+                )
+
         # A typed question about an attached image or clip must still be answered
         # when the audio has no speech: the visual is the subject (measured
         # 2026-12-07, F41/F49 — the turn ended with "Failed to recognize speech").
         if not transcribed and not file_is_soundtrack and not str(request_data.get("text") or "").strip():
-            error_msg = self.app.modules["base"]._("Failed to recognize speech", lang)
+            error_msg = too_long_errors[0] if too_long_errors else self.app.modules["base"]._(
+                "Failed to recognize speech", lang
+            )
             message_id = save_message(
                 session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
             )

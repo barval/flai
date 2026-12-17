@@ -46,6 +46,15 @@ def strip_whisper_hallucinations(text: str) -> str:
     return cleaned
 
 
+class AudioTooLongError(ValueError):
+    """The audio exceeds MAX_AUDIO_DURATION_SECONDS; Whisper was not called."""
+
+    def __init__(self, duration: float, limit: int):
+        self.duration = float(duration)
+        self.limit = int(limit)
+        super().__init__(f"audio is {duration:.1f}s long; the limit is {limit}s")
+
+
 def whisper_service_url(gpu: bool) -> str:
     """ASR endpoint for the selected profile.
 
@@ -65,7 +74,8 @@ class AudioModule(TranslationMixin):
         self.logger = logging.getLogger(__name__)
         self.whisper_api_url = None
         self.available = False
-        self.timeout = 120
+        self.timeout = 600
+        self.max_duration = 1800
         self.supported_audio_mimetypes = [
             "audio/webm",
             "audio/wav",
@@ -115,7 +125,8 @@ class AudioModule(TranslationMixin):
         self.whisper_api_url = app.config.get("WHISPER_API_URL") or whisper_service_url(
             bool(app.config.get("WHISPER_GPU"))
         )
-        self.timeout = app.config.get("WHISPER_API_TIMEOUT", 120)
+        self.timeout = app.config.get("WHISPER_API_TIMEOUT", 600)
+        self.max_duration = int(app.config.get("MAX_AUDIO_DURATION_SECONDS", 1800) or 0)
 
         self.logger.info(f"Initializing AudioModule with Whisper URL: {self.whisper_api_url}")
 
@@ -235,10 +246,31 @@ class AudioModule(TranslationMixin):
             with open(target, "rb") as handle:
                 return handle.read(), "audio.mp3"
 
+    def _check_duration(self, audio_data, filename: str) -> None:
+        """Raise AudioTooLongError before the Whisper container is woken."""
+        limit = int(getattr(self, "max_duration", 1800) or 0)
+        if limit <= 0:
+            return
+        try:
+            raw = bytes(audio_data) if isinstance(audio_data, (bytes, bytearray)) else base64.b64decode(audio_data)
+        except Exception:  # noqa: BLE001 - malformed input is reported by the ASR call
+            return
+        if not raw:
+            return
+        from app.media_probe import media_duration_seconds
+
+        duration = media_duration_seconds(raw, filename)
+        if duration is not None and duration > limit:
+            self.logger.warning(
+                f"Audio too long for transcription: {duration:.1f}s > {limit}s ({filename})"
+            )
+            raise AudioTooLongError(duration, limit)
+
     def transcribe(
         self, audio_data, audio_format="audio/webm", filename="audio.webm", lang="ru", timeout_s: int | None = None
     ):
         """Wake an idle-stopped Whisper container, then transcribe one file."""
+        self._check_duration(audio_data, filename)
         with sidecar_idle.sidecar_activity("whisper"):
             if not sidecar_idle.ensure_sidecar_running("whisper"):
                 self.logger.error("Whisper sidecar did not start")

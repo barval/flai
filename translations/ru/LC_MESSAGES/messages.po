@@ -4761,6 +4761,10 @@ msgid "Largest audio upload (MB)"
 msgstr "Максимальный размер аудио (МБ)"
 
 #: app/templates/admin.html:925
+msgid "Longest audio accepted for transcription (seconds; 0 = unlimited)"
+msgstr "Максимальная длительность аудио для распознавания (секунды; 0 — без ограничения)"
+
+#: app/templates/admin.html:926
 msgid "Largest audio file accepted as a video soundtrack (MB)"
 msgstr "Максимальный размер аудио для звуковой дорожки видео (МБ)"
 

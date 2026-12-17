@@ -446,7 +446,10 @@ curl http://localhost:5000/v1/audio/transcriptions \
 | `model` | Accepted and ignored; FLAI uses the configured Whisper service. |
 
 Files above Flask's `MAX_CONTENT_LENGTH` receive `413 request_too_large` in the
-OpenAI error envelope. A transcription that exceeds `API_SYNC_MAX_WAIT` returns
+OpenAI error envelope. Audio longer than `MAX_AUDIO_DURATION_SECONDS` (default
+1800 s / 30 minutes; `0` disables the ceiling) is refused before enqueueing with
+`400 invalid_request_error` and code `audio_too_long`. A transcription that exceeds
+`API_SYNC_MAX_WAIT` returns
 `408 task_timeout`; its queue task continues, but this stateless endpoint does
 not persist the transcript into chat.
 

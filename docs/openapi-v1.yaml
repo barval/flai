@@ -423,9 +423,11 @@ paths:
         `verbose_json` are unsupported because the Whisper module provides no
         timestamps. `language` is an FLAI extension and `model` is ignored.
 
-        A transcription that exceeds `API_SYNC_MAX_WAIT` returns `408`; its queue
-        task continues, but this stateless endpoint does not persist the
-        transcript into chat.
+        Audio longer than `MAX_AUDIO_DURATION_SECONDS` (default 1800 s; `0`
+        disables the ceiling) is refused before enqueueing with `400` and error
+        code `audio_too_long`. A transcription that exceeds `API_SYNC_MAX_WAIT`
+        returns `408`; its queue task continues, but this stateless endpoint does
+        not persist the transcript into chat.
       operationId: createTranscription
       requestBody:
         required: true

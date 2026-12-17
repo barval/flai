@@ -59,6 +59,32 @@ def test_a_missing_probe_answers_none_so_the_mime_type_decides(monkeypatch):
     assert media_probe.has_video_stream(b"payload", "clip.mp4") is None
 
 
+def test_media_duration_from_bytes_uses_a_suffix_and_cleans_up(monkeypatch):
+    seen = {}
+
+    monkeypatch.setattr(media_probe.shutil, "which", lambda _name: "/usr/bin/ffprobe")
+
+    def fake_duration(path, timeout_s=20):
+        with open(path, "rb") as handle:
+            seen["bytes"] = handle.read()
+        seen["suffix"] = __import__("os").path.splitext(path)[1]
+        seen["path"] = path
+        return 12.5
+
+    monkeypatch.setattr(media_probe, "video_duration_seconds", fake_duration)
+
+    assert media_probe.media_duration_seconds(b"audio-bytes", "note.mp4") == 12.5
+    assert seen["bytes"] == b"audio-bytes"
+    assert seen["suffix"] == ".mp4"
+    assert not __import__("os").path.exists(seen["path"])
+
+
+def test_media_duration_is_none_without_ffprobe(monkeypatch):
+    monkeypatch.setattr(media_probe.shutil, "which", lambda _name: None)
+
+    assert media_probe.media_duration_seconds(b"audio-bytes", "note.mp3") is None
+
+
 def test_a_soundtrack_reports_an_audio_stream(monkeypatch):
     monkeypatch.setattr(media_probe.shutil, "which", lambda _name: "/usr/bin/ffprobe")
 

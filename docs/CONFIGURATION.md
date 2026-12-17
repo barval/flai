@@ -47,7 +47,7 @@ SD_CPP_DEFAULT_HEIGHT=1024
 SD_CPP_DEFAULT_CFG_SCALE=1.0    # 1.0 for flow-matching models (Z_image_turbo)
 SD_CPP_DEFAULT_STEPS=10         # 10 for Z_image_turbo
 SD_CPP_TIMEOUT=900              # 15 min for editing
-MAX_IMAGE_SIZE=1536             # Resize uploaded images to 1536px on longest side
+MAX_IMAGE_SIZE=2048             # Resize uploaded images to 2048px on longest side
 MAX_IMAGE_SIZE_MULTI=1024       # Per-image long side when several images are attached
 MAX_CHAT_IMAGES=4               # Max images per chat message (also for deep analysis)
 MAX_CHAT_AUDIO=4                # Max audio items per message (1 voice + 3 files, or 4 files)
@@ -55,6 +55,7 @@ MAX_IMAGE_SIZE_MB=15            # Max upload size of an attached image
 MAX_DOCUMENT_SIZE_MB=50         # Max upload size of a document
 MAX_VOICE_SIZE_MB=15            # Max upload size of a voice note
 MAX_AUDIO_SIZE_MB=15            # Max upload size of an audio file in chat
+MAX_AUDIO_DURATION_SECONDS=1800 # Longest audio accepted for transcription (0 = unlimited)
 MAX_SOUNDTRACK_SIZE_MB=25       # Max upload size of an audio file used as a soundtrack
 MEDIA_STILL_MAX_SECONDS=300     # Cap for a still image shown with an attached audio file
 MEDIA_MUX_TIMEOUT_S=300         # ffmpeg budget for muxing one attached clip
@@ -128,7 +129,7 @@ VIDEO_UNDERSTAND_MODE=auto        # auto | hybrid | wemm | off (auto: WeMM only 
 VIDEO_WEMM_MIN_VRAM_MB=24576      # below this card size auto takes stills + a Whisper transcript
 VIDEO_FRAMES_COUNT=8              # stills the hybrid path reads, one per scene
 VIDEO_UPLOAD_TARGET_MB=25         # an uploaded clip heavier than this is re-encoded
-VIDEO_UPLOAD_MAX_WIDTH=480        # ... and so is a clip wider than this
+VIDEO_UPLOAD_MAX_WIDTH=768        # ... and so is a clip wider than this (matches the 768 px still cap)
 VIDEO_UPLOAD_MAX_SECONDS=1800     # a longer clip is stored cut to this length
 VIDEO_TRANSCRIPT_MAX_SECONDS=900  # audio handed to Whisper (a long film is cut here)
 MAX_CHUNKED_UPLOAD_MB=2048        # a clip sent in 8 MB pieces may be this large
@@ -259,6 +260,7 @@ KERNEL_ENABLED=0             # 1 = one JSON decision (intent, phrase, sources, t
 KERNEL_CONSTRAINED=1         # Ask the server for a JSON object reply; 0 only for a backend that rejects response_format
 KERNEL_STRICT_SCHEMA=0       # Send the kernel's JSON Schema instead of JSON mode: an intent outside the list cannot be emitted. Measured neutral on the seed set, so it is off by default
 WHISPER_GPU=false           # Whisper on the GPU: start --profile with-whisper-gpu (with-tts-* for TTS); the model then keeps WHISPER_VRAM_MB of VRAM
+WHISPER_API_TIMEOUT=600     # Client timeout for one transcription (seconds)
 WHISPER_VRAM_MB=3000        # VRAM budget for the ASR container's CUDA context
 WHISPER_IDLE_TIMEOUT_S=1800 # stop the container after this many idle seconds (0 = never; first request reloads the model)
 CPU_REASONING_TTL=60          # CPU-only hosts: idle seconds before the reasoning model releases its RAM (unused when it fits next to the chat model)

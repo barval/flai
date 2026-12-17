@@ -87,7 +87,7 @@ def _save_task_images(uploads: list[Any], task_id: str) -> tuple[list[dict[str, 
     from app.utils import check_upload_quota, resize_image_if_needed, save_uploaded_file
 
     max_images = current_app.config.get("MAX_CHAT_IMAGES", 4)
-    max_size = current_app.config.get("MAX_IMAGE_SIZE", 1536)
+    max_size = current_app.config.get("MAX_IMAGE_SIZE", 2048)
     if len(uploads) > 1:
         max_size = current_app.config.get("MAX_IMAGE_SIZE_MULTI", 1024)
     user_id = session["login"]
@@ -228,6 +228,17 @@ def _save_task_audio(
         if not (audio_module and audio_module.is_audio_file(part_type, part_name)):
             with force_locale(lang):
                 return None, _("Only audio files can be attached to a task"), 400
+        limit_seconds = int(current_app.config.get("MAX_AUDIO_DURATION_SECONDS", 1800) or 0)
+        if limit_seconds > 0:
+            from app.media_probe import media_duration_seconds
+
+            duration = media_duration_seconds(file_bytes, part_name)
+            if duration is not None and duration > limit_seconds:
+                with force_locale(lang):
+                    error_text = _("The recording is {seconds} seconds long; the limit is {limit} seconds.").format(
+                        seconds=round(duration), limit=limit_seconds
+                    )
+                return None, error_text, 400
         quota_error = check_upload_quota(user_id, part_size)
         if quota_error:
             return None, quota_error, 413

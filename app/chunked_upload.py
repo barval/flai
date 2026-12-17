@@ -4,7 +4,7 @@
 A phone clip of a few minutes can be gigabytes, while a request body is capped at
 `MAX_CONTENT_LENGTH_MB`. The browser therefore sends 8 MB pieces into a
 directory of its own and a final message references the upload id; the assembled
-file is re-encoded by :mod:`app.video_prepare` (480 px, cut at the ceiling) and
+file is re-encoded by :mod:`app.video_prepare` (768 px, cut at the ceiling) and
 only the small result is stored — the quota is charged for that, not for the
 original.
 

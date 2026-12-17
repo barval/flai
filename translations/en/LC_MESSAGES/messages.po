@@ -4720,6 +4720,10 @@ msgid "Largest audio upload (MB)"
 msgstr "Largest audio upload (MB)"
 
 #: app/templates/admin.html:925
+msgid "Longest audio accepted for transcription (seconds; 0 = unlimited)"
+msgstr "Longest audio accepted for transcription (seconds; 0 = unlimited)"
+
+#: app/templates/admin.html:926
 msgid "Largest audio file accepted as a video soundtrack (MB)"
 msgstr "Largest audio file accepted as a video soundtrack (MB)"
 

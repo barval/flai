@@ -9,7 +9,7 @@ The project uses **Z_image_turbo** as the only image generation model:
 |-------|-------|-----------|------------|-------|
 | **Z_image_turbo** | 10 | 1.0 | up to 1536×1536 | Fast, flow-matching |
 
-All uploaded images are automatically resized to **1536px** on the longest side (configurable via `MAX_IMAGE_SIZE` in `.env`) to prevent Qwen3VL context overflow and reduce disk usage.
+All uploaded images are automatically resized to **2048px** on the longest side (configurable via `MAX_IMAGE_SIZE` in `.env`; several images in one message use `MAX_IMAGE_SIZE_MULTI`, 1024px) to keep the vision payload bounded and reduce disk usage. The vision model stops gaining image tokens above ~2048px, so larger inputs give no extra detail (measured 2026-12-17).
 
 Configure via `SD_MODEL_TYPE` in `.env`:
 ```bash

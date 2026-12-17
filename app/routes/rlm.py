@@ -119,7 +119,7 @@ def analyze():
         max_side = (
             current_app.config.get("MAX_IMAGE_SIZE_MULTI", 1024)
             if len(images) > 1
-            else current_app.config.get("MAX_IMAGE_SIZE", 1536)
+            else current_app.config.get("MAX_IMAGE_SIZE", 2048)
         )
         new_file_data, new_file_type, new_file_name, resized, _orig_dims, _new_dims = resize_image_if_needed(
             img_data, img_type, img_name, max_side

@@ -40,3 +40,5 @@ def test_built_pages_carry_the_authenticated_header(tmp_path):
     admin = (out / "admin-ru.html").read_text("utf-8")
     assert "theme-toggle" in chat
     assert "theme-toggle" in admin
+    assert "testuser" in chat
+    assert "testuser" in (out / "chat-en.html").read_text("utf-8")

@@ -36,7 +36,7 @@
     position: absolute;
     top: 15px;
     right: 35px;
-    color: #f1f1f1;
+    color: var(--flai-text_on_color);
     font-size: 40px;
     font-weight: bold;
     cursor: pointer;
@@ -46,7 +46,7 @@
 
 .image-modal-close:hover,
 .image-modal-close:focus {
-    color: #e74c3c;
+    color: var(--flai-danger);
     text-decoration: none;
 }
 
@@ -56,7 +56,7 @@
     width: 80%;
     max-width: 700px;
     text-align: center;
-    color: #ccc;
+    color: var(--flai-text_faint);
     padding: 10px 0;
     font-size: 1rem;
 }

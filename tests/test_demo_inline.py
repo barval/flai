@@ -39,3 +39,19 @@ def test_surviving_server_path_raises(tmp_path):
     (tmp_path / "app/static/js/a.js").write_text("var a=1;")
     with pytest.raises(ScrubError):
         inline_page('<source src="/static/media/clip.mp4"><script src="/static/js/a.js"></script>', tmp_path)
+
+
+def test_vendor_scripts_are_inserted_before_the_real_body_close(tmp_path):
+    _fixture(tmp_path)
+    (tmp_path / "app/static/vendor").mkdir(parents=True)
+    (tmp_path / "app/static/vendor/graph.js").write_text("window.GRAPH=1;")
+    html = (
+        '<script>var shell = "</body>";</script>'
+        "<p>page</p>"
+        '<script>var url = "/static/vendor/graph.js";</script>'
+        "</body>"
+    )
+    out = inline_page(html, tmp_path)
+    assert out.count("<script>window.GRAPH=1;</script>") == 1
+    assert out.endswith("<script>window.GRAPH=1;</script></body>")
+    assert 'var shell = "</body>";' in out

@@ -56,11 +56,14 @@ def chat_context(snapshot: dict[str, Any]) -> dict[str, Any]:
     except KeyError:
         models = {}
     embedding = (models.get("embedding") or {}).get("model_name") or "bge-m3"
+    answer_role = "universal" if (models.get("universal") or {}).get("model_name") else "reasoning"
+    context_window = _as_int((models.get(answer_role) or {}).get("context_length"), 0)
     return {
         "sessions": sessions,
         "documents": documents,
         "current_session": _showcase_session(sessions),
         "embedding_model": embedding,
+        "context_window": context_window,
     }
 
 

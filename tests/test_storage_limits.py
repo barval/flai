@@ -147,4 +147,4 @@ def test_users_table_fields_share_one_dark_theme_style():
     block = css.split('body.dark-theme #users-table td input[type="text"],', 1)[1].split("}", 1)[0]
     assert 'input[type="number"]' in block
     assert "#users-table td select" in block
-    assert "background: #2a2a2a" in block
+    assert "background: var(--flai-surface)" in block

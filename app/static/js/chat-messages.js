@@ -33,7 +33,7 @@ function showMessagesLoadingIndicator() {
     if (!chatArea) return;
 
     const isDark = document.body.classList.contains('dark-theme');
-    const bgColor = isDark ? 'rgba(30,30,30,0.85)' : 'rgba(255,255,255,0.85)';
+    const bgColor = isDark ? 'rgba(22,24,29,0.85)' : 'rgba(255,255,255,0.85)';
 
     const wrapper = document.createElement('div');
     wrapper.id = 'messages-loading-indicator';

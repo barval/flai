@@ -354,10 +354,11 @@ ${fileHtml}
         '/static/css/export.css'
     ];
 
-    // Add dark theme CSS if needed
+    // Add dark theme CSS if needed; theme.css carries the palette variables last
     if (document.body.classList.contains('dark-theme')) {
         cssFiles.push('/static/css/dark-theme.css');
     }
+    cssFiles.push('/static/css/theme.css');
 
     // Load all CSS files in parallel
     const cssContents = await Promise.all(

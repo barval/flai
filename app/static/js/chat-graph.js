@@ -585,7 +585,7 @@
     }
 
     function graphBackground() {
-        return document.body.classList.contains('dark-theme') ? '#1e1e1e' : '#ffffff';
+        return document.body.classList.contains('dark-theme') ? '#16181d' : '#ffffff';
     }
 
     function colorFor(kind, node) {

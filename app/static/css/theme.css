@@ -1,0 +1,219 @@
+/* app/static/css/theme.css */
+/*
+ * Semantic theme tokens for FLAI.
+ * Light palette: Cool Slate (light-1); dark palette: Graphite (dark-1).
+ * Component rules reference the --flai-* variables; the .dark-theme class
+ * on <body> swaps the palette without touching component styles.
+ */
+:root {
+  --flai-page_bg: #f3f5f8;
+  --flai-page_bg-rgb: 243, 245, 248;
+  --flai-surface: #ffffff;
+  --flai-surface-rgb: 255, 255, 255;
+  --flai-surface_alt: #f9fafc;
+  --flai-surface_alt-rgb: 249, 250, 252;
+  --flai-surface_soft: #f1f4f8;
+  --flai-surface_soft-rgb: 241, 244, 248;
+  --flai-surface_2: #e8edf3;
+  --flai-surface_2-rgb: 232, 237, 243;
+  --flai-surface_hover: #e1e7ef;
+  --flai-surface_hover-rgb: 225, 231, 239;
+  --flai-surface_active: #d5dee9;
+  --flai-surface_active-rgb: 213, 222, 233;
+  --flai-border_soft: #e9edf3;
+  --flai-border_soft-rgb: 233, 237, 243;
+  --flai-border: #dce3ec;
+  --flai-border-rgb: 220, 227, 236;
+  --flai-border_strong: #c3cedb;
+  --flai-border_strong-rgb: 195, 206, 219;
+  --flai-text: #1f2937;
+  --flai-text-rgb: 31, 41, 55;
+  --flai-text_2: #475569;
+  --flai-text_2-rgb: 71, 85, 105;
+  --flai-text_muted: #64748b;
+  --flai-text_muted-rgb: 100, 116, 139;
+  --flai-text_faint: #94a3b8;
+  --flai-text_faint-rgb: 148, 163, 184;
+  --flai-text_on_color: #ffffff;
+  --flai-text_on_color-rgb: 255, 255, 255;
+  --flai-header_bg: #223142;
+  --flai-header_bg-rgb: 34, 49, 66;
+  --flai-header_fg: #f3f6fa;
+  --flai-header_fg-rgb: 243, 246, 250;
+  --flai-header_fg_muted: #cbd5e1;
+  --flai-header_fg_muted-rgb: 203, 213, 225;
+  --flai-accent: #2f7ce0;
+  --flai-accent-rgb: 47, 124, 224;
+  --flai-accent_hover: #2566c4;
+  --flai-accent_hover-rgb: 37, 102, 196;
+  --flai-accent_text: #2566c4;
+  --flai-accent_text-rgb: 37, 102, 196;
+  --flai-accent_soft: #e4eefc;
+  --flai-accent_soft-rgb: 228, 238, 252;
+  --flai-accent_soft_hover: #d4e5fa;
+  --flai-accent_soft_hover-rgb: 212, 229, 250;
+  --flai-accent_border: #aac9ee;
+  --flai-accent_border-rgb: 170, 201, 238;
+  --flai-success: #1f8a4c;
+  --flai-success-rgb: 31, 138, 76;
+  --flai-success_hover: #18713e;
+  --flai-success_hover-rgb: 24, 113, 62;
+  --flai-success_soft: #e6f5ec;
+  --flai-success_soft-rgb: 230, 245, 236;
+  --flai-success_border: #b7e0c8;
+  --flai-success_border-rgb: 183, 224, 200;
+  --flai-danger: #d64541;
+  --flai-danger-rgb: 214, 69, 65;
+  --flai-danger_hover: #b83834;
+  --flai-danger_hover-rgb: 184, 56, 52;
+  --flai-danger_soft: #fdecea;
+  --flai-danger_soft-rgb: 253, 236, 234;
+  --flai-danger_border: #f3c1bd;
+  --flai-danger_border-rgb: 243, 193, 189;
+  --flai-warning: #a96600;
+  --flai-warning-rgb: 169, 102, 0;
+  --flai-warning_soft: #fdf3e1;
+  --flai-warning_soft-rgb: 253, 243, 225;
+  --flai-warning_border: #f0d9a8;
+  --flai-warning_border-rgb: 240, 217, 168;
+  --flai-purple: #7a4bb3;
+  --flai-purple-rgb: 122, 75, 179;
+  --flai-purple_soft: #f1eafb;
+  --flai-purple_soft-rgb: 241, 234, 251;
+  --flai-purple_border: #d9c8ef;
+  --flai-purple_border-rgb: 217, 200, 239;
+  --flai-pink: #c94a7c;
+  --flai-pink-rgb: 201, 74, 124;
+  --flai-user_bubble: #e4eefc;
+  --flai-user_bubble-rgb: 228, 238, 252;
+  --flai-logout_bg: #e74c3c;
+  --flai-logout_bg-rgb: 231, 76, 60;
+  --flai-logout_hover: #c0392b;
+  --flai-logout_hover-rgb: 192, 57, 43;
+  --flai-meta_text: #7f8b9c;
+  --flai-meta_text-rgb: 127, 139, 156;
+}
+
+.dark-theme {
+  --flai-page_bg: #16181d;
+  --flai-page_bg-rgb: 22, 24, 29;
+  --flai-surface: #1e2127;
+  --flai-surface-rgb: 30, 33, 39;
+  --flai-surface_alt: #23272f;
+  --flai-surface_alt-rgb: 35, 39, 47;
+  --flai-surface_soft: #20242a;
+  --flai-surface_soft-rgb: 32, 36, 42;
+  --flai-surface_2: #272c35;
+  --flai-surface_2-rgb: 39, 44, 53;
+  --flai-surface_hover: #323844;
+  --flai-surface_hover-rgb: 50, 56, 68;
+  --flai-surface_active: #3a4150;
+  --flai-surface_active-rgb: 58, 65, 80;
+  --flai-border_soft: #2a2f38;
+  --flai-border_soft-rgb: 42, 47, 56;
+  --flai-border: #343a45;
+  --flai-border-rgb: 52, 58, 69;
+  --flai-border_strong: #47505e;
+  --flai-border_strong-rgb: 71, 80, 94;
+  --flai-text: #e8ecf1;
+  --flai-text-rgb: 232, 236, 241;
+  --flai-text_2: #b6bfcb;
+  --flai-text_2-rgb: 182, 191, 203;
+  --flai-text_muted: #8a94a3;
+  --flai-text_muted-rgb: 138, 148, 163;
+  --flai-text_faint: #6b7585;
+  --flai-text_faint-rgb: 107, 117, 133;
+  --flai-text_on_color: #ffffff;
+  --flai-text_on_color-rgb: 255, 255, 255;
+  --flai-header_bg: #1a2330;
+  --flai-header_bg-rgb: 26, 35, 48;
+  --flai-header_fg: #eef2f6;
+  --flai-header_fg-rgb: 238, 242, 246;
+  --flai-header_fg_muted: #b8c3d1;
+  --flai-header_fg_muted-rgb: 184, 195, 209;
+  --flai-accent: #4a9fe8;
+  --flai-accent-rgb: 74, 159, 232;
+  --flai-accent_hover: #6ab3f0;
+  --flai-accent_hover-rgb: 106, 179, 240;
+  --flai-accent_text: #6ab3f0;
+  --flai-accent_text-rgb: 106, 179, 240;
+  --flai-accent_soft: #213446;
+  --flai-accent_soft-rgb: 33, 52, 70;
+  --flai-accent_soft_hover: #284056;
+  --flai-accent_soft_hover-rgb: 40, 64, 86;
+  --flai-accent_border: #355a7c;
+  --flai-accent_border-rgb: 53, 90, 124;
+  --flai-success: #56b97c;
+  --flai-success-rgb: 86, 185, 124;
+  --flai-success_hover: #6bc98e;
+  --flai-success_hover-rgb: 107, 201, 142;
+  --flai-success_soft: #1d3327;
+  --flai-success_soft-rgb: 29, 51, 39;
+  --flai-success_border: #2f5c44;
+  --flai-success_border-rgb: 47, 92, 68;
+  --flai-danger: #e8645c;
+  --flai-danger-rgb: 232, 100, 92;
+  --flai-danger_hover: #f07c75;
+  --flai-danger_hover-rgb: 240, 124, 117;
+  --flai-danger_soft: #3a2021;
+  --flai-danger_soft-rgb: 58, 32, 33;
+  --flai-danger_border: #6b3130;
+  --flai-danger_border-rgb: 107, 49, 48;
+  --flai-warning: #e0a84a;
+  --flai-warning-rgb: 224, 168, 74;
+  --flai-warning_soft: #3a2f1c;
+  --flai-warning_soft-rgb: 58, 47, 28;
+  --flai-warning_border: #6b5427;
+  --flai-warning_border-rgb: 107, 84, 39;
+  --flai-purple: #b38ce0;
+  --flai-purple-rgb: 179, 140, 224;
+  --flai-purple_soft: #2b2238;
+  --flai-purple_soft-rgb: 43, 34, 56;
+  --flai-purple_border: #51406b;
+  --flai-purple_border-rgb: 81, 64, 107;
+  --flai-pink: #e07aa8;
+  --flai-pink-rgb: 224, 122, 168;
+  --flai-user_bubble: #233a50;
+  --flai-user_bubble-rgb: 35, 58, 80;
+  --flai-logout_bg: #c0392b;
+  --flai-logout_bg-rgb: 192, 57, 43;
+  --flai-logout_hover: #a93226;
+  --flai-logout_hover-rgb: 169, 50, 38;
+  --flai-meta_text: #9aa5b3;
+  --flai-meta_text-rgb: 154, 165, 179;
+}
+
+/* Shared palette polish; component rules use the --flai-* tokens above. */
+html, body { background-color: var(--flai-page_bg); }
+.chat-container { background-color: var(--flai-page_bg); }
+.chat-main { background-color: transparent; }
+.chat-messages, .document-preview {
+    background-color: var(--flai-surface);
+    border-color: var(--flai-border_soft);
+}
+.sessions-sidebar {
+    background-color: var(--flai-surface_soft);
+    border-right-color: var(--flai-border);
+}
+.sessions-header {
+    background-color: var(--flai-surface_soft);
+    border-bottom-color: var(--flai-border);
+}
+header, footer { background-color: var(--flai-header_bg); }
+.message-input #voice-record-button:not(.recording),
+.message-input #attach-file-button { background-color: var(--flai-surface_hover); }
+.message-input #voice-record-button:not(.recording):hover,
+.message-input #attach-file-button:hover { background-color: var(--flai-surface_active); }
+.header-tab { background-color: var(--flai-surface_2); }
+.header-tab:hover { background-color: var(--flai-surface_hover); }
+.header-tab.active,
+.header-tab.active:hover {
+    background-color: var(--flai-accent_soft_hover);
+    border-bottom-color: var(--flai-accent);
+}
+.header-tab.active span { color: var(--flai-accent_text); }
+input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opacity: 1; }
+::selection { background: var(--flai-accent_soft); color: var(--flai-text); }
+::-webkit-scrollbar-track { background: var(--flai-surface_soft); }
+::-webkit-scrollbar-thumb { background: var(--flai-border_strong); }
+::-webkit-scrollbar-thumb:hover { background: var(--flai-text_muted); }

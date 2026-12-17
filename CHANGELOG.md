@@ -2,6 +2,18 @@
 
 ### Changed
 
+- **New light and dark colour schemes on a shared token layer.** The light theme
+  is now **Cool Slate** (cool grey-blue canvas, white cards, deep slate header,
+  calm blue accent) and the dark theme **Graphite** (refined dark panels, cleaner
+  surface hierarchy, brighter blue accent). Every component stylesheet in
+  `app/static/css/` now references semantic `--flai-*` variables defined in the
+  new `theme.css` (`:root` for light, `.dark-theme` for dark); `dark-theme.css`
+  keeps only the dark-specific rules and native-control colour scheme. The
+  light palette gained clearer active tabs, visible microphone/attachment
+  buttons, muted meta tone for session dates and message headers, and the dark
+  button keeps its saturated red. The offline demo pages were rebuilt with the
+  new themes; exported chats include `theme.css`. Tests:
+  `tests/test_theme_tokens.py`.
 - **Long-term memory now lives in PostgreSQL and no longer needs a torch sidecar.**
   Free-text notes, the always-injected profile block and its closed history moved
   from the SuperLocalMemory SQLite daemon into `memory_entries`, beside the typed

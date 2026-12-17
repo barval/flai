@@ -35,6 +35,7 @@ def build_page(lang: str, kind: str, demo_dir: Path = DEMO_DIR) -> str:
     context = chat_context(snapshot) if kind == "chat" else admin_context(snapshot)
     context["session"] = {
         "login": login_name,
+        "name": "testuser",
         "is_admin": kind == "admin",
         "language": lang,
         "theme": "light",

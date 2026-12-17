@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/markdown.css', v=config.STATIC_VERSION) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/chat-graph.css', v=config.STATIC_VERSION) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css', v=config.STATIC_VERSION) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=config.STATIC_VERSION) }}">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <script>
         window.DEBUG_JS = {% if config.get('DEBUG_JS') %}true{% else %}false{% endif %};

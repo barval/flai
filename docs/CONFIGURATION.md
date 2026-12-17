@@ -51,9 +51,10 @@ MAX_IMAGE_SIZE=1536             # Resize uploaded images to 1536px on longest si
 MAX_IMAGE_SIZE_MULTI=1024       # Per-image long side when several images are attached
 MAX_CHAT_IMAGES=4               # Max images per chat message (also for deep analysis)
 MAX_CHAT_AUDIO=4                # Max audio items per message (1 voice + 3 files, or 4 files)
-MAX_IMAGE_SIZE_MB=5             # Max upload size of an attached image
+MAX_IMAGE_SIZE_MB=15            # Max upload size of an attached image
 MAX_DOCUMENT_SIZE_MB=50         # Max upload size of a document
-MAX_VOICE_SIZE_MB=5             # Max upload size of a voice note
+MAX_VOICE_SIZE_MB=15            # Max upload size of a voice note
+MAX_AUDIO_SIZE_MB=15            # Max upload size of an audio file in chat
 MAX_SOUNDTRACK_SIZE_MB=25       # Max upload size of an audio file used as a soundtrack
 MEDIA_STILL_MAX_SECONDS=300     # Cap for a still image shown with an attached audio file
 MEDIA_MUX_TIMEOUT_S=300         # ffmpeg budget for muxing one attached clip
@@ -287,7 +288,7 @@ DEBUG_API_ENABLED=false   # Set to 'true' only for development/testing
 
 **Public API (/v1):**
 ```bash
-API_RATE_LIMIT=60 per minute;1000 per hour  # Per-key-owner request budget for chat, embeddings, audio, media, files, RLM, sessions, tasks
+API_RATE_LIMIT=120 per minute;5000 per hour  # Per-key-owner request budget for chat, embeddings, audio, media, files, RLM, sessions, tasks
 API_MAX_CONCURRENT_WAITS=64                 # Max synchronous waiters before 429 with Retry-After
 API_CORS_ORIGINS=                           # Comma-separated exact origins allowed to call /v1 from browser (empty = closed)
 API_SYNC_MAX_WAIT=600                       # Seconds a sync/streaming request waits for its task (default 600)

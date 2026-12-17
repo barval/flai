@@ -876,7 +876,7 @@ mind when choosing client timeouts:
   nothing is left running. A request that is rejected, times out or finishes
   returns its slot immediately. Async jobs (image, video) do not hold a slot
   after they are enqueued.
-- `API_RATE_LIMIT` (default `60 per minute;1000 per hour`) bounds
+- `API_RATE_LIMIT` (default `120 per minute;5000 per hour`) bounds
   `POST /v1/chat/completions`, `POST /v1/embeddings`, `/v1/audio/*`,
   `/v1/images/*`, `/v1/videos*`, `/v1/flai/tasks*`, `/v1/flai/chat/async`,
   `/v1/files*`, `/v1/flai/documents*`, `POST /v1/flai/rlm` and
@@ -915,7 +915,7 @@ API_CORS_ORIGINS=https://home.example, https://tools.example
 |---|---|---|
 | `API_ENABLED` | `true` | Master switch. When `false`, every `/v1` request returns `503 api_disabled`. |
 | `API_SYNC_MAX_WAIT` | `600` | Seconds a synchronous or streaming request waits for its task. |
-| `API_RATE_LIMIT` | `60 per minute;1000 per hour` | Request budget per key owner for chat, embeddings, audio, media generation, files/documents, deep analysis, sessions and task-control endpoints. Reported by `GET /v1/flai/me`. |
+| `API_RATE_LIMIT` | `120 per minute;5000 per hour` | Request budget per key owner for chat, embeddings, audio, media generation, files/documents, deep analysis, sessions and task-control endpoints. Reported by `GET /v1/flai/me`. |
 | `API_MAX_CONCURRENT_WAITS` | `64` | Requests that may wait for a queued task at once. Reported by `GET /v1/flai/me`. |
 | `API_CORS_ORIGINS` | _(empty)_ | Comma-separated exact origins allowed to call `/v1` from a browser. Empty means no browser access. |
 

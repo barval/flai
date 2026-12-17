@@ -61,7 +61,7 @@ from app.utils import (
 from modules import voice_isolation
 
 API_PREFIX = "/v1"
-DEFAULT_API_RATE_LIMIT = "60 per minute;1000 per hour"
+DEFAULT_API_RATE_LIMIT = "120 per minute;5000 per hour"
 DEFAULT_MAX_CONCURRENT_WAITS = 64
 CORS_ALLOWED_HEADERS = "Authorization, Content-Type"
 CORS_MAX_AGE = "600"

@@ -271,9 +271,9 @@ def load_config(app):
     app.config["LTX_VIDEO_VRAM_MB"] = int(os.getenv("LTX_VIDEO_VRAM_MB", "8500"))
 
     # Storage quotas (per user)
-    app.config["MAX_UPLOAD_STORAGE_MB"] = int(os.getenv("MAX_UPLOAD_STORAGE_MB", 500))
-    app.config["MAX_DOCUMENTS_STORAGE_MB"] = int(os.getenv("MAX_DOCUMENTS_STORAGE_MB", 500))
-    app.config["MAX_DOCUMENTS_PER_USER"] = int(os.getenv("MAX_DOCUMENTS_PER_USER", 500))
+    app.config["MAX_UPLOAD_STORAGE_MB"] = int(os.getenv("MAX_UPLOAD_STORAGE_MB", 1024))
+    app.config["MAX_DOCUMENTS_STORAGE_MB"] = int(os.getenv("MAX_DOCUMENTS_STORAGE_MB", 1024))
+    app.config["MAX_DOCUMENTS_PER_USER"] = int(os.getenv("MAX_DOCUMENTS_PER_USER", 1000))
 
     # Admin Monitoring tab: how long a computed payload stays cached in Redis
     app.config["MONITORING_CACHE_TTL"] = 60
@@ -281,7 +281,7 @@ def load_config(app):
     # Image validation settings (shared)
     app.config["MAX_IMAGE_WIDTH"] = int(os.getenv("MAX_IMAGE_WIDTH", 3840))
     app.config["MAX_IMAGE_HEIGHT"] = int(os.getenv("MAX_IMAGE_HEIGHT", 2160))
-    app.config["MAX_IMAGE_SIZE_MB"] = int(os.getenv("MAX_IMAGE_SIZE_MB", 5))
+    app.config["MAX_IMAGE_SIZE_MB"] = int(os.getenv("MAX_IMAGE_SIZE_MB", 15))
     app.config["MAX_IMAGE_SIZE"] = int(os.getenv("MAX_IMAGE_SIZE", 1536))
     # Multi-image messages: when more than one image is attached, every image is
     # downscaled to this long side first — 4 images × ~1–4K vision tokens must
@@ -294,10 +294,10 @@ def load_config(app):
 
     # Document upload settings
     app.config["MAX_DOCUMENT_SIZE_MB"] = int(os.getenv("MAX_DOCUMENT_SIZE_MB", 50))
-    app.config["MAX_VOICE_SIZE_MB"] = int(os.getenv("MAX_VOICE_SIZE_MB", 5))
-    app.config["MAX_AUDIO_SIZE_MB"] = int(os.getenv("MAX_AUDIO_SIZE_MB", 4))
+    app.config["MAX_VOICE_SIZE_MB"] = int(os.getenv("MAX_VOICE_SIZE_MB", 15))
+    app.config["MAX_AUDIO_SIZE_MB"] = int(os.getenv("MAX_AUDIO_SIZE_MB", 15))
     # A soundtrack attached to a message is not a voice note: 300 s of mp3
-    # does not fit the 4 MB voice cap, and a still-image video is capped here.
+    # does not fit the 15 MB voice/audio cap, and a still-image video is capped here.
     app.config["MAX_SOUNDTRACK_SIZE_MB"] = int(os.getenv("MAX_SOUNDTRACK_SIZE_MB", 25))
     app.config["MEDIA_STILL_MAX_SECONDS"] = int(os.getenv("MEDIA_STILL_MAX_SECONDS", 300))
     app.config["MEDIA_MUX_TIMEOUT_S"] = int(os.getenv("MEDIA_MUX_TIMEOUT_S", 300))
@@ -681,7 +681,7 @@ def load_config(app):
     app.config["API_SYNC_MAX_WAIT"] = int(os.getenv("API_SYNC_MAX_WAIT", "600"))
     # Per-key-owner request budget for the expensive /v1 endpoints.
     # Reported by GET /v1/flai/me, so it must be the limit that is enforced.
-    app.config["API_RATE_LIMIT"] = os.getenv("API_RATE_LIMIT", "60 per minute;1000 per hour")
+    app.config["API_RATE_LIMIT"] = os.getenv("API_RATE_LIMIT", "120 per minute;5000 per hour")
     # How many /v1 requests may wait for a queued task at the same time. Each
     # waiter holds a request thread for up to API_SYNC_MAX_WAIT, so an uncapped
     # burst would pile up on a single-worker server; a full set is shed with

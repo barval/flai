@@ -50,6 +50,17 @@
   without a runtime download, and `.dockerignore` excludes local backups and
   working notes from the web build context.
 
+- **Raised upload, storage and API limits.** `MAX_IMAGE_SIZE_MB`,
+  `MAX_AUDIO_SIZE_MB` and `MAX_VOICE_SIZE_MB` rose to **15 MB**,
+  `MAX_DOCUMENTS_PER_USER` to **1000**, `MAX_DOCUMENTS_STORAGE_MB` and
+  `MAX_UPLOAD_STORAGE_MB` to **1024 MB**, and `API_RATE_LIMIT` to
+  **120 per minute;5000 per hour**. Measured on the reference host: a 12.7 MB
+  7000×5000 image decodes and resizes to 1536 px in 0.39 s (1024 px: 0.37 s),
+  so the 1536/1024 px image targets were kept; a 15 s/30 MB 1080p clip
+  re-encodes at 480 px in 0.75 s to 0.20 MB (360 px: 0.66 s/0.15 MB; 320 px:
+  0.64 s/0.13 MB), so the 480 px stored-video target was kept; Whisper took
+  6.9/7.2/13.8 s for 30/60/120 s audio after a ~7 s cold start (RTF 0.11–0.12).
+
 ## [v14.0] — 2026-12-16
 
 ### Changed

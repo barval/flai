@@ -95,7 +95,7 @@ A reasoning mode for serious work across multiple documents: comparing contracts
 
 ### How many files can I attach to one chat message?
 
-Up to **4 images** plus one document, or up to **4 audio items** — one voice recording and several audio files (1 voice + 3 files, or 4 files; voice + one image is also allowed). Images attach as thumbnails (no taller than the Send button), documents/audio/voice as emoji chips. A chat-attached document is saved to your Documents and indexed through the normal RAG pipeline, so the model answers questions about it; scanned PDFs are OCR-recognized with a 30-minute budget per document (`OCR_TIME_BUDGET_S`). Every audio item is transcribed in order and the transcripts, together with your typed text, form the question — an audio message is always answered. Limits: image 5 MB, audio 4 MB (voice 5 MB), document 50 MB, audio items per message 4 (`MAX_CHAT_AUDIO`), request body 256 MB (a larger clip is sent in pieces, up to 2 GB).
+Up to **4 images** plus one document, or up to **4 audio items** — one voice recording and several audio files (1 voice + 3 files, or 4 files; voice + one image is also allowed). Images attach as thumbnails (no taller than the Send button), documents/audio/voice as emoji chips. A chat-attached document is saved to your Documents and indexed through the normal RAG pipeline, so the model answers questions about it; scanned PDFs are OCR-recognized with a 30-minute budget per document (`OCR_TIME_BUDGET_S`). Every audio item is transcribed in order and the transcripts, together with your typed text, form the question — an audio message is always answered. Limits: image 15 MB, audio 15 MB (voice 15 MB), document 50 MB, audio items per message 4 (`MAX_CHAT_AUDIO`), request body 256 MB (a larger clip is sent in pieces, up to 2 GB).
 
 ### How do I schedule a reminder or an action?
 
@@ -159,7 +159,7 @@ Yes — a public OpenAI-compatible API. `/v1/chat/completions`, `/v1/embeddings`
 
 ### Is the API rate-limited?
 
-Yes: 60 requests per minute and 1000 per hour, counted per API key owner (all of one user's keys share one budget). See [API.md](API.md).
+Yes: 120 requests per minute and 5000 per hour, counted per API key owner (all of one user's keys share one budget). See [API.md](API.md).
 
 ---
 

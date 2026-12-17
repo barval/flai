@@ -791,7 +791,7 @@ DESCRIPTIONS: dict[str, str] = {
     "MESSAGES_DEFAULT_LIMIT": "Messages loaded per session by default",
     "MESSAGES_MAX_LIMIT": "Largest message page the API returns",
     "API_ENABLED": "Enable the public OpenAI-compatible API",
-    "API_RATE_LIMIT": "Rate limits, e.g. 60 per minute;1000 per hour",
+    "API_RATE_LIMIT": "Rate limits, e.g. 120 per minute;5000 per hour",
     "API_MAX_CONCURRENT_WAITS": "Synchronous API waiters per instance",
     "API_SYNC_MAX_WAIT": "How long a synchronous request waits (seconds)",
     "API_CORS_ORIGINS": "Allowed origins for /v1, comma separated",

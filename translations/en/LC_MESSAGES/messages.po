@@ -5030,8 +5030,8 @@ msgid "Enable the public OpenAI-compatible API"
 msgstr "Enable the public OpenAI-compatible API"
 
 #: app/templates/admin.html:994
-msgid "Rate limits, e.g. 60 per minute;1000 per hour"
-msgstr "Rate limits, e.g. 60 per minute;1000 per hour"
+msgid "Rate limits, e.g. 120 per minute;5000 per hour"
+msgstr "Rate limits, e.g. 120 per minute;5000 per hour"
 
 #: app/templates/admin.html:995
 msgid "Synchronous API waiters per instance"

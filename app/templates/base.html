@@ -76,7 +76,9 @@
                 {% if not session.get('is_admin') %}
                 <div class="api-keys-panel" id="api-keys-panel" hidden
                      data-revoke-label="{{ _('api_keys_revoke') }}"
-                     data-revoke-confirm="{{ _('api_keys_revoke_confirm') }}">
+                     data-revoke-confirm="{{ _('api_keys_revoke_confirm') }}"
+                     data-delete-label="{{ _('Delete') }}"
+                     data-delete-confirm="{{ _('api_keys_delete_confirm') }}">
                     <div class="scheduler-section" id="scheduler-section"
                          data-empty-label="{{ _('Nothing scheduled') }}"
                          data-delete-label="{{ _('Delete') }}"

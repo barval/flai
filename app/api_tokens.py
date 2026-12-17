@@ -97,6 +97,20 @@ def revoke_api_token(login: str, token_id: int) -> bool:
         return bool(cursor.rowcount and cursor.rowcount > 0)
 
 
+def delete_revoked_api_token(login: str, token_id: int) -> bool:
+    """Delete a revoked token owned by the user; active keys must be revoked first."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            DELETE FROM api_tokens
+            WHERE id = %s AND login = %s AND revoked_at IS NOT NULL
+            """,
+            (token_id, login),
+        )
+        return bool(cursor.rowcount and cursor.rowcount > 0)
+
+
 def touch_api_token(token_id: int) -> None:
     """Update last-used time no more than once per five minutes."""
     with get_db() as conn:

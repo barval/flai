@@ -14,6 +14,11 @@
   button keeps its saturated red. The offline demo pages were rebuilt with the
   new themes; exported chats include `theme.css`. Tests:
   `tests/test_theme_tokens.py`.
+- **Revoked API keys can be deleted.** The profile popup now shows a Delete button
+  on already revoked keys; `DELETE /api-keys/tokens/<id>` removes only a revoked
+  key owned by the caller and refuses active keys (`404`), so the key list no
+  longer grows forever. The confirmation text is localized; the strikethrough
+  now applies to the data cells, leaving the action button readable.
 - **Long-term memory now lives in PostgreSQL and no longer needs a torch sidecar.**
   Free-text notes, the always-injected profile block and its closed history moved
   from the SuperLocalMemory SQLite daemon into `memory_entries`, beside the typed

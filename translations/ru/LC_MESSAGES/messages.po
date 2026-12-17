@@ -5826,6 +5826,10 @@ msgid "api_keys_revoke_confirm"
 msgstr "Отозвать этот API-ключ? Интеграции с ним перестанут работать."
 
 #: app/templates/base.html:80
+msgid "api_keys_delete_confirm"
+msgstr "Удалить этот отозванный ключ? Это действие необратимо."
+
+#: app/templates/base.html:80
 msgid "Nothing scheduled"
 msgstr "Ничего не запланировано"
 

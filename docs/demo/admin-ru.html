@@ -704,7 +704,7 @@ header {
 .api-keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .api-keys-table th,
 .api-keys-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--flai-border); }
-.api-keys-table tr.revoked { opacity: 0.5; text-decoration: line-through; }
+.api-keys-table tr.revoked td:not(:last-child) { opacity: 0.55; text-decoration: line-through; }
 .api-keys-revoke { padding: 2px 8px; color: var(--flai-danger); background: none; border: 1px solid var(--flai-danger); border-radius: 4px; cursor: pointer; }
 .tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
 .gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
@@ -6998,7 +6998,7 @@ header {
 .api-keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .api-keys-table th,
 .api-keys-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--flai-border); }
-.api-keys-table tr.revoked { opacity: 0.5; text-decoration: line-through; }
+.api-keys-table tr.revoked td:not(:last-child) { opacity: 0.55; text-decoration: line-through; }
 .api-keys-revoke { padding: 2px 8px; color: var(--flai-danger); background: none; border: 1px solid var(--flai-danger); border-radius: 4px; cursor: pointer; }
 .tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
 .gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
@@ -22757,6 +22757,17 @@ async function apiKeysLoad() {
 
         if (token.revoked_at) {
             row.classList.add('revoked');
+            const remove = document.createElement('button');
+            remove.className = 'api-keys-revoke api-keys-delete';
+            remove.textContent = panel.dataset.deleteLabel || 'Delete';
+            remove.addEventListener('click', async () => {
+                if (!window.confirm(panel.dataset.deleteConfirm || '')) return;
+                const deleteResponse = await apiKeysRequest(`${API_KEYS_ENDPOINT}/${token.id}`, {
+                    method: 'DELETE',
+                });
+                if (deleteResponse.ok) apiKeysLoad();
+            });
+            actionCell.appendChild(remove);
         } else {
             const revoke = document.createElement('button');
             revoke.className = 'api-keys-revoke';

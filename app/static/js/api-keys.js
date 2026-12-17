@@ -117,6 +117,17 @@ async function apiKeysLoad() {
 
         if (token.revoked_at) {
             row.classList.add('revoked');
+            const remove = document.createElement('button');
+            remove.className = 'api-keys-revoke api-keys-delete';
+            remove.textContent = panel.dataset.deleteLabel || 'Delete';
+            remove.addEventListener('click', async () => {
+                if (!window.confirm(panel.dataset.deleteConfirm || '')) return;
+                const deleteResponse = await apiKeysRequest(`${API_KEYS_ENDPOINT}/${token.id}`, {
+                    method: 'DELETE',
+                });
+                if (deleteResponse.ok) apiKeysLoad();
+            });
+            actionCell.appendChild(remove);
         } else {
             const revoke = document.createElement('button');
             revoke.className = 'api-keys-revoke';

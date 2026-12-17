@@ -5775,6 +5775,10 @@ msgid "api_keys_revoke_confirm"
 msgstr "Revoke this API key? Integrations using it will stop working."
 
 #: app/templates/base.html:80
+msgid "api_keys_delete_confirm"
+msgstr "Delete this revoked key? This cannot be undone."
+
+#: app/templates/base.html:80
 msgid "Nothing scheduled"
 msgstr "Nothing scheduled"
 

@@ -826,6 +826,23 @@ class _MockDatabase:
     # ── DELETE ─────────────────────────────────────────────────────────
 
     def _do_delete(self, sql: str, sql_u: str, params: tuple):
+        if "FROM API_TOKENS" in sql_u:
+            token_id = params[0]
+            login = params[1] if len(params) > 1 else None
+            removed = 0
+            kept = []
+            for row in self._api_tokens:
+                matches = row["id"] == token_id and (login is None or row["login"] == login)
+                if matches and "REVOKED_AT IS NOT NULL" in sql_u and row["revoked_at"] is None:
+                    matches = False
+                if matches:
+                    removed += 1
+                else:
+                    kept.append(row)
+            self._api_tokens = kept
+            self._result(None, rowcount=removed)
+            return
+
         # DELETE FROM messages WHERE session_id = %s
         if "FROM MESSAGES" in sql_u:
             sid = params[0]

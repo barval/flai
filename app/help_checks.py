@@ -3388,7 +3388,7 @@ def check_performance(ctx: CheckContext) -> list[Finding]:
                     ).format(role=role_label, measured=measured, expected=expected),
                 )
             )
-    elif (ncm and ncm > 0) or (ngl is not None and ngl > 0):
+    elif ngl is not None and ngl > 0:
         findings.append(
             Finding(
                 STATUS_WARN,

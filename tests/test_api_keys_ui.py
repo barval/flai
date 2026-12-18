@@ -176,6 +176,8 @@ class TestApiKeyManagementRoutes:
         assert "row.append(nameCell, prefixCell, datesCell, actionCell)" in script
 
         css = Path("app/static/css/header-footer.css").read_text(encoding="utf-8")
+        assert ".logout-container span {" not in css
+        assert ".logout-container .header-row.row1 span {" in css
         assert ".api-keys-date-line { display: block; white-space: nowrap; }" in css
         assert ".api-keys-revoke { padding: 2px 8px;" in css
         assert "cursor: pointer; white-space: nowrap; }" in css

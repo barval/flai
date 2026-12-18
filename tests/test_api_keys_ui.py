@@ -71,6 +71,41 @@ class TestApiKeyManagementRoutes:
         assert 'id="api-keys-panel"' in html
         assert 'id="api-keys-btn"' in html
         assert 'class="api-keys-btn"' not in html
+        assert "data-delete-label=" in html
+        assert "data-delete-confirm=" in html
+
+    def test_delete_removes_only_revoked_keys(self, logged_in_client, test_app):
+        token, record = create_api_token("keyowner", name="old")
+        active, active_record = create_api_token("keyowner", name="active")
+
+        refused = logged_in_client.delete(f"/api-keys/tokens/{active_record['id']}")
+        assert refused.status_code == 404
+        assert verify_api_token(active) is not None
+
+        assert logged_in_client.post(f"/api-keys/tokens/{record['id']}/revoke").status_code == 200
+        deleted = logged_in_client.delete(f"/api-keys/tokens/{record['id']}")
+        assert deleted.status_code == 200
+        assert deleted.get_json()["status"] == "deleted"
+        assert verify_api_token(token) is None
+        assert [item["name"] for item in list_api_tokens("keyowner")] == ["active"]
+
+    def test_delete_is_owner_scoped(self, logged_in_client, test_app):
+        _, record = create_api_token("keyowner", name="old")
+        create_user(login="otherkey", password="pw-otherkey-123", name="Other")
+        logged_in_client.post(f"/api-keys/tokens/{record['id']}/revoke")
+        with test_app.test_client() as other_client:
+            with other_client.session_transaction() as browser_session:
+                browser_session["login"] = "otherkey"
+            denied = other_client.delete(f"/api-keys/tokens/{record['id']}")
+        assert denied.status_code == 404
+        assert len(list_api_tokens("keyowner")) == 1
+
+    def test_revoked_rows_offer_delete_in_the_ui(self):
+        from pathlib import Path
+
+        source = Path("app/static/js/api-keys.js").read_text(encoding="utf-8")
+        assert "api-keys-delete" in source
+        assert "method: 'DELETE'" in source
 
     def test_username_label_is_the_key_panel_trigger(self, logged_in_client):
         response = logged_in_client.get("/chat")
@@ -124,3 +159,27 @@ class TestApiKeyManagementRoutes:
 
         assert response.status_code == 201
         assert len(list_api_tokens("keyowner")) == 1
+
+    def test_key_table_combines_created_and_used_into_one_two_line_column(self, logged_in_client):
+        from pathlib import Path
+
+        html = logged_in_client.get("/chat").get_data(as_text=True)
+        header = re.search(r'<table class="api-keys-table">.*?</thead>', html, re.S)
+        assert header is not None
+        assert len(re.findall(r"<th(?:\s|>)", header.group(0))) == 4
+        assert "Создан / использован" in html or "Created / used" in html
+        assert "api_keys_col_created" not in html
+        assert "api_keys_col_last_used" not in html
+
+        script = Path("app/static/js/api-keys.js").read_text(encoding="utf-8")
+        assert script.count("api-keys-date-line") == 2
+        assert "row.append(nameCell, prefixCell, datesCell, actionCell)" in script
+
+        css = Path("app/static/css/header-footer.css").read_text(encoding="utf-8")
+        assert ".logout-container span {" not in css
+        assert ".logout-container .header-row.row1 span {" in css
+        assert ".api-keys-date-line { display: block; white-space: nowrap; }" in css
+        assert ".api-keys-revoke { padding: 2px 8px;" in css
+        assert "cursor: pointer; white-space: nowrap; }" in css
+        assert "min-width: 480px" not in css
+        assert ".api-keys-panel { left: 16px; overflow-x: hidden; }" in css

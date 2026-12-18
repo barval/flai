@@ -37,6 +37,7 @@ python3 .opencode/skills/preparing-flai-release/scripts/check_behaviour_claims.p
 python3 .opencode/skills/preparing-flai-release/scripts/check_deploy_keys.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_mypy_ratchet.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_skills_coverage.py
+python3 .opencode/skills/preparing-flai-release/scripts/check_help_coverage.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_default_model.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_model_requirements.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_readme_features.py
@@ -83,6 +84,8 @@ skills all worked. An unowned tool, a missing phrase in either language, or list
 length is a finding. A new chat tool is covered only when its entry in `TOOL_OWNER` names a
 capability **and** a bullet in both languages mentions it: measured, v13.7 added
 `list_documents` and `read_document` and the gate failed until both were declared.
+
+`check_help_coverage.py` compares the smart-help topic registry in `app/help_topics.py` with the reference files in both languages: every topic needs a non-empty `## <id>` section within the 1 500-character cap, and both files must carry the same ids, count and order. It also requires the bundled `flai-help` skill in both language variants to name `flai_check`, and both READMEs to link their HELP document. A topic added to the registry without a section, or a section without a matching README link, is a finding.
 
 `check_mypy_ratchet.py` reads the `ignore_errors` list from `pyproject.toml`, checks those
 modules again with the silence lifted, and fails when an entry reports nothing — a fixed
@@ -275,13 +278,13 @@ places from drifting apart again.
 
 ```bash
 ruff check .
-python3.11 -m compileall -q app modules   # the image is python:3.11-slim; the venv is newer
-mypy app/ modules/        # advisory; CI runs it with `|| true`
+python3.13 -m compileall -q app modules   # the image is python:3.13-slim; CI runs the same version
+mypy app/ modules/        # blocks CI
 git diff --check
 ```
 
-The container runs Python 3.11 and the development venv is newer, so `python -m compileall`
-tests the wrong language version. A module using a 3.12 API passes every local gate and
+The container and CI run Python 3.13, so compile with `python3.13` (or the image interpreter);
+a module that uses an unsupported newer API passes a local run on a newer interpreter and
 fails at the first import on a real installation.
 
 ### English-only scan
@@ -293,7 +296,7 @@ Russian camera configs and its own `README-ru.md`) — and buries the real findi
 ```bash
 git ls-files 'app/*.py' 'modules/*.py' 'tests/*.py' 'services/*' 'prompts/*' \
   | xargs -r grep -lP '[\x{0400}-\x{04FF}]' \
-  | grep -vE '^(prompts/ru/|services/kokoro/ru_g2p\.py|services/superlocalmemory/)'
+  | grep -vE '^(prompts/ru/|services/kokoro/ru_g2p\.py)'
 
 git ls-files 'AGENTS.md' 'CHANGELOG.md' 'README.md' 'docs/*' \
   | grep -vE '(README-ru\.md|.*-ru\.md)$' \
@@ -332,7 +335,7 @@ demo page carries «Русский» because a language switcher must name each 
 Classify every remaining hit:
 
 - Allowed: `prompts/ru/**`, `translations/ru/**`, `README-ru.md`, `docs/*-ru.md`, `CHANGELOG-ru.md`, `LICENSE-ru`, `CONTRIBUTING-ru.md`, `deploy-ru.sh`.
-- Allowed as data: Russian regexes, word lists, month/weekday names, stop words, SLM/Kokoro/search fixtures and assertions that exercise Russian behavior.
+- Allowed as data: Russian regexes, word lists, month/weekday names, stop words, memory/Kokoro/search fixtures and assertions that exercise Russian behavior.
 - The only Cyrillic allowed in `app/` is the language-switcher labels in `base.html` and `header.js`.
 - A Russian comment, docstring, log message or test name in English code is a defect.
 - A Russian quote in an English document is a defect; describe the meaning in English instead.
@@ -506,7 +509,12 @@ release changed: `list_release_tests.py` prints it, and the workflow runs it one
 time. This is not optional — two tests had been red since v13.5 and no gate ever ran them,
 because the short list was written when the project was smaller.
 
-- Add the test files for changed areas.
+- Add the test files for changed areas. Memory changes run
+  `tests/test_memory_store.py`, `tests/test_slm_module.py`,
+  `tests/test_slm_warmup.py`, `tests/test_memory_facts.py`,
+  `tests/test_memory_triples.py`; any threshold change (`SLM_ADAPTIVE_*`) must also
+  be measured with `flask memory-eval` or the synthetic recall benchmark and its
+  numbers recorded in `CHANGELOG*.md`. `phase 0.5` covers `memory_postgres` wiring.
 - Run the printed list before the gate, **one file per `pytest` command**:
 
   ```bash
@@ -677,7 +685,12 @@ release, or stale with a named owner. "Looks fine" is not a verdict.
 limit or a default must match `app/routes/documents.py`, `app/settings_registry.py` and `app/config.py`.
 When the release changes one of them, grep the whole tree for the old values — the same list is usually
 repeated in the READMEs, `DEEP_ANALYSIS` and `TROUBLESHOOTING`, and a stale copy keeps advertising a
-format or a key the code now refuses:
+format or a key the code now refuses. Media limits are repeated in many places: for v14.1's tuned
+ceilings verify `MAX_IMAGE_SIZE` (2048 px), `MAX_IMAGE_SIZE_MULTI` (1024 px),
+`VIDEO_UPLOAD_MAX_WIDTH` (768 px), `WHISPER_API_TIMEOUT` (600 s) and
+`MAX_AUDIO_DURATION_SECONDS` (1800 s) against `app/config.py`, `.env.example`, `CONFIGURATION*`,
+`IMAGE_GENERATION*`, `VIDEO_UNDERSTANDING*`, `VOICE*`, `FAQ*`, `API*`, `openapi-v1.yaml`, `AGENTS.md`,
+the READMEs, `CHANGELOG*` and the mega-test skill:
 
 ```bash
 grep -rn "PDF, DOC," README*.md docs/*.md AGENTS.md
@@ -804,11 +817,12 @@ release is a separate question, and no test answers it:
 
 **A restart is not a deploy for a baked-in service.** `./app`, `./modules` and
 `./prompts` are bind-mounted; `services/*` and the wrapper beside them are not.
-`superlocalmemory` is the measured case: its code lives in the image, so a fixed
-bug keeps running until `docker compose build superlocalmemory`. For every service
-whose code changed, rebuild it, restart it and confirm the change is live
-(`/health`, a log line, the field that was fixed) — a container that reports
-healthy says nothing about the code inside it.
+`memory-embed` (`flai-memory-embed`) is the current example: its code lives in the
+image, so a fixed bug keeps running until `docker compose build memory-embed`. For
+every service whose code changed, rebuild it, restart it and confirm the change is
+live (`/health`, a log line, the field that was fixed) — a container that reports
+healthy says nothing about the code inside it. The long-term-memory store itself is
+PostgreSQL code in `flai-web`; its schema is created by `init_db()` on startup.
 
 Compare the image with the commit, not with the container's uptime:
 `docker image inspect <image> --format '{{.Created}}'` must be later than
@@ -963,7 +977,8 @@ Check and record evidence:
 | Release strings agree | `check_version_markers.py --released --previous` | PASS / FAIL |
 | Prebuilt images published for the release | `.github/workflows/images.yml` ran on the `vX.Y` tag (or manual dispatch); `ghcr.io/barval/flai-*` and `docker.io/barval/flai-*` answer for the version tag; packages are public; compose default tags match `APP_VERSION` (`tests/test_prebuilt_images.py`) | PASS / NOT VERIFIED |
 | Prompt changes measured in both languages or reverted | run records in the report | PASS / NOT VERIFIED |
-| Tools compile on the image's Python | `python3.11 -m compileall -q app modules` | PASS / FAIL |
+| Tools compile on the image's Python | `python3.13 -m compileall -q app modules` | PASS / FAIL |
+| Runtime, lock, compose and sidecar pins agree | `tests/test_runtime_pins.py`, `tests/test_llama_swap_pins.py` | PASS / FAIL |
 | Tree clean | `git status --short`, `git diff --check` | PASS / FAIL |
 
 Final report:
@@ -1022,7 +1037,7 @@ Commit and push only with approval. Commit messages are English. Push to `origin
 | "The saved HTML file works, so the preview does." | The preview is served through `_ensure_three_importmap()`. Measured 2026-12-06 it rewrote a CDN URL in a classic loader's string array to the bare specifier `three`, so `s.src='three'` requested `/api/html-preview/three` (404 JSON) and the page reported the CDN unreachable while the saved file worked. Open the preview URL in a browser and read its network log. |
 | "The answer ended, so the context fitted." | A cut reply is visible in its counters: two cut turns read 17 050 + 11 192 and 23 140 + 5 205 against a 24 576 window (measured 2026-12-06), because the allocator reserved the reply but not the 7 348-token thinking cap. Check `prompt_tokens + completion_tokens` against the window. |
 | "The poll says completed, so the file is downloadable." | The content endpoint has its own lookup. v13.7 answered `202`, then `completed`, then `404` on the download, because the lookup filtered the message type out. A media feature is signed off by downloading the file. |
-| "It compiles locally, so the image will start." | The image is `python:3.11-slim` and the venv is newer. Compile with `python3.11`. |
+| "It compiles locally, so the image will start." | The image is `python:3.13-slim` and the venv may be newer. Compile with `python3.13` (or inside the image). |
 | "The profile is in the compose file, so it is documented." | The reverse check had no guard: `with-tts-kokoro` started a container and appeared in no document. Run `check_compose_profiles.py`. |
 | "The requirement line names a build, so it is current." | A prose sentence can name a build the image does not carry: MODELS/UPGRADES said `b12977` while the image pinned `b12973`, and the 16 GB tier's 24 GB RAM had no explanation. Run `check_model_requirements.py`. |
 | "The feature works in the UI, so it ships." | The public API is a separate surface with its own reachability: serve it by `/v1` or name it web-only in both API documents. `check_api_parity.py` is the comparison. |

@@ -1,7 +1,7 @@
 /* ===== HEADER ===== */
 header {
-    background-color: #2c3e50;
-    color: white;
+    background-color: var(--flai-header_bg);
+    color: var(--flai-text_on_color);
     padding: 0.5rem 1rem;
     text-align: center;
     box-shadow: 0 2px 5px rgba(0,0,0,0.1);
@@ -17,7 +17,7 @@ header {
     max-width: 40vw;
     padding: 0.15rem 0.4rem;
     overflow: hidden;
-    color: #ecf0f1;
+    color: var(--flai-text_on_color);
     background: none;
     border: 1px solid transparent;
     border-radius: 4px;
@@ -27,7 +27,7 @@ header {
     cursor: pointer;
 }
 .user-name:hover { background: rgba(255, 255, 255, 0.15); }
-.user-name:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.user-name:focus-visible { outline: 2px solid var(--flai-border_soft); outline-offset: 1px; }
 .user-name.is-label { cursor: default; }
 .user-name.is-label:hover { background: none; }
 .api-keys-panel {
@@ -46,9 +46,9 @@ header {
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 12px;
-    color: #2c3e50;
-    background: #fff;
-    border: 1px solid #ddd;
+    color: var(--flai-text);
+    background: var(--flai-surface);
+    border: 1px solid var(--flai-border);
     border-radius: 8px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
     /* The panel is absolutely positioned inside <header>, which centers text —
@@ -57,7 +57,7 @@ header {
 }
 .api-keys-panel[hidden] { display: none; }
 .scheduler-section {
-    border-bottom: 1px solid #dbe6f0;
+    border-bottom: 1px solid var(--flai-accent_border);
     padding-bottom: 10px;
     margin-bottom: 10px;
 }
@@ -75,7 +75,7 @@ header {
     padding: 4px 2px;
     border-radius: 5px;
 }
-.scheduler-item:hover { background-color: #f2f7fc; }
+.scheduler-item:hover { background-color: var(--flai-surface_alt); }
 .scheduler-item-icon { font-size: 1rem; line-height: 1.2; }
 .scheduler-item-text {
     display: flex;
@@ -85,25 +85,25 @@ header {
 }
 .scheduler-item-title {
     font-size: 0.88rem;
-    color: #2c3e50;
+    color: var(--flai-text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .scheduler-item-when {
     font-size: 0.78rem;
-    color: #7f8c8d;
+    color: var(--flai-text_2);
 }
 .scheduler-item-delete {
-    border: 1px solid #d0d7de;
-    background: #fff;
-    color: #c0392b;
+    border: 1px solid var(--flai-accent_border);
+    background: var(--flai-surface);
+    color: var(--flai-danger);
     font-size: 0.78rem;
     border-radius: 5px;
     padding: 2px 8px;
     cursor: pointer;
 }
-.scheduler-item-delete:hover { background-color: #fdf0ee; }
+.scheduler-item-delete:hover { background-color: var(--flai-danger_soft); }
 
 .api-keys-header {
     display: flex;
@@ -125,34 +125,36 @@ header {
 }
 .api-keys-hint { margin: 4px 0; font-size: 12px; opacity: 0.75; text-align: left; }
 .api-keys-create { display: flex; gap: 8px; margin: 8px 0; }
-.api-keys-create input { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid #ccc; border-radius: 4px; }
-.api-keys-once { padding: 8px; margin: 8px 0; border: 1px solid #d19a00; border-radius: 6px; }
+.api-keys-create input { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid var(--flai-border_strong); border-radius: 4px; }
+.api-keys-once { padding: 8px; margin: 8px 0; border: 1px solid var(--flai-warning); border-radius: 6px; }
 .api-keys-once code { overflow-wrap: anywhere; }
 .api-keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .api-keys-table th,
-.api-keys-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid #eee; }
-.api-keys-table tr.revoked { opacity: 0.5; text-decoration: line-through; }
-.api-keys-revoke { padding: 2px 8px; color: #c0392b; background: none; border: 1px solid #c0392b; border-radius: 4px; cursor: pointer; }
-.tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
-.gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; text-align: left; }
+.api-keys-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--flai-border); }
+.api-keys-date-line { display: block; white-space: nowrap; }
+.api-keys-table code { overflow-wrap: anywhere; }
+.api-keys-table tr.revoked td:not(:last-child) { opacity: 0.55; text-decoration: line-through; }
+.api-keys-revoke { padding: 2px 8px; color: var(--flai-danger); background: none; border: 1px solid var(--flai-danger); border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
+.gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
 .tavily-title { font-weight: 600; margin-bottom: 4px; }
 .tavily-hint { margin: 4px 0; font-size: 12px; opacity: 0.75; }
-.tavily-hint a { color: #2c3e50; text-decoration: underline; }
+.tavily-hint a { color: var(--flai-text); text-decoration: underline; }
 .tavily-create { display: flex; gap: 8px; margin: 8px 0; }
 /* Author display rules beat the UA [hidden] style, so re-assert it explicitly. */
 .tavily-create[hidden],
 .tavily-saved[hidden],
 .tavily-status[hidden] { display: none; }
-.tavily-create input { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid #ccc; border-radius: 4px; }
+.tavily-create input { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid var(--flai-border_strong); border-radius: 4px; }
 .tavily-create button,
-.api-keys-create button { min-width: 124px; padding: 4px 10px; cursor: pointer; border: 1px solid #2c3e50; border-radius: 4px; background: #2c3e50; color: #fff; }
-.tavily-create button.tavily-delete { border-color: #c0392b; background: none; color: #c0392b; }
+.api-keys-create button { min-width: 124px; padding: 4px 10px; cursor: pointer; border: 1px solid var(--flai-border_strong); border-radius: 4px; background: var(--flai-header_bg); color: var(--flai-text_on_color); }
+.tavily-create button.tavily-delete { border-color: var(--flai-danger); background: none; color: var(--flai-danger); }
 .tavily-saved { margin-top: 4px; }
 .tavily-saved-row { display: flex; align-items: center; gap: 8px; }
 .tavily-saved-row code { overflow-wrap: anywhere; flex: 1; }
-.tavily-saved-row button { padding: 2px 10px; cursor: pointer; border: 1px solid #c0392b; background: none; color: #c0392b; border-radius: 4px; white-space: nowrap; }
+.tavily-saved-row button { padding: 2px 10px; cursor: pointer; border: 1px solid var(--flai-danger); background: none; color: var(--flai-danger); border-radius: 4px; white-space: nowrap; }
 .tavily-quota { margin: 4px 0 0; font-size: 12px; }
-.tavily-status { display: block; margin-top: 4px; font-size: 12px; color: #b9770e; }
+.tavily-status { display: block; margin-top: 4px; font-size: 12px; color: var(--flai-warning); }
 .tavily-status.is-visible { display: block; }
 /* The live «Updating information (N s)…» status: chat-style pulse. */
 .tavily-status.tavily-status-live { animation: tavilyPulse 1.5s ease-in-out infinite; }
@@ -160,12 +162,16 @@ header {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.45; }
 }
-.api-keys-header span { color: #2c3e50; }
+.api-keys-header span { color: var(--flai-text); }
 @media (max-width: 600px) {
-    /* Narrow screens keep the horizontal scroll the keys table needs; the panel's own
-       vertical scroll comes from the base rule above, so the list never leaves the screen. */
-    .api-keys-panel { left: 16px; overflow-x: auto; }
-    .api-keys-table { min-width: 480px; }
+    /* The compact table combines Created/Used into two stacked lines, so it fits the
+       panel without a horizontal scrollbar; the panel's own vertical scroll comes from
+       the base rule above, so the list never leaves the screen. */
+    .api-keys-panel { left: 16px; overflow-x: hidden; }
+    .api-keys-table { min-width: 0; font-size: 12px; }
+    .api-keys-table th,
+    .api-keys-table td { padding: 4px 3px; word-break: break-word; }
+    .api-keys-date-line { white-space: normal; overflow-wrap: anywhere; }
 }
 
 .header-logo {
@@ -179,7 +185,7 @@ header h1 {
     font-size: 1.3rem;
     margin: 0;
     margin-right: auto;
-    color: white;
+    color: var(--flai-text_on_color);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -194,8 +200,8 @@ header h1.brand-name {
 
 /* ===== FOOTER ===== */
 footer {
-    background-color: #2c3e50;
-    color: white;
+    background-color: var(--flai-header_bg);
+    color: var(--flai-text_on_color);
     padding: 0.35rem 1rem;
     text-align: center;
     min-height: 30px;
@@ -240,7 +246,7 @@ footer {
 
 /* The clickable brand label — the only click target in the bar */
 .footer-brand {
-    color: white;
+    color: var(--flai-text_on_color);
     background: none;
     border: 0;
     border-radius: 4px;
@@ -250,7 +256,7 @@ footer {
     cursor: pointer;
 }
 .footer-brand:hover { background: rgba(255, 255, 255, 0.15); }
-.footer-brand:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.footer-brand:focus-visible { outline: 2px solid var(--flai-border_soft); outline-offset: 1px; }
 
 /* ===== ABOUT MODAL (footer brand) ===== */
 .about-modal {
@@ -273,8 +279,8 @@ footer {
     max-width: min(420px, calc(100vw - 48px));
     padding: 28px 32px 22px;
     text-align: center;
-    color: #2c3e50;
-    background: #fff;
+    color: var(--flai-text);
+    background: var(--flai-surface);
     border-radius: 10px;
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
 }
@@ -288,7 +294,7 @@ footer {
 .about-modal-content h2 {
     margin: 0 0 8px;
     font-size: 1.15rem;
-    color: #2c3e50;
+    color: var(--flai-text);
     overflow-wrap: anywhere;
 }
 .about-version {
@@ -302,7 +308,7 @@ footer {
     word-break: break-all;
 }
 .about-github a {
-    color: #2c3e50;
+    color: var(--flai-text);
     text-decoration: none;
 }
 .about-github a:hover { text-decoration: underline; }
@@ -315,15 +321,15 @@ footer {
     position: absolute;
     top: 8px;
     right: 12px;
-    color: #7f8c8d;
+    color: var(--flai-text_2);
     background: none;
     border: 0;
     font-size: 1.6rem;
     line-height: 1;
     cursor: pointer;
 }
-.about-modal-close:hover { color: #e74c3c; }
-.about-modal-close:focus-visible { outline: 2px solid #2c3e50; outline-offset: 1px; }
+.about-modal-close:hover { color: var(--flai-danger); }
+.about-modal-close:focus-visible { outline: 2px solid var(--flai-border_strong); outline-offset: 1px; }
 
 /* ===== LOGOUT CONTAINER ===== */
 .logout-container {
@@ -338,14 +344,14 @@ footer {
     gap: 15px;
 }
 
-.logout-container span {
+.logout-container .header-row.row1 span {
     font-size: 0.9rem;
-    color: #ecf0f1;
+    color: var(--flai-text_on_color);
 }
 
 .logout-button {
-    color: white;
-    background-color: #e74c3c;
+    color: var(--flai-text_on_color);
+    background-color: var(--flai-logout_bg);
     padding: 0.3rem 0.8rem;
     border-radius: 4px;
     text-decoration: none;
@@ -359,16 +365,16 @@ footer {
 }
 
 .logout-button:hover {
-    background-color: #c0392b;
+    background-color: var(--flai-logout_hover);
 }
 
 /* ===== LANGUAGE SWITCHER ===== */
 .language-switcher select {
     padding: 0.2rem;
     border-radius: 4px;
-    border: 1px solid #ccc;
-    background-color: white;
-    color: #333;
+    border: 1px solid var(--flai-border_strong);
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
     cursor: pointer;
 }
 
@@ -379,10 +385,10 @@ footer {
     align-items: center;
     gap: 3px;
     padding: 0.15rem 0.4rem;
-    border: 1px solid #ccc;
+    border: 1px solid var(--flai-border_strong);
     border-radius: 4px;
-    background-color: white;
-    color: #333;
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
     font-size: 0.85rem;
     cursor: pointer;
 }
@@ -394,9 +400,9 @@ footer {
     z-index: 1200;
     min-width: 120px;
     padding: 4px;
-    background-color: white;
-    color: #333;
-    border: 1px solid #ccc;
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border_strong);
     border-radius: 6px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
@@ -408,7 +414,7 @@ footer {
     border: 0;
     border-radius: 4px;
     background: none;
-    color: #333;
+    color: var(--flai-text);
     font-size: 0.9rem;
     text-align: left;
     cursor: pointer;
@@ -416,11 +422,11 @@ footer {
 }
 
 .lang-option:hover {
-    background-color: #e6f2ff;
+    background-color: var(--flai-accent_soft);
 }
 
 .lang-option[data-selected] {
-    background-color: #d0e8ff;
+    background-color: var(--flai-accent_soft);
     font-weight: 600;
 }
 
@@ -452,11 +458,11 @@ footer {
 
 /* Colored backgrounds for voice gender button */
 .voice-gender-button.male {
-    background-color: #3498db;  /* blue for male */
+    background-color: var(--flai-accent);  /* blue for male */
 }
 
 .voice-gender-button.female {
-    background-color: #e83e8c;  /* pink for female */
+    background-color: var(--flai-pink);  /* pink for female */
 }
 
 .voice-gender-button.male,
@@ -467,11 +473,11 @@ footer {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: white;
+    color: var(--flai-text_on_color);
 }
 
 #voice-gender-icon {
-    color: white;
+    color: var(--flai-text_on_color);
     font-size: 1.2rem;
     line-height: 1;
 }
@@ -498,44 +504,44 @@ footer {
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: #f1f1f1;
-    color: #333;
+    background-color: var(--flai-surface_soft);
+    color: var(--flai-text);
 }
 
 .theme-toggle-button:hover {
     transform: scale(1.1);
-    background-color: #e0e0e0;
+    background-color: var(--flai-surface_2);
 }
 
 .dark-theme .theme-toggle-button {
-    background-color: #34495e;
-    color: #f1c40f;
+    background-color: var(--flai-accent_soft_hover);
+    color: var(--flai-warning);
 }
 
 /* ===== DARK THEME: CUSTOM LANGUAGE DROPDOWN ===== */
 .dark-theme .lang-toggle {
-    background-color: #3a3a3a;
-    border-color: #555;
-    color: #ecf0f1;
+    background-color: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
 }
 
 .dark-theme .lang-menu {
-    background-color: #2d2d2d;
-    border-color: #555;
-    color: #ecf0f1;
+    background-color: var(--flai-surface);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
 }
 
 .dark-theme .lang-option {
-    color: #e0e0e0;
+    color: var(--flai-text);
 }
 
 .dark-theme .lang-option:hover {
-    background-color: #3a4a5a;
+    background-color: var(--flai-accent_soft_hover);
 }
 
 .dark-theme .lang-option[data-selected] {
-    background-color: #34495e;
-    color: #ecf0f1;
+    background-color: var(--flai-accent_soft_hover);
+    color: var(--flai-text);
 }
 
 /* Author display rules beat the UA [hidden] style — re-assert it for the

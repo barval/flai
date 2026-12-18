@@ -378,16 +378,16 @@ def create_app() -> FlaiApp:
 
     modules["audio"] = AudioModule(app)
 
-    if app.config.get("SLM_URL"):
-        from modules.slm import SlmModule
+    from modules.slm import SlmModule
 
-        modules["slm"] = SlmModule(app)
-        if modules["slm"].available:
-            app.logger.info("SuperLocalMemory (SLM) module enabled")
+    modules["slm"] = SlmModule(app)
+    if modules["slm"].available:
+        if modules["slm"].embedder and modules["slm"].embedder.configured:
+            app.logger.info("Long-term memory enabled (PostgreSQL + embedding sidecar)")
         else:
-            app.logger.warning("SuperLocalMemory (SLM) configured but not available")
+            app.logger.info("Long-term memory enabled (PostgreSQL, lexical recall)")
     else:
-        app.logger.info("SuperLocalMemory (SLM) module disabled (SLM_URL not set)")
+        app.logger.warning("Long-term memory module configured but not available")
 
     from modules.tts import TTSModule
 
@@ -413,11 +413,11 @@ def create_app() -> FlaiApp:
     # tests/test_module_map.py keeps the two lists equal.
     app.modules = cast(ModuleMap, modules)
 
-    # Background SLM import: process unimported messages without blocking startup
-    if modules.get("slm") and modules["slm"].available:
-        _start_background_slm_import(app)
+    # Background memory merge: queue merge task during idle time. Importing raw
+    # history is now an explicit CLI action (`import-history-to-slm`), never an
+    # automatic side effect of starting the web app.
 
-    # Background SLM merge: queue merge task during idle time (only with SLM)
+    # Background SLM merge: queue merge task during idle time
     app._last_task_time = 0  # Allow merge on first idle check after startup
     if modules.get("slm") and modules["slm"].available:
         _start_slm_merge_watcher(app)
@@ -596,6 +596,7 @@ def create_app() -> FlaiApp:
     app.cli.add_command(cli.memory_profile)
     app.cli.add_command(cli.memory_extract_backfill)
     app.cli.add_command(cli.memory_triples_backfill)
+    app.cli.add_command(cli.memory_migrate_slm)
     app.cli.add_command(cli.memory_eval)
     app.cli.add_command(cli.kernel_eval)
     app.cli.add_command(cli.rag_reindex)
@@ -815,31 +816,14 @@ def create_app() -> FlaiApp:
             app.logger.error(f"Health check - Database error: {e}")
             http_status = 503
 
-        # Long-term memory writes go through the wrapper, and the wrapper keeps
-        # answering while its daemon is dead — the store then stops growing and
-        # nothing says so. Probed separately, with a cache: a dead daemon must
-        # not add its timeout to every scrape.
-        import time as _time
-
-        cached = app.config.get("SLM_WRITE_HEALTH") or {}
-        if cached and _time.time() - cached.get("at", 0) < 30:
-            slm_state = cached.get("state", "unknown")
-        else:
-            slm_state = "unreachable"
-            base_url = (app.config.get("SLM_URL") or "").rstrip("/")
-            if base_url:
-                try:
-                    payload = requests.get(f"{base_url}/health", timeout=1.5).json()
-                    slm_state = "ok" if str(payload.get("daemon", "")).lower() in ("ok", "running", "healthy") else "daemon unreachable"
-                except Exception:
-                    slm_state = "unreachable"
-            app.config["SLM_WRITE_HEALTH"] = {"state": slm_state, "at": _time.time()}
-        status["services"]["slm"] = slm_state
-        if slm_state != "ok":
-            logged_at = app.config.get("SLM_WRITE_HEALTH_LOGGED", 0)
-            if _time.time() - logged_at > 600:
-                app.logger.warning(f"Long-term memory write path is degraded: {slm_state}")
-                app.config["SLM_WRITE_HEALTH_LOGGED"] = _time.time()
+        # Long-term memory now lives in PostgreSQL (the database check above
+        # covers its write path); the optional embedding sidecar is reported
+        # separately so a missing sidecar never marks the web service unhealthy.
+        slm_module = app.modules.get("slm") if hasattr(app, "modules") else None
+        status["services"]["slm"] = "ok" if slm_module and getattr(slm_module, "available", False) else "disabled"
+        embedder = getattr(slm_module, "embedder", None) if slm_module else None
+        if embedder is not None and getattr(embedder, "configured", False):
+            status["services"]["memory_embed"] = "ok" if getattr(embedder, "available", False) else "unreachable"
 
         # Check Redis
         try:
@@ -1021,32 +1005,6 @@ def create_app() -> FlaiApp:
         return "\n".join(metrics_output) + "\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
 
     return app
-
-
-def _start_background_slm_import(app: FlaiApp) -> None:
-    """Start a background thread to import unprocessed messages into SLM."""
-    import threading
-
-    def _run_import() -> None:
-        with app.app_context():
-            slm = app.modules.get("slm")
-            if not slm or not slm.available:
-                app.logger.info("SLM import skipped: module not available")
-                return
-            try:
-                from app.slm_import import import_all_users
-
-                results = import_all_users(slm)
-                total = sum(r[0] for r in results.values())
-                app.logger.info(
-                    "Background SLM import complete: %d messages imported across %d users", total, len(results)
-                )
-            except Exception:
-                app.logger.exception("Background SLM import failed")
-
-    thread = threading.Thread(target=_run_import, daemon=True, name="slm-import")
-    thread.start()
-    app.logger.info("Background SLM import thread started")
 
 
 def _start_slm_merge_watcher(app: FlaiApp) -> None:

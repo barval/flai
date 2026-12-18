@@ -37,15 +37,15 @@ main {
     width: 8px;
 }
 ::-webkit-scrollbar-track {
-    background: #f1f1f1;
+    background: var(--flai-surface_soft);
     border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb {
-    background: #c1c1c1;
+    background: var(--flai-border_strong);
     border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-    background: #a8a8a8;
+    background: var(--flai-border_strong);
 }
 
 /* Mobile adjustments for main to prevent whole-page scroll */

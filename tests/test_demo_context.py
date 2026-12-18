@@ -55,6 +55,7 @@ def test_chat_context_uses_sessions_and_documents():
     assert context["documents"] == [{"id": "d1"}]
     assert context["current_session"] == "s1"
     assert context["embedding_model"] == "bge-m3"
+    assert context["context_window"] == 24576
 
 
 def test_admin_context_computes_max_top_k():

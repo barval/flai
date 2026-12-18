@@ -63,7 +63,7 @@ Yes. The admin panel has a **Model Hub** that searches Hugging Face for GGUF mod
 
 ### Which compose profiles do I need?
 
-`--profile with-image-gen` for images, `--profile with-video` for video, `--profile with-rag` for document search, `--profile with-voice-piper` or `--profile with-voice-kokoro` for voice, `--profile with-slm` for long-term memory, `--profile with-search` for web search, `--profile with-crawler` for site crawling, `--profile with-music` for songs. Each is optional; the base stack is chat, and every voice profile also starts the `flai-voice-isolator` sidecar behind the "isolate a voice" action. See [CONFIGURATION.md](CONFIGURATION.md).
+`--profile with-image-gen` for images, `--profile with-video` for video, `--profile with-rag` for document search, `--profile with-voice-piper` or `--profile with-voice-kokoro` for voice, `--profile with-slm` for the optional long-term-memory embedding sidecar (the PostgreSQL memory store itself is always enabled), `--profile with-search` for web search, `--profile with-crawler` for site crawling, `--profile with-music` for songs. Each is optional; the base stack is chat, and every voice profile also starts the `flai-voice-isolator` sidecar behind the "isolate a voice" action. See [CONFIGURATION.md](CONFIGURATION.md).
 
 ### How do I become admin?
 
@@ -95,7 +95,7 @@ A reasoning mode for serious work across multiple documents: comparing contracts
 
 ### How many files can I attach to one chat message?
 
-Up to **4 images** plus one document, or up to **4 audio items** — one voice recording and several audio files (1 voice + 3 files, or 4 files; voice + one image is also allowed). Images attach as thumbnails (no taller than the Send button), documents/audio/voice as emoji chips. A chat-attached document is saved to your Documents and indexed through the normal RAG pipeline, so the model answers questions about it; scanned PDFs are OCR-recognized with a 30-minute budget per document (`OCR_TIME_BUDGET_S`). Every audio item is transcribed in order and the transcripts, together with your typed text, form the question — an audio message is always answered. Limits: image 5 MB, audio 4 MB (voice 5 MB), document 50 MB, audio items per message 4 (`MAX_CHAT_AUDIO`), request body 256 MB (a larger clip is sent in pieces, up to 2 GB).
+Up to **4 images** plus one document, or up to **4 audio items** — one voice recording and several audio files (1 voice + 3 files, or 4 files; voice + one image is also allowed). Images attach as thumbnails (no taller than the Send button), documents/audio/voice as emoji chips. A chat-attached document is saved to your Documents and indexed through the normal RAG pipeline, so the model answers questions about it; scanned PDFs are OCR-recognized with a 30-minute budget per document (`OCR_TIME_BUDGET_S`). Every audio item is transcribed in order and the transcripts, together with your typed text, form the question — an audio message is always answered. Limits: image 15 MB (resized to 2048 px on the longest side; 1024 px when several images are attached), audio 15 MB and up to 30 minutes for transcription (`MAX_AUDIO_DURATION_SECONDS`; voice 15 MB), document 50 MB, audio items per message 4 (`MAX_CHAT_AUDIO`), request body 256 MB (a larger clip is sent in pieces, up to 2 GB).
 
 ### How do I schedule a reminder or an action?
 
@@ -159,7 +159,9 @@ Yes — a public OpenAI-compatible API. `/v1/chat/completions`, `/v1/embeddings`
 
 ### Is the API rate-limited?
 
-Yes: 60 requests per minute and 1000 per hour, counted per API key owner (all of one user's keys share one budget). See [API.md](API.md).
+Yes: 120 requests per minute and 5000 per hour, counted per API key owner (all of one user's keys share one budget). See [API.md](docs/API.md).
+
+The web chat has its own per-login budget — 30 messages per minute and 600 per hour — and login attempts allow 5 per minute and 30 per hour; both are editable in Admin → Settings → API (the `.env` defaults are `WEB_SEND_RATE_LIMIT` and `LOGIN_RATE_LIMIT`). See [CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ---
 

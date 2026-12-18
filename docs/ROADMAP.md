@@ -6,39 +6,21 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-**v13.9 is signed off on 2026-12-14.** The line carries the video-attachment
-pipeline (a clip stored re-encoded, sent in pieces when it is large, and watched by
-the WeMM-Video sidecar or the hybrid frames path), SVG tracing and vectorisation, the
-Qwen4 GSQ-RCO default, HTML pages saved on request, the context-fill badge and
-karaoke lyrics. The delivered work is in [../CHANGELOG.md](../CHANGELOG.md); the
-research verdicts recorded during the line (Ming-Image, WeMM-Video, OmniEVIE, the
-Qwen4 PLE table) stay in the planned list below. No next release line is open yet.
+**v14.1 is signed off on 2026-12-18.** The line carries smart help and failure
+diagnostics (31 topics with live read-only checks and the bundled `flai-help`
+skill), long-term memory moved from the SuperLocalMemory SQLite daemon into
+PostgreSQL with an optional lightweight CPU embedding sidecar and adaptive recall
+thresholds, raised upload, storage and API limits with tuned image, video and
+audio ceilings, new Cool Slate and Graphite theme tokens, deletion of revoked API
+keys and a dependency/runtime refresh to Python 3.13, llama-swap v283 /
+llama.cpp b13360 and refreshed service pins. The delivered work is in
+[../CHANGELOG.md](../CHANGELOG.md); the research verdicts recorded during the
+line (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE table) stay in the planned
+list below. No next release line is open yet.
 
 ## 📅 Planned
 
-- **llama.cpp, llama-swap and the Qwen4 MTP files are behind** — checked
-  2026-12-11. The pinned `llama-swap:v279-cuda13-b12973` runs llama.cpp b12973;
-  upstream is at b13171 (198 commits), and several of them matter to the models
-  this install serves: qwen4exp normalises the MTP hidden input over the full
-  `hc*n_embd` width, packs `eh_proj` as one matmul over all streams and tokens,
-  fixes fused QKV, reads the QSA selection through K/V row lists, runs the PLE
-  conv through `ggml_conv_2d_dw_direct`, and a Qwen3.5 change adds a draft-vocabulary
-  trim for MTP speculation; CUDA also gained sparse-FA decode on a `q8_0` K/V cache
-  and several fusion fixes. llama-swap is at v281 (2026-12-11) and has moved to
-  **nightly unified images** (`unified-cuda13`), so the old `vXXX-cuda13-bYYYY` tag
-  is frozen — an upgrade has to pin a digest. Qwen4 moved too: the base repo updated
-  its MTP weights on 2026-12-08, and Unsloth rebuilt `UD-IQ2_XS` shard 1 on
-  2026-12-07 (current LFS `790e2aa9…`; the local copy is `cce1a248…` from the
-  previous commit `d49b0dd6`, while shard 2 `419b9385…` is already current). Unsloth
-  states every quant carries an MTP layer, and the updated one measures 2.51 → 3.07
-  accepted tokens (1.31× → 1.51× on one B200 with 3 draft tokens); standalone
-  `MTP/mtp-*.gguf` (Q4_K, 1.58 GB) is optional, and the DFlash2 drafters are
-  Apache-2.0 (Q4_K_M, 240 MB). The build predates the MTP fixes, so the model file
-  and the runtime must move together. Next: patch shard 1 with a graft script that
-  is not written yet (it would download only the MTP bytes and verify both hashes) or
-  re-download it, move
-  the image to a pinned digest, then measure tokens/s and acceptance on the
-  reference card.
+- **llama.cpp, llama-swap and the Qwen4 MTP files** — the runtime pin moved in v14.1 to `llama-swap:v283-cuda13-b13360` (llama.cpp b13360), with deploy scripts and the Vulkan Dockerfile aligned to the same build. Remaining: the updated Qwen4 MTP model weights and a separate measurement of MTP acceptance remain open.
 
 - **A second serving engine: BigMoeOnEdge and the alternatives (research)** — one
   item for every engine that could serve FLAI beside llama.cpp + llama-swap, with
@@ -120,7 +102,7 @@ Qwen4 PLE table) stay in the planned list below. No next release line is open ye
   in English, the chat model answers in the user's language.
 
 - **SenseNova Loop 9B — parked until upstream llama.cpp merges it** — measured 2026-12-04 (see
-  `BENCHMARKS.md`): the file declares `sensenova_loop`, the pinned build b12407 has no such
+  `BENCHMARKS.md`): the file declares `sensenova_loop`, the measured build b12407 has no such
   architecture, support is an unmerged pull request, and the best published fork number is 18–21 t/s
   on an 8 GB card against 72.6 t/s for the incumbent there. What would unpark it: the architecture
   merged with a CUDA kernel path, plus one `llama-bench` run on this card.

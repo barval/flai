@@ -1,4 +1,4 @@
-# Architecture — FLAI v14.0
+# Architecture — FLAI v14.1
 
 This document describes the internal architecture of FLAI in detail. Read it when modifying core logic, queue, modules, or data flow.
 
@@ -122,9 +122,9 @@ Document indexing is batched: `RagModule.index_document()` embeds and upserts 64
 - `services/openai-whisper/` — speech-to-text
 - `services/piper/` — text-to-speech
 - `services/kokoro/` — text-to-speech (higher-quality alternative, selected at deploy time; cold-start warmup thread, RUAccent G2P worker unloaded after `KOKORO_G2P_IDLE_TIMEOUT`, torch synthesis worker unloaded after `KOKORO_WORKER_IDLE_TIMEOUT` default 600 s and restarted on the next phrase)
-- `services/superlocalmemory/` — long-term memory (SLM)
+- `services/memory-embed/` — optional CPU embedding sidecar for long-term memory (PostgreSQL store)
 - `services/llamacpp/` — llama.cpp servers
-- `llama-swap` — Docker image `ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973` (pinned; upstream changed the config format in v243 and the floating `:cuda` tag then broke fresh deployments — see README CUDA table)
+- `llama-swap` — Docker image `ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360` (pinned; upstream changed the config format in v243 and the floating `:cuda` tag then broke fresh deployments — see README CUDA table)
 
 FLAI's own service images are built by `.github/workflows/images.yml` on release tags `v*` (and manual `workflow_dispatch`) and pushed to `ghcr.io/barval/flai-*` with the Docker Hub mirror `docker.io/barval/flai-*`. The compose files name them through `FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default `APP_VERSION`) and keep `build:` for the local fallback; `deploy.sh` pulls by default and `--build` builds locally (`docs/DEVELOPMENT.md`).
 
@@ -181,30 +181,20 @@ SD generation and editing on CPU (`modules/sd_cpp.py`) halve **both sides** of t
 Download state is published in Redis hashes (`model_hub:job:<id>`); the `parts` array is JSON-serialized because Redis hashes accept scalar values. `get_job()` falls back to Redis when polling reaches a web process without the local job object. The browser renders active jobs in a dedicated area outside replaceable search results, persists job IDs in `sessionStorage`, and resumes polling after same-tab reloads. Progress totals are grouped whole MB rounded up. On narrow screens only the filter row scrolls horizontally: Model Hub results, the Models tab's Downloaded models list, Cameras, Backups, Users and Settings render one card per row, so the page never turns into a sideways-scrolling viewport.
 
 
-## SLM (SuperLocalMemory)
+## Long-term memory (PostgreSQL)
 
-Per-user SQLite databases at `/app/data/slm/{user}/.superlocalmemory/memory.db`.
+Free-text memories live in PostgreSQL (`memory_entries`: notes, the always-injected profile block and its closed history); typed facts with validity intervals live in `memory_facts`. The old SuperLocalMemory SQLite daemon and wrapper are gone.
 
-- **Daemon mode** (`slm serve start`) keeps embedding model in memory permanently.
-- `services/superlocalmemory/slm_http.py` proxies requests to daemon at `localhost:8765` (no subprocess per call).
-- **Per-user isolation**: recall reads directly from the user's private SQLite table (`atomic_facts`), not from the daemon's shared database.
-- **Facts injection** — `_get_context_for_model()` in `modules/base.py` fetches SLM facts first (single `slm.recall(...)` call with `limit × 2`), splits them by `fact_type` (session_specific vs general), measures the real token cost, then fills the remaining budget with conversation history (budget order: query → RAG context → SLM facts → history; when the budget is still exceeded, RAG+SLM is returned without history).
-- **Remember** saves to both daemon (shared) and per-user DB (async subprocess).
-- **Camera router parser**: uses text after `[-CAMERA-]` marker (room code), NOT `original_query` — preserves compatibility with Russian declensions.
-- **Router retry on JSON error** — `process_message()` retries once if the router returns a garbled `{"error": ...}` response.
-- SLM facts are injected into prompt context for BOTH multimodal and reasoning models.
-- **SLM lazy availability re-check** — `_get_context_for_model()` always calls `slm.get_context()` (no `slm.available` check).
-- **SLM dedup** — `_recall_from_user_db()` deduplicates facts by content (score `limit × 3`, returns unique). Configurable via `SLM_RECALL_LIMIT` (default 7).
-- **Fact extraction** — background thread (`_extract_facts_bg()`) runs CPU-only after chat responses >20 chars. Extracts facts from the **user's query** (not the model's response) using rule-based pattern matching (`app/slm_rules.py`) — no LLM, no GPU lock. Model self-referential responses ("How can I help?", "Here is your answer") and hallucinated news are filtered out by `_MODEL_RESPONSE_PATTERNS` and `_MODEL_CONTENT_PATTERNS`. Semantic deduplication via `/similarity` endpoint before saving. Wrapped in try/except — failures are logged but never surface to users.
-- **Fact merge** — `_process_fact_merge()` runs on background queue during sleep mode. Uses rule-based pipeline: fast_cleanup → edit_distance_merge → fragment_merge → semantic_merge (via `/similarity`) → temporal_decay. No LLM, CPU-only.
-- **SLM similarity** — `/similarity` endpoint in `slm_http.py` checks candidate text against existing facts using the daemon's embedding model. Returns cosine similarity score (0.0–1.0). Used by both extraction and merge for deduplication.
-- **Temporal decay** — facts older than `SLM_TEMPORAL_DECAY_DAYS` (default 90) with confidence < `SLM_MIN_CONFIDENCE_FOR_DECAY` (default 0.5) are auto-archived during merge.
-- **Memories cleanup** — Daemon writes to both `memories` and `atomic_facts` tables, but only `atomic_facts` is read by the system. `_cleanup_memories_for_user()` removes orphaned `memories` rows (no active `atomic_facts`). `_periodic_cleanup()` runs hourly as a daemon thread. `/cleanup-memories` POST endpoint for manual cleanup.
-- **Skills list** — `prompts/{ru,en}/skills.txt` is the single source of truth for all capabilities. `format_prompt()` auto-injects `{skills_section}` when the template contains the placeholder.
-- Background import on startup via `slm_import_progress` checkpoint table.
-- Auto-cleaned on last session deletion (`_cleanup_slm_if_empty()` in `db.py`).
-- **Profile lifecycle matches user accounts** — deleting a FLAI account (`delete_user()` in `app/userdb.py`) also permanently removes its SLM daemon profile through the wrapper's `POST /delete-profile` route: temporary switch to the target → GDPR erase (`confirm`-guarded, only operates on the active profile) → restore the previously active profile → delete the profile row. The erasure verdict is checked against the per-table **user-data counters** (`_erasure_user_data_clean()`), not the daemon's `success` flag — `write_commits`/`erasure_receipts` are intentionally immutable system/journal artifacts, so profiles with a write history still wipe fully. Failures are logged and never block the account deletion; `default`, unknown, blank and currently active profiles are refused.
-- Per-user SLM files are owned by `appuser (UID 1000)` — `start.sh` runs `chown -R appuser:appuser` on the shared volume.
+- `modules/slm.py` keeps the `SlmModule` interface (`remember`, `recall`, `list_facts`, `delete_fact`, `delete_profile`, `check_similarity`, `warmup`) and talks to PostgreSQL through `app/memory_store.py`.
+- `app/memory_store.py` implements tokenization, keyword scoring, recency/temporal windows, cosine similarity and `hybrid_rank()` (profile block first, then lexical + semantic matches).
+- **Adaptive recall threshold** — `select_recalled_facts()` keeps the profile block unconditionally and applies `SLM_ADAPTIVE_*` to non-profile facts: the best candidate must clear `SLM_ADAPTIVE_FLOOR` (0.40) and beat the candidate background median by `SLM_ADAPTIVE_CONTRAST` (0.05); facts within `SLM_ADAPTIVE_RATIO` (0.75) of the best survive, capped at `SLM_ADAPTIVE_MAX_FACTS` (3). `SLM_ADAPTIVE_RECALL=0` restores fixed `SLM_MIN_RECALL_SCORE`.
+- `services/memory-embed/` is the optional lightweight CPU embedding sidecar (`POST /embed`, FastEmbed/ONNX `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`), configured by `MEMORY_EMBED_URL`. When it is absent or down, `app/memory_embed.py` opens a 60-second circuit breaker and recall falls back to lexical scoring.
+- **Facts injection** — `_get_context_for_model()` in `modules/base.py` calls `slm.recall(...)` with a doubled limit, measures the real token cost, then fills the remaining budget with conversation history (budget order: query → RAG context → memory facts → history; when the budget is exceeded, RAG+memory is returned without history).
+- **Extraction** — the background queue calls the resident multimodal model under `_gpu_lock` (`memory_extract_task`, idle only) with the strict schema in `prompts/{ru,en}/memory_triples.template`; typed triples go to `memory_facts`, notes go to `memory_entries`. The explicit "remember" request uses `SLM` config and `_process_remember_task()`.
+- **Rule-based fallback and merge** — `app/slm_rules.py`, `app/slm_extract.py` and `app/slm_merge.py` remain CPU-only helpers; merge uses `check_similarity()` (embeddings when available, lexical otherwise), edit distance, fragment detection and temporal decay. The merge watcher queues `fact_merge_task` during idle time.
+- **Per-user isolation and GDPR erasure** — every query filters by `user_id`; `userdb.delete_user()` deletes `memory_entries` and `memory_facts` rows with the account (and removes legacy `data/slm/<login>/` if present).
+- **Migration** — `flask memory-migrate-slm --user <login> --sqlite ... --meta ...` imports active rows from an old SuperLocalMemory SQLite volume; `flask import-history-to-slm` remains an explicit command and no longer runs automatically on startup.
+- **Compatibility names** — historical `SLM_*` config keys (`SLM_RECALL_LIMIT`, `SLM_MIN_RECALL_SCORE`, `SLM_AUTO_EXTRACT`, thresholds) are kept; `SLM_URL` is replaced by `MEMORY_EMBED_URL`.
 
 ## Response Style System
 
@@ -271,7 +261,7 @@ persistence and budget, not code.
 
 ### Request kernel
 
-`app/kernel.py` turns one multimodal call into a typed decision — `intent` (eleven
+`app/kernel.py` turns one multimodal call into a typed decision — `intent` (thirteen
 closed values, the router's marker names), `query`, `sources` and at most six
 `tools` — instead of a text marker parsed by substring.
 `BaseModule.process_message()` calls it when `KERNEL_ENABLED=1` and returns the
@@ -352,6 +342,47 @@ through that one filter. `allowed-tools` is validated when a skill is saved:
 `classify_allowed_tools()` sorts each name into offered / unavailable / typo /
 foreign, a typo blocks the write and the rest become marks in the panel. Details →
 [SKILLS.md](SKILLS.md).
+
+### Smart help and diagnostics (v14.1)
+
+`app/help_topics.py` is the static registry of thirty-one topics, each with a group,
+a gettext title, the check function name and optional `task_types`;
+TASK_TYPE_TOPICS maps queue task types to topics for failure diagnosis, and the
+shared queue exception handler uses that map so an unexpected failure of a mapped
+task type also gets the diagnostic block. The
+bilingual how-to text lives in `prompts/en/help_topics.md` and
+`prompts/ru/help_topics.md` (one `## <id>` section per topic, at most 1 500
+characters) and is read by `load_reference()`, falling back to English.
+
+`app/help_checks.py` runs the read-only checks: one `check_<id>` per topic returns
+`Finding` values (`ok`, `warn`, `fail`, `unknown`) with localized text and advice,
+with a 1.0 s probe timeout, a 60 s TTL cache per topic/login/language and exception
+guards so a check never raises to the model. `run_check` renders a single topic with
+its reference section, `run_self_check` runs every topic inside one 6 s deadline,
+and `help_tool_text` implements the `flai_check(topic="")` tool contract (empty
+topic lists topics, `topic="all"` returns the compact self-diagnostic report,
+unknown ids list the valid ids). Probes read settings, module availability,
+database rows and configured `/health` endpoints only; the sole outbound
+reachability probe is a fixed neutral `example.com` DNS lookup plus a short HTTPS
+`HEAD`, cached with the rest and used only by `web_search`, `page_reading` and
+`model_hub`.
+
+The help route is the kernel intent `help` or the marker category 16 `[-HELP-]`:
+both send the request to the chat loop with `flai_check` kept in the narrowed tool
+selection alongside the always-kept narrowing-exempt tools (skill loader, document
+tools, voice isolation, image-to-SVG and scheduler; the skill body forbids using them
+to perform actions) and the bundled `skills/flai-help` skill body loaded ahead of the
+question when the skill is active. A disabled `flai-help` still routes to
+`flai_check`, whose description tells the model when to call it. `diagnose_failure`
+and `append_diagnosis` render the deterministic `🩺` block from actionable fail/warn
+findings within a 2 s wall-clock budget; `app/queue.py` appends it to the original
+error for ordinary web-chat failures only, skipping API requests (`api_request`,
+sync and async `/v1`), background-task sessions, cancellations, validation errors
+and any path with no topic, and leaving the error byte-identical when nothing
+actionable is found or any exception occurs. Because the chat has no administrator
+account, every output is written for a regular user and never names secrets, hosts,
+ports, paths or admin-panel instructions; topics 25-30 are explained as managed by
+the installation administrator. Details → [HELP.md](HELP.md).
 
 ### Plan as a tool, and the research step
 

@@ -263,7 +263,7 @@ def _free_slot(test_app):
 class TestConfigIsDocumented:
     def test_defaults(self, test_app):
         """The shipped defaults are the ones .env.example documents."""
-        assert test_app.config["API_RATE_LIMIT"] == "60 per minute;1000 per hour"
+        assert test_app.config["API_RATE_LIMIT"] == "120 per minute;5000 per hour"
         assert test_app.config["API_MAX_CONCURRENT_WAITS"] == 64
         assert test_app.config["API_CORS_ORIGINS"] == ""
 

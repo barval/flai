@@ -153,8 +153,8 @@ The key is per user and must be valid on Tavily's side. `GET /api-keys/tavily` r
 ### Long-term memory is not remembering anything
 
 ```bash
-grep -E "^SLM_URL" .env                 # commented out means memory is off
-docker inspect --format '{{.State.Health.Status}}' flai-slm
+grep -E "^MEMORY_EMBED_URL" .env        # optional semantic sidecar (memory works lexically without it)
+docker inspect --format '{{.State.Health.Status}}' flai-memory-embed
 ```
 
 Note that `docker-compose.gpu.yml` configures the SLM container with `SLM_PORT=8765` while its healthcheck polls **8766**. If the healthcheck reports unhealthy, that mismatch is why — check the container's own logs before suspecting FLAI. See [MEMORY.md](MEMORY.md).

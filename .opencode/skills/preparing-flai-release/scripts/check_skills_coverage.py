@@ -65,6 +65,7 @@ TOOL_OWNER: dict[str, str] = {
     "isolate_voice": "voice_isolation",
     "separate_stems": "stems",
     "image_to_svg": "svg_trace",
+    "flai_check": "help",
 }
 
 # The same for a background-task capability.
@@ -115,6 +116,7 @@ CAPABILITY_TEXT: dict[str, tuple[str, str]] = {
     "memory": ("long-term memory", "долговременная память"),
     "skills": ("skills", "навык"),
     "svg_trace": ("trace an attached picture", "перевожу приложенное изображение"),
+    "help": ("explain how to use", "объясняю, как пользоваться"),
 }
 
 

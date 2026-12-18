@@ -44,7 +44,7 @@ footer {
 
 .chat-wrapper {
     width: 100%;
-    background-color: white;
+    background-color: var(--flai-surface);
     border-radius: 12px;
     box-shadow: 0 2px 10px rgba(0,0,0,0.1);
     padding: 25px;
@@ -53,18 +53,18 @@ footer {
 .chat-header {
     margin-bottom: 25px;
     padding-bottom: 15px;
-    border-bottom: 2px solid #3498db;
+    border-bottom: 2px solid var(--flai-accent);
     display: block !important;
 }
 
 .chat-header h1 {
-    color: #2c3e50;
+    color: var(--flai-text);
     font-size: 1.8em;
     margin-bottom: 10px;
 }
 
 .chat-header p {
-    color: #7f8c8d;
+    color: var(--flai-text_2);
     font-size: 0.9em;
     margin: 5px 0;
     display: block !important;
@@ -81,7 +81,7 @@ footer {
 
 .message-time {
     display: block !important;
-    color: #7f8c8d !important;
+    color: var(--flai-text_2) !important;
     font-size: 0.75rem !important;
     font-family: monospace !important;
     margin-bottom: 8px !important;
@@ -123,7 +123,7 @@ footer {
 }
 
 .user-info {
-    color: #2c3e50;
+    color: var(--flai-text);
     font-size: 1.2em;
     margin-bottom: 5px;
     font-weight: 500;
@@ -144,41 +144,41 @@ footer {
 
 /* ===== DARK THEME OVERRIDES FOR EXPORT ===== */
 .dark-theme .chat-wrapper {
-    background-color: #1e1e1e;
+    background-color: var(--flai-page_bg);
     box-shadow: 0 2px 10px rgba(0,0,0,0.5);
 }
 
 .dark-theme .chat-header {
-    border-bottom-color: #3498db;
+    border-bottom-color: var(--flai-accent);
 }
 
 .dark-theme .chat-header h1 {
-    color: #ecf0f1;
+    color: var(--flai-text);
 }
 
 .dark-theme .chat-header p {
-    color: #b0b0b0;
+    color: var(--flai-text_muted);
 }
 
 .dark-theme .user-info {
-    color: #ecf0f1;
+    color: var(--flai-text);
 }
 
 .dark-theme .message-time {
-    color: #b0b0b0 !important;
+    color: var(--flai-text_muted) !important;
 }
 
 .dark-theme header {
-    background-color: #1a2632;
+    background-color: var(--flai-header_bg);
 }
 
 .dark-theme footer {
-    background-color: #1a2632;
+    background-color: var(--flai-header_bg);
 }
 
 /* The clickable brand label mirrors the live site's footer button. */
 footer .footer-brand {
-    color: white;
+    color: var(--flai-text_on_color);
     background: none;
     border: 0;
     border-radius: 4px;
@@ -188,4 +188,4 @@ footer .footer-brand {
     cursor: pointer;
 }
 footer .footer-brand:hover { background: rgba(255, 255, 255, 0.15); }
-footer .footer-brand:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+footer .footer-brand:focus-visible { outline: 2px solid var(--flai-border_soft); outline-offset: 1px; }

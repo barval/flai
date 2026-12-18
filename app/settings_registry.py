@@ -40,6 +40,13 @@ BOOTSTRAP_KEYS = {
     # Read by the sd container's wrapper, not by this app: compose passes it as
     # the container's environment, so changing it needs a container recreate.
     "WAN_OFFLOAD_BELOW_VRAM_MB",
+    # Read by a sidecar container or compose rather than the web app; changing
+    # one needs the container recreated (compose passes the .env value).
+    "CRAWL4AI_API_TOKEN",
+    "LLAMA_SWAP_IMAGE",
+    "KOKORO_G2P_IDLE_TIMEOUT",
+    "KOKORO_WARMUP_G2P",
+    "KOKORO_WORKER_IDLE_TIMEOUT",
 }
 
 # Environment name → app.config key, when they differ.
@@ -247,6 +254,7 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
             "MAX_CHAT_AUDIO",
             "MAX_SOUNDTRACK_SIZE_MB",
             "MAX_AUDIO_SIZE_MB",
+            "MAX_AUDIO_DURATION_SECONDS",
             "MAX_VOICE_SIZE_MB",
         ],
     ),
@@ -343,12 +351,18 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
     "memory": (
         "Memory and history",
         [
-            "SLM_URL",
+            "MEMORY_EMBED_URL",
+            "MEMORY_EMBED_TIMEOUT_S",
             "SLM_RECALL_LIMIT",
             "SLM_SIMILARITY_THRESHOLD",
             "SLM_MIN_CONFIDENCE_FOR_DECAY",
             "SLM_AUTO_EXTRACT",
             "SLM_MIN_RECALL_SCORE",
+            "SLM_ADAPTIVE_RECALL",
+            "SLM_ADAPTIVE_FLOOR",
+            "SLM_ADAPTIVE_RATIO",
+            "SLM_ADAPTIVE_CONTRAST",
+            "SLM_ADAPTIVE_MAX_FACTS",
             "MEMORY_EXTRACT_QUIET_S",
             "SLM_TEMPORAL_DECAY_DAYS",
             "MERGE_CONTEXT_SIZE",
@@ -371,6 +385,8 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
         [
             "API_ENABLED",
             "API_RATE_LIMIT",
+            "WEB_SEND_RATE_LIMIT",
+            "LOGIN_RATE_LIMIT",
             "API_MAX_CONCURRENT_WAITS",
             "API_SYNC_MAX_WAIT",
             "API_CORS_ORIGINS",
@@ -717,6 +733,7 @@ DESCRIPTIONS: dict[str, str] = {
     "MEDIA_STILL_MAX_SECONDS": "Longest video built from a still picture (seconds)",
     "MEDIA_MUX_TIMEOUT_S": "ffmpeg mux timeout for a clip and its soundtrack (seconds)",
     "MAX_AUDIO_SIZE_MB": "Largest audio upload (MB)",
+    "MAX_AUDIO_DURATION_SECONDS": "Longest audio accepted for transcription (seconds; 0 = unlimited)",
     "WEMM_VIDEO_ENABLED": "Let a chat message with a clip be analysed (WeMM-Video sidecar)",
     "WEMM_VIDEO_URL": "WeMM-Video sidecar URL",
     "WEMM_VIDEO_TIMEOUT_S": "One video analysis timeout (seconds)",
@@ -757,11 +774,17 @@ DESCRIPTIONS: dict[str, str] = {
     "WHISPER_VRAM_MB": "VRAM budget for the Whisper container (MB)",
     "WHISPER_API_TIMEOUT": "Transcription timeout (seconds)",
     "WHISPER_IDLE_TIMEOUT_S": "Stop the Whisper container after this many idle seconds (0 = never)",
-    "SLM_URL": "SuperLocalMemory service URL",
+    "MEMORY_EMBED_URL": "Memory embedding sidecar URL",
+    "MEMORY_EMBED_TIMEOUT_S": "Memory embedding timeout (seconds)",
     "SLM_RECALL_LIMIT": "Facts recalled per message",
     "SLM_SIMILARITY_THRESHOLD": "Minimum similarity for a recalled fact",
     "SLM_AUTO_EXTRACT": "Automatic fact extraction mode (auto, on, off)",
     "SLM_MIN_RECALL_SCORE": "Minimum recall score for non-profile facts",
+    "SLM_ADAPTIVE_RECALL": "Adaptive memory recall threshold (relative to the query)",
+    "SLM_ADAPTIVE_FLOOR": "Minimum score for a recalled fact (adaptive floor)",
+    "SLM_ADAPTIVE_RATIO": "A recalled fact must reach this share of the best score",
+    "SLM_ADAPTIVE_CONTRAST": "Minimum gap between the best recalled fact and the background",
+    "SLM_ADAPTIVE_MAX_FACTS": "Most non-profile facts injected per message",
     "MEMORY_EXTRACT_QUIET_S": "Quiet window before fact extraction starts (seconds)",
     "SLM_MIN_CONFIDENCE_FOR_DECAY": "Confidence below which a fact starts decaying",
     "SLM_TEMPORAL_DECAY_DAYS": "Days after which a fact loses weight",
@@ -779,7 +802,9 @@ DESCRIPTIONS: dict[str, str] = {
     "MESSAGES_DEFAULT_LIMIT": "Messages loaded per session by default",
     "MESSAGES_MAX_LIMIT": "Largest message page the API returns",
     "API_ENABLED": "Enable the public OpenAI-compatible API",
-    "API_RATE_LIMIT": "Rate limits, e.g. 60 per minute;1000 per hour",
+    "API_RATE_LIMIT": "Rate limits, e.g. 120 per minute;5000 per hour",
+    "WEB_SEND_RATE_LIMIT": "Web chat message limit, e.g. 30 per minute;600 per hour",
+    "LOGIN_RATE_LIMIT": "Login attempts limit, e.g. 5 per minute;30 per hour",
     "API_MAX_CONCURRENT_WAITS": "Synchronous API waiters per instance",
     "API_SYNC_MAX_WAIT": "How long a synchronous request waits (seconds)",
     "API_CORS_ORIGINS": "Allowed origins for /v1, comma separated",

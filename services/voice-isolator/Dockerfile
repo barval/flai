@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # ffmpeg decodes every container the chat accepts (webm/opus, mp3, m4a, mp4, mkv)
 # and normalises it to the 48 kHz mono the model expects.
@@ -23,8 +23,8 @@ ENV PYTHONUNBUFFERED=1 \
 # wheel, which is two gigabytes smaller and cannot use a card anyway.
 ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir --index-url ${TORCH_INDEX_URL} \
-      "torch>=2.1" "torchaudio>=2.1" \
- && pip install --no-cache-dir flask inworld-voice-isolation
+      "torch==2.15.0" "torchaudio==2.11.1" \
+ && pip install --no-cache-dir flask==3.1.3 inworld-voice-isolation==1.0.0
 
 WORKDIR /app
 COPY app.py lifecycle.py entrypoint.sh ./

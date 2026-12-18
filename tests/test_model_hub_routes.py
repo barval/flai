@@ -286,7 +286,7 @@ def test_hub_fields_follow_the_dark_theme():
     css = Path("app/static/css/dark-theme.css").read_text(encoding="utf-8")
     block = css.split(".dark-theme .hub-context-value,", 1)[1].split("}", 1)[0]
     assert "#hub-search-input" in block
-    assert "background: #2a2a2a" in block
+    assert "background: var(--flai-surface)" in block
 
     slider = css.split(".dark-theme #hub-context-slider {", 1)[1].split("}", 1)[0]
     assert "color-scheme: dark" in slider

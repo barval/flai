@@ -82,7 +82,12 @@ def _inline_vendor(html: str, root: Path) -> str:
         return html
     blocks = "".join(_script_block(root, url) for url in urls)
     html = VENDOR_REF.sub("''", html)
-    return html.replace("</body>", blocks + "</body>", 1)
+    # The first `</body>` can live inside an inlined library string (DOMPurify
+    # builds an HTML shell), so anchor on the document's own closing tag.
+    body_close = html.rfind("</body>")
+    if body_close == -1:
+        return html + blocks
+    return html[:body_close] + blocks + html[body_close:]
 
 
 def inline_page(html: str, root: Path = ROOT) -> str:

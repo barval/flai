@@ -14,7 +14,7 @@ services:
   # WEB APPLICATION (Required)
   # ============================================================
   web:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-web:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-web:${FLAI_IMAGE_TAG:-14.1}
     build: .
     container_name: flai-web
     ports:
@@ -38,7 +38,6 @@ services:
       - ./services/llamacpp/models:/models:rw
       - ./llama-swap-config:/config
       - /var/run/docker.sock:/var/run/docker.sock
-      - slm_data:/app/data/slm-readonly:ro
       # Directory mounts for hot-reloading (no rebuild needed)
       - ./app:/app/app
       - ./modules:/app/modules
@@ -88,7 +87,7 @@ services:
   # REDIS (Required - Request Queue)
   # ============================================================
   redis:
-    image: redis:8.10.3-alpine
+    image: redis:8.12.0-alpine
     container_name: flai-redis
     volumes:
       - redis_data:/data
@@ -120,7 +119,7 @@ services:
   # LLAMA-SWAP (Required - LLM Proxy, router mode)
   # ============================================================
   llama-swap:
-    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973}
+    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360}
     container_name: flai-llamaswap
     volumes:
       - ./services/llamacpp/models:/models:ro
@@ -148,7 +147,7 @@ services:
   # `--profile with-video-wan` starts it without image generation.
   # ============================================================
   sd_cpp:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.0}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.1}-cuda
     build:
       context: ./services/sd_cpp
       dockerfile: Dockerfile.sd_cpp
@@ -202,7 +201,7 @@ services:
   # LTX-VIDEO (Optional - Video Generation)
   # ============================================================
   stem-separator:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-stem-separator:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-stem-separator:${FLAI_IMAGE_TAG:-14.1}
     build: ./services/stem-separator
     container_name: flai-stem-separator
     environment:
@@ -235,7 +234,7 @@ services:
     profiles:
       - with-stems
   svg-trace:
-    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v279-cuda-b12973}
+    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360}
     container_name: flai-svg-trace
     # Unlimited-SVG redraws a raster image as editable SVG. CPU-only: the vision
     # encoder wants ~1.2 GB of CUDA the chat model may hold, and the measured CPU
@@ -314,7 +313,7 @@ services:
     profiles:
       - with-video-understand
   ltxvideo:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.0}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.1}-cuda
     build:
       context: ./services/ltx_video
       dockerfile: Dockerfile.ltx_video
@@ -360,7 +359,7 @@ services:
   # ACE-STEP 1.5 (Optional - Music Generation)
   # ============================================================
   music:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-music:${FLAI_IMAGE_TAG:-14.0}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-music:${FLAI_IMAGE_TAG:-14.1}-cuda
     build:
       context: ./services/music
       dockerfile: Dockerfile
@@ -454,7 +453,7 @@ services:
       - with-whisper-gpu
 
   whisper:
-    image: onerahmet/openai-whisper-asr-webservice:v1.10.0
+    image: onerahmet/openai-whisper-asr-webservice:v1.11.0
     container_name: flai-whisper
     # libctranslate2 in this image is built with an executable-stack
     # (PT_GNU_STACK) flag; hardened hosts (AppArmor on Ubuntu 23.10+/24.04)
@@ -472,7 +471,7 @@ services:
       - flai_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/docs"]
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:9000/health', timeout=5).status==200 else 1)"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -513,7 +512,7 @@ services:
   # names on purpose: profiles are additive, so both would run if both profile
   # families were selected, and only one may answer on a port.
   kokoro:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-kokoro:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-kokoro:${FLAI_IMAGE_TAG:-14.1}
     build:
       context: ./services/kokoro
       dockerfile: Dockerfile.kokoro
@@ -559,7 +558,7 @@ services:
   # PIPER TTS (Optional - Speech Synthesis, selectable backend)
   # ============================================================
   piper:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-piper:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-piper:${FLAI_IMAGE_TAG:-14.1}
     build:
       context: ./services/piper
       dockerfile: Dockerfile.piper
@@ -599,7 +598,7 @@ services:
   # SEARXNG (Optional - Web Search)
   # ============================================================
   searxng:
-    image: searxng/searxng:2026.11.6-ac11e14c5@sha256:c750ee1d859b26d3aeae51c07f6a48c3a0bfbaa9195d71a18b258862d88c4c3c
+    image: searxng/searxng:2026.12.12-24d2ed53d@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
     container_name: flai-searxng
     volumes:
       - ./searxng:/etc/searxng
@@ -629,38 +628,34 @@ services:
       - with-search
 
   # ============================================================
-  # SUPERLOCALMEMORY (Optional - Long-term memory)
+  # MEMORY EMBEDDINGS (Optional - semantic long-term memory)
   # ============================================================
-  superlocalmemory:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-superlocalmemory:${FLAI_IMAGE_TAG:-14.0}
+  memory-embed:
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-memory-embed:${FLAI_IMAGE_TAG:-14.1}
     build:
-      context: ./services/superlocalmemory
-      dockerfile: Dockerfile.slm
-    container_name: flai-slm
+      context: ./services/memory-embed
+      dockerfile: Dockerfile
+    container_name: flai-memory-embed
     environment:
-      - SLM_MODE=a
-      - SLM_PORT=8765
-      - SLM_HOST=0.0.0.0
-    volumes:
-      - slm_data:/root/.superlocalmemory
-      - ./data/slm/:/app/data/slm/
+      - MEMORY_EMBED_MODEL=${MEMORY_EMBED_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      - FASTEMBED_CACHE_PATH=/app/models
     networks:
       - flai_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8766/health', timeout=5)"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8767/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 45s
+      start_period: 30s
     deploy:
       resources:
         limits:
-          cpus: '2.0'
-          memory: 2G
+          cpus: '1.0'
+          memory: 1G
         reservations:
-          cpus: '0.5'
-          memory: 512M
+          cpus: '0.25'
+          memory: 128M
     profiles:
       - with-slm
 
@@ -668,7 +663,7 @@ services:
   # QDRANT (Optional - Vector DB for RAG)
   # ============================================================
   qdrant:
-    image: qdrant/qdrant:v1.20.0
+    image: qdrant/qdrant:v1.20.4
     container_name: flai-qdrant
     volumes:
       - qdrant_data:/qdrant/storage
@@ -704,7 +699,7 @@ services:
   # POSTGRESQL (Required - Application DB)
   # ============================================================
   postgres:
-    image: postgres:18.6-alpine
+    image: postgres:18.7-alpine
     container_name: flai-postgres
     volumes:
       - postgres_data:/var/lib/postgresql
@@ -734,7 +729,7 @@ services:
   # CRAWLER (Optional - Crawl4AI for deep page reading)
   # ============================================================
   crawler:
-    image: unclecode/crawl4ai:0.9.5
+    image: unclecode/crawl4ai:0.9.6
     container_name: flai-crawler
     profiles: ["with-crawler"]
     networks: [flai_network]
@@ -763,7 +758,7 @@ services:
   netdiag:
     build:
       context: ./services/netdiag
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-netdiag:${FLAI_IMAGE_TAG:-14.0}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-netdiag:${FLAI_IMAGE_TAG:-14.1}
     container_name: flai-netdiag
     profiles: ["with-net-tools"]
     networks: [netdiag_network]
@@ -797,4 +792,3 @@ volumes:
   redis_data:
   postgres_data:
   qdrant_data:
-  slm_data:

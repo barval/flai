@@ -55,7 +55,7 @@ What the answers decide:
 | NVIDIA with `nvidia-smi` and the nvidia runtime | GPU mode, `docker-compose.gpu.yml` |
 | No NVIDIA, but `amdgpu`/`vulkaninfo` | Vulkan (experimental) — confirm first |
 | No GPU at all | `--cpu`, slower, media downscales automatically |
-| Free RAM under ~16 GB | A smaller profile; SLM and Kokoro are the first to drop |
+| Free RAM under ~16 GB | A smaller profile; the memory-embedding sidecar (`with-slm`) and Kokoro are the first to drop |
 | Free disk under ~40 GB | Models will not fit; ask before starting |
 | `.env` exists | An update, not an install — back up first |
 | Containers already running | An update; never `down -v` |
@@ -67,7 +67,7 @@ Ask in one message, with the detected default first. Do not ask what recon answe
 | Decision | Default | What to say |
 |---|---|---|
 | CPU-only or GPU | detected | «Нашёл RTX 5060 Ti, 16 ГБ — ставлю GPU-режим, если не против» |
-| Optional services | none | image generation (+~7 GB disk, VRAM), video LTX or Wan (Wan needs ≥24 GB VRAM), RAG/Qdrant, SLM memory, web search, crawler, voice (Whisper + Piper or Kokoro ~6 GB RAM) |
+| Optional services | none | image generation (+~7 GB disk, VRAM), video LTX or Wan (Wan needs ≥24 GB VRAM), RAG/Qdrant, memory embedding sidecar (`with-slm`; the PostgreSQL memory store itself is built in and works lexically without it), web search, crawler, voice (Whisper + Piper or Kokoro ~6 GB RAM) |
 | Models now or later | now | ~20–30 GB download and 20–60 min; without them the interface starts but nothing answers |
 | Exposure | `localhost:5000` | LAN (`0.0.0.0`) or a reverse proxy with TLS — ask which, and never expose 5000 to the internet unwrapped |
 | Admin password | none | you will set it with `flask admin-password`; ask for a password or let the user set it later |
@@ -87,7 +87,7 @@ The full key set, and every one of them is a documented flag of the script:
 |---|---|
 | `--with-image-gen` | stable-diffusion.cpp (image generation and editing) |
 | `--with-rag` | Qdrant (document search) |
-| `--with-slm` | SuperLocalMemory (long-term memory) |
+| `--with-slm` | the lightweight CPU memory-embedding sidecar (`flai-memory-embed`, FastEmbed/ONNX, optional semantic recall; the PostgreSQL long-term-memory store is always enabled) |
 | `--with-search` | SearXNG (web search) |
 | `--with-crawler` | Crawl4AI (deep site reading) |
 | `--with-net-tools` | the network diagnostics sidecar (dig, whois, ping, mtr, nmap, iperf3); its token is generated and access is granted per user in the panel |
@@ -102,7 +102,7 @@ The full key set, and every one of them is a documented flag of the script:
 
 Every voice profile above also starts `flai-voice-isolator` (Inworld Voice Isolator v1, ~245 MB of
 weights on first request, writes `VOICE_ISOLATION_URL`) and it is the only thing that writes that key.
-The sidecar is CPU-only and its action is capped at one minute; it is never part of the recognition path.
+The sidecar runs on CPU on CPU/AMD/Intel hosts and on CUDA on NVIDIA hosts; its action is capped at five minutes (`VOICE_ISOLATION_ACTION_MAX_SECONDS`, default 300) and it is never part of the recognition path.
 | `--cpu` | CPU-only mode |
 | `--gpu-nvidia` / `--gpu-amd` / `--gpu-intel` | the platform (AMD and Intel are experimental) |
 | `--build` | build all service images locally instead of pulling the prebuilt ones (default: GHCR, with the Docker Hub mirror as a fallback) |
@@ -175,7 +175,7 @@ docker exec flai-web flask admin-password '<password>'
 | Containers | every `flai-*` container `Up (healthy)` |
 | Image source | `docker inspect --format '{{.Config.Image}}' flai-web` names the release tag from `ghcr.io/barval` (or `docker.io/barval` when the mirror was used); a local build is expected only with `--build` or after both pulls failed — report which path ran |
 | `/health` | `status: ok`, and `services.database`, `redis`, `llamacpp` are `ok` |
-| Memory service | `services.slm` is `ok` when SLM is deployed — `daemon unreachable` means the daemon died, not that the install succeeded |
+| Memory | `services.slm` is `ok` (PostgreSQL memory store, always enabled); `services.memory_embed` is `ok` when `--with-slm` deployed the sidecar, `unreachable` is expected when it was omitted; if the sidecar is down memory still recalls lexically, so check both values |
 | Login page | `GET /` answers `200` |
 | Admin | the password command returns success; it is set, not printed |
 | Operating mode | `curl -s -b <admin-cookie> /admin/api/models/universal` lists the mode the hardware should have; a model entry means single-model mode |
@@ -215,11 +215,11 @@ docker compose -f <file> ps --services            # compare with the profiles in
 ```
 
 A service missing from that list means `.env` advertises a feature that is not running
-(search without `searxng`, memory without `superlocalmemory`, no TTS container).
+(search without `searxng`, the optional memory embedding sidecar without `memory-embed`, no TTS container). The PostgreSQL memory store itself is part of `flai-web`, not a sidecar.
 
 - `./app`, `./modules`, `./prompts` are bind-mounted: a restart is enough.
 - **`services/*` is baked into images.** A fixed bug there keeps running until the
-  service is rebuilt. `superlocalmemory` is the measured case — check which
+  service is rebuilt. `memory-embed` (`flai-memory-embed`) is the current example — check which
   services the release touched and rebuild exactly those.
 - **A changed default does not reach the user.** Their `.env` keeps the value from
   the first install and beats the code fallback. Say which defaults changed since
@@ -250,9 +250,11 @@ nvidia-smi
 
 - Port 5000 busy: stop the other process or change the mapping; do not kill a
   service the user did not mention.
-- `unhealthy` on `flai-slm`: the daemon inside the container can be down while the
-  wrapper answers `200` — check `services.slm` in `/health`, then
-  `docker exec flai-slm slm serve status`.
+- `unhealthy` on `flai-memory-embed`: the optional embedding sidecar is down; memory
+  still works lexically, but semantic recall is degraded. Check `services.slm` and
+  `services.memory_embed` in `/health`, then `docker logs flai-memory-embed --tail 50`.
+  The old `flai-slm` container no longer exists; a leftover one means an incomplete
+  update (`docker rm -f flai-slm` after confirming, keeping its volume for migration).
 - Out of VRAM: smaller model set or CPU mode; the router and the queue will not fix
   a card that cannot hold the model.
 - More: `docs/TROUBLESHOOTING.md` and `docs/VRAM_MANAGEMENT.md`.

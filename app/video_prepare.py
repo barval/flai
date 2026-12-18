@@ -23,9 +23,10 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-# A clip at 480 px wide, CRF 30 and 64 kbit/s mono audio lands near 8-12 MB per
-# ten minutes — far inside the 25 MB target and the storage quota.
-DEFAULT_MAX_WIDTH = 480
+# The hybrid path extracts stills at up to 768 px, so a stored copy wider than
+# 768 px gives the model no extra detail. CRF 30 and 64 kbit/s mono audio stay
+# compact: measured 2026-12-17, a 15 s 1080p clip became 768x432 / 0.47 MB.
+DEFAULT_MAX_WIDTH = 768
 DEFAULT_TARGET_MB = 25
 DEFAULT_MAX_SECONDS = 1800
 COMPRESS_TIMEOUT_S = 900

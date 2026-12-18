@@ -1,5 +1,5 @@
 # tests/test_ram_guard.py
-"""RAM guard for the services that are not llama models (Whisper, SLM)."""
+"""RAM guard for the services that are not llama models (Whisper, memory sidecar)."""
 
 from unittest.mock import MagicMock
 
@@ -22,7 +22,7 @@ def test_default_budgets_cover_the_known_services():
     rm = _manager()
 
     assert rm.ram_need_for("whisper") == 2000
-    assert rm.ram_need_for("slm") == 2000
+    assert rm.ram_need_for("memory_embed") == 1024
     assert rm.ram_need_for("postgres") == 1024
 
 

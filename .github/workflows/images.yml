@@ -94,7 +94,7 @@ jobs:
             suffix: "-cpu"
             build_args: |
               LTX_BACKEND=cpu
-              LTX_BASE_IMAGE=python:3.11-slim
+              LTX_BASE_IMAGE=python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
           - name: flai-music
             context: services/music
             file: services/music/Dockerfile
@@ -145,9 +145,9 @@ jobs:
             file: services/piper/Dockerfile.piper
             suffix: ""
             build_args: ""
-          - name: flai-superlocalmemory
-            context: services/superlocalmemory
-            file: services/superlocalmemory/Dockerfile.slm
+          - name: flai-memory-embed
+            context: services/memory-embed
+            file: services/memory-embed/Dockerfile
             suffix: ""
             build_args: ""
           - name: flai-netdiag

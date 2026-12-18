@@ -276,3 +276,15 @@
 {"message": "в следующий раз формулируй короче", "lang": "ru", "expected_intent": "none"}
 {"message": "Создай в одном HTML-файле 3D-анимацию (управление мышкой): зимняя поляна в лесу, новогодняя ёлка (с мигающими огнями) в центре поляны, а вокруг неё танцуют снеговики.", "lang": "ru", "expected_intent": "none", "expected_tools": [], "expected_skills": [], "note": "an animated page is chat, not reasoning (2026-12-12)"}
 {"message": "Пустой экран и нет анимации", "lang": "ru", "expected_intent": "none", "expected_tools": [], "expected_skills": [], "note": "a debug follow-up on a page is chat (2026-12-12)"}
+{"message": "как настроить здесь поиск", "lang": "ru", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "search setup is help, not search"}
+{"message": "подскажи как тут сделать видео", "lang": "ru", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "how-to video is help, not video generation"}
+{"message": "как искать в документах", "lang": "ru", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "document search setup is help, not rag"}
+{"message": "хочу настроить уведомления — куда зайти?", "lang": "ru", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "where a control is"}
+{"message": "почему так долго отвечаешь?", "lang": "ru", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "latency complaint is help"}
+{"message": "проверь себя", "lang": "ru", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "self-diagnostic"}
+{"message": "how do I set up web search here", "lang": "en", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "search setup is help, not search"}
+{"message": "how do I make a video", "lang": "en", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "how-to video is help, not video generation"}
+{"message": "how do I search in documents", "lang": "en", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "document search setup is help, not rag"}
+{"message": "I want to set up notifications — where do I go?", "lang": "en", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "where a control is"}
+{"message": "why are you so slow", "lang": "en", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "latency complaint is help"}
+{"message": "run a self-diagnostic", "lang": "en", "expected_intent": "help", "expected_skills": ["flai-help"], "note": "self-diagnostic"}

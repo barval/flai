@@ -34,11 +34,11 @@ manifest in a scratch container, frozen into the lock, and then rebuilt so the i
 match it:
 
 ```bash
-docker run --rm -v "$PWD":/src -w /src python:3.11-slim \
+docker run --rm -v "$PWD":/src -w /src python:3.13-slim \
   sh -c "pip install -q --no-cache-dir -r requirements.txt && pip freeze" > requirements.lock
 docker compose -f docker-compose.gpu.yml build web
 docker run --rm flai-web:latest pip freeze > /tmp/lock-check
-diff <(grep -v '^setuptools==' requirements.lock | sort) <(sort /tmp/lock-check)   # must be empty
+diff <(sort requirements.lock) <(sort /tmp/lock-check)   # must be empty
 ```
 
 `setuptools` is the one deliberate exception to "the lock is a frozen environment": the base image
@@ -49,7 +49,7 @@ the line.
 CI audits `requirements.lock` with `pip-audit`, so a version that carries a known vulnerability is
 bumped in the manifest, the lock and the image tag together. The pinned images are scanned with
 Trivy as a report: they are published by third parties and a finding in them is fixed by a rebuild
-upstream, not here. Base images that publish a floating tag (`python:3.11-slim`, `searxng`) are pinned
+upstream, not here. Base images that publish a floating tag (`python:3.13-slim`, `searxng`) are pinned
 by digest, which is why a deliberate bump replaces a `sha256:` value rather than a version number. The
 scanning action is pinned by commit for the same reason: the March 2026 Trivy compromise force-pushed
 its version tags.
@@ -171,6 +171,14 @@ DATABASE_URL=postgresql://flai:<password>@<postgres-host>:5432/flai_test pytest 
 
 16 tests for pymorphy3 morphological analysis of camera room names.
 
+`tests/test_memory_store.py` **(NEW in v14.1)**
+
+25 tests for the PostgreSQL memory store: tokenization and keyword scoring, recency and temporal windows, cosine similarity, adaptive recall cutoff and settings, legacy SQLite migration, and structural completeness of the `flai-memory-embed` replacement.
+
+`tests/test_slm_module.py` / `tests/test_slm_warmup.py` **(UPDATED in v14.1)**
+
+19 + 2 tests for the `SlmModule` PostgreSQL interface, profile isolation, archiving, similarity, adaptive recall/embedding behavior and database-or-sidecar warm-up.
+
 `tests/test_slm_rules.py` **(NEW in v9.0)**
 
 29 tests for rule-based SLM fact extraction: sentence splitting, scoring by category patterns (preferences, facts, instructions, personality), text normalization, Levenshtein similarity, fact extraction, deduplication, and explicit remember parsing.
@@ -183,7 +191,7 @@ DATABASE_URL=postgresql://flai:<password>@<postgres-host>:5432/flai_test pytest 
 
 Fixed in v9.0:
 `Babel(flask_app)` added to `app` fixture (was causing KeyError 'babel')
-`test_restore_backup` fixed via `dirs_exist_ok=True` in `app/routes/backups.py:restore_backup()` (was causing `shutil.copytree FileExistsError` on `data/slm`)
+`test_restore_backup` fixed via `dirs_exist_ok=True` in `app/routes/backups.py:restore_backup()` (legacy `data/slm` files are now only optional compatibility data)
 
 `tests/test_api_docs.py` **(NEW in v12.3)**
 
@@ -225,14 +233,13 @@ docker exec flai-web flask import-history-to-slm [--force] [user_id]
 
 `backfill-attachment-paths` migrates legacy chat messages whose attachment payloads still live as base64 inside the content JSON: it saves each part to disk via `save_uploaded_file` (the primary part reuses the row-level `file_path`), replaces the payload with the saved relative path and clears the column `file_data` only where a `file_path` exists. Column-level base64 is cleared only when the referenced file exists on disk; if the file is missing, the payload is written back to its recorded path first, so the last copy of an attachment is never dropped. It commits per row, is idempotent (a re-run updates 0 messages) and `--dry-run` reports without writing anything; take a database backup first.
 
-Long-term memory maintenance talks to the SLM container directly:
+Long-term memory maintenance uses the web container's CLI against PostgreSQL:
 
 ```bash
-# All users
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
-
-# Single user
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({'profile':'<login>'}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
+docker exec flai-web flask memory-report --user <login>
+docker exec flai-web flask memory-profile --user <login> [--apply]
+docker exec flai-web flask memory-eval --user <login> --dataset /app/data/q.jsonl
+docker exec flai-web flask memory-migrate-slm --user <login> --sqlite /app/data/slm-readonly/memory.db --meta /app/data/slm-readonly/flai_fact_meta.db
 ```
 
 ### Scoring the request kernel
@@ -272,10 +279,10 @@ Hub; secrets are never stored in the repository. The image repos are `flai-web`,
 `flai-sd-cpp` (`-cuda`/`-cpu`/`-vulkan`), `flai-ltxvideo` (`-cuda`/`-cpu`),
 `flai-music` (`-cuda`/`-cpu`), `flai-wemm` (`-cuda`/`-cpu`), `flai-voice-isolator`
 (`-cuda`/`-cpu`), `flai-stem-separator`, `flai-kokoro`, `flai-piper`,
-`flai-superlocalmemory`, `flai-netdiag` and `flai-llamaswap` (`-vulkan`), all tagged
+`flai-memory-embed`, `flai-netdiag` and `flai-llamaswap` (`-vulkan`), all tagged
 with `APP_VERSION`. The compose files name the images through
 `FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default
-`14.0`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
+`14.1`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
 default (Docker Hub mirror as fallback, then a local build); `--build` forces a local
 build of every service.
 

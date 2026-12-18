@@ -523,16 +523,22 @@ class BaseModule(TranslationMixin):
         raw_facts: list[dict[str, Any]],
         limit: int = 7,
         min_score: float = 0.5,
+        adaptive: bool = False,
+        adaptive_floor: float = 0.40,
+        adaptive_ratio: float = 0.75,
+        adaptive_contrast: float = 0.05,
+        adaptive_max_facts: int = 3,
     ) -> list[dict[str, Any]]:
         """Facts worth injecting: the always-useful profile plus scored recalls.
 
-        Measured on the live store, keyword recall returned image-generation
-        prompts at 0.63 for "do I like apples?" — anything below the floor is
-        noise that costs tokens and misleads the model. A ``kind=profile`` fact is
-        the consolidated block about the user and is always worth its place.
+        With ``adaptive=True`` the cutoff is relative to this query: the best
+        candidate must clear an absolute floor and stand out from the query's
+        background score, then facts within ``ratio`` of the best are kept.
+        Static mode keeps the historical fixed ``min_score`` threshold.
+        A ``kind=profile`` fact is always worth its place.
         """
         profile: list[dict[str, Any]] = []
-        scored: list[dict[str, Any]] = []
+        candidates: list[tuple[float, dict[str, Any]]] = []
         for fact in raw_facts or []:
             meta = fact.get("metadata") or {}
             kind = fact.get("kind") or meta.get("kind")
@@ -557,8 +563,24 @@ class BaseModule(TranslationMixin):
                 score = float(fact.get("score") or 0.0)
             except (TypeError, ValueError):
                 score = 0.0
-            if score >= min_score:
-                scored.append(fact)
+            candidates.append((score, fact))
+        if adaptive and candidates:
+            from app.memory_store import adaptive_cutoff
+
+            cutoff = adaptive_cutoff(
+                [score for score, _ in candidates],
+                floor=adaptive_floor,
+                ratio=adaptive_ratio,
+                contrast=adaptive_contrast,
+            )
+            if cutoff is None:
+                scored = []
+            else:
+                ordered = sorted(candidates, key=lambda item: item[0], reverse=True)
+                room = max(0, min(limit - len(profile[:3]), adaptive_max_facts))
+                scored = [fact for score, fact in ordered if score >= cutoff][:room]
+        else:
+            scored = [fact for score, fact in candidates if score >= min_score]
         return (profile[:3] + scored)[:limit]
 
     def _active_facts_block(self, user_id: str | None, lang: str = "ru", query: str = "") -> str:
@@ -674,10 +696,13 @@ class BaseModule(TranslationMixin):
                     profile=user_id,
                 )
 
+                from app.memory_store import adaptive_recall_settings
+
                 all_facts = self.select_recalled_facts(
                     raw_facts,
                     limit=slm_recall_limit,
                     min_score=float(self.app.config.get("SLM_MIN_RECALL_SCORE", 0.5)),
+                    **adaptive_recall_settings(self.app.config),
                 )
 
         # Step 3: Build the memory string and measure its real token cost.
@@ -1206,23 +1231,29 @@ class BaseModule(TranslationMixin):
             "[-HISTORY-]": "history",
             "[-MUSIC-]": "music",
             "[-VOICE-]": "voice",
+            "[-HELP-]": "help",
         }
 
         for marker, action in markers.items():
             if marker in response:
                 parts = response.split(marker, 1)
-                if action in ("net", "schedule", "write", "music", "voice"):
+                if action in ("net", "schedule", "write", "music", "voice", "help"):
                     # Both are ordinary chat with tools. The whole request has to survive:
                     # the chat model chooses the tool from the user's words, and "prits.ru"
                     # alone says nothing about measuring anything, nor "at nine" about what
-                    # to remind.
-                    return {
+                    # to remind. Help questions load the flai-help skill and narrow the
+                    # tool selection to the read-only flai_check tool.
+                    result: dict[str, Any] = {
                         "action": "none",
                         "query": original_query,
                         "needs_reasoning": False,
                         "tools": None,
                         "memory": None,
                     }
+                    if action == "help":
+                        result["skills"] = ("flai-help",)
+                        result["tools"] = ("flai_check",)
+                    return result
                 if action in ("image", "video"):
                     # Image/video: text after marker is unreliable (copied from history).
                     # Use the original user query instead.
@@ -1359,7 +1390,7 @@ class BaseModule(TranslationMixin):
         user_name: str = "",
         graph_section: str = "",
         on_prompt_ready: Callable[[int], None] | None = None,
-    ) -> Generator[str, None, None]:
+    ) -> Generator[str]:
         """Build prompt and stream reasoning model response.
 
         ensure_vram=False reuses an already-loaded reasoning model (used by the

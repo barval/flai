@@ -120,6 +120,16 @@ After the marker — the whole request: the tool is chosen from the user's words
 NOT 8.5: this is not music generation.
 NOT 8: this is not reasoning, it is an action on attached audio.
 
+## 16. HELP ABOUT FLAI — [-HELP-] and the request
+Questions about FLAI itself: how to use a feature, where a control lives, how to set something up, why a feature stopped working, why answers are slow, or a request to check the system's own health:
+"how do I set up web search here?", "how do I make a video here?", "how do I search in documents?", "I want to set up notifications — where do I go?", "why did my search stop working?", "why are you so slow?", "check yourself", "run a self-diagnostic", "is everything working?".
+Rules:
+- A "how do I…?" question about a FLAI feature is help, not an action: "how do I make a video?" explains, it does not generate anything (NOT category 3); "how do I draw an image?" is NOT category 2.
+- Questions about FLAI's own search, documents or performance are help, not search or reasoning: "why did my search stop working?" is NOT category 6 and NOT category 8; "how do I search in documents?" is NOT category 5.
+- Self-diagnostic requests ("check yourself", "run a self-diagnostic", "is everything working?") are help.
+- NOT help: a question about the outside world ("how does OAuth work?", "what is the weather?", "how does a car engine work?") keeps its own category (5, 6 or 8); a request to perform the thing now ("make a video", "search the web for…", "remind me at nine") keeps its action category.
+After the marker — the user's request as written.
+
 # INPUT DATA
 
 {camera_section}

@@ -2,7 +2,7 @@ openapi: 3.0.3
 
 info:
   title: FLAI API
-  version: 14.0.0
+  version: 14.1.0
   description: |
     **FLAI is a capability router, not a model server.** A chat request is
     persisted and queued exactly like a web message, so the LLM router — not
@@ -30,8 +30,8 @@ info:
     * Generation never runs inside an HTTP request. Heavy work (image, video,
       deep analysis, or chat via `/v1/flai/chat/async`) answers `202` with a
       `poll_url`; light work (chat, embeddings, audio) answers inline.
-    * `429` is returned when the per-key-owner budget (`API_RATE_LIMIT`, 60 per
-      minute and 1000 per hour by default) is spent, or when more than
+    * `429` is returned when the per-key-owner budget (`API_RATE_LIMIT`, 120 per
+      minute and 5000 per hour by default) is spent, or when more than
       `API_MAX_CONCURRENT_WAITS` synchronous waiters are already parked.
       `Retry-After` tells you when to come back.
     * Poll a task with `GET /v1/flai/tasks/{task_id}`: the answer of a
@@ -423,9 +423,11 @@ paths:
         `verbose_json` are unsupported because the Whisper module provides no
         timestamps. `language` is an FLAI extension and `model` is ignored.
 
-        A transcription that exceeds `API_SYNC_MAX_WAIT` returns `408`; its queue
-        task continues, but this stateless endpoint does not persist the
-        transcript into chat.
+        Audio longer than `MAX_AUDIO_DURATION_SECONDS` (default 1800 s; `0`
+        disables the ceiling) is refused before enqueueing with `400` and error
+        code `audio_too_long`. A transcription that exceeds `API_SYNC_MAX_WAIT`
+        returns `408`; its queue task continues, but this stateless endpoint does
+        not persist the transcript into chat.
       operationId: createTranscription
       requestBody:
         required: true
@@ -1325,7 +1327,7 @@ components:
     RateLimited:
       description: |
         `429 rate_limit_error`. `rate_limit_exceeded` means the key owner's
-        budget (`API_RATE_LIMIT`, 60 per minute and 1000 per hour by default) is
+        budget (`API_RATE_LIMIT`, 120 per minute and 5000 per hour by default) is
         spent — counted per **key owner**, so several keys of one user share it.
         `too_many_requests` means `API_MAX_CONCURRENT_WAITS` requests are already
         waiting and is answered **before** enqueueing, with `Retry-After: 1`.
@@ -1430,7 +1432,7 @@ components:
         is_admin: {type: boolean, example: true}
         language: {type: string, enum: [ru, en], example: en}
         response_style: {type: string, example: neutral}
-        rate_limit: {type: string, example: 60 per minute;1000 per hour}
+        rate_limit: {type: string, example: 120 per minute;5000 per hour}
         max_concurrent_waits: {type: integer, example: 64}
         capabilities:
           type: object

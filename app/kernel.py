@@ -32,12 +32,20 @@ KERNEL_INTENTS: tuple[str, ...] = (
     "remember",
     "crawl",
     "schedule",
+    "help",
 )
 
 INTENT_ACTIONS: dict[str, str] = {intent: intent for intent in KERNEL_INTENTS}
 # Scheduling is done by the chat loop's own tools, so the intent only has to keep the
 # request away from search, reasoning and the media pipelines.
 INTENT_ACTIONS["schedule"] = "none"
+# Help explains and checks with flai_check: no pipeline, only the chat loop.
+INTENT_ACTIONS["help"] = "none"
+
+# Defined here rather than imported from app.tools: the kernel stays free of app
+# imports (no app context, no IO).
+FLAI_HELP_SKILL = "flai-help"
+FLAI_CHECK_TOOL = "flai_check"
 
 # A small model degrades quickly as the tool list grows; five to eight is the
 # measured cliff, and an empty list is a legitimate answer meaning "no tool".
@@ -144,6 +152,21 @@ def _coerce_tools(raw: Any) -> tuple[str, ...] | None:
     return tuple(seen)
 
 
+def _with_required_tool(tools: tuple[str, ...] | None, name: str) -> tuple[str, ...]:
+    """Ensure ``name`` is in the selection, capping the list while keeping it.
+
+    An absent or empty list becomes exactly the required tool: help must reach the
+    chat loop with its diagnostic tool even if the model omitted it.
+    """
+    if not tools:
+        return (name,)
+    if name in tools:
+        return tools
+    if len(tools) >= MAX_KERNEL_TOOLS:
+        return tools[: MAX_KERNEL_TOOLS - 1] + (name,)
+    return tools + (name,)
+
+
 def _coerce_sources(raw: Any) -> SourceFlags:
     if not isinstance(raw, dict):
         return SourceFlags()
@@ -207,13 +230,25 @@ def parse_kernel_decision(text: str | None, known_skills: set[str] | None = None
         return None
 
     query = data.get("query")
+    tools = _coerce_tools(data.get("tools"))
+    skills = _coerce_skills(data.get("skills"), known_skills or set())
+
+    if intent == "help":
+        tools = _with_required_tool(tools, FLAI_CHECK_TOOL)
+        # The skill body is loaded only when the installation actually has it; a
+        # disabled skill still routes to the chat loop with flai_check alone.
+        skills = (FLAI_HELP_SKILL,) if known_skills is None or FLAI_HELP_SKILL in known_skills else ()
+    elif FLAI_HELP_SKILL in skills:
+        # A help turn chosen on a takeover intent still needs the diagnostic tool.
+        tools = _with_required_tool(tools, FLAI_CHECK_TOOL)
+
     return KernelDecision(
         intent=intent,
         query=query if isinstance(query, str) else "",
         sources=_coerce_sources(data.get("sources")),
-        tools=_coerce_tools(data.get("tools")),
+        tools=tools,
         confidence=_coerce_confidence(data.get("confidence")),
-        skills=_coerce_skills(data.get("skills"), known_skills or set()),
+        skills=skills,
     )
 
 

@@ -43,8 +43,8 @@ to `MAX_CHUNKED_UPLOAD_MB`, 2048) and prepared from the assembled temporary file
 
 **An uploaded clip is stored at a usable size.** A phone records at tens of
 Mbit/s, so the received file is re-encoded before anything else sees it: wider
-than `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than `VIDEO_UPLOAD_TARGET_MB`
-(25 MB) and the stored copy becomes an mp4 at 480 px, CRF 30, mono 16 kHz audio;
+than `VIDEO_UPLOAD_MAX_WIDTH` (768 px) or heavier than `VIDEO_UPLOAD_TARGET_MB`
+(25 MB) and the stored copy becomes an mp4 at 768 px, CRF 30, mono 16 kHz audio;
 longer than `VIDEO_UPLOAD_MAX_SECONDS` (1800 s) and it is cut there. The chat says
 so with a system line, like a resized image. The original bytes are not kept —
 the same policy an uploaded picture follows. The transcript is capped separately

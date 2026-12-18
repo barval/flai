@@ -105,18 +105,33 @@ async function apiKeysLoad() {
         const nameCell = document.createElement('td');
         const prefixCell = document.createElement('td');
         const prefix = document.createElement('code');
-        const createdCell = document.createElement('td');
-        const usedCell = document.createElement('td');
+        const datesCell = document.createElement('td');
+        const createdLine = document.createElement('span');
+        const usedLine = document.createElement('span');
         const actionCell = document.createElement('td');
 
         nameCell.textContent = token.name;
         prefix.textContent = `${token.token_prefix}…`;
         prefixCell.appendChild(prefix);
-        createdCell.textContent = apiKeysFormatDate(token.created_at);
-        usedCell.textContent = token.revoked_at ? '—' : apiKeysFormatDate(token.last_used_at);
+        createdLine.className = 'api-keys-date-line';
+        createdLine.textContent = apiKeysFormatDate(token.created_at);
+        usedLine.className = 'api-keys-date-line';
+        usedLine.textContent = token.revoked_at ? '—' : apiKeysFormatDate(token.last_used_at);
+        datesCell.append(createdLine, usedLine);
 
         if (token.revoked_at) {
             row.classList.add('revoked');
+            const remove = document.createElement('button');
+            remove.className = 'api-keys-revoke api-keys-delete';
+            remove.textContent = panel.dataset.deleteLabel || 'Delete';
+            remove.addEventListener('click', async () => {
+                if (!window.confirm(panel.dataset.deleteConfirm || '')) return;
+                const deleteResponse = await apiKeysRequest(`${API_KEYS_ENDPOINT}/${token.id}`, {
+                    method: 'DELETE',
+                });
+                if (deleteResponse.ok) apiKeysLoad();
+            });
+            actionCell.appendChild(remove);
         } else {
             const revoke = document.createElement('button');
             revoke.className = 'api-keys-revoke';
@@ -131,7 +146,7 @@ async function apiKeysLoad() {
             actionCell.appendChild(revoke);
         }
 
-        row.append(nameCell, prefixCell, createdCell, usedCell, actionCell);
+        row.append(nameCell, prefixCell, datesCell, actionCell);
         body.appendChild(row);
     });
 }

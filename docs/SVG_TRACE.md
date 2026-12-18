@@ -1,4 +1,4 @@
-# Image to SVG (Unlimited-SVG) — FLAI v14.0
+# Image to SVG (Unlimited-SVG) — FLAI v14.1
 
 FLAI can redraw an attached picture as an editable SVG: a diagram, a chart, a
 screenshot or a photo becomes vector markup with the text kept as `<text>` elements.
@@ -32,7 +32,7 @@ tracer stops at the first `</svg>` and the call is bounded by
 decoder, ~0.5B activated of 3.34B parameters. It reads a 2048×2048 image padded on
 grey and answers with SVG markup. FLAI runs the Q8 GGUF
 (`markldn/Unlimited-SVG-GGUF`, 3.0 GB) with a 0.8 GB projector through llama.cpp
-`b12973` in the optional `with-svg-trace` container:
+`b13360` in the optional `with-svg-trace` container:
 
 ```bash
 docker compose -f docker-compose.gpu.yml --profile with-svg-trace up -d svg-trace

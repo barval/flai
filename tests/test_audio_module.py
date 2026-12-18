@@ -205,5 +205,52 @@ def test_a_converted_container_is_sent_as_mpeg():
         module.transcribe(base64.b64encode(b"mp4-bytes").decode(), "audio/mp4", "cartoon.mp4", "ru")
     files = post.call_args.kwargs["files"]
     assert files["audio_file"][2] == "audio/mpeg"
-    # The film transcript gets a longer budget than a voice note.
+    # The film transcript keeps the explicit per-call budget.
     assert post.call_args.kwargs["timeout"] == 120
+
+
+def test_default_whisper_timeout_and_duration_ceiling():
+    from unittest.mock import Mock, patch
+
+    from modules.audio import AudioModule
+
+    app = Mock()
+    app.config = {"WHISPER_API_URL": "http://test-whisper:9000/asr"}
+    app.logger = Mock()
+    with patch("modules.audio.requests.get") as mock_get:
+        mock_get.return_value.status_code = 200
+        module = AudioModule(app)
+    assert module.timeout == 600
+    assert module.max_duration == 1800
+
+
+def test_audio_over_the_duration_ceiling_is_refused_before_whisper():
+    import base64
+
+    from modules.audio import AudioModule, AudioTooLongError
+
+    module = AudioModule.__new__(AudioModule)
+    module.max_duration = 1800
+    module.logger = Mock()
+    with (
+        patch("app.media_probe.media_duration_seconds", return_value=1801.0),
+        patch("modules.audio.sidecar_idle.sidecar_activity") as sidecar_activity,
+        pytest.raises(AudioTooLongError) as exc,
+    ):
+        module.transcribe(base64.b64encode(b"long-audio").decode(), "audio/mpeg", "long.mp3", "ru")
+    assert exc.value.duration == 1801.0
+    assert exc.value.limit == 1800
+    sidecar_activity.assert_not_called()
+
+
+def test_audio_ceiling_zero_disables_the_check():
+    import base64
+
+    from modules.audio import AudioModule
+
+    module = AudioModule.__new__(AudioModule)
+    module.max_duration = 0
+    module.logger = Mock()
+    with patch("app.media_probe.media_duration_seconds") as duration:
+        assert module._check_duration(base64.b64encode(b"audio").decode(), "a.mp3") is None
+    duration.assert_not_called()

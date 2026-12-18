@@ -28,7 +28,7 @@ QDRANT_URL=http://flai-qdrant:6333
 QDRANT_API_KEY=your_qdrant_api_key
 CAMERA_API_URL=http://flai-room-snapshot-api:5000
  LTX_VIDEO_WRAPPER_URL=http://flai-ltxvideo:7872  # LTX-Video video generation
- SLM_URL=http://flai-slm:8766                      # SuperLocalMemory long-term memory
+ MEMORY_EMBED_URL=http://flai-memory-embed:8767    # optional memory embedding sidecar
  ```
 
 **Kokoro TTS (optional backend):**
@@ -47,13 +47,15 @@ SD_CPP_DEFAULT_HEIGHT=1024
 SD_CPP_DEFAULT_CFG_SCALE=1.0    # 1.0 for flow-matching models (Z_image_turbo)
 SD_CPP_DEFAULT_STEPS=10         # 10 for Z_image_turbo
 SD_CPP_TIMEOUT=900              # 15 min for editing
-MAX_IMAGE_SIZE=1536             # Resize uploaded images to 1536px on longest side
+MAX_IMAGE_SIZE=2048             # Resize uploaded images to 2048px on longest side
 MAX_IMAGE_SIZE_MULTI=1024       # Per-image long side when several images are attached
 MAX_CHAT_IMAGES=4               # Max images per chat message (also for deep analysis)
 MAX_CHAT_AUDIO=4                # Max audio items per message (1 voice + 3 files, or 4 files)
-MAX_IMAGE_SIZE_MB=5             # Max upload size of an attached image
+MAX_IMAGE_SIZE_MB=15            # Max upload size of an attached image
 MAX_DOCUMENT_SIZE_MB=50         # Max upload size of a document
-MAX_VOICE_SIZE_MB=5             # Max upload size of a voice note
+MAX_VOICE_SIZE_MB=15            # Max upload size of a voice note
+MAX_AUDIO_SIZE_MB=15            # Max upload size of an audio file in chat
+MAX_AUDIO_DURATION_SECONDS=1800 # Longest audio accepted for transcription (0 = unlimited)
 MAX_SOUNDTRACK_SIZE_MB=25       # Max upload size of an audio file used as a soundtrack
 MEDIA_STILL_MAX_SECONDS=300     # Cap for a still image shown with an attached audio file
 MEDIA_MUX_TIMEOUT_S=300         # ffmpeg budget for muxing one attached clip
@@ -127,7 +129,7 @@ VIDEO_UNDERSTAND_MODE=auto        # auto | hybrid | wemm | off (auto: WeMM only 
 VIDEO_WEMM_MIN_VRAM_MB=24576      # below this card size auto takes stills + a Whisper transcript
 VIDEO_FRAMES_COUNT=8              # stills the hybrid path reads, one per scene
 VIDEO_UPLOAD_TARGET_MB=25         # an uploaded clip heavier than this is re-encoded
-VIDEO_UPLOAD_MAX_WIDTH=480        # ... and so is a clip wider than this
+VIDEO_UPLOAD_MAX_WIDTH=768        # ... and so is a clip wider than this (matches the 768 px still cap)
 VIDEO_UPLOAD_MAX_SECONDS=1800     # a longer clip is stored cut to this length
 VIDEO_TRANSCRIPT_MAX_SECONDS=900  # audio handed to Whisper (a long film is cut here)
 MAX_CHUNKED_UPLOAD_MB=2048        # a clip sent in 8 MB pieces may be this large
@@ -258,6 +260,7 @@ KERNEL_ENABLED=0             # 1 = one JSON decision (intent, phrase, sources, t
 KERNEL_CONSTRAINED=1         # Ask the server for a JSON object reply; 0 only for a backend that rejects response_format
 KERNEL_STRICT_SCHEMA=0       # Send the kernel's JSON Schema instead of JSON mode: an intent outside the list cannot be emitted. Measured neutral on the seed set, so it is off by default
 WHISPER_GPU=false           # Whisper on the GPU: start --profile with-whisper-gpu (with-tts-* for TTS); the model then keeps WHISPER_VRAM_MB of VRAM
+WHISPER_API_TIMEOUT=600     # Client timeout for one transcription (seconds)
 WHISPER_VRAM_MB=3000        # VRAM budget for the ASR container's CUDA context
 WHISPER_IDLE_TIMEOUT_S=1800 # stop the container after this many idle seconds (0 = never; first request reloads the model)
 CPU_REASONING_TTL=60          # CPU-only hosts: idle seconds before the reasoning model releases its RAM (unused when it fits next to the chat model)
@@ -265,6 +268,11 @@ CPU_RAM_RESERVE_MB=4096       # RAM kept free for the OS when deciding that both
 MEMORY_EXTRACT_QUIET_S=45    # Memory extraction is interrupted by any chat/API request and waits this long before resuming
 SLM_AUTO_EXTRACT=auto        # 'auto' extracts after each personal message where a GPU keeps the model resident; 'on' also on CPU
 SLM_MIN_RECALL_SCORE=0.5     # Non-profile facts below this recall score are not injected
+SLM_ADAPTIVE_RECALL=1        # adaptive cutoff relative to the query (0 = fixed SLM_MIN_RECALL_SCORE)
+SLM_ADAPTIVE_FLOOR=0.40      # absolute minimum score for a semantic recall
+SLM_ADAPTIVE_RATIO=0.75      # keep facts within this share of the best candidate
+SLM_ADAPTIVE_CONTRAST=0.05   # best candidate must beat the background median by this
+SLM_ADAPTIVE_MAX_FACTS=3     # cap on non-profile facts injected per message
 ROUTER_SLM_FACTS=2           # Long-term-memory facts added to the router context
 ```
 
@@ -280,9 +288,16 @@ GPU_BUDGET_MINUTES_PER_DAY=0    # daily GPU minutes per account, media and isola
 DEBUG_API_ENABLED=false   # Set to 'true' only for development/testing
 ```
 
+**Web chat and login rate limits:**
+```bash
+WEB_SEND_RATE_LIMIT=30 per minute;600 per hour  # Per-login (or IP) web chat message budget
+LOGIN_RATE_LIMIT=5 per minute;30 per hour       # Per-login (or IP) POST /login budget
+```
+Both are editable in **Admin → Settings → API**; a saved panel value overrides the `.env` default.
+
 **Public API (/v1):**
 ```bash
-API_RATE_LIMIT=60 per minute;1000 per hour  # Per-key-owner request budget for chat, embeddings, audio, media, files, RLM, sessions, tasks
+API_RATE_LIMIT=120 per minute;5000 per hour  # Per-key-owner request budget for chat, embeddings, audio, media, files, RLM, sessions, tasks
 API_MAX_CONCURRENT_WAITS=64                 # Max synchronous waiters before 429 with Retry-After
 API_CORS_ORIGINS=                           # Comma-separated exact origins allowed to call /v1 from browser (empty = closed)
 API_SYNC_MAX_WAIT=600                       # Seconds a sync/streaming request waits for its task (default 600)
@@ -335,7 +350,7 @@ the environment, and the ↺ button next to a field drops the override so the `.
 
 `deploy.sh` (and its Russian twin `deploy-ru.sh`) still edit `.env`: `--with-search`,
 `--with-crawler`, `--with-slm` and the voice backend flags comment or uncomment `SEARXNG_URL`,
-`CRAWL_ENABLED`, `SLM_URL`, `KOKORO_URL` and `PIPER_URL`. `--with-crawler` also appends
+`CRAWL_ENABLED`, `MEMORY_EMBED_URL`, `KOKORO_URL` and `PIPER_URL`. `--with-crawler` also appends
 `CRAWL_ENABLED=true` and the shared `CRAWL4AI_API_TOKEN` when an older `.env` never had them.
 On an existing `.env`, `--strict-stack` does the opposite of the additive default: optional services this deployment does not ask for are switched off instead of kept.
 
@@ -430,7 +445,7 @@ docker compose -f docker-compose.gpu.yml --profile with-voice-piper up -d
 # Video generation
 docker compose -f docker-compose.gpu.yml --profile with-video up -d
 
-# Long-term memory (SuperLocalMemory)
+# Long-term memory embedding sidecar (the PostgreSQL store is always on)
 docker compose -f docker-compose.gpu.yml --profile with-slm up -d
 
 # Network diagnostics (dig, whois, ping, mtr, nmap, iperf3); then grant the tools per user

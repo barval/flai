@@ -59,7 +59,7 @@ sidecars, localisation and the UI — the way a person meets it.
 ## Before the first request
 
 1. `docker ps` — which sidecars are up (sd, ltx, wemm, music, stems, whisper, piper,
-   isolator, svg-trace, crawler, netdiag, searxng, slm, camera). A case whose service is
+   isolator, svg-trace, crawler, netdiag, searxng, memory-embed, camera). A case whose service is
    down is `blocked`, not `failed`.
 2. `/health` returns 200; `/v1/models` answers.
 3. Note the switches that change routing: `KERNEL_ENABLED`, `NET_TOOLS_ENABLED`,
@@ -81,6 +81,10 @@ sidecars, localisation and the UI — the way a person meets it.
    offloaded transformer layers and every timing in the report is wrong. A model or
    window that does not match the seed is a finding, not a fixture
    detail.
+6. Help routing inputs: `KERNEL_ENABLED`, and whether the bundled `flai-help` skill is
+   enabled (a disabled skill still routes help to `flai_check`; see block N). A
+   sidecar that is already down at this point is the input for N04; with every sidecar
+   up, N04's failure branch is `N/A`.
 
 ## The fixture
 
@@ -99,6 +103,8 @@ register, domain, cities, image) and then the cases:
 | H | API surface | — |
 | I | negative and boundary cases | — |
 | J | router parity and languages | — |
+| M | long-term memory — PostgreSQL store, typed facts, adaptive recall, optional embedding sidecar | — |
+| N | smart help and diagnostics — help route, no actions, self-check, failure `🩺` block | 0 actions |
 
 Keep the counts: a chat request may spend at most **3** tool actions, a task at most
 **5** plan steps. A case that needs a sixth step is split into two tasks — that is the
@@ -123,7 +129,8 @@ this cheap baseline before the first case and again after cleanup:
 - Document indexing (the F cases as a group) ends `indexed` and the facts are retrievable
   through RAG; a re-upload of the same synthetic file also ends `indexed` with the same
   answers.
-- If the `flai-kokoro` profile is running: one TTS synthesis succeeds; after
+- Runtime and pin baseline: `docker exec flai-web python --version` reports 3.13.x and its `pip freeze` matches `requirements.lock`; `flai-llamaswap` reports `v283` and its `/app/llama-server --version` reports build `13360` (or the repository pin); `flai-kokoro` and `flai-wemm` are optional profiles, so absence from a standard stack is `N/A`, not `blocked`.
+- If the `flai-kokoro` profile is running: one RU phrase synthesizes from the baked `/app/hf-cache` cache (no runtime download of RUAccent into `/tmp`), one English phrase succeeds too; after
   `KOKORO_WORKER_IDLE_TIMEOUT` (set it short for the sweep, or skip and mark not run)
   `/health` reports `worker_alive: false` and the next phrase returns audio after the
   cold reload; with Piper active this block is `N/A`.
@@ -140,6 +147,12 @@ this cheap baseline before the first case and again after cleanup:
   (shorten them for the sweep if needed) with a `sidecar-idle: stopped` line; a stopped
   sidecar is not `blocked`: its first real use wakes it (`sidecar-idle: starting`), so
   the case succeeds after the cold start. A sidecar that does not wake is a finding.
+- Long-term memory baseline: `/health` reports `services.slm: ok` (the PostgreSQL store
+  is always enabled) and, when `--with-slm` was deployed, `services.memory_embed: ok`;
+  `flai-memory-embed` is `Up (healthy)`, no `flai-slm` container exists. Read-only
+  checks: `flask memory-report --user <login> --limit 5` and
+  `SELECT count(*) FROM memory_entries` / `memory_facts` in production PostgreSQL. The
+  old SQLite `atomic_facts` volume is legacy only, not the live store.
 - Legacy attachment hygiene: `flask backfill-attachment-paths --dry-run` reports only
   reversible work — `WOULD CLEAR` when the file exists, `WOULD RESTORE` when the path is
   missing — and after cleanup `SELECT COUNT(*) FROM messages WHERE file_data IS NOT NULL`
@@ -208,13 +221,25 @@ the clip), and the chat name must be readable (`clip-audio-<date>.mp4`, `music-<
 never a UUID — including in the browser's "Save link as…" dialog.
 
 **An uploaded clip is stored at a usable size, not at the size the phone recorded.**
-Wider than `VIDEO_UPLOAD_MAX_WIDTH` (480 px) or heavier than
-`VIDEO_UPLOAD_TARGET_MB` (25 MB) and the stored copy must be a 480 px mp4 (CRF 30,
+Wider than `VIDEO_UPLOAD_MAX_WIDTH` (768 px) or heavier than
+`VIDEO_UPLOAD_TARGET_MB` (25 MB) and the stored copy must be a 768 px mp4 (CRF 30,
 mono 16 kHz audio); longer than `VIDEO_UPLOAD_MAX_SECONDS` (1800 s) and it must be
 cut there, with the system line «Видео уменьшено до W×H…» **after** the user's
 message and before the answer (a notice above the message is a finding — measured
 2026-12-14: it was written first). A lone small narrow clip must be stored
-untouched (no second lossy pass). A clip over 24 MB goes up in 8 MB pieces
+untouched (no second lossy pass). The 768 px width matches the hybrid still cap;
+1080/1920 px stored copies would give the model the same stills (F56/F63).
+
+**Uploaded images and audio have explicit ceilings.** A single photo larger than
+`MAX_IMAGE_SIZE` (2048 px on the longest side) is resized proportionally to 2048 px
+with the localized reduction notice; a multi-image message resizes every image to
+`MAX_IMAGE_SIZE_MULTI` (1024 px). Audio longer than `MAX_AUDIO_DURATION_SECONDS`
+(1800 s / 30 min; `0` disables) is refused **before** Whisper is woken, with a
+localized `⚠️` sentence naming the duration and the limit; a 15 MB low-bitrate MP3
+is not automatically short enough. A clip used as a soundtrack is not transcribed
+and is governed by the video/mux limits, not this transcription ceiling.
+
+A clip over 24 MB goes up in 8 MB pieces
 (`/api/uploads/init`, `.chunk?index=N`, then a JSON message with `upload_id`): the
 bubble with the player must appear before the pieces finish, the percentage ticks on
 the send button, and after `send_message` the `<upload folder>/.chunks` directory
@@ -247,6 +272,27 @@ final answer, and the budget. Exercise stop, retry, delete and one clarifying qu
 
 Repeat five representative chat cases with the kernel on and off. The route must not
 change; a difference is a finding, not noise.
+
+### 6.5 Long-term memory (block M)
+
+The PostgreSQL store is part of `flai-web`; the sidecar is only the optional embedding
+model. Read every verdict from PostgreSQL, CLI output or `/health`, never from the
+model's sentence.
+
+- **Remember/profile:** explicit remember creates a `memory_entries` row for the
+  user and a fresh session recalls it; `flask memory-report --user <login>` shows the
+  row and an injected query; the old `flai-slm` container is absent.
+- **Typed facts:** on a GPU host (or with `SLM_AUTO_EXTRACT=on` for the case) a personal
+  statement produces `memory_facts` rows with open/closed `valid_until` intervals as
+  described in M02; extraction is still lowest priority and never blocks chat.
+- **Adaptive recall and sidecar:** `SLM_ADAPTIVE_*` values are visible in
+  `/admin/api/settings`; a paraphrase query retrieves the remembered note and an
+  unrelated probe injects no non-profile note; with `--with-slm`, `/health`
+  `memory_embed` is `ok`. M04 proves that stopping the sidecar degrades recall to
+  lexical instead of breaking memory or making `web` unhealthy.
+- **Migration/cleanup:** `memory-migrate-slm --dry-run` reports without writing;
+  startup creates no automatic history import. Remove the synthetic memory rows during
+  Phase 9 or delete the synthetic account (account deletion erases both tables).
 
 ### 7. API
 
@@ -285,6 +331,52 @@ A media artifact that arrives is not a pass for the requests behind it.
 Block I. Every limit: too many images, too large a file, a private address for the
 network tools, a forbidden camera room, a missing corpus for deep analysis, an SVG with
 a script, a malformed tool call, two uploads with one name, a cancelled task.
+
+### 8.5 Smart help and diagnostics (block N)
+
+Help questions about FLAI itself are routed to the chat loop with the tool selection
+narrowed to `flai_check` (plus the always-kept narrowing-exempt tools: skill loader,
+document tools, voice isolation, image-to-SVG and scheduler; no action is performed)
+and the bundled `flai-help` skill body loaded
+ahead of the question when that skill is enabled. If `flai-help` is disabled by the
+administrator, the help route still keeps `flai_check` and runs without the skill
+body. For the help turns N01–N03 and N05 (not N04's failure diagnosis) read
+`docker logs flai-web` for `Request kernel: intent=help` (or the marker fallback when
+the kernel is off), `Request kernel: skills=['flai-help'] -> chat loop`,
+`skill 'flai-help' loaded for this request` and `Tool call: flai_check(…)`; when
+`flai-help` is disabled, expect `flai_check` to be offered and called without the
+skill-loaded lines. The topic id is chosen by the model from the list offered by
+`flai_check`; record the id it passed and judge the answer against the returned check.
+The answer is judged on its content: verdict first, short numbered steps that name only
+real controls of this installation, the profile language, and no hostnames, ports,
+secrets, container names or admin-panel paths. `flai_check(topic="all")` for a
+self-diagnostic request returns problems and warnings with advice first and a
+"Works: …" summary after, or states that nothing failed.
+
+**A help turn performs nothing.** No `documents` row or file, no media artifact, no
+`tasks`/`task_steps` row, no `scheduler_items` row, no action tool call other than
+`flai_check` and no extra queued action task may appear for a help request — including
+one phrased with an action verb (N02). A help turn that creates anything is a finding
+even when its explanation is good.
+
+**N04 needs a sidecar that is down at the time of the sweep.** With one down, a
+web-chat request whose failure is wired to a topic (for example a song/`music`, video,
+images, transcription/`voice`, voice isolation or stem separation/`voice`, or an
+explicit crawl task/`page_reading`) ends in the usual localized `⚠️` error followed in
+the same message by the `🩺` cause and next-step block. The diagnosis is deterministic
+from the error handler: there is no help routing, skill load or `flai_check` call
+behind it, and N04 is judged on the saved message and the error log, not on a kernel
+decision. The TTS button route, the `read_page` tool (not offered while the crawler is
+down), the svg-trace, netdiag and optional memory-embed sidecars do not add the `🩺`
+block by design; a page-reading diagnosis needs the explicit crawl task. A healthy
+state, a user-input validation error, a cancelled request, an API request (`/v1`, sync
+or async) and a background-task session never get the block and their error text is
+unchanged. If no sidecar is down, mark the N04 failure branch `N/A` rather than failed;
+mark the healthy control `N/A` too when no healthy-path failure can be reproduced.
+
+**Cleanup for block N:** no artifacts are expected, so confirm the count of generated
+documents, tasks and media files did not change during the block. If N02 produced an
+artifact, record the finding and delete the file through the normal delete path.
 
 ### 9. Cleanup and report
 
@@ -354,7 +446,7 @@ Two lists, in this order, plus the reason for anything that was not run:
 |------|------|-------|-------|----------|----------|
 
 `Evidence` is the log line, the file listing or the response id. Close the table with a
-one-line summary per block (`A`–`J`): "A — 6/6 routes correct in both languages", "E —
+one-line summary per block (`A`–`N`): "A — 6/6 routes correct in both languages", "E —
 9/9 formats open in a real reader", and so on. A block with a failure is summarised as
 the count that actually passed — never rounded up.
 

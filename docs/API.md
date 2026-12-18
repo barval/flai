@@ -138,7 +138,9 @@ per room or per device.
 The conversation is also visible in the web chat: an API turn is saved as a
 normal message pair with the API user's login, so a request made by a script
 shows up in that user's history and triggers the same unread badge as a web
-message.
+message. Chat requests use the same routing, RAG and PostgreSQL-backed
+long-term memory as the web chat; the optional memory embedding sidecar is
+shared and does not change the API contract.
 
 ---
 
@@ -444,7 +446,10 @@ curl http://localhost:5000/v1/audio/transcriptions \
 | `model` | Accepted and ignored; FLAI uses the configured Whisper service. |
 
 Files above Flask's `MAX_CONTENT_LENGTH` receive `413 request_too_large` in the
-OpenAI error envelope. A transcription that exceeds `API_SYNC_MAX_WAIT` returns
+OpenAI error envelope. Audio longer than `MAX_AUDIO_DURATION_SECONDS` (default
+1800 s / 30 minutes; `0` disables the ceiling) is refused before enqueueing with
+`400 invalid_request_error` and code `audio_too_long`. A transcription that exceeds
+`API_SYNC_MAX_WAIT` returns
 `408 task_timeout`; its queue task continues, but this stateless endpoint does
 not persist the transcript into chat.
 
@@ -874,7 +879,7 @@ mind when choosing client timeouts:
   nothing is left running. A request that is rejected, times out or finishes
   returns its slot immediately. Async jobs (image, video) do not hold a slot
   after they are enqueued.
-- `API_RATE_LIMIT` (default `60 per minute;1000 per hour`) bounds
+- `API_RATE_LIMIT` (default `120 per minute;5000 per hour`) bounds
   `POST /v1/chat/completions`, `POST /v1/embeddings`, `/v1/audio/*`,
   `/v1/images/*`, `/v1/videos*`, `/v1/flai/tasks*`, `/v1/flai/chat/async`,
   `/v1/files*`, `/v1/flai/documents*`, `POST /v1/flai/rlm` and
@@ -913,7 +918,7 @@ API_CORS_ORIGINS=https://home.example, https://tools.example
 |---|---|---|
 | `API_ENABLED` | `true` | Master switch. When `false`, every `/v1` request returns `503 api_disabled`. |
 | `API_SYNC_MAX_WAIT` | `600` | Seconds a synchronous or streaming request waits for its task. |
-| `API_RATE_LIMIT` | `60 per minute;1000 per hour` | Request budget per key owner for chat, embeddings, audio, media generation, files/documents, deep analysis, sessions and task-control endpoints. Reported by `GET /v1/flai/me`. |
+| `API_RATE_LIMIT` | `120 per minute;5000 per hour` | Request budget per key owner for chat, embeddings, audio, media generation, files/documents, deep analysis, sessions and task-control endpoints. Reported by `GET /v1/flai/me`. |
 | `API_MAX_CONCURRENT_WAITS` | `64` | Requests that may wait for a queued task at once. Reported by `GET /v1/flai/me`. |
 | `API_CORS_ORIGINS` | _(empty)_ | Comma-separated exact origins allowed to call `/v1` from a browser. Empty means no browser access. |
 

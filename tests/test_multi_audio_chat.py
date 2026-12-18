@@ -400,6 +400,22 @@ class TestMultiAudioChatRoute:
         assert "image_data" not in payload, "audio bytes must never be presented as an image"
         assert [audio["name"] for audio in payload["audios"]] == ["voice.webm", "note.wav"]
 
+    def test_audio_over_duration_limit_is_refused_before_save(self, client, test_app, monkeypatch):
+        self._login(client)
+        queued = self._capture(monkeypatch, test_app)
+        monkeypatch.setattr("app.media_probe.media_duration_seconds", lambda data, name=None: 1801.0)
+
+        response = client.post(
+            "/api/send_message",
+            data={"message": "", "file": [self._audio_file("long.wav")]},
+            content_type="multipart/form-data",
+        )
+
+        assert response.status_code == 400
+        error = response.get_json()["error"]
+        assert "1801" in error and "1800" in error
+        assert queued == []
+
     def test_an_image_with_audio_makes_a_still_clip(self, client, test_app, monkeypatch):
         """Image + audio and no text is a still clip, not a picture to describe.
 
@@ -466,6 +482,16 @@ class TestTaskAudioCap:
             session["login"] = "audio-cap"
             session["language"] = "ru"
             return _save_task_audio(uploads, "task-1", "request")
+
+    def test_audio_over_duration_limit_is_refused(self, test_app, monkeypatch):
+        test_app.config["MAX_AUDIO_DURATION_SECONDS"] = 1800
+        monkeypatch.setattr("app.media_probe.media_duration_seconds", lambda data, name=None: 1801.0)
+
+        entries, error, status = self._call(test_app, [self._Upload("long.wav")])
+
+        assert entries is None
+        assert status == 400
+        assert "1801" in error and "1800" in error
 
     def test_more_than_four_audio_items_are_refused(self, test_app):
         uploads = [self._Upload(f"{index}.wav") for index in range(5)]

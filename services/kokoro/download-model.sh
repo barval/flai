@@ -28,7 +28,7 @@ download_hf() {
     local file="$2"
     local dest="$3"
     echo "Downloading $file from $repo..."
-    docker run --rm -v "$(pwd):/app" python:3.11-slim bash -c "
+    docker run --rm -v "$(pwd):/app" python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 bash -c "
         pip install -q --disable-pip-version-check --root-user-action=ignore huggingface_hub && \
         python3 -c \"
 from huggingface_hub import hf_hub_download
@@ -91,7 +91,7 @@ fi
 
 if [ ! -d "espeak-data" ]; then
     mkdir -p espeak-data
-    docker run --rm -v "$(pwd):/app" python:3.11-slim bash -c "
+    docker run --rm -v "$(pwd):/app" python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 bash -c "
         pip install -q --disable-pip-version-check --root-user-action=ignore huggingface_hub && \
         python3 -c \"
 from huggingface_hub import snapshot_download

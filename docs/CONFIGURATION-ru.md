@@ -28,7 +28,7 @@ QDRANT_URL=http://flai-qdrant:6333
 QDRANT_API_KEY=your_qdrant_api_key
 CAMERA_API_URL=http://flai-room-snapshot-api:5000
  LTX_VIDEO_WRAPPER_URL=http://flai-ltxvideo:7872  # LTX-Video video generation
- SLM_URL=http://flai-slm:8766                      # SuperLocalMemory long-term memory
+ MEMORY_EMBED_URL=http://flai-memory-embed:8767    # optional memory embedding sidecar
  ```
 
 **Kokoro TTS (необязательный бэкенд):**
@@ -47,13 +47,15 @@ SD_CPP_DEFAULT_HEIGHT=1024
 SD_CPP_DEFAULT_CFG_SCALE=1.0    # 1.0 for flow-matching models (Z_image_turbo)
 SD_CPP_DEFAULT_STEPS=10         # 10 for Z_image_turbo
 SD_CPP_TIMEOUT=900              # 15 min for editing
-MAX_IMAGE_SIZE=1536             # Resize uploaded images to 1536px on longest side
-MAX_IMAGE_SIZE_MULTI=1024       # Per-image long side when several images are attached
+MAX_IMAGE_SIZE=2048             # Уменьшение загруженных изображений до 2048px по длинной стороне
+MAX_IMAGE_SIZE_MULTI=1024       # Длинная сторона каждого изображения, когда приложено несколько
 MAX_CHAT_IMAGES=4               # Max images per chat message (also for deep analysis)
 MAX_CHAT_AUDIO=4                # Max audio items per message (1 voice + 3 files, or 4 files)
-MAX_IMAGE_SIZE_MB=5             # Max upload size of an attached image
+MAX_IMAGE_SIZE_MB=15            # Max upload size of an attached image
 MAX_DOCUMENT_SIZE_MB=50         # Max upload size of a document
-MAX_VOICE_SIZE_MB=5             # Максимальный размер голосового сообщения
+MAX_VOICE_SIZE_MB=15            # Максимальный размер голосового сообщения
+MAX_AUDIO_SIZE_MB=15            # Максимальный размер аудиофайла в чате
+MAX_AUDIO_DURATION_SECONDS=1800 # Максимальная длительность аудио для распознавания (0 — без ограничения)
 MAX_SOUNDTRACK_SIZE_MB=25       # Максимальный размер аудио-файла как саундтрека
 MEDIA_STILL_MAX_SECONDS=300     # Предел для статичной картинки со звуком
 MEDIA_MUX_TIMEOUT_S=300         # Бюджет ffmpeg на склейку одного клипа
@@ -127,7 +129,7 @@ VIDEO_UNDERSTAND_MODE=auto        # auto | hybrid | wemm | off (auto: WeMM, то
 VIDEO_WEMM_MIN_VRAM_MB=24576      # ниже этого размера карты auto берёт кадры + транскрипт Whisper
 VIDEO_FRAMES_COUNT=8              # сколько кадров читает гибридный путь, по одному на сцену
 VIDEO_UPLOAD_TARGET_MB=25         # клип тяжелее этого пережимается при загрузке
-VIDEO_UPLOAD_MAX_WIDTH=480        # ... и клип шире этого тоже
+VIDEO_UPLOAD_MAX_WIDTH=768        # ... и клип шире этого тоже (совпадает с потолком кадров 768 px)
 VIDEO_UPLOAD_MAX_SECONDS=1800     # более длинный клип хранится обрезанным до этой длины
 VIDEO_TRANSCRIPT_MAX_SECONDS=900  # звук, отдаваемый Whisper (длинный фильм режется тут)
 MAX_CHUNKED_UPLOAD_MB=2048        # клип, присылаемый частями по 8 МБ, может быть таким большим
@@ -260,6 +262,7 @@ KERNEL_ENABLED=0             # 1 — одно JSON-решение (намере�
 KERNEL_CONSTRAINED=1         # Просить у сервера ответ в виде JSON-объекта; 0 — только для бэкенда, отвергающего response_format
 KERNEL_STRICT_SCHEMA=0       # Передавать ядру его JSON-схему вместо JSON-режима: интент вне списка физически не может быть выдан. На сид-наборе замерено нейтрально, поэтому по умолчанию выключено
 WHISPER_GPU=false           # Whisper на GPU: запускайте --profile with-whisper-gpu (TTS — с --profile with-tts-*); модель занимает WHISPER_VRAM_MB видеопамяти
+WHISPER_API_TIMEOUT=600     # Клиентский таймаут одной транскрипции (секунды)
 WHISPER_VRAM_MB=3000        # Бюджет VRAM для CUDA-контекста ASR-контейнера
 WHISPER_IDLE_TIMEOUT_S=1800 # останавливать контейнер после стольких секунд простоя (0 — никогда; первый запрос перезагружает модель)
 CPU_REASONING_TTL=60          # Только CPU: секунды простоя до выгрузки модели рассуждений из RAM (не используется, если она помещается рядом с чат-моделью)
@@ -267,6 +270,11 @@ CPU_RAM_RESERVE_MB=4096       # Сколько RAM оставлять ОС, ре
 MEMORY_EXTRACT_QUIET_S=45    # Извлечение в память прерывается любым запросом чата/API и ждёт столько секунд тишины
 SLM_AUTO_EXTRACT=auto        # 'auto' — извлекать после каждого личного сообщения там, где GPU держит модель резидентной; 'on' — и на CPU
 SLM_MIN_RECALL_SCORE=0.5     # Non-profile facts below this recall score are not injected
+SLM_ADAPTIVE_RECALL=1        # adaptive cutoff relative to the query (0 = fixed SLM_MIN_RECALL_SCORE)
+SLM_ADAPTIVE_FLOOR=0.40      # absolute minimum score for a semantic recall
+SLM_ADAPTIVE_RATIO=0.75      # keep facts within this share of the best candidate
+SLM_ADAPTIVE_CONTRAST=0.05   # best candidate must beat the background median by this
+SLM_ADAPTIVE_MAX_FACTS=3     # cap on non-profile facts injected per message
 ROUTER_SLM_FACTS=2           # Long-term-memory facts added to the router context
 ```
 
@@ -282,9 +290,16 @@ GPU_BUDGET_MINUTES_PER_DAY=0    # daily GPU minutes per account, media and isola
 DEBUG_API_ENABLED=false   # Set to 'true' only for development/testing
 ```
 
+**Лимиты веб-чата и входа:**
+```bash
+WEB_SEND_RATE_LIMIT=30 per minute;600 per hour  # Бюджет сообщений веб-чата на логин (или IP)
+LOGIN_RATE_LIMIT=5 per minute;30 per hour       # Бюджет POST /login на логин (или IP)
+```
+Оба лимита редактируются в **Админ-панель → Настройки → API**; сохранённое значение панели перекрывает значение по умолчанию из `.env`.
+
 **Публичный API (/v1):**
 ```bash
-API_RATE_LIMIT=60 per minute;1000 per hour  # Per-key-owner request budget for chat, embeddings, audio, media, files, RLM, sessions, tasks
+API_RATE_LIMIT=120 per minute;5000 per hour  # Per-key-owner request budget for chat, embeddings, audio, media, files, RLM, sessions, tasks
 API_MAX_CONCURRENT_WAITS=64                 # Max synchronous waiters before 429 with Retry-After
 API_CORS_ORIGINS=                           # Comma-separated exact origins allowed to call /v1 from browser (empty = closed)
 API_SYNC_MAX_WAIT=600                       # Seconds a sync/streaming request waits for its task (default 600)
@@ -337,7 +352,7 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
 
 `deploy.sh` (и его русский близнец `deploy-ru.sh`) по-прежнему правит `.env`: флаги
 `--with-search`, `--with-crawler`, `--with-slm` и выбор голосового движка комментируют или
-раскомментируют `SEARXNG_URL`, `CRAWL_ENABLED`, `SLM_URL`, `KOKORO_URL` и `PIPER_URL`.
+раскомментируют `SEARXNG_URL`, `CRAWL_ENABLED`, `MEMORY_EMBED_URL`, `KOKORO_URL` и `PIPER_URL`.
 `--with-crawler` также добавляет `CRAWL_ENABLED=true` и общий `CRAWL4AI_API_TOKEN`, если
 в старом `.env` этих ключей не было. На существующем `.env` `--strict-stack` делает
 обратное дополняющему поведению по умолчанию: необязательные сервисы, которые это
@@ -434,7 +449,7 @@ docker compose -f docker-compose.gpu.yml --profile with-voice-piper up -d
 # Video generation
 docker compose -f docker-compose.gpu.yml --profile with-video up -d
 
-# Long-term memory (SuperLocalMemory)
+# Сайдкар эмбеддингов долговременной памяти (хранилище в PostgreSQL включено всегда)
 docker compose -f docker-compose.gpu.yml --profile with-slm up -d
 
 # Сетевая диагностика (dig, whois, ping, mtr, nmap, iperf3); затем выдайте инструменты пользователю

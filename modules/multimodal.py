@@ -362,7 +362,7 @@ class MultimodalModule(TranslationMixin):
         session_id: str | None = None,
         response_style: str = "neutral",
         mode: str = "chat",
-    ) -> Generator[str, None, None]:
+    ) -> Generator[str]:
         """Stream multimodal response for image+text, token by token.
 
         ``mode="camera"`` streams an answer about a snapshot; see
@@ -392,7 +392,7 @@ class MultimodalModule(TranslationMixin):
         lang: str = "ru",
         session_id: str | None = None,
         response_style: str = "neutral",
-    ) -> Generator[str, None, None]:
+    ) -> Generator[str]:
         """Stream multimodal response for SEVERAL images + text, token by token."""
         if not self.check_availability():
             yield "⚠️ " + self._("Multimodal model unavailable", lang)

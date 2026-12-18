@@ -3,7 +3,7 @@
 from flask import Blueprint, current_app, jsonify, request, session
 from flask_babel import gettext as _
 
-from app.api_tokens import create_api_token, list_api_tokens, revoke_api_token
+from app.api_tokens import create_api_token, delete_revoked_api_token, list_api_tokens, revoke_api_token
 from app.tavily_keys import (
     STATUS_INVALID,
     STATUS_NO_KEY,
@@ -145,6 +145,17 @@ def revoke_token(token_id: int):
     if not revoke_api_token(login, token_id):
         return jsonify({"error": "⚠️ " + _("api_key_not_found")}), 404
     return jsonify({"status": "revoked"})
+
+
+@bp.route("/tokens/<int:token_id>", methods=["DELETE"])
+def delete_token(token_id: int):
+    """Delete one of the caller's revoked keys; active keys are refused."""
+    login = session.get("login")
+    if not login:
+        return jsonify({"error": "⚠️ " + _("Not authorized")}), 401
+    if not delete_revoked_api_token(login, token_id):
+        return jsonify({"error": "⚠️ " + _("api_key_not_found")}), 404
+    return jsonify({"status": "deleted"})
 
 
 @bp.route("/tavily", methods=["GET"])

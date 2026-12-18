@@ -9,6 +9,8 @@ A voice message may be recorded on top of attached images: the transcript task c
 
 A message may carry several audio items at once — one microphone recording plus audio files, up to `MAX_CHAT_AUDIO` (4) in total (1 voice + 3 files, or 4 files). Every item is transcribed in order (the recording first, then the attachments in order), each transcript is saved as its own assistant message and labelled with the file name when several items ride the message, and the model's question is your typed text followed by all transcripts. An audio message is always answered: the answer continues as a document task (`doc_chat`) when a document is attached, as an image task when an image is, otherwise as a plain text task — a plain audio file next to a typed question used to be transcribed and left unanswered. Tasks share the same cap and the same transcription order.
 
+Audio longer than `MAX_AUDIO_DURATION_SECONDS` (default 1800 s / 30 minutes; `0` disables the ceiling) is refused before Whisper is woken, with a localized notice naming the duration and the limit. The 15 MB upload cap is not a duration cap: 15 MB of a low-bitrate MP3 can hold more than an hour. `WHISPER_API_TIMEOUT` defaults to 600 s: measured on the reference CPU, Whisper runs at RTF 0.11–0.12 on long recordings (30/60/120 s took 6.9/7.2/13.8 s after a ~7 s cold start), so 30 minutes take roughly 200–230 s.
+
 ```bash
 # Enable voice features (Whisper ASR; choose ONE TTS backend profile — with-voice-piper or with-voice-kokoro)
 docker compose -f docker-compose.gpu.yml --profile with-voice-piper up -d

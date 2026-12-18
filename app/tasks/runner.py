@@ -87,10 +87,13 @@ def recall_slm_facts(app: FlaiApp, query: str, user_id: str, lang: str, limit: i
         return ""
     base = app.modules.get("base")
     if base is not None and hasattr(base, "select_recalled_facts"):
+        from app.memory_store import adaptive_recall_settings
+
         all_facts = base.select_recalled_facts(
             raw,
             limit=limit,
             min_score=float(app.config.get("SLM_MIN_RECALL_SCORE", 0.5)),
+            **adaptive_recall_settings(app.config),
         )
     else:
         all_facts = raw[:limit]
@@ -113,7 +116,7 @@ def _reasoning_chat(
     status_callback: Callable[[str], None] | None = None,
     tools: list[dict[str, Any]] | None = None,
     tool_choice: str | dict[str, Any] | None = None,
-) -> Generator[str | dict[str, Any], None, None]:
+) -> Generator[str | dict[str, Any]]:
     """Yield reasoning-model chunks via the same client the workers use.
 
     The client resolves the reasoning model config itself (JIT load through

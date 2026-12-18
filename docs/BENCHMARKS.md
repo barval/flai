@@ -2,6 +2,8 @@
 
 ## Measured throughput
 
+> **Current runtime pin (v14.1):** llama-swap v283 bundles llama.cpp **b13360**; the historical rows below name the build they were measured on.
+
 All numbers are **synthetic measurements** on an RTX 5060 Ti 16 GB (Blackwell, 448 GB/s): Flash Attention on, q4_0 KV cache, all layers on GPU (`-ngl -1`). Most rows come from **`llama-bench`** (llama.cpp build 10603); the Swift row was measured through **llama-server timings** (build 11889, the runtime FLAI actually uses) — a 512-token prompt and 128 generated tokens, `timings.prompt_per_second` / `timings.predicted_per_second`, averaged over 3 runs after a warm-up with the prompt cache disabled and the model alone on the card (another resident makes llama.cpp keep part of the weights in RAM, and the same protocol then measures a partial CPU offload: 6.7 t/s). Two metrics are reported: **Prompt (pp512)** — throughput for processing a ~512-token prompt — and **Generation (tg128)** — throughput for generating 128 tokens. File sizes are the GGUF file sizes. File sizes are the GGUF file sizes. Real-world throughput differs: the FLAI system prompt and chat history enlarge the prompt, and llama-swap shares VRAM between loaded models.
 
 | Model | Type | Quant | File | Prompt (pp512) | Generation (tg128) | Notes |
@@ -123,9 +125,9 @@ Measured 2026-12-04 on this installation:
 
 - The published GGUF declares `general.architecture = sensenova_loop` (read
   directly from the file header).
-- The llama.cpp build FLAI pins — **b12407, commit `e574a17b0`, 2026-11-15** — has
+- The build used for this measurement — **b12407, commit `e574a17b0`, 2026-11-15** — has
   no `sensenova` string in its binary at all, so it cannot dispatch the
-  architecture. `llama-server` on the file stops in the loader.
+  architecture. `llama-server` on the file stops in the loader. The current pin is b13360; this model was not re-measured on it.
 - Upstream support is an **unmerged** pull request (ggml-org/llama.cpp #32588,
   open on 2026-12-03); the model card itself says a fork build is required. The PR
   adds no backend-specific kernels, and the maintainers split it up for review.

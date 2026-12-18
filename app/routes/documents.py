@@ -378,7 +378,7 @@ def api_upload_document():
 
         from app.utils import convert_to_supported_format_if_needed, resize_image_if_needed
 
-        max_image_size = current_app.config.get("MAX_IMAGE_SIZE", 1536)
+        max_image_size = current_app.config.get("MAX_IMAGE_SIZE", 2048)
         file_b64 = base64.b64encode(file_content).decode("ascii")
         file_b64, _ftype, img_orig_name, _resized, _od, _nd = resize_image_if_needed(
             file_b64, image_mime, filename, max_image_size

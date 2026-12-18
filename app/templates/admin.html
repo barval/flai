@@ -63,7 +63,7 @@
                     {% set documents_header = _('Documents (shared)').split(' ', 1) %}
                     {% set internet_header = _('Internet requests').split(' ', 1) %}
                     {% set net_tools_header = _('Network tools').split(' ', 1) %}
-                    {% set slm_facts_header = _('SLM Facts').split(' ', 1) %}
+                    {% set memory_facts_header = _('Memory facts').split(' ', 1) %}
                     {% set tavily_header = _('Tavily API').split(' ', 1) %}
                     {% set flai_api_header = _('FLAI API').split(' ', 1) %}
                     {% set camera_header = _('Camera access').split(' ', 1) %}
@@ -81,7 +81,7 @@
                         <th data-sort="messages_count">{{ _('Messages') }}</th>
                         <th data-sort="files_count">{{ _('Files') }}</th>
                         <th data-sort="documents_count">{{ documents_header[0] }}<br>{{ documents_header[1] }}</th>
-                        <th data-sort="slm_facts_count">{{ slm_facts_header[0] }}<br>{{ slm_facts_header[1] }}</th>
+                        <th data-sort="memory_facts_count">{{ memory_facts_header[0] }}<br>{{ memory_facts_header[1] }}</th>
                         <th data-sort="web_requests_month">{{ internet_header[0] }}<br>{{ internet_header[1] }}</th>
                         <th>{{ tavily_header[0] }}<br>{{ tavily_header[1] }}</th>
                         <th data-sort="api_keys_count">{{ flai_api_header[0] }}<br>{{ flai_api_header[1] }}</th>
@@ -923,6 +923,7 @@ window.CAMERA_ROOMS = {{ camera_rooms|tojson }};
     'Images per chat message': {{ _('Images per chat message')|tojson }},
     'Audio attachments per chat message': {{ _('Audio attachments per chat message')|tojson }},
     'Largest audio upload (MB)': {{ _('Largest audio upload (MB)')|tojson }},
+    'Longest audio accepted for transcription (seconds; 0 = unlimited)': {{ _('Longest audio accepted for transcription (seconds; 0 = unlimited)')|tojson }},
     'Largest audio file accepted as a video soundtrack (MB)': {{ _('Largest audio file accepted as a video soundtrack (MB)')|tojson }},
     'Longest video built from a still picture (seconds)': {{ _('Longest video built from a still picture (seconds)')|tojson }},
     'ffmpeg mux timeout for a clip and its soundtrack (seconds)': {{ _('ffmpeg mux timeout for a clip and its soundtrack (seconds)')|tojson }},
@@ -972,9 +973,15 @@ window.CAMERA_ROOMS = {{ camera_rooms|tojson }};
     'Stop the SVG tracing container after this many idle seconds (0 = never)': {{ _('Stop the SVG tracing container after this many idle seconds (0 = never)')|tojson }},
     'VRAM the isolation call reserves on a card (MB)': {{ _('VRAM the isolation call reserves on a card (MB)')|tojson }},
     'Format of the cleaned file: mp3 or wav': {{ _('Format of the cleaned file: mp3 or wav')|tojson }},
-    'SuperLocalMemory service URL': {{ _('SuperLocalMemory service URL')|tojson }},
+    'Memory embedding sidecar URL': {{ _('Memory embedding sidecar URL')|tojson }},
+    'Memory embedding timeout (seconds)': {{ _('Memory embedding timeout (seconds)')|tojson }},
     'Automatic fact extraction mode (auto, on, off)': {{ _('Automatic fact extraction mode (auto, on, off)')|tojson }},
     'Minimum recall score for non-profile facts': {{ _('Minimum recall score for non-profile facts')|tojson }},
+    'Adaptive memory recall threshold (relative to the query)': {{ _('Adaptive memory recall threshold (relative to the query)')|tojson }},
+    'Minimum score for a recalled fact (adaptive floor)': {{ _('Minimum score for a recalled fact (adaptive floor)')|tojson }},
+    'A recalled fact must reach this share of the best score': {{ _('A recalled fact must reach this share of the best score')|tojson }},
+    'Minimum gap between the best recalled fact and the background': {{ _('Minimum gap between the best recalled fact and the background')|tojson }},
+    'Most non-profile facts injected per message': {{ _('Most non-profile facts injected per message')|tojson }},
     'Quiet window before fact extraction starts (seconds)': {{ _('Quiet window before fact extraction starts (seconds)')|tojson }},
     'Facts recalled per message': {{ _('Facts recalled per message')|tojson }},
     'Minimum similarity for a recalled fact': {{ _('Minimum similarity for a recalled fact')|tojson }},
@@ -994,7 +1001,9 @@ window.CAMERA_ROOMS = {{ camera_rooms|tojson }};
     'Messages loaded per session by default': {{ _('Messages loaded per session by default')|tojson }},
     'Largest message page the API returns': {{ _('Largest message page the API returns')|tojson }},
     'Enable the public OpenAI-compatible API': {{ _('Enable the public OpenAI-compatible API')|tojson }},
-    'Rate limits, e.g. 60 per minute;1000 per hour': {{ _('Rate limits, e.g. 60 per minute;1000 per hour')|tojson }},
+    'Rate limits, e.g. 120 per minute;5000 per hour': {{ _('Rate limits, e.g. 120 per minute;5000 per hour')|tojson }},
+    'Web chat message limit, e.g. 30 per minute;600 per hour': {{ _('Web chat message limit, e.g. 30 per minute;600 per hour')|tojson }},
+    'Login attempts limit, e.g. 5 per minute;30 per hour': {{ _('Login attempts limit, e.g. 5 per minute;30 per hour')|tojson }},
     'Synchronous API waiters per instance': {{ _('Synchronous API waiters per instance')|tojson }},
     'How long a synchronous request waits (seconds)': {{ _('How long a synchronous request waits (seconds)')|tojson }},
     'Allowed origins for /v1, comma separated': {{ _('Allowed origins for /v1, comma separated')|tojson }},
@@ -1183,7 +1192,7 @@ window.CAMERA_ROOMS = {{ camera_rooms|tojson }};
     'Messages': {{ _('Messages')|tojson }},
     'Files': {{ _('Files')|tojson }},
     'Documents': {{ _('Documents')|tojson }},
-    'SLM Facts': {{ _('SLM Facts')|tojson }},
+    'Memory facts': {{ _('Memory facts')|tojson }},
     'Internet requests': {{ _('Internet requests')|tojson }},
     'Tavily API': {{ _('Tavily API')|tojson }},
     'FLAI API': {{ _('FLAI API')|tojson }},

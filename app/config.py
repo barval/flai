@@ -11,7 +11,7 @@ from pytz.exceptions import UnknownTimeZoneError
 
 load_dotenv()
 
-APP_VERSION = "14.0"
+APP_VERSION = "14.1"
 
 
 def setting(name: str, default: Any = None) -> Any:
@@ -189,7 +189,9 @@ def load_config(app):
     # re-encoded when it is wider than the cap or heavier than the target, and
     # cut at the seconds ceiling (app/video_prepare.py).
     app.config["VIDEO_UPLOAD_TARGET_MB"] = int(os.getenv("VIDEO_UPLOAD_TARGET_MB", 25))
-    app.config["VIDEO_UPLOAD_MAX_WIDTH"] = int(os.getenv("VIDEO_UPLOAD_MAX_WIDTH", 480))
+    # The hybrid path extracts stills at up to 768 px, so a wider stored copy
+    # gives the model no extra detail (measured 2026-12-17).
+    app.config["VIDEO_UPLOAD_MAX_WIDTH"] = int(os.getenv("VIDEO_UPLOAD_MAX_WIDTH", 768))
     app.config["VIDEO_UPLOAD_MAX_SECONDS"] = int(os.getenv("VIDEO_UPLOAD_MAX_SECONDS", 1800))
     app.config["VIDEO_TRANSCRIPT_MAX_SECONDS"] = int(os.getenv("VIDEO_TRANSCRIPT_MAX_SECONDS", 900))
     app.config["VOICE_ISOLATION_ENABLED"] = os.getenv("VOICE_ISOLATION_ENABLED", "1").strip().lower() in (
@@ -271,9 +273,9 @@ def load_config(app):
     app.config["LTX_VIDEO_VRAM_MB"] = int(os.getenv("LTX_VIDEO_VRAM_MB", "8500"))
 
     # Storage quotas (per user)
-    app.config["MAX_UPLOAD_STORAGE_MB"] = int(os.getenv("MAX_UPLOAD_STORAGE_MB", 500))
-    app.config["MAX_DOCUMENTS_STORAGE_MB"] = int(os.getenv("MAX_DOCUMENTS_STORAGE_MB", 500))
-    app.config["MAX_DOCUMENTS_PER_USER"] = int(os.getenv("MAX_DOCUMENTS_PER_USER", 500))
+    app.config["MAX_UPLOAD_STORAGE_MB"] = int(os.getenv("MAX_UPLOAD_STORAGE_MB", 1024))
+    app.config["MAX_DOCUMENTS_STORAGE_MB"] = int(os.getenv("MAX_DOCUMENTS_STORAGE_MB", 1024))
+    app.config["MAX_DOCUMENTS_PER_USER"] = int(os.getenv("MAX_DOCUMENTS_PER_USER", 1000))
 
     # Admin Monitoring tab: how long a computed payload stays cached in Redis
     app.config["MONITORING_CACHE_TTL"] = 60
@@ -281,8 +283,10 @@ def load_config(app):
     # Image validation settings (shared)
     app.config["MAX_IMAGE_WIDTH"] = int(os.getenv("MAX_IMAGE_WIDTH", 3840))
     app.config["MAX_IMAGE_HEIGHT"] = int(os.getenv("MAX_IMAGE_HEIGHT", 2160))
-    app.config["MAX_IMAGE_SIZE_MB"] = int(os.getenv("MAX_IMAGE_SIZE_MB", 5))
-    app.config["MAX_IMAGE_SIZE"] = int(os.getenv("MAX_IMAGE_SIZE", 1536))
+    app.config["MAX_IMAGE_SIZE_MB"] = int(os.getenv("MAX_IMAGE_SIZE_MB", 15))
+    # 2048 px is where the vision model stops receiving more image tokens;
+    # larger inputs cost transfer time and storage without extra detail.
+    app.config["MAX_IMAGE_SIZE"] = int(os.getenv("MAX_IMAGE_SIZE", 2048))
     # Multi-image messages: when more than one image is attached, every image is
     # downscaled to this long side first — 4 images × ~1–4K vision tokens must
     # fit small context windows too.
@@ -294,10 +298,13 @@ def load_config(app):
 
     # Document upload settings
     app.config["MAX_DOCUMENT_SIZE_MB"] = int(os.getenv("MAX_DOCUMENT_SIZE_MB", 50))
-    app.config["MAX_VOICE_SIZE_MB"] = int(os.getenv("MAX_VOICE_SIZE_MB", 5))
-    app.config["MAX_AUDIO_SIZE_MB"] = int(os.getenv("MAX_AUDIO_SIZE_MB", 4))
+    app.config["MAX_VOICE_SIZE_MB"] = int(os.getenv("MAX_VOICE_SIZE_MB", 15))
+    app.config["MAX_AUDIO_SIZE_MB"] = int(os.getenv("MAX_AUDIO_SIZE_MB", 15))
+    # 15 MB of a low-bitrate MP3 can hold more than an hour, so size alone is
+    # not a transcription budget. 0 disables the duration ceiling.
+    app.config["MAX_AUDIO_DURATION_SECONDS"] = int(os.getenv("MAX_AUDIO_DURATION_SECONDS", 1800))
     # A soundtrack attached to a message is not a voice note: 300 s of mp3
-    # does not fit the 4 MB voice cap, and a still-image video is capped here.
+    # does not fit the 15 MB voice/audio cap, and a still-image video is capped here.
     app.config["MAX_SOUNDTRACK_SIZE_MB"] = int(os.getenv("MAX_SOUNDTRACK_SIZE_MB", 25))
     app.config["MEDIA_STILL_MAX_SECONDS"] = int(os.getenv("MEDIA_STILL_MAX_SECONDS", 300))
     app.config["MEDIA_MUX_TIMEOUT_S"] = int(os.getenv("MEDIA_MUX_TIMEOUT_S", 300))
@@ -313,7 +320,9 @@ def load_config(app):
     app.config["WHISPER_API_URL"] = os.getenv("WHISPER_API_URL", "")
 
     # Timeouts for services (not model-specific, used for HTTP requests)
-    app.config["WHISPER_API_TIMEOUT"] = int(os.getenv("WHISPER_API_TIMEOUT", 120))
+    # 30 minutes of audio measures ~200-230 s on the reference CPU
+    # (RTF 0.11-0.12), so 600 s leaves room for a cold start and a slower host.
+    app.config["WHISPER_API_TIMEOUT"] = int(os.getenv("WHISPER_API_TIMEOUT", 600))
     # Stop an idle Whisper container to free its resident model (0 = never).
     app.config["WHISPER_IDLE_TIMEOUT_S"] = int(os.getenv("WHISPER_IDLE_TIMEOUT_S", 1800))
 
@@ -336,8 +345,9 @@ def load_config(app):
     # preview, and a cat on the floor is a few pixels at that size.
     app.config["CAMERA_ANALYSIS_WIDTH"] = int(os.getenv("CAMERA_ANALYSIS_WIDTH", 1024))
 
-    # SuperLocalMemory (long-term memory) settings
-    app.config["SLM_URL"] = os.getenv("SLM_URL")
+    # Long-term memory settings (PostgreSQL store + optional CPU embedding sidecar)
+    app.config["MEMORY_EMBED_URL"] = os.getenv("MEMORY_EMBED_URL", "")
+    app.config["MEMORY_EMBED_TIMEOUT_S"] = float(os.getenv("MEMORY_EMBED_TIMEOUT_S", "10"))
     app.config["SLM_RECALL_LIMIT"] = int(os.getenv("SLM_RECALL_LIMIT", 7))
     app.config["SLM_DATA_DIR"] = "/app/data/slm"
 
@@ -355,6 +365,11 @@ def load_config(app):
     app.config["MEMORY_EXTRACT_QUIET_S"] = int(os.getenv("MEMORY_EXTRACT_QUIET_S", "45"))
     app.config["SLM_AUTO_EXTRACT"] = os.getenv("SLM_AUTO_EXTRACT", "auto")
     app.config["SLM_MIN_RECALL_SCORE"] = float(os.getenv("SLM_MIN_RECALL_SCORE", "0.5"))
+    app.config["SLM_ADAPTIVE_RECALL"] = os.getenv("SLM_ADAPTIVE_RECALL", "1")
+    app.config["SLM_ADAPTIVE_FLOOR"] = float(os.getenv("SLM_ADAPTIVE_FLOOR", "0.40"))
+    app.config["SLM_ADAPTIVE_RATIO"] = float(os.getenv("SLM_ADAPTIVE_RATIO", "0.75"))
+    app.config["SLM_ADAPTIVE_CONTRAST"] = float(os.getenv("SLM_ADAPTIVE_CONTRAST", "0.05"))
+    app.config["SLM_ADAPTIVE_MAX_FACTS"] = int(os.getenv("SLM_ADAPTIVE_MAX_FACTS", "3"))
     app.config["SLM_TEMPORAL_DECAY_DAYS"] = int(os.getenv("SLM_TEMPORAL_DECAY_DAYS", 90))
     app.config["SLM_MIN_CONFIDENCE_FOR_DECAY"] = float(os.getenv("SLM_MIN_CONFIDENCE_FOR_DECAY", 0.5))
 
@@ -668,6 +683,11 @@ def load_config(app):
     # Image token estimation
     app.config["IMAGE_TOKENS_PER_IMAGE"] = int(os.getenv("IMAGE_TOKENS_PER_IMAGE", 1000))
 
+    # Web chat and login rate limits (flask-limiter syntax); each key is per
+    # login (or per IP for a guest) and applies to the web UI only.
+    app.config["WEB_SEND_RATE_LIMIT"] = os.getenv("WEB_SEND_RATE_LIMIT", "30 per minute;600 per hour")
+    app.config["LOGIN_RATE_LIMIT"] = os.getenv("LOGIN_RATE_LIMIT", "5 per minute;30 per hour")
+
     # Public OpenAI-compatible API
     app.config["API_ENABLED"] = os.getenv("API_ENABLED", "true").lower() == "true"
     # Blocking wait budget for /v1/chat/completions. Kept below the gunicorn
@@ -675,7 +695,7 @@ def load_config(app):
     app.config["API_SYNC_MAX_WAIT"] = int(os.getenv("API_SYNC_MAX_WAIT", "600"))
     # Per-key-owner request budget for the expensive /v1 endpoints.
     # Reported by GET /v1/flai/me, so it must be the limit that is enforced.
-    app.config["API_RATE_LIMIT"] = os.getenv("API_RATE_LIMIT", "60 per minute;1000 per hour")
+    app.config["API_RATE_LIMIT"] = os.getenv("API_RATE_LIMIT", "120 per minute;5000 per hour")
     # How many /v1 requests may wait for a queued task at the same time. Each
     # waiter holds a request thread for up to API_SYNC_MAX_WAIT, so an uncapped
     # burst would pile up on a single-worker server; a full set is shed with

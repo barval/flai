@@ -826,6 +826,23 @@ class _MockDatabase:
     # ── DELETE ─────────────────────────────────────────────────────────
 
     def _do_delete(self, sql: str, sql_u: str, params: tuple):
+        if "FROM API_TOKENS" in sql_u:
+            token_id = params[0]
+            login = params[1] if len(params) > 1 else None
+            removed = 0
+            kept = []
+            for row in self._api_tokens:
+                matches = row["id"] == token_id and (login is None or row["login"] == login)
+                if matches and "REVOKED_AT IS NOT NULL" in sql_u and row["revoked_at"] is None:
+                    matches = False
+                if matches:
+                    removed += 1
+                else:
+                    kept.append(row)
+            self._api_tokens = kept
+            self._result(None, rowcount=removed)
+            return
+
         # DELETE FROM messages WHERE session_id = %s
         if "FROM MESSAGES" in sql_u:
             sid = params[0]
@@ -1114,7 +1131,7 @@ def test_app():
                     c.execute(
                         "TRUNCATE TABLE api_tokens, branding_settings, camera_rooms, "
                         "chat_sessions, document_folders, documents, gguf_models_cache, "
-                        "messages, model_configs, model_vram_estimates, monitoring_archive, "
+                        "memory_entries, memory_facts, messages, model_configs, model_vram_estimates, monitoring_archive, "
                         "session_visits, slm_import_progress, storage_snapshots, task_steps, tasks, "
                         "user_sessions, user_storage, users "
                         "RESTART IDENTITY CASCADE"

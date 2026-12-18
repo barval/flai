@@ -133,10 +133,11 @@ def schedule_chat_model_warmup(app: FlaiApp, delay: float = 0.0) -> threading.Th
                 if warm_up_chat_model(app):
                     app.logger.info(f"Chat model warm and resident ({time.time() - started:.1f}s)")
                 slm = app.modules.get("slm")
-                if slm is not None and getattr(slm, "available", False):
+                embedder = getattr(slm, "embedder", None) if slm is not None else None
+                if slm is not None and getattr(slm, "available", False) and getattr(embedder, "configured", False):
                     slm_started = time.time()
                     if slm.warmup():
-                        app.logger.info(f"SLM recall warm ({time.time() - slm_started:.1f}s)")
+                        app.logger.info(f"Memory embedding sidecar warm ({time.time() - slm_started:.1f}s)")
             except Exception as e:
                 app.logger.warning(f"Chat model warm-up failed: {e}")
 

@@ -93,6 +93,28 @@ class TestListAndRevokeApiTokens:
     def test_unknown_token_id_cannot_be_revoked(self, test_app, token_owner):
         assert api_tokens.revoke_api_token(token_owner, 9999) is False
 
+    def test_active_token_cannot_be_deleted(self, test_app, token_owner):
+        token, record = api_tokens.create_api_token(token_owner)
+
+        assert api_tokens.delete_revoked_api_token(token_owner, record["id"]) is False
+        assert api_tokens.verify_api_token(token) is not None
+
+    def test_revoked_token_can_be_deleted(self, test_app, token_owner):
+        token, record = api_tokens.create_api_token(token_owner)
+        assert api_tokens.revoke_api_token(token_owner, record["id"]) is True
+
+        assert api_tokens.delete_revoked_api_token(token_owner, record["id"]) is True
+        assert api_tokens.list_api_tokens(token_owner) == []
+        assert api_tokens.verify_api_token(token) is None
+
+    def test_other_user_cannot_delete_a_revoked_token(self, test_app, token_owner):
+        create_user(login="otherapi", password="pw-otherapi-123", name="Other API")
+        _, record = api_tokens.create_api_token(token_owner)
+        assert api_tokens.revoke_api_token(token_owner, record["id"]) is True
+
+        assert api_tokens.delete_revoked_api_token("otherapi", record["id"]) is False
+        assert len(api_tokens.list_api_tokens(token_owner)) == 1
+
 
 @pytest.mark.unit
 class TestTouchApiToken:

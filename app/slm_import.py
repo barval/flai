@@ -5,7 +5,9 @@ Tracks import progress per user via slm_import_progress table,
 so repeated runs only process new messages since the last checkpoint.
 """
 
+import contextlib
 import logging
+import os
 import re
 import time
 from typing import Any
@@ -228,3 +230,57 @@ def import_all_users(
             since,
         )
     return results
+
+def read_legacy_slm_facts(
+    sqlite_path: str,
+    profile: str,
+    meta_path: str | None = None,
+) -> list[dict[str, Any]]:
+    """Read active facts from a legacy SuperLocalMemory SQLite database.
+
+    Used once by ``flask memory-migrate-slm`` to move existing notes from the
+    removed sidecar into PostgreSQL. The wrapper's metadata side store supplies
+    kind/source/confidence when it is present; otherwise rows become notes with
+    source ``slm_migration``.
+    """
+    import sqlite3
+
+    if not sqlite_path or not os.path.exists(sqlite_path):
+        return []
+    meta: dict[str, dict[str, Any]] = {}
+    if meta_path and os.path.exists(meta_path):
+        with contextlib.suppress(Exception):
+            mconn = sqlite3.connect(f"file:{meta_path}?mode=ro", uri=True)
+            mconn.row_factory = sqlite3.Row
+            for row in mconn.execute(
+                "SELECT fact_id, profile, kind, source, confidence FROM fact_meta"
+            ).fetchall():
+                meta[str(row["fact_id"])] = dict(row)
+            mconn.close()
+    conn = sqlite3.connect(f"file:{sqlite_path}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT fact_id, content, confidence, created_at FROM atomic_facts "
+            "WHERE lifecycle = 'active' AND profile_id = ? ORDER BY created_at ASC",
+            (profile,),
+        ).fetchall()
+    finally:
+        conn.close()
+    facts: list[dict[str, Any]] = []
+    for row in rows:
+        fid = str(row["fact_id"] or "")
+        if not fid:
+            continue
+        info = meta.get(fid, {})
+        facts.append(
+            {
+                "fact_id": fid,
+                "content": str(row["content"] or "").strip(),
+                "confidence": info.get("confidence", row["confidence"]),
+                "kind": info.get("kind") or "note",
+                "source": info.get("source") or "slm_migration",
+                "created_at": row["created_at"],
+            }
+        )
+    return facts

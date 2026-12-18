@@ -1,4 +1,140 @@
-## [v14.0] — Unreleased
+## [v14.1] — 2026-12-18
+
+### Added
+
+- **Smart help and diagnostics.** Chat how-to, setup and troubleshooting questions
+  (web search, video, documents, notifications, why an answer is slow, "check
+  yourself") now route through the kernel intent `help` or marker category 16
+  `[-HELP-]` to the chat loop with the bundled `skills/flai-help` skill and the
+  read-only `flai_check` tool. The registry `app/help_topics.py` defines 31 topics
+  with bilingual how-to references in `prompts/{en,ru}/help_topics.md`; the check
+  layer `app/help_checks.py` returns localized findings and reference steps
+  (`flai_check(topic="")` lists topics, `topic="all"` runs a 6 s self-diagnostic
+  report) with a 1.0 s probe timeout, a 60 s TTL cache, no writes and no secrets,
+  hosts, ports, paths or admin-panel instructions in user-facing text (the chat has
+  no administrator account; topics 25-30 are explained as managed by the installation
+  administrator). On an ordinary web-chat failure with an actionable finding, a
+  deterministic `🩺` cause and next step are appended to the same error message
+  (`diagnose_failure`, 2 s budget, no model call); API requests (sync and async
+  `/v1`), background-task sessions, cancellations, validation errors and healthy
+  checks leave the error unchanged. Docs: `docs/HELP.md` / `docs/HELP-ru.md`, README
+  links and the sixteen-category count, AGENTS map, ARCHITECTURE and SKILLS entries;
+  `check_readme_features.py` requires the smart-help phrase in both READMEs. Tests:
+  `tests/test_help_topics.py`, `tests/test_help_checks.py`, `tests/test_help_tool.py`,
+  `tests/test_help_skill.py`, `tests/test_kernel_help.py`, `tests/test_router_help.py`,
+  `tests/test_help_failure_diagnosis.py`, `tests/test_help_docs.py`.
+
+### Changed
+
+- **New light and dark colour schemes on a shared token layer.** The light theme
+  is now **Cool Slate** (cool grey-blue canvas, white cards, deep slate header,
+  calm blue accent) and the dark theme **Graphite** (refined dark panels, cleaner
+  surface hierarchy, brighter blue accent). Every component stylesheet in
+  `app/static/css/` now references semantic `--flai-*` variables defined in the
+  new `theme.css` (`:root` for light, `.dark-theme` for dark); `dark-theme.css`
+  keeps only the dark-specific rules and native-control colour scheme. The
+  light palette gained clearer active tabs, visible microphone/attachment
+  buttons, muted meta tone for session dates and message headers, and the dark
+  button keeps its saturated red. The offline demo pages were rebuilt with the
+  new themes; exported chats include `theme.css`. Tests:
+  `tests/test_theme_tokens.py`.
+- **Revoked API keys can be deleted.** The profile popup now shows a Delete button
+  on already revoked keys; `DELETE /api-keys/tokens/<id>` removes only a revoked
+  key owned by the caller and refuses active keys (`404`), so the key list no
+  longer grows forever. The confirmation text is localized; the strikethrough
+  now applies to the data cells, leaving the action button readable.
+- **Long-term memory now lives in PostgreSQL and no longer needs a torch sidecar.**
+  Free-text notes, the always-injected profile block and its closed history moved
+  from the SuperLocalMemory SQLite daemon into `memory_entries`, beside the typed
+  `memory_facts` intervals. `SlmModule` keeps its interface and now talks to
+  PostgreSQL directly (`app/memory_store.py`); the old `flai-slm` container,
+  its named volume and the per-user SQLite files are gone. Recall ranks the
+  profile block first, then lexical token matches with recency and optional
+  cosine similarity.
+- **Lightweight CPU embedding sidecar for semantic recall.** `services/memory-embed`
+  serves `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` through FastEmbed/ONNX on
+  `POST /embed`; `MEMORY_EMBED_URL` / `MEMORY_EMBED_TIMEOUT_S` configure the client
+  in `app/memory_embed.py`, whose 60-second circuit breaker falls back to lexical
+  recall when the sidecar is down or not configured. The `with-slm` profile now
+  starts this sidecar instead of SuperLocalMemory; images workflow and Docker Hub
+  metadata publish `flai-memory-embed`.
+- **Adaptive memory recall threshold.** Instead of dropping every non-profile
+  fact below a fixed 0.5 score, recall now requires the best candidate to clear
+  an absolute floor (`SLM_ADAPTIVE_FLOOR`, default 0.40), stand out from the
+  query's background median (`SLM_ADAPTIVE_CONTRAST`, 0.05), and keeps facts
+  within `SLM_ADAPTIVE_RATIO` (0.75) of the best, capped at
+  `SLM_ADAPTIVE_MAX_FACTS` (3). A 300-fact/300-question synthetic benchmark with
+  the real sidecar and 1200 unrelated probes raised production hit@1 from 0.50
+  (fixed 0.5) to 0.66 (adaptive 0.40), with noise 8.4% of unrelated probes.
+  `SLM_ADAPTIVE_RECALL=0` restores the fixed threshold.
+- **Memory migration and cleanup.** `flask memory-migrate-slm` imports active
+  rows from a legacy SuperLocalMemory SQLite database (optionally with the
+  wrapper metadata side store). Automatic history import on startup is gone;
+  `flask import-history-to-slm` remains explicit. Admin user counts read
+  `memory_entries` from PostgreSQL, backups include `memory_entries` and
+  `memory_facts`, and `/health` reports the memory store and sidecar separately.
+
+- **Dependency and runtime refresh for v14.1.** `flai-web` moved from Python
+  3.11.16 to **Python 3.13.18** (`python:3.13-slim` digest-pinned); `requirements.lock`
+  was regenerated on 3.13 (97 packages, OSV clean; networkx 3.7, qdrant-client 1.20.1,
+  trafilatura 2.4.0, reportlab 5.1.3, urllib3 2.8.1, pdfplumber 0.11.11).
+  Crawl4AI moved to **0.9.6** (security release), PostgreSQL to **18.7**, Redis to
+  **8.12.0**, Qdrant server to **1.20.4**, SearXNG to **2026.12.12** (digest-pinned),
+  Whisper to **v1.11.0** (healthcheck moved from the removed curl binary to python;
+  v2.0.1 deferred), and the llama-swap/Vulkan pins were aligned to **v283 /
+  llama.cpp b13360** (fixing the deploy-script drift that still pointed to v273/b12407).
+  Sidecars memory-embed, Kokoro, voice-isolator and stem-separator moved to Python 3.12
+  with pinned bases and requirements; netdiag/wemm updated to Flask 3.1.3 and gunicorn
+  26.2.0. CI tests now install `requirements.lock` before test tooling, and the image
+  scan matrix tracks the new pins. The Kokoro image now keeps its preloaded
+  RUAccent cache in `/app/hf-cache`, so the first Russian phrase works offline
+  without a runtime download, and `.dockerignore` excludes local backups and
+  working notes from the web build context.
+
+- **Raised upload, storage and API limits; tuned image, video and audio ceilings.**
+  `MAX_IMAGE_SIZE_MB`, `MAX_AUDIO_SIZE_MB` and `MAX_VOICE_SIZE_MB` rose to
+  **15 MB**, `MAX_DOCUMENTS_PER_USER` to **1000**, `MAX_DOCUMENTS_STORAGE_MB`
+  and `MAX_UPLOAD_STORAGE_MB` to **1024 MB**, and `API_RATE_LIMIT` to
+  **120 per minute;5000 per hour**. `MAX_IMAGE_SIZE` rose from 1536 to
+  **2048 px** (`MAX_IMAGE_SIZE_MULTI` stays 1024 px), `VIDEO_UPLOAD_MAX_WIDTH`
+  from 480 to **768 px**, `WHISPER_API_TIMEOUT` from 120 to **600 s**, and the
+  new `MAX_AUDIO_DURATION_SECONDS` caps transcription at **1800 s (30 min;
+  0 = unlimited)** with a localized refusal before Whisper is woken. Measured
+  on the reference host: a 12.7 MB 7000×5000 image resizes to 2048 px in 0.21 s,
+  and vision receives 2104 prompt tokens at 2048 px and the same 2104 at
+  2560–3840 px and the unscaled photo (2048 px call: 2.60 s; 1536 px: 2.12 s),
+  so larger images add no detail; a 15 s/30 MB 1080p clip re-encodes at 768 px
+  in 1.05 s to 0.47 MB and gives 8 hybrid stills 2743 vision tokens in 3.63 s
+  against 1015 tokens / 2.93 s at 480 px (1080/1920 px give the same 768 px
+  stills because the frame cap is 768); Whisper took 6.9/7.2/13.8 s for
+  30/60/120 s audio after a ~7 s cold start (RTF 0.11–0.12), so 30 minutes need
+  about 200–230 s.
+
+- **Memory and help follow-up fixes.** `flask memory-migrate-slm` (declared in
+  `app/cli.py`) is now registered on the app CLI, so the documented legacy-memory
+  migration command runs instead of `No such command`. Typed fact extraction
+  deduplicates against active `memory_facts` instead of the free-text
+  `memory_entries` list: a personal statement first stored by the explicit
+  `remember` path no longer suppresses the extractor with an "already known"
+  profile entry, so `lives_in` / `has_pet` facts and their validity intervals are
+  created and a later move closes the old interval. The kernel help rule and the
+  bundled `flai-help` skill now route "how do I look at the room?" or "how do I
+  check ping?" to `help`/`flai_check` with the exact `camera`/`net_tools` topic
+  instead of camera or action tools (and ask for concise, non-repeating answers).
+- **Web chat and login limits are configurable and raised.** `POST /api/send_message`
+  now allows 30 messages per minute and 600 per hour per login (or IP for a guest),
+  and `/login` allows 5 attempts per minute and 30 per hour. Both are editable in
+  **Admin → Settings → API** (defaults in `.env` are `WEB_SEND_RATE_LIMIT` and
+  `LOGIN_RATE_LIMIT`), so a panel save applies without a restart. The web UI sends a localized 429 once a budget is
+  spent; the public API budget stays `API_RATE_LIMIT` (120/min, 5000/hour).
+- **API keys popup layout.** The Created and Used columns are merged into one
+  two-line «Created / used» column so the key table fits a phone without
+  horizontal scrolling, and the Revoke and Delete buttons stay on one line. The
+  header's span rule is scoped to the first header row, so all four popup
+  headings («Scheduled», «Internet search via Tavily», «Scheduler webhook»,
+  «API keys») render at the same 16 px / 600 weight.
+
+## [v14.0] — 2026-12-16
 
 ### Changed
 

@@ -34,24 +34,25 @@ lock-файла, повышение версии разрешается из м�
 lock-файле и затем пересобирается, чтобы образ гарантированно ему соответствовал:
 
 ```bash
-docker run --rm -v "$PWD":/src -w /src python:3.11-slim \
+docker run --rm -v "$PWD":/src -w /src python:3.13-slim \
   sh -c "pip install -q --no-cache-dir -r requirements.txt && pip freeze" > requirements.lock
 docker compose -f docker-compose.gpu.yml build web
 docker run --rm flai-web:latest pip freeze > /tmp/lock-check
-diff <(grep -v '^setuptools==' requirements.lock | sort) <(sort /tmp/lock-check)   # должно быть пусто
+diff <(sort requirements.lock) <(sort /tmp/lock-check)   # должно быть пусто
 ```
 
-`setuptools` — единственное осознанное исключение из правила «lock-файл = замороженное окружение»:
-базовый образ приносит свою копию, но pip не показывает `pip`, `setuptools` и `wheel` в `pip freeze`,
-поэтому исправленный выпуск закреплён в lock-файле вручную, а установка образа его поднимает. Именно
-поэтому проверка выше пропускает эту строку.
+`setuptools` закреплён в lock-файле явно: базовый образ приносит свою копию, а lock поднимает её до
+исправленного выпуска; `pip freeze` в образе показывает установленный дистрибутив, поэтому проверка
+выше сравнивает lock-файл целиком.
 
-CI audits `requirements.lock` через `pip-audit`, поэтому версия с известной уязвимостью поднимается в
-манифесте, lock-файле и теге образа сразу. Закреплённые образы сканируются Trivy в режиме отчёта:
-их публикуют третьи стороны, и находка в них исправляется пересборкой наверху, а не здесь. Базовые
-образы с плавающим тегом (`python:3.11-slim`, `searxng`) закреплены дайджестом — осознанное
-обновление заменяет значение `sha256:`, а не номер версии. Действие сканирования закреплено коммитом
-по той же причине: в марте 2026 года компрометация Trivy переписала его версионные теги.
+test-job в CI сначала ставит `requirements.lock` и добавляет только тестовый инструментарий, поэтому
+тесты идут на тех же зависимостях приложения, что и образ. CI проверяет `requirements.lock` через
+`pip-audit`, поэтому версия с известной уязвимостью поднимается в манифесте, lock-файле и теге образа
+сразу. Закреплённые образы сканируются Trivy в режиме отчёта: их публикуют третьи стороны, и находка
+в них исправляется пересборкой наверху, а не здесь. Базовые образы с плавающим тегом
+(`python:3.13-slim`, `searxng`) закреплены дайджестом — осознанное обновление заменяет значение
+`sha256:`, а не номер версии. Действие сканирования закреплено коммитом по той же причине: в марте
+2026 года компрометация Trivy переписала его версионные теги.
 
 ## Тесты
 
@@ -170,6 +171,14 @@ DATABASE_URL=postgresql://flai:<пароль>@<хост postgres>:5432/flai_test
 
 16 тестов морфологического анализа pymorphy3 для названий комнат камер.
 
+`tests/test_memory_store.py` **(НОВОЕ в v14.1)**
+
+25 тестов хранилища памяти в PostgreSQL: токенизация и оценка по ключевым словам, свежесть и временные окна, косинусное сходство, адаптивный порог recall и его настройки, миграция старого SQLite и структурная полнота замены `flai-memory-embed`.
+
+`tests/test_slm_module.py` / `tests/test_slm_warmup.py` **(ОБНОВЛЕНО в v14.1)**
+
+19 + 2 теста интерфейса `SlmModule` на PostgreSQL, изоляции профилей, архивации, сходства, адаптивного recall/эмбеддингов и прогрева БД или сайдкара.
+
 `tests/test_slm_rules.py` **(НОВОЕ в v9.0)**
 
 29 тестов извлечения фактов SLM на основе правил: разбиение на предложения, оценка по паттернам категорий (предпочтения, факты, инструкции, особенности личности), нормализация текста, сходство по Левенштейну, извлечение фактов, дедупликация и разбор явного запроса «запомни».
@@ -182,7 +191,7 @@ DATABASE_URL=postgresql://flai:<пароль>@<хост postgres>:5432/flai_test
 
 Исправлено в v9.0:
 в фикстуру `app` добавлен `Babel(flask_app)` (вызывало KeyError 'babel')
-`test_restore_backup` исправлен через `dirs_exist_ok=True` в `app/routes/backups.py:restore_backup()` (вызывало `shutil.copytree FileExistsError` на `data/slm`)
+`test_restore_backup` исправлен через `dirs_exist_ok=True` в `app/routes/backups.py:restore_backup()` (старые файлы `data/slm` теперь лишь необязательные данные совместимости)
 
 `tests/test_api_docs.py` **(НОВОЕ в v12.3)**
 
@@ -224,14 +233,13 @@ docker exec flai-web flask import-history-to-slm [--force] [user_id]
 
 `backfill-attachment-paths` переносит на диск вложения старых сообщений чата, которые всё ещё лежат base64 внутри JSON-контента: каждая часть сохраняется через `save_uploaded_file` (первичная переиспользует `file_path` строки), полезная нагрузка заменяется сохранённым относительным путём, а колонка `file_data` очищается только там, где есть `file_path`. Base64 на уровне колонки очищается только когда файл по указанному пути существует на диске; если файл пропал, полезная нагрузка сначала записывается обратно по сохранённому пути, чтобы последняя копия вложения никогда не терялась. Коммит по строкам, идемпотентность (повторный запуск обновляет 0 строк), `--dry-run` только отчитывается без записи; сначала — резервная копия БД.
 
-Обслуживание долговременной памяти обращается к контейнеру SLM напрямую:
+Обслуживание долговременной памяти идёт через CLI веб-контейнера и PostgreSQL:
 
 ```bash
-# All users
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
-
-# Single user
-docker exec flai-slm python3 -c "import urllib.request,json; urllib.request.urlopen(urllib.request.Request('http://localhost:8766/cleanup-memories',data=json.dumps({'profile':'<login>'}).encode(),headers={'Content-Type':'application/json'},method='POST'),timeout=30).read().decode()"
+docker exec flai-web flask memory-report --user <login>
+docker exec flai-web flask memory-profile --user <login> [--apply]
+docker exec flai-web flask memory-eval --user <login> --dataset /app/data/q.jsonl
+docker exec flai-web flask memory-migrate-slm --user <login> --sqlite /app/data/slm-readonly/memory.db --meta /app/data/slm-readonly/flai_fact_meta.db
 ```
 
 ### Оценка ядра запросов
@@ -271,10 +279,10 @@ gunicorn -c gunicorn_config.py wsgi:app   # production: 1 worker, 900s timeout
 `flai-web`, `flai-sd-cpp` (`-cuda`/`-cpu`/`-vulkan`), `flai-ltxvideo`
 (`-cuda`/`-cpu`), `flai-music` (`-cuda`/`-cpu`), `flai-wemm` (`-cuda`/`-cpu`),
 `flai-voice-isolator` (`-cuda`/`-cpu`), `flai-stem-separator`, `flai-kokoro`,
-`flai-piper`, `flai-superlocalmemory`, `flai-netdiag` и `flai-llamaswap` (`-vulkan`),
+`flai-piper`, `flai-memory-embed`, `flai-netdiag` и `flai-llamaswap` (`-vulkan`),
 все с тегом `APP_VERSION`. Compose-файлы задают образы через
 `FLAI_IMAGE_REGISTRY` (по умолчанию `ghcr.io/barval`) и `FLAI_IMAGE_TAG` (по
-умолчанию `14.0`), сохраняя `build:` для локальной сборки. `deploy.sh` по умолчанию
+умолчанию `14.1`), сохраняя `build:` для локальной сборки. `deploy.sh` по умолчанию
 загружает готовые образы (при неудаче — зеркало Docker Hub, затем локальная сборка);
 `--build` принудительно собирает все сервисы локально.
 

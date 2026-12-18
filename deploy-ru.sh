@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v14.0 — Скрипт развёртывания на одном сервере
+# FLAI v14.1 — Скрипт развёртывания на одном сервере
 
 set -euo pipefail
 
@@ -56,7 +56,7 @@ setup_env() {
 # ── Директории данных ──
 setup_dirs() {
     info "Создаю директории данных..."
-    mkdir -p data/uploads data/documents data/db_backups data/slm data/branding
+    mkdir -p data/uploads data/documents data/db_backups data/branding
     chown -R 1000:1000 data 2>/dev/null || warn "Не удалось изменить владельца data/ — выполните с sudo."
 }
 
@@ -207,9 +207,10 @@ enable_env_features() {
         disable_env_key NET_TOOLS_ENABLED "Отключаю сетевую диагностику (netdiag) в .env..."
     fi
     if [[ "$WITH_SLM" == "true" ]]; then
-        enable_env_key SLM_URL "Включаю долговременную память (SLM) в .env..."
+        ensure_env_key MEMORY_EMBED_URL "http://flai-memory-embed:8767"
+        info "Включаю сайдкар эмбеддингов памяти в .env..."
     else
-        disable_env_key SLM_URL "Отключаю долговременную память (SLM) в .env..."
+        disable_env_key MEMORY_EMBED_URL "Отключаю сайдкар эмбеддингов памяти в .env..."
     fi
     if [[ "$VOICE_BACKEND" == "kokoro" ]]; then
         enable_env_key KOKORO_URL "Включаю TTS (Kokoro) в .env..."
@@ -362,7 +363,7 @@ check_resources() {
     [[ "$WITH_IMAGE_GEN" == "true" ]] && need_gb=$((need_gb + 35))
     [[ "$WITH_VIDEO" == "true" ]] && need_gb=$((need_gb + 30))
     [[ "$WITH_MUSIC" == "true" ]] && need_gb=$((need_gb + 35))
-    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 5))
+    [[ "$WITH_SLM" == "true" ]] && need_gb=$((need_gb + 2))
     [[ "$WITH_CRAWLER" == "true" ]] && need_gb=$((need_gb + 5))
 
     info "Ресурсы: ${cores} ядер CPU, ${ram_gb} ГБ RAM, ${disk_gb} ГБ свободно на диске, ${vram_mb} МБ VRAM; нужно ~${need_gb} ГБ диска."
@@ -743,7 +744,7 @@ download_whisper_models() {
     info "Скачиваю ~1.5 ГБ — это может занять несколько минут..."
     docker run --rm \
         -v "$(pwd)/$CACHE_DIR:/cache" \
-        python:3.11-slim \
+        python:3.13-slim \
         bash -c "
 pip install -q --disable-pip-version-check --root-user-action=ignore huggingface_hub && python3 -c '
 from huggingface_hub import snapshot_download
@@ -766,10 +767,10 @@ except Exception as e:
 detect_cuda() {
     CUDA_VERSION_SD=""
     UBUNTU_VERSION_SD=""
-    # Зафиксированная версия llama-swap (v273): плавающие теги :cuda/:cuda13
+    # Зафиксированная версия llama-swap (v283): плавающие теги :cuda/:cuda13
     # переезжают с каждым релизом апстрима, и крупные изменения формата
     # (например, макро-движок v243) ломают развёртывание. Обновляем осознанно.
-    LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v273-cuda-b12407"
+    LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360"
     LLAMA_SWAP_DISABLE_REQUIRE=0
     LTX_DISABLE_REQUIRE=0
     SD_DISABLE_REQUIRE=0
@@ -790,7 +791,7 @@ detect_cuda() {
 
     if [[ "$cuda_major" -ge 13 ]]; then
         CUDA_VERSION_SD="13.0.1"; UBUNTU_VERSION_SD="24.04"
-        LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v273-cuda13-b12407"
+        LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v283-cuda13-b13360"
         info "CUDA драйвер ${cuda_full}: использую CUDA 13 образы (штатное развертывание)."
     elif [[ "$cuda_major" -eq 12 && "$cuda_minor" -ge 8 ]]; then
         CUDA_VERSION_SD="12.8.1"; UBUNTU_VERSION_SD="24.04"
@@ -1112,7 +1113,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "недоступен")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v14.0 запущен! Откройте http://localhost:5000 в браузере."
+        info "FLAI v14.1 запущен! Откройте http://localhost:5000 в браузере."
     else
         warn "Проверка здоровья: $STATUS — проверьте 'docker compose logs' для деталей."
     fi
@@ -1128,7 +1129,7 @@ run_tests() {
 # ── Справка ──
 usage() {
     cat <<'USAGE'
-FLAI v14.0 — Скрипт развёртывания
+FLAI v14.1 — Скрипт развёртывания
 
 Использование: ./deploy-ru.sh [ОПЦИИ]
 
@@ -1152,7 +1153,8 @@ FLAI v14.0 — Скрипт развёртывания
   --with-stems        Развернуть разделение дорожек Demucs (вокал / аккомпанемент)
   --with-svg-trace    Развернуть перевод изображений в SVG (Unlimited-SVG, CPU-сайдкар)
   --with-video-understand  Развернуть понимание видео (WeMM-Video 2B, GPU-сайдкар)
-  --with-slm          Развернуть SuperLocalMemory для долговременной памяти
+  --with-slm          Развернуть лёгкий CPU-сайдкар эмбеддингов
+                      для семантической долговременной памяти
                       (по умолчанию: выключено, используйте флаг для включения)
   --cpu               Принудительный режим только CPU (GPU не требуется)
   --gpu-nvidia        Платформа NVIDIA/CUDA (по умолчанию, если найден nvidia-smi)
@@ -1203,7 +1205,7 @@ FLAI v14.0 — Скрипт развёртывания
   T5 text encoder (PixArt T5-XXL)     ~18 ГБ (на диске, float32)
   TTS (Piper)                         ~0,2 ГБ
   TTS (Kokoro)                        ~1 ГБ
-  SLM embedding model                ~0,5 ГБ (предзагружается при сборке Docker-образа)
+  Модель эмбеддингов памяти (ONNX)    ~0,2 ГБ (предзагружается при сборке)
 USAGE
 }
 
@@ -1235,7 +1237,7 @@ FORCE_BUILD=false
 IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
 IMAGE_MIRROR="${FLAI_IMAGE_MIRROR:-docker.io/barval}"
 DEFAULT_IMAGE_VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' app/config.py 2>/dev/null | head -1 || true)
-IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.0}}"
+IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.1}}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -1315,7 +1317,7 @@ resolve_models_mode() {
 
 main() {
     echo "============================================"
-    echo "  FLAI v14.0 — Скрипт развёртывания"
+    echo "  FLAI v14.1 — Скрипт развёртывания"
     echo "============================================"
     echo ""
 

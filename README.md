@@ -6,7 +6,7 @@
   **A multifunctional, fully local, privacy-first AI platform.**
 
   [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-  [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+  [![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/downloads/)
   [![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 
 [English](README.md) | [Русский](README-ru.md)
@@ -18,7 +18,7 @@ FLAI is a self-hosted AI assistant that runs on your own computer or server. You
 
 - **Everything runs on your computer.** Chat, reasoning, image and video generation, voice, document search and web search work locally; nothing is sent to a cloud service. The only optional exception is web search through Tavily.
 - **One model at a time.** Heavy AI models take turns on your graphics card, so even an 8 GB card can run the basics and your computer does not run out of video memory.
-- **The assistant decides how to answer.** A language model classifies every message into one of fifteen categories — there are no keyword rules in the code.
+- **The assistant decides how to answer.** A language model classifies every message into one of sixteen categories — there are no keyword rules in the code.
 - **Understands text, pictures and documents.** Images and scanned PDFs are read by a vision model, the interface is available in English and Russian, and the assistant remembers useful facts between conversations.
 - **Works with other programs.** A public OpenAI-compatible API gives scripts and apps access to chat, embeddings, images, video, audio and files, with per-user keys and an interactive reference at `/v1/docs`.
 - **Runs with or without a graphics card.** NVIDIA cards with 8 GB of video memory or more are the recommended GPU option. AMD and Intel cards can run the core of FLAI on Vulkan, but that mode is still experimental. Without a graphics card, CPU-only mode runs the same features more slowly and automatically lowers media resolution to finish in time.
@@ -29,7 +29,7 @@ FLAI is a self-hosted AI assistant that runs on your own computer or server. You
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v14.0](#-whats-new-in-v140)
+- [🆕 What's New in v14.1](#-whats-new-in-v141)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -65,11 +65,12 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Voice: Whisper, Piper, Kokoro | [VOICE.md](docs/VOICE.md) | [VOICE-ru.md](docs/VOICE-ru.md) |
 | Image to SVG tracing (Unlimited-SVG) | [SVG_TRACE.md](docs/SVG_TRACE.md) | [SVG_TRACE-ru.md](docs/SVG_TRACE-ru.md) |
 | Camera integration | [CAMERA.md](docs/CAMERA.md) | [CAMERA-ru.md](docs/CAMERA-ru.md) |
-| Long-term memory (SLM) | [MEMORY.md](docs/MEMORY.md) | [MEMORY-ru.md](docs/MEMORY-ru.md) |
+| Long-term memory (PostgreSQL) | [MEMORY.md](docs/MEMORY.md) | [MEMORY-ru.md](docs/MEMORY-ru.md) |
 | Documents, RAG, PDF OCR, writing and editing | [DOCUMENTS.md](docs/DOCUMENTS.md) | [DOCUMENTS-ru.md](docs/DOCUMENTS-ru.md) |
 | Music generation (ACE-Step 1.5 sidecar) | [MUSIC.md](docs/MUSIC.md) | [MUSIC-ru.md](docs/MUSIC-ru.md) |
 | Entities, relations, the knowledge-graph view | [GRAPH.md](docs/GRAPH.md) | [GRAPH-ru.md](docs/GRAPH-ru.md) |
 | Skills: format, installation, allowed-tools | [SKILLS.md](docs/SKILLS.md) | [SKILLS-ru.md](docs/SKILLS-ru.md) |
+| Smart help and diagnostics (31 topics, live checks, failure diagnosis) | [HELP.md](docs/HELP.md) | [HELP-ru.md](docs/HELP-ru.md) |
 | RAG quality measurement (hit@k, MRR, nDCG, latency) | [RAG_EVAL.md](docs/RAG_EVAL.md) | [RAG_EVAL-ru.md](docs/RAG_EVAL-ru.md) |
 | Users, backups, Model Hub, branding | [ADMINISTRATION.md](docs/ADMINISTRATION.md) | [ADMINISTRATION-ru.md](docs/ADMINISTRATION-ru.md) |
 | Health endpoint, Prometheus metrics | [MONITORING.md](docs/MONITORING.md) | [MONITORING-ru.md](docs/MONITORING-ru.md) |
@@ -82,11 +83,13 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v14.0
+## 🆕 What's New in v14.1
 
-- **Much faster installation.** `./deploy.sh` now pulls ready-made Docker images from GHCR (with Docker Hub as a mirror) instead of building every service on your machine; `--build` still builds locally when needed.
-- **Faster start and quieter idle time.** The application starts in about 2 seconds instead of ~30, hidden browser tabs stop polling the server, and optional voice, crawler and SVG helpers stop themselves after 30 minutes without use and wake up on the next request.
-- **Faster documents and pages.** Document indexing runs in batches, search statistics update incrementally, and static files are now compressed, so pages load faster. Old attachments stored in the database are cleaned up and missing files are restored.
+- **Smart help and failure diagnosis.** Ask in chat how to set up web search, make a video or find your documents: the assistant loads the bundled `flai-help` skill, runs the read-only `flai_check` tool against this installation and answers with the current state and concrete steps in your language (topic `all` runs a self-diagnostic sweep over all 31 topics). When an ordinary web-chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background-task sessions are skipped. The chat has no administrator account, so help never shows secrets, hosts, ports or admin-panel paths. → [HELP.md](docs/HELP.md)
+- **Long-term memory moved to PostgreSQL.** Notes, the always-injected profile and typed facts now live beside the rest of the database instead of a separate SQLite daemon; the optional `with-slm` sidecar is a lightweight CPU embedding model, and adaptive recall chooses which facts to inject. An installation can migrate legacy memory with `flask memory-migrate-slm` and delete the old `flai-slm` container. → [MEMORY.md](docs/MEMORY.md)
+- **Raised upload, storage and API limits, with tuned media ceilings.** Images, audio and voice notes accept up to 15 MB, documents up to 1000 files / 1 GB per user, and the API allows 120 requests per minute and 5000 per hour. Photos are resized to 2048 px on the longest side (1024 px when several images are attached), uploaded clips are stored at 768 px, audio transcription is capped at 30 minutes (`MAX_AUDIO_DURATION_SECONDS`) with a 600 s client timeout, and all limits stay editable in the admin panel. The web chat allows 30 messages per minute and 600 per hour per account, and login allows 5 attempts per minute and 30 per hour (editable in Admin → Settings → API; `.env` defaults `WEB_SEND_RATE_LIMIT` / `LOGIN_RATE_LIMIT`). → [CONFIGURATION.md](docs/CONFIGURATION.md)
+- **New Cool Slate and Graphite themes.** The light interface uses a cool slate palette and the dark interface a refined graphite one, both built on one shared `--flai-*` token layer; the offline demo pages were rebuilt with the new looks.
+- **Revoked API keys can be deleted.** The account popup now offers Delete on an already revoked key, so old keys can be removed instead of staying in the list forever; active keys remain protected, and the key table fits a phone without horizontal scrolling.
 
 ## 🖼 Demo
 
@@ -107,6 +110,7 @@ You do not need to enable everything: the basic installation already gives you c
 - **Intelligent chat** — the request kernel (or the marker router as its fallback) sends simple questions to a fast model and complex ones to a dedicated reasoning model, in one JSON decision.
 - **Native tool calling** — calculator, current time, date arithmetic, web search, document search, history search, page reading and camera snapshots, with live progress; every tool result is bounded and a repeated call is refused.
 - **Skills** — instruction sets in the portable `SKILL.md` format (Claude Code, opencode, pi). The catalog of names and descriptions enters the prompt, the body loads only when the model asks, and **Admin → Skills** installs, edits, disables and deletes them without touching git; a bundled skill wins a name collision. → [SKILLS.md](docs/SKILLS.md)
+- **Smart help and diagnostics** — ask how to set up a feature or why something is slow, or request a self-diagnostic: the bundled `flai-help` skill narrows the turn to the read-only `flai_check` tool alongside the always-kept narrowing-exempt tools (skill loader, document tools, voice isolation, image-to-SVG and scheduler; the skill body forbids using them to perform actions), which reports the live state of this installation and user-safe steps across 31 topics, in both languages. When a normal chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background tasks are skipped. → [HELP.md](docs/HELP.md)
 - **MCP servers** — connect external Model Context Protocol servers in the admin panel and their tools become callable, namespaced per server; a server that is down costs nothing.
 - **Deep analysis (RLM)** — a reasoning model works through your selected documents and an attached image step by step, with a sandboxed Python executor, sub-model calls, live lookups and a collapsible trace. → [DEEP_ANALYSIS.md](docs/DEEP_ANALYSIS.md)
 - **Network diagnostics** — DNS, whois, ping, traceroute, open ports, HTTP/TLS and link speed, each a typed tool that runs one program without a shell. The sidecar is optional, access is granted per user, and every call leaves an audit line. → [NET_TOOLS.md](docs/NET_TOOLS.md)
@@ -121,7 +125,7 @@ You do not need to enable everything: the basic installation already gives you c
 - **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is an mp3 by default (a panel setting; wav is available) with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. On a song or a dense music mix it can remove part of the voice along with the music. → [VOICE.md](docs/VOICE.md)
 - **Stem separation** — attach a song and ask to split it: Demucs returns one archive with `vocals` and `accompaniment`, each an mp3. It is its own optional `with-stems` CPU sidecar (MIT, ~80 MB of checkpoints), takes no GPU lock, and refuses a recording over `STEM_MAX_MINUTES`. → [VOICE.md](docs/VOICE.md)
 - **Image to SVG (Unlimited-SVG)** — attach a diagram, chart, screenshot or photo and ask to trace it: the model redraws it as editable SVG with the text kept as `<text>` elements, and the result is a new SVG document you can preview, read and edit. It is an optional `with-svg-trace` CPU sidecar (MIT, 3.8 GB of GGUF) that takes no GPU lock; a small diagram measured 9.5 s. → [SVG_TRACE.md](docs/SVG_TRACE.md)
-- **The assistant can watch a clip** — attach a video and ask what happens or what is said: WeMM-Video 2B (Apache-2.0) reads the frames and the soundtrack together and answers in text. It is the optional `with-video-understand` sidecar (5 GB of GGUF): a 55 s clip measured 10.6 s on the GPU and 35.3 s on the CPU, with a 120 s ceiling for the sidecar. Without it the stills path answers, and an uploaded clip of up to 2 GB is accepted (sent in pieces and stored re-encoded at 480 px). → [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md)
+- **The assistant can watch a clip** — attach a video and ask what happens or what is said: WeMM-Video 2B (Apache-2.0) reads the frames and the soundtrack together and answers in text. It is the optional `with-video-understand` sidecar (5 GB of GGUF): a 55 s clip measured 10.6 s on the GPU and 35.3 s on the CPU, with a 120 s ceiling for the sidecar. Without it the stills path answers, and an uploaded clip of up to 2 GB is accepted (sent in pieces and stored re-encoded at 768 px). → [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md)
 
 ### 🧩 Background tasks
 - **Agentic tasks** — a request is planned as steps and executed with checkpoints: web search, document and history search, camera snapshots, image analysis, site study, deep analysis, image/video generation. The planner records its plan as a `write_plan` tool call, a `research` step can search, open pages and refine its own query before answering, and chat always preempts a task. → [TASKS.md](docs/TASKS.md)
@@ -175,8 +179,8 @@ reports hit@k, MRR, nDCG and latency, and the decision log lives in [RAG_EVAL.md
 together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 
 ### 🧠 Memory & context
-- **Long-term memory (SLM)** — rule-based, CPU-only fact extraction and merging with semantic deduplication; a profile per user, erased with the account. → [MEMORY.md](docs/MEMORY.md)
-- **Context budgeting** — real token costs, not guesses: SLM facts first, then search, then a rolling summary, then history. → [CONTEXT.md](docs/CONTEXT.md)
+- **Long-term memory** — PostgreSQL-backed notes and typed facts with validity intervals; model extraction in the background, optional CPU FastEmbed/ONNX embedding sidecar, adaptive recall threshold and per-user erasure. → [MEMORY.md](docs/MEMORY.md)
+- **Context budgeting** — real token costs, not guesses: long-term memory facts first, then search, then a rolling summary, then history. → [CONTEXT.md](docs/CONTEXT.md)
 - **Per-request token counts** — every answer header shows the real output and input tokens. → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ### 🗣️ Voice, camera & web UI
@@ -199,7 +203,7 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 - **Backups** — full or per-user backup and restore from the admin panel.
 - **Personalization** — your own header logo and localized site names, included in full backups.
 - **Monitoring** — hardware and database overview plus a usage tab: storage, sessions, messages, tasks, tokens, files, documents and internet requests per user over 1 h – 30 d. → [MONITORING.md](docs/MONITORING.md)
-- **CLI tools** — admin password, upload cleanup, message-format migration, SLM import and cleanup. → [DEVELOPMENT.md](docs/DEVELOPMENT.md)
+- **CLI tools** — admin password, upload cleanup, message-format migration, memory migration and maintenance (PostgreSQL). → [DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
 ### 🔒 Privacy & security
 - 100% local processing; nothing leaves your network except the search services you configure.
@@ -228,7 +232,7 @@ Browser / API client
                           _gpu_lock (single)
                                   │
    modules/ ── llama.cpp (multimodal, reasoning, embedding) · sd.cpp (+ Wan video) · LTX-Video
-          ── Whisper · Piper/Kokoro · SearXNG/Tavily/Crawl4AI · SuperLocalMemory
+          ── Whisper · Piper/Kokoro · SearXNG/Tavily/Crawl4AI · FastEmbed
 ```
 
 The rules that matter most:
@@ -248,21 +252,22 @@ Every message is classified by the router model into one of these categories. Th
 
 | Category (marker) | Route | What runs | Injected into the prompt |
 |---|---|---|---|
-| `[-RAG-]` | **Document search** | Vector search in Qdrant (embeddings + score filter) | RAG chunks + SLM facts + session summary + history |
-| `[-SEARCH-]` | **Web search** | Tavily first (per-user key), then SearXNG (parallel fetch, text extraction) | Web results (~30% of the budget) + SLM + summary + history |
-| `[-HISTORY-]` | **History search** | Ranked PostgreSQL full-text search across prior sessions | History fragments + SLM + summary + current session |
-| `[-REASONING-]` | **Complex reasoning** | The reasoning model directly, no external data | SLM facts + summary + history |
-| `[-REASONING-WEB-]` | **Reasoning with fresh data** | Web search → reasoning over the results | Web results + SLM + summary + history |
-| `[-CRAWL-]` | **Deep site study** | Crawl4AI crawls the site → replaces the domain document → indexes it → reasons over the corpus | Crawled pages as `## <url>` sections (budget-capped) + SLM + summary + history |
-| `[-CAMERA-]` | **Camera snapshot** | Room-snapshot API grabs the current frame; the vision model analyses it | Snapshot description + SLM + history |
-| `[-REMEMBER-]` | **Remember a fact** | Rule-based SLM extraction (background, CPU-only) | — (writes to long-term memory) |
+| `[-RAG-]` | **Document search** | Vector search in Qdrant (embeddings + score filter) | RAG chunks + long-term memory facts + session summary + history |
+| `[-SEARCH-]` | **Web search** | Tavily first (per-user key), then SearXNG (parallel fetch, text extraction) | Web results (~30% of the budget) + long-term memory + summary + history |
+| `[-HISTORY-]` | **History search** | Ranked PostgreSQL full-text search across prior sessions | History fragments + long-term memory + summary + current session |
+| `[-REASONING-]` | **Complex reasoning** | The reasoning model directly, no external data | long-term memory facts + summary + history |
+| `[-REASONING-WEB-]` | **Reasoning with fresh data** | Web search → reasoning over the results | Web results + long-term memory + summary + history |
+| `[-CRAWL-]` | **Deep site study** | Crawl4AI crawls the site → replaces the domain document → indexes it → reasons over the corpus | Crawled pages as `## <url>` sections (budget-capped) + long-term memory + summary + history |
+| `[-CAMERA-]` | **Camera snapshot** | Room-snapshot API grabs the current frame; the vision model analyses it | Snapshot description + long-term memory + history |
+| `[-REMEMBER-]` | **Remember a fact** | Model extraction in the background into PostgreSQL memory | — (writes to long-term memory) |
 | `[-IMAGE-]` / `[-VIDEO-]` | **Media generation** | stable-diffusion.cpp (images, and Wan video) / LTX-Video in their own GPU containers | — (no LLM context) |
-| `[-NET-]` | **Network diagnostics** | One typed `net_*` tool through the sidecar (dig, whois, ping, mtr, nmap, iperf3) — no shell | Tool result + SLM + history |
+| `[-NET-]` | **Network diagnostics** | One typed `net_*` tool through the sidecar (dig, whois, ping, mtr, nmap, iperf3) — no shell | Tool result + long-term memory + history |
 | `[-SCHEDULE-]` | **Reminder or scheduled action** | Ordinary chat with `schedule_reminder` / `schedule_action` | The tool's confirmation naming the stored moment |
 | `[-WRITE-]` | **Create a document** | Ordinary chat with `write_document` | The tool's confirmation naming the file |
 | `[-VOICE-]` | **Isolate a voice from a recording** | Ordinary chat with `isolate_voice` over the attached audio | Audio message with the cleaned file, a player and a download |
 | `[-MUSIC-]` | **Song or instrumental music** | Ordinary chat with `generate_music` (lyrics are optional: empty means instrumental) | Audio message with the player, the lyrics and the file |
-| `none` | **Chat with tools** | Multimodal model + native tool calling | Tool results + SLM + history |
+| `[-HELP-]` | **Smart help** | Ordinary chat with the bundled `flai-help` skill and the read-only `flai_check` tool | The tool's live findings and the localized how-to steps for the topic |
+| `none` | **Chat with tools** | Multimodal model + native tool calling | Tool results + long-term memory + history |
 
 **How it behaves in practice:**
 
@@ -349,7 +354,7 @@ behind the planner in `resource_manager.py`. Add them to the base tier you run.
 | **Image generation** (`with-image-gen`) | ~1.5 GB | up to ~10 GB | sd.cpp, Z-Image Turbo Q8; SD and video never overlap |
 | **LTX-Video** (`with-video`) | ~1 GB resident | **3.1 GB peak** | measured pipeline peak, not the old 8 GB constant |
 | **Wan video** (`with-video-wan`) | ~1 GB (GPU) / **~10 GB** when the encoder is offloaded | **15.0 GB** at 832×480×121; **9.0 GB** with `--offload-to-cpu` | measured 209 s per 5-second clip on a 16 GB card; **recommended from 24 GB VRAM** |
-| **SuperLocalMemory** (`with-slm`) | ~0.5 GB (planner budget 2 GB) | — | CPU embeddings |
+| **Memory embeddings** (`with-slm`, optional) | ~0.6 GB (measured 591 MiB, 1 GiB limit) | — | CPU ONNX embeddings; the PostgreSQL memory store is built in and works lexically without this sidecar. Image ~1 GB; `--with-slm` adds ~2 GB to the deploy disk estimate (the old SuperLocalMemory image was ~10.6 GB) |
 | **Network diagnostics** (`with-net-tools`) | **~11 MiB** | — | the sidecar measured idle; no published port, no route to PostgreSQL or Redis |
 | **Reranker** (optional, off by default) | ~0.9 GB | — | `bge-reranker-v2-m3`, `cpu_only` group, never takes a GPU slot |
 | **Music** (`with-music`) | GPU: ~6 GB resident (offloaded weights) / CPU: **15 GB** | **6.9 GB peak** (5.5 GB idle) | ACE-Step 1.5 2B turbo + 0.6B LM; 30 s Russian song in 12–15 s on a 16 GB card, 4–5 min on CPU (~8x real time). Image 20.8 GB (GPU) or 11.8 GB (CPU), weights 11 GB |
@@ -379,7 +384,7 @@ measured ~98 s for a single 256×192 second and needs more than 12 GB of RAM at 
 | Music — songs from lyrics | ⚠️ 2B turbo fits, but the chat model must be evicted | ✅ 2B turbo (6.9 GB peak) | ✅ 2B turbo (12–15 s per 30 s song) | ⚠️ CPU path: ~4 min per song and 15 GB RAM |
 | Voice (Whisper + TTS) | ✅ CPU | ✅ CPU | ✅ CPU | ✅ CPU |
 | Document search (Qdrant) | ✅ | ✅ | ✅ | ✅ |
-| Long-term memory (SLM) | ✅ CPU | ✅ CPU | ✅ CPU | ✅ CPU |
+| Long-term memory (PostgreSQL) | ✅ CPU | ✅ CPU | ✅ CPU | ✅ CPU |
 
 Measured throughput for the default stack and every candidate model: [BENCHMARKS.md](docs/BENCHMARKS.md).
 
@@ -397,13 +402,13 @@ Measured throughput for the default stack and every candidate model: [BENCHMARKS
 
 | CUDA version (driver branch) | Images | Notes |
 |------------------------------|--------|-------|
-| ≥ 13.0 | CUDA 13.0.1 + `llama-swap:v279-cuda13-b12973` | Standard |
+| ≥ 13.0 | CUDA 13.0.1 + `llama-swap:v283-cuda13-b13360` | Standard |
 | 12.8 – 12.9 | CUDA 12.8.1 (Ubuntu 24.04) | Standard |
 | 12.6 – 12.7 | CUDA 12.6.3 (Ubuntu 24.04) | NVIDIA image requirements disabled (`NVIDIA_DISABLE_REQUIRE=1`) |
 | 12.4 – 12.5 | CUDA 12.4.1 (Ubuntu 22.04) | NVIDIA image requirements disabled (`NVIDIA_DISABLE_REQUIRE=1`) |
 | **12.2 – 12.3 (min)** | CUDA 12.2.2 (Ubuntu 22.04) | NVIDIA image requirements disabled for all GPU services (`NVIDIA_DISABLE_REQUIRE=1`) |
 
-llama-swap is pinned on purpose: it changed its config format in v243, and a floating tag then breaks fresh deployments. Below 12.2 the script refuses GPU mode and falls back to CPU-only.
+llama-swap is pinned on purpose: it changed its config format in v243, and a floating tag then breaks fresh deployments. The pinned v283 images bundle llama.cpp b13360. Below 12.2 the script refuses GPU mode and falls back to CPU-only.
 
 Deployment problems: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · auto-fit details: [VRAM_MANAGEMENT.md](docs/VRAM_MANAGEMENT.md).
 
@@ -592,7 +597,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the wor
 ## 🙏 Acknowledgments
 
 - [@Andrey-1](https://github.com/Andrey-1) — extensive testing and valuable feedback
-- AI and media projects: llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Wan 2.2, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro, SuperLocalMemory, ACE-Step 1.5, Demucs, Unlimited-SVG, WeMM-Video 2B and Inworld Voice Isolator — and everyone who contributes to them
+- AI and media projects: llama.cpp, llama-swap, stable-diffusion.cpp, LTX-Video, Wan 2.2, Qdrant, SearXNG, Tavily, Crawl4AI, Whisper, Piper, Kokoro, FastEmbed, ACE-Step 1.5, Demucs, Unlimited-SVG, WeMM-Video 2B and Inworld Voice Isolator — and everyone who contributes to them
 - Command-line tools: FFmpeg, Poppler, nmap, mtr, iperf3, BIND (dig), whois, traceroute, netcat, curl and iputils
 - Key libraries: Flask, Werkzeug, Flask-Babel, Flask-Limiter, Flask-WTF, gunicorn, gevent, requests, python-dotenv, PostgreSQL (psycopg2), Redis, qdrant-client, Pillow, trafilatura, pymorphy3, pendulum, pytz, pdfplumber, reportlab, python-docx, openpyxl, xlrd, python-pptx, olefile, ebooklib, odfpy, striprtf, python-magic, gguf, networkx, tree-sitter, tree-sitter-javascript, vtracer, flasgger (Swagger UI), marked and DOMPurify
 - Models: Qwen (Qwen3VL, Qwen3.6, Qwen4), bge-m3, bge-reranker-v2-m3, Flux.2 Klein, Z-Image-Turbo, LTX-Video, Wan 2.2, gpt-oss and ruAccent, plus the weights of ACE-Step, Demucs, Unlimited-SVG and WeMM-Video — hosted on Hugging Face

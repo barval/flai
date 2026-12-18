@@ -99,7 +99,9 @@ def main() -> int:
         return 2
 
     source_changed = [p for p in changed if p.startswith(SOURCE_ROOTS) and p.endswith(".py")]
-    tests_changed = [p for p in changed if p.startswith("tests/") and p.endswith(".py")]
+    tests_changed = [
+        p for p in changed if p.startswith("tests/") and p.endswith(".py") and (root / p).is_file()
+    ]
     modules: set[str] = set()
     for path in source_changed:
         modules |= _module_names(path)

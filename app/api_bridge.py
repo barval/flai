@@ -526,7 +526,7 @@ def parse_data_url(url: str) -> tuple[str, str, str]:
         raise ApiImageRejectedError("Image data URL is empty")
 
     file_name = f"image.{file_type.split('/', 1)[1]}" if "/" in file_type else "image.png"
-    max_size = current_app.config.get("MAX_IMAGE_SIZE", 1536)
+    max_size = current_app.config.get("MAX_IMAGE_SIZE", 2048)
     new_data, new_type, new_name, _resized, _orig, _new = resize_image_if_needed(
         file_data, file_type, file_name, max_size
     )

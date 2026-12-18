@@ -5,7 +5,7 @@
 // own localized heading. The camera column only exists when rooms are configured.
 const USER_CARD_LABELS = [
     'Status', 'Login', 'Password', 'Name', 'Class', 'Storage', 'Sessions', 'Tasks',
-    'Outgoing tokens', 'Incoming tokens', 'Messages', 'Files', 'Documents', 'SLM Facts',
+    'Outgoing tokens', 'Incoming tokens', 'Messages', 'Files', 'Documents', 'Memory facts',
     'Internet requests', 'Tavily API', 'FLAI API',
 ];
 
@@ -222,9 +222,9 @@ function loadUsers() {
                 ? `${user.documents_count || 0} (${sharedDocuments})`
                 : String(user.documents_count || 0);
             row.appendChild(documentsCell);
-            const slmCell = document.createElement('td');
-            slmCell.textContent = user.slm_facts_count || 0;
-            row.appendChild(slmCell);
+            const memoryCell = document.createElement('td');
+            memoryCell.textContent = user.memory_facts_count ?? user.slm_facts_count ?? 0;
+            row.appendChild(memoryCell);
             // Column order must match admin.html: Internet requests, Tavily API, then FLAI API.
             const webRequestsCell = document.createElement('td');
             webRequestsCell.textContent = user.web_requests_month || 0;

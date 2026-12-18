@@ -87,7 +87,8 @@ The full key set, and every one of them is a documented flag of the script:
 |---|---|
 | `--with-image-gen` | stable-diffusion.cpp (image generation and editing) |
 | `--with-rag` | Qdrant (document search) |
-| `--with-slm` | the lightweight CPU memory-embedding sidecar (`flai-memory-embed`, FastEmbed/ONNX, optional semantic recall; the PostgreSQL long-term-memory store is always enabled) |
+| `--with-slm` | the lightweight CPU memory-embedding sidecar (`flai-memory-embed`, FastEmbed/ONNX, semantic recall; enabled by default since v14.1; the PostgreSQL long-term-memory store is always enabled) |
+| `--without-slm` | omit the memory-embedding sidecar (lexical recall only; opt-out from the default) |
 | `--with-search` | SearXNG (web search) |
 | `--with-crawler` | Crawl4AI (deep site reading) |
 | `--with-net-tools` | the network diagnostics sidecar (dig, whois, ping, mtr, nmap, iperf3); its token is generated and access is granted per user in the panel |
@@ -175,7 +176,7 @@ docker exec flai-web flask admin-password '<password>'
 | Containers | every `flai-*` container `Up (healthy)` |
 | Image source | `docker inspect --format '{{.Config.Image}}' flai-web` names the release tag from `ghcr.io/barval` (or `docker.io/barval` when the mirror was used); a local build is expected only with `--build` or after both pulls failed — report which path ran |
 | `/health` | `status: ok`, and `services.database`, `redis`, `llamacpp` are `ok` |
-| Memory | `services.slm` is `ok` (PostgreSQL memory store, always enabled); `services.memory_embed` is `ok` when `--with-slm` deployed the sidecar, `unreachable` is expected when it was omitted; if the sidecar is down memory still recalls lexically, so check both values |
+| Memory | `services.slm` is `ok` (PostgreSQL memory store, always enabled); `services.memory_embed` is `ok` when the default `--with-slm` sidecar is deployed, `unreachable` is expected with `--without-slm`; if the sidecar is down memory still recalls lexically, so check both values |
 | Login page | `GET /` answers `200` |
 | Admin | the password command returns success; it is set, not printed |
 | Operating mode | `curl -s -b <admin-cookie> /admin/api/models/universal` lists the mode the hardware should have; a model entry means single-model mode |

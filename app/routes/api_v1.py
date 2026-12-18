@@ -1403,7 +1403,18 @@ def _api_upload_document():
     if quota_error:
         return api_error(413, "invalid_request_error", "document_quota_exceeded", quota_error)
 
+    from app.index_budget import charge_document, document_quota_allowed
+
     login = g.api_user["login"]
+    allowed_index, _used_docs, _limit_docs = document_quota_allowed(current_app, login)
+    if not allowed_index:
+        return api_error(
+            429,
+            "rate_limit_exceeded",
+            "index_quota_exceeded",
+            _("Daily document indexing limit reached; it resets tomorrow."),
+        )
+
     doc_id = str(uuid.uuid4())
     filename = upload.filename
     is_image = False
@@ -1449,6 +1460,7 @@ def _api_upload_document():
         user_class=g.api_user.get("service_class", 2),
         lang=g.api_user.get("language", "ru"),
     )
+    charge_document(current_app, login)
 
     doc = db.get_document(doc_id, login)
     if doc is None:  # pragma: no cover - saved above

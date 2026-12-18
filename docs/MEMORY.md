@@ -2,17 +2,11 @@
 
 FLAI remembers facts across sessions. Every user has a persistent memory profile; facts extracted from conversation are recalled into the reasoning context of later requests.
 
-The memory store lives in **PostgreSQL** (`memory_entries` for notes and the profile block, `memory_facts` for typed facts with validity intervals). The old SuperLocalMemory sidecar container is gone: extraction and merge logic stay in FLAI, and semantic recall uses an optional lightweight CPU embedding sidecar (`services/memory-embed`, FastEmbed/ONNX). Without the sidecar, recall falls back to lexical matching — memory works without any extra container.
+The memory store lives in **PostgreSQL** (`memory_entries` for notes and the profile block, `memory_facts` for typed facts with validity intervals). The old SuperLocalMemory sidecar container is gone: extraction and merge logic stay in FLAI, and semantic recall uses a lightweight CPU embedding sidecar (`services/memory-embed`, FastEmbed/ONNX). The deploy script enables it by default since v14.1 because lexical-only recall does not survive a language change; `--without-slm` leaves it out and recall then falls back to lexical matching.
 
 ## Enabling
 
-The PostgreSQL store is always enabled. The semantic embedding sidecar is optional and off by default:
-
-```bash
-docker compose -f docker-compose.gpu.yml --profile with-slm up -d
-```
-
-Then set the variable in `.env`:
+The PostgreSQL store is always enabled. The semantic embedding sidecar is enabled by default on a fresh `deploy.sh` install (and added to an existing `.env` when the script runs with its defaults); `--without-slm` disables it, and `docker compose -f docker-compose.gpu.yml --profile with-slm up -d` starts it manually. The sidecar costs about 591 MiB of RAM and closes the cross-language lexical-recall gap. With it in `.env`:
 
 ```bash
 MEMORY_EMBED_URL=http://flai-memory-embed:8767
@@ -25,7 +19,7 @@ Restart the web container so it picks up `MEMORY_EMBED_URL`:
 docker compose -f docker-compose.gpu.yml restart web
 ```
 
-Without `MEMORY_EMBED_URL` the instance is fully functional: facts are stored and recalled lexically through PostgreSQL.
+Without `MEMORY_EMBED_URL` the instance is still functional: facts are stored and recalled lexically through PostgreSQL, but a Russian question does not match an English fact.
 
 ## How a fact is remembered
 
@@ -60,17 +54,18 @@ request, the extractor checks it between streamed chunks, and an interrupted run
 writes nothing and puts its task back at the head of the queue. It therefore
 resumes after the quiet window instead of competing with the conversation.
 
-The interruption is checked before the call and between streamed chunks; in
-practice a short extraction (~3 s of generation) runs to the end because the
-client's loop guard holds back 1500 characters before emitting anything, so an
-already-started run is effectively atomic. What the gate does guarantee is that
-it never *starts* while a conversation is live.
+The interruption is checked before the call and on every raw stream line through
+the client's `stop_check` callback (throttled to twice a second), not only on
+emitted text: a loop guard holding the answer back cannot make a started run
+atomic. The generator closes the upstream stream and the task is re-queued with
+nothing written within about half a second of a chat request.
 
 **Hosts without a GPU.** The chat model already stays resident there (`ttl: 0`), so the
 extraction is not a reload — it is one short generation that occupies the same CPU
-model chat is using. On the CPU tier that generation is ~30 s, so
-`SLM_AUTO_EXTRACT=auto` (default) runs it only where a GPU keeps the model fast.
-`on` forces it, `off` disables it; the explicit "remember this" path works either way.
+model chat is using. On the CPU tier that generation is ~30 s while the installation
+is idle, and a chat request aborts it mid-stream, so `SLM_AUTO_EXTRACT=auto`
+(default) runs on CPU hosts too: CPU accounts receive automatic memory like GPU
+ones. `off` disables it; the explicit "remember this" path works either way.
 
 **Profile consolidation.** Individual facts accumulate duplicates and
 contradictions ("lives in city A" next to an older "lives in city B"). The profile
@@ -96,10 +91,11 @@ docker exec flai-web flask memory-eval --user <login> --dataset /app/data/q.json
 The dataset is JSONL with `{"question": "…", "expected": ["substring", …]}`. The
 report gives hit@k, MRR, the number of injected facts (the context cost) and
 recall latency. `--no-profile` scores recall alone: the always-injected profile
-otherwise takes rank 1 and distorts MRR. Measured on a five-question set over a
-live profile: hit@5 0.8, MRR 0.7, 1.6 facts per question, p50 4.5 ms — the one
-miss was a Russian question against an English fact, which is the lexical
-recall's real limit, not a threshold problem.
+otherwise takes rank 1 and distorts MRR. An early five-question probe over a live profile (hit@5 0.8, MRR 0.7) was too
+small to tune four thresholds on, so adaptive recall is opt-in since v14.1
+(`SLM_ADAPTIVE_RECALL=0` by default, fixed `SLM_MIN_RECALL_SCORE` applies) and the
+embedding sidecar is on by default. The single miss in that probe — a Russian
+question against an English fact — is why semantic embeddings are the default.
 
 ## Typed facts and their intervals
 
@@ -148,7 +144,7 @@ MEMORY_EMBED_URL=http://flai-memory-embed:8767   # optional semantic recall side
 MEMORY_EMBED_TIMEOUT_S=10
 SLM_RECALL_LIMIT=7
 SLM_MIN_RECALL_SCORE=0.5   # fixed fallback / hard score when adaptive is off
-SLM_ADAPTIVE_RECALL=1      # cutoff relative to the query (0 = fixed threshold)
+SLM_ADAPTIVE_RECALL=0      # experimental adaptive cutoff (0 = fixed SLM_MIN_RECALL_SCORE, default)
 SLM_ADAPTIVE_FLOOR=0.40    # absolute minimum score for a semantic recall
 SLM_ADAPTIVE_RATIO=0.75    # keep facts within this share of the best score
 SLM_ADAPTIVE_CONTRAST=0.05 # best candidate must stand out from the background

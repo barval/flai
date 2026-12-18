@@ -9,8 +9,8 @@ This list is not a commitment. Items move when their priority changes, and an it
 **v14.1 is signed off on 2026-12-18.** The line carries smart help and failure
 diagnostics (31 topics with live read-only checks and the bundled `flai-help`
 skill), long-term memory moved from the SuperLocalMemory SQLite daemon into
-PostgreSQL with an optional lightweight CPU embedding sidecar and adaptive recall
-thresholds, raised upload, storage and API limits with tuned image, video and
+PostgreSQL with a default lightweight CPU embedding sidecar (adaptive recall off by
+default), raised upload, storage and API limits with tuned image, video and
 audio ceilings, new Cool Slate and Graphite theme tokens, deletion of revoked API
 keys and a dependency/runtime refresh to Python 3.13, llama-swap v283 /
 llama.cpp b13360 and refreshed service pins. The delivered work is in
@@ -95,11 +95,6 @@ list below. No next release line is open yet.
   - **GPU video and speech recognition on AMD/Intel** — LTX-Video needs a ROCm/SYCL PyTorch base and the
     Whisper `-gpu` image is CUDA-only.
   - **Real-hardware verification** of the AMD and Intel files; this project has NVIDIA and CPU only.
-- **Video understanding with WeMM-Video** — FLAI generates video but cannot watch it. **Checked 2026-12-09:** the 2B GGUF (`tencent/WeMM-Video-2B-GGUF`, Apache-2.0) is 5.3 GB (`language.gguf` 2.5 GB + `audio.gguf` 2.1 GB + `mmproj` 0.67 GB) with a custom `wemm_audio` architecture, so it needs a sidecar rather than the pinned llama.cpp; the 9B/35B variants are larger. **Delivered on the open v13.9 line:** `--with-video-understand` runs the 2B sidecar; a 55 s clip takes 10.6 s and 7 171 MiB at 32K on the reference card, 35.3 s on six CPU threads. Tencent's
-  WeMM-Video family (Apache 2.0) reads frames and the original soundtrack together and answers in
-  text; the 2B and 4B checkpoints ship as GGUF Q4_K_M and run on CPU or a 6–8 GB card. The work is
-  a new slow-worker task type, a video attachment in chat, and a two-step answer: the model describes
-  in English, the chat model answers in the user's language.
 
 - **SenseNova Loop 9B — parked until upstream llama.cpp merges it** — measured 2026-12-04 (see
   `BENCHMARKS.md`): the file declares `sensenova_loop`, the measured build b12407 has no such

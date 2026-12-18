@@ -54,6 +54,14 @@ def _parse_int(value, default: int, low: int, high: int) -> int:
     return max(low, min(high, number))
 
 
+def _parse_float(value, default: float, low: float, high: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    return max(low, min(high, number))
+
+
 @app.get("/health")
 def health():
     ready = _model_ready()
@@ -77,7 +85,7 @@ def understand():
         return jsonify({"error": "too_large", "max_bytes": MAX_BYTES}), 413
 
     prompt = (request.form.get("prompt") or "Describe what happens in the video and summarize the speech.").strip()
-    fps = _parse_int(request.form.get("fps"), 1, 1, 30)
+    fps = _parse_float(request.form.get("fps"), 1.0, 0.01, 30.0)
     max_frames = _parse_int(request.form.get("max_frames"), 32, 4, 128)
     total_pixels = _parse_int(request.form.get("total_pixels"), 262144, 4096, 25165824)
     context = _parse_int(request.form.get("context"), DEFAULT_CONTEXT, 2048, 131072)

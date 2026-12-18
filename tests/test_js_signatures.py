@@ -548,6 +548,26 @@ def test_mobile_downloaded_models_panel_wraps_without_scroll():
     assert "t('Model Hub')" in models_src, "the badge uses the short hub label"
 
 
+def test_music_progress_line_stays_below_the_message():
+    """A queued music stage must not appear above the answer that announced it."""
+    events = (JS_DIR / "events.js").read_text(encoding="utf-8")
+    messages = (JS_DIR / "chat-messages.js").read_text(encoding="utf-8")
+    assert "chatMessages.insertBefore(streamMsg, existingProgress)" in events
+    assert "if (chatMessages.lastElementChild !== progressEl)" in events
+    assert "container.insertBefore(msgDiv, existingProgress)" in messages
+
+
+def test_flai_check_tool_has_a_localized_label():
+    events = (JS_DIR / "events.js").read_text(encoding="utf-8")
+    chat_template = (JS_DIR.parent.parent / "templates" / "chat.html").read_text(encoding="utf-8")
+    assert "flai_check: ['🩺', 'tool_flai_check']" in events
+    assert "'tool_flai_check': {{ _('Checking FLAI...')|tojson }}" in chat_template
+    root = JS_DIR.parent.parent.parent
+    for lang_dir in ("en", "ru"):
+        po = (root / "translations" / lang_dir / "LC_MESSAGES" / "messages.po").read_text(encoding="utf-8")
+        assert 'msgid "Checking FLAI..."' in po
+
+
 def test_hub_calculating_msgid_in_both_catalogs():
     """The new 'Computing fit…' message must exist in both .po catalogs."""
     for lang_dir in ("en", "ru"):

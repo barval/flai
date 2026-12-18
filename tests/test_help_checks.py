@@ -530,6 +530,88 @@ class _RealishStub(_StubApp):
         return contextlib.nullcontext()
 
 
+def test_idle_stopped_sidecars_read_as_available(monkeypatch):
+    """A sidecar stopped by the idle watcher wakes on demand, not unavailable."""
+    monkeypatch.setattr(
+        help_checks,
+        "_sidecar_is_idled",
+        lambda ctx, name: name in {"crawler", "svg-trace", "whisper"},
+    )
+    monkeypatch.setattr(help_checks, "_probe_http", lambda *a, **k: False)
+    monkeypatch.setattr(help_checks, "_probe_internet", lambda ctx: True)
+    stub = _StubApp(
+        {
+            "CRAWL_ENABLED": True,
+            "CRAWLER_URL": "http://flai-crawler:11235",
+            "SVG_TRACE_ENABLED": True,
+            "SVG_TRACE_URL": "http://flai-svg-trace:8010",
+            "WHISPER_API_URL": "http://flai-whisper:9000/asr",
+        }
+    )
+    for topic in ("page_reading", "svg_trace", "voice"):
+        clear_cache()
+        result = help_checks.run_check(topic, lang="en", app=stub)
+        assert any(f.status == STATUS_OK and "reachable" in f.text for f in result.findings), topic
+        assert not any(f.status == STATUS_FAIL for f in result.findings), topic
+
+
+def test_camera_check_trusts_the_loaded_module(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(help_checks, "_probe_http", lambda *a, **k: False)
+    stub = _StubApp({"CAMERA_ENABLED": True, "CAMERA_API_URL": "http://flai-room-snapshot-api:5000"})
+    stub.modules = {"cam": SimpleNamespace(available=True)}
+    clear_cache()
+    result = help_checks.run_check("camera", lang="en", app=stub)
+    assert any(f.status == STATUS_OK and "Camera service is reachable." in f.text for f in result.findings)
+    assert not any(f.status == STATUS_FAIL for f in result.findings)
+
+
+def test_runtime_snapshot_excludes_the_self_check_task(monkeypatch):
+    class _Redis:
+        def zcard(self, key):
+            return 0
+
+        def hlen(self, key):
+            return 1 if key == "slow_processing_requests" else 0
+
+        def hexists(self, key, field):
+            return key == "slow_processing_requests" and field == "self-task"
+
+    class _Queue:
+        queue_key = "request_queue"
+        slow_queue_key = "slow_request_queue"
+        crawl_queue_key = "request_queue:crawl"
+        processing_key = "processing_requests"
+        slow_processing_key = "slow_processing_requests"
+        crawl_processing_key = "request_queue:crawl:processing"
+
+        def __init__(self):
+            self.redis = _Redis()
+
+        def is_gpu_task_active(self):
+            return True
+
+    stub = _StubApp()
+    stub.request_queue = _Queue()
+    clear_cache()
+    ctx = CheckContext(app=stub, login="alice", lang="en", exclude_task_id="self-task")
+    snapshot = help_checks._runtime_snapshot(ctx)
+    assert snapshot["queue_total"] == 0
+    assert snapshot["gpu_lock"] is False
+
+
+def test_expected_expert_offload_is_not_a_problem(monkeypatch):
+    configs = {"universal": {"model_name": "Qwen4-35B", "context_length": 131072, "n_gpu_layers": -1, "n_cpu_moe": 12}}
+    monkeypatch.setattr(help_checks, "_model_config", lambda ctx, module: configs.get(module))
+    monkeypatch.setattr(help_checks, "_probe_http", lambda *a, **k: False)
+    monkeypatch.setattr(help_checks, "_probe_internet", lambda ctx: False)
+    clear_cache()
+    result = help_checks.run_check("performance", lang="en", app=_StubApp({"FLAI_PLATFORM": "nvidia"}))
+    matches = [f for f in result.findings if "expert layers" in f.text]
+    assert matches and all(f.status == STATUS_OK and not f.advice for f in matches)
+
+
 def test_runtime_snapshot_reads_queue_keys_without_writing_redis():
     write_methods = {"hset", "zadd", "delete", "set", "hincrby", "expire", "lpush", "rpush", "lpop"}
 

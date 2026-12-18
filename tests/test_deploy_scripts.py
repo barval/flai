@@ -84,3 +84,11 @@ def test_memory_sidecar_flag_writes_the_new_memory_embedding_key(name: str) -> N
     assert "SLM_URL" not in text
     assert "flai-slm" not in text
     assert "--profile with-slm" in text
+
+
+def test_memory_embedding_sidecar_is_on_by_default_with_an_opt_out():
+    for name in ("deploy.sh", "deploy-ru.sh"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert "WITH_SLM=true" in text, name
+        assert "--without-slm)" in text and "WITH_SLM=false" in text, name
+        assert "--without-slm" in text.split("USAGE", 1)[1] if "USAGE" in text else True

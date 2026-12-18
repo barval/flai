@@ -649,6 +649,15 @@ def send_message():
     # document-only message makes the document the row-level attachment;
     # with a primary image the document lives only in the content JSON.
     if doc_part is not None:
+        if request_type == "doc_chat":
+            from app.index_budget import document_quota_allowed
+
+            allowed_index, _used_docs, _limit_docs = document_quota_allowed(current_app, user_id)
+            if not allowed_index:
+                lang_hdr = session.get("language", "ru")
+                with force_locale(lang_hdr):
+                    error_text = _("Daily document indexing limit reached; it resets tomorrow.")
+                return jsonify({"error": error_text}), 429
         doc_part["path"] = save_uploaded_file(
             file_data=doc_part["data"],
             filename=doc_part["name"],
@@ -952,6 +961,10 @@ def send_message():
     request_id, position_info = current_app.request_queue.add_request(
         user_id, session_id, request_data, user_class, lang=session.get("language", "ru")
     )
+    if request_type == "doc_chat" and doc_part is not None:
+        from app.index_budget import charge_document
+
+        charge_document(current_app, user_id)
 
     response_data = {
         "status": "queued",

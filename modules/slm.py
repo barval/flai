@@ -31,7 +31,7 @@ class SlmModule(TranslationMixin):
         self.logger = logging.getLogger(__name__)
         self.available = False
         self.recall_limit = 7
-        self.adaptive_recall = True
+        self.adaptive_recall = False
         self.candidate_floor = 0.3
         self.repo = repository or MemoryRepository()
         self.embedder = embedder
@@ -45,7 +45,7 @@ class SlmModule(TranslationMixin):
         self.recall_limit = app.config.get("SLM_RECALL_LIMIT", 7)
         from app.memory_store import _config_flag
 
-        self.adaptive_recall = _config_flag(app.config.get("SLM_ADAPTIVE_RECALL", True))
+        self.adaptive_recall = _config_flag(app.config.get("SLM_ADAPTIVE_RECALL", False))
         self.candidate_floor = 0.1 if self.adaptive_recall else 0.3
         if self.embedder is None:
             self.embedder = MemoryEmbedder(

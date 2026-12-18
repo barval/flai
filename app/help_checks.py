@@ -67,6 +67,7 @@ class CheckContext:
     login: str | None
     lang: str
     deadline: float | None = None
+    exclude_task_id: str | None = None
 
     def time_left(self) -> float | None:
         if self.deadline is None:
@@ -76,9 +77,10 @@ class CheckContext:
 
 CheckFn = Callable[[CheckContext], list[Finding]]
 
-# Findings are cached per (topic, login-or-empty) with the active language so a
-# language switch inside the TTL cannot return a stale-language sentence.
-_CACHE: dict[tuple[str, str], tuple[float, str, tuple[Finding, ...]]] = {}
+# Findings are cached per (topic, login-or-empty, task-or-empty) with the active
+# language so a language switch or a self-check inside a request cannot return a
+# stale-language sentence or another request's queue/lock snapshot.
+_CACHE: dict[tuple[str, str, str], tuple[float, str, tuple[Finding, ...]]] = {}
 _deadline_var: ContextVar[float | None] = ContextVar("help_check_deadline", default=None)
 _incomplete_var: ContextVar[bool] = ContextVar("help_check_incomplete", default=False)
 
@@ -172,6 +174,21 @@ def _module(ctx: CheckContext, name: str) -> Any:
     if isinstance(modules, dict):
         return modules.get(name)
     return None
+
+
+def _sidecar_is_idled(ctx: CheckContext, name: str) -> bool:
+    """True when the idle watcher stopped this optional sidecar on purpose.
+
+    An idle-stopped sidecar is available: its client wakes the container on the
+    next request, so a diagnostic must not report it as down just because the
+    watcher stopped it to free memory.
+    """
+    try:
+        from app import sidecar_idle
+
+        return bool(sidecar_idle.is_sidecar_idled(name, app=ctx.app))
+    except Exception:
+        return False
 
 
 def _can_query_db(ctx: CheckContext) -> bool:
@@ -564,6 +581,8 @@ def check_page_reading(ctx: CheckContext) -> list[Finding]:
                     _("Ask the installation administrator to check the page reader configuration."),
                 )
             )
+        elif _sidecar_is_idled(ctx, "crawler"):
+            findings.append(Finding(STATUS_OK, _("The page reader service is reachable.")))
         elif not _has_time(ctx):
             findings.append(_skipped_finding())
             return findings
@@ -1100,21 +1119,11 @@ def check_memory(ctx: CheckContext) -> list[Finding]:
             )
 
     mode = str(_setting(ctx, "SLM_AUTO_EXTRACT", "auto") or "auto").strip().lower()
-    platform = str(_setting(ctx, "FLAI_PLATFORM", "") or "").strip().lower()
-    if mode in ("on", "true", "1", "yes"):
-        findings.append(Finding(STATUS_OK, _("Automatic memory extraction is enabled.")))
-    elif mode in ("off", "false", "0", "no"):
+    if mode in ("off", "false", "0", "no"):
         findings.append(
             Finding(
                 STATUS_OK,
                 _("Automatic memory extraction is disabled; explicit remember requests still work."),
-            )
-        )
-    elif platform == "cpu":
-        findings.append(
-            Finding(
-                STATUS_OK,
-                _("Automatic memory extraction is off on this CPU-only installation; explicit remember requests still work."),
             )
         )
     else:
@@ -1123,7 +1132,7 @@ def check_memory(ctx: CheckContext) -> list[Finding]:
         )
 
     limit = max(1, _as_int(_setting(ctx, "SLM_RECALL_LIMIT", 7), 7))
-    adaptive = _as_bool(_setting(ctx, "SLM_ADAPTIVE_RECALL", True), True)
+    adaptive = _as_bool(_setting(ctx, "SLM_ADAPTIVE_RECALL", False), False)
     if adaptive:
         findings.append(
             Finding(
@@ -1181,6 +1190,7 @@ def _service_probe(
     paths: tuple[str, ...] = ("/health",),
     headers: dict[str, str] | None = None,
     not_configured_status: str = STATUS_WARN,
+    sidecar: str | None = None,
 ) -> Finding:
     if not url or not url.strip():
         return Finding(
@@ -1188,6 +1198,8 @@ def _service_probe(
             _("{service} is not configured on this installation.").format(service=service),
             _("Ask the installation administrator to configure this service."),
         )
+    if sidecar and _sidecar_is_idled(ctx, sidecar):
+        return Finding(STATUS_OK, _("{service} is reachable.").format(service=service))
     if not _has_time(ctx):
         return _skipped_finding()
     base = url.strip().rstrip("/")
@@ -1342,12 +1354,37 @@ def _ram_snapshot() -> tuple[int, int]:
     return total, available
 
 
-def _queue_total_readonly(queue: Any) -> int | None:
+def _processing_keys(queue: Any) -> tuple[str, ...]:
+    return (
+        str(getattr(queue, "processing_key", "processing_requests") or "processing_requests"),
+        str(getattr(queue, "slow_processing_key", "slow_processing_requests") or "slow_processing_requests"),
+        str(getattr(queue, "crawl_processing_key", f"{getattr(queue, 'queue_key', 'request_queue')}:crawl:processing")
+            or "request_queue:crawl:processing"),
+    )
+
+
+def _task_in_processing(queue: Any, task_id: str | None, keys: tuple[str, ...] | None = None) -> bool:
+    if not task_id:
+        return False
+    redis_client = getattr(queue, "redis", None)
+    hexists = getattr(redis_client, "hexists", None)
+    if not callable(hexists):
+        return False
+    try:
+        return any(bool(hexists(key, task_id)) for key in (keys or _processing_keys(queue)))
+    except Exception:
+        return False
+
+
+def _queue_total_readonly(queue: Any, exclude_task_id: str | None = None) -> int | None:
     """Total waiting and processing tasks using Redis reads only.
 
     ``RedisRequestQueue.get_user_queue_counts()`` writes a zero counter when
     the queue is empty, so a diagnostic check must sum the same keys itself
-    with ``zcard``/``hlen`` and never mutate Redis.
+    with ``zcard``/``hlen`` and never mutate Redis. ``exclude_task_id`` removes
+    the self-check's own request from the count: the tool runs inside a chat
+    task while that task sits in the processing hash, and a diagnostic must not
+    report the request asking for it as one waiting ahead.
     """
     redis_client = getattr(queue, "redis", None)
     if redis_client is None:
@@ -1356,17 +1393,15 @@ def _queue_total_readonly(queue: Any) -> int | None:
     slow_key = str(getattr(queue, "slow_queue_key", "slow_request_queue") or "slow_request_queue")
     crawl_key = str(getattr(queue, "crawl_queue_key", f"{queue_key}:crawl") or f"{queue_key}:crawl")
     ready_keys = (f"{queue_key}:ready", f"{slow_key}:ready", f"{crawl_key}:ready")
-    processing_keys = (
-        str(getattr(queue, "processing_key", "processing_requests") or "processing_requests"),
-        str(getattr(queue, "slow_processing_key", "slow_processing_requests") or "slow_processing_requests"),
-        str(getattr(queue, "crawl_processing_key", f"{crawl_key}:processing") or f"{crawl_key}:processing"),
-    )
+    processing_keys = _processing_keys(queue)
     try:
         total = 0
         for key in ready_keys:
             total += int(redis_client.zcard(key) or 0)
         for key in processing_keys:
             total += int(redis_client.hlen(key) or 0)
+        if _task_in_processing(queue, exclude_task_id, processing_keys):
+            total = max(0, total - 1)
         return total
     except Exception:
         return None
@@ -1378,12 +1413,19 @@ def _runtime_snapshot(ctx: CheckContext) -> dict[str, Any]:
     if app is None:
         return result
     queue = getattr(app, "request_queue", None)
+    own_in_gpu_lane = False
     if queue is not None:
-        result["queue_total"] = _queue_total_readonly(queue)
+        result["queue_total"] = _queue_total_readonly(queue, ctx.exclude_task_id)
+        # The fast and slow lanes process under _gpu_lock. A tool runs inside
+        # its own request while that request holds the lock, so the lock is not
+        # evidence of another task when this task id owns the lane.
+        gpu_keys = _processing_keys(queue)[:2]
+        own_in_gpu_lane = _task_in_processing(queue, ctx.exclude_task_id, gpu_keys)
         lock_probe = getattr(queue, "is_gpu_task_active", None)
         if callable(lock_probe):
             try:
-                result["gpu_lock"] = bool(lock_probe())
+                active = bool(lock_probe())
+                result["gpu_lock"] = False if (active and own_in_gpu_lane) else active
             except Exception:
                 result["gpu_lock"] = None
     if _has_real_app(ctx) and _has_time(ctx):
@@ -1707,7 +1749,14 @@ def check_svg_trace(ctx: CheckContext) -> list[Finding]:
             )
         )
     else:
-        findings.append(_service_probe(ctx, _("Image-to-SVG service"), url))
+        findings.append(
+            _service_probe(
+                ctx,
+                _("Image-to-SVG service"),
+                url,
+                sidecar="svg-trace",
+            )
+        )
     try:
         from modules import svg_vector
 
@@ -1919,7 +1968,13 @@ def check_video_understanding(ctx: CheckContext) -> list[Finding]:
             )
         else:
             findings.append(
-                _service_probe(ctx, _("Speech recognition"), whisper_url, paths=("/health", ""))
+                _service_probe(
+                    ctx,
+                    _("Speech recognition"),
+                    whisper_url,
+                    paths=("/health", ""),
+                    sidecar="whisper",
+                )
             )
     max_seconds = max(1, _as_int(_setting(ctx, "WEMM_VIDEO_MAX_SECONDS", 120), 120))
     findings.append(
@@ -1984,7 +2039,15 @@ def check_voice(ctx: CheckContext) -> list[Finding]:
             )
         )
     else:
-        findings.append(_service_probe(ctx, _("Speech recognition"), whisper_url, paths=("/health", "")))
+        findings.append(
+            _service_probe(
+                ctx,
+                _("Speech recognition"),
+                whisper_url,
+                paths=("/health", ""),
+                sidecar="whisper",
+            )
+        )
     tts_url = str(_setting(ctx, "KOKORO_URL", "") or "").strip() or str(
         _setting(ctx, "PIPER_URL", "") or ""
     ).strip()
@@ -2072,6 +2135,17 @@ def check_camera(ctx: CheckContext) -> list[Finding]:
                     STATUS_FAIL,
                     _("The camera module is not loaded."),
                     _("Ask the installation administrator to check cameras."),
+                )
+            )
+        elif getattr(module, "available", False):
+            # The module already passed its availability probe; the camera
+            # /health endpoint reads every camera and can take just over the
+            # 1 s diagnostic probe cap, so a raw probe here reported a healthy
+            # camera service as unavailable.
+            findings.append(
+                Finding(
+                    STATUS_OK,
+                    _("{service} is reachable.").format(service=_("Camera service")),
                 )
             )
         else:
@@ -3245,17 +3319,30 @@ def check_performance(ctx: CheckContext) -> list[Finding]:
                 )
             )
         if ncm and ncm > 0:
-            findings.append(
-                Finding(
-                    STATUS_WARN,
-                    _("Model offload ({role}): {layers} expert layers run in system memory.").format(
-                        role=role_label, layers=ncm
-                    ),
-                    _(
-                        "Start a new chat to shorten the prompt, or wait for the answer; the installation administrator can tune the model offload."
-                    ),
+            if ngl == -1:
+                # All transformer layers on the card with expert layers in
+                # system memory is the expected placement for a MoE model that
+                # would not otherwise fit (Qwen4 on 16 GB); it is not a fault.
+                findings.append(
+                    Finding(
+                        STATUS_OK,
+                        _("Model offload ({role}): {layers} expert layers run in system memory.").format(
+                            role=role_label, layers=ncm
+                        ),
+                    )
                 )
-            )
+            else:
+                findings.append(
+                    Finding(
+                        STATUS_WARN,
+                        _("Model offload ({role}): {layers} expert layers run in system memory.").format(
+                            role=role_label, layers=ncm
+                        ),
+                        _(
+                            "Start a new chat to shorten the prompt, or wait for the answer; the installation administrator can tune the model offload."
+                        ),
+                    )
+                )
     is_qwen4 = False
     if model_label:
         if "qwen4" in model_label.lower():
@@ -3564,8 +3651,9 @@ def _cached_findings(
     login: str | None,
     lang: str,
     app: Any,
+    exclude_task_id: str | None = None,
 ) -> tuple[Finding, ...]:
-    key = (topic_id, login or "")
+    key = (topic_id, login or "", exclude_task_id or "")
     normalized_lang = str(lang or "en").strip() or "en"
     now = time.monotonic()
     entry = _CACHE.get(key)
@@ -3576,7 +3664,13 @@ def _cached_findings(
     fn = CHECKS.get(topic_id)
     if fn is None:
         return ()
-    ctx = CheckContext(app=app, login=login, lang=normalized_lang, deadline=_deadline_var.get())
+    ctx = CheckContext(
+        app=app,
+        login=login,
+        lang=normalized_lang,
+        deadline=_deadline_var.get(),
+        exclude_task_id=exclude_task_id,
+    )
     incomplete = False
     incomplete_token = _incomplete_var.set(False)
     try:
@@ -3602,6 +3696,7 @@ def run_check(
     login: str | None = None,
     lang: str = "en",
     app: Any = None,
+    exclude_task_id: str | None = None,
 ) -> HelpResult:
     topic = get_topic(topic_id)
     if topic is None:
@@ -3620,7 +3715,7 @@ def run_check(
     try:
         with _locale_scope(lang, app):
             title = str(_(topic.title))
-            findings = _cached_findings(topic.id, login, lang, app)
+            findings = _cached_findings(topic.id, login, lang, app, exclude_task_id=exclude_task_id)
             return HelpResult(
                 topic=topic.id,
                 title=title,
@@ -3659,6 +3754,7 @@ def _self_check_summary(
     *,
     deadline: float | None = None,
     progress: dict[str, Any] | None = None,
+    exclude_task_id: str | None = None,
 ) -> _SelfCheckSummary:
     with _locale_scope(lang, app):
         if deadline is None:
@@ -3681,7 +3777,13 @@ def _self_check_summary(
                 if time.monotonic() > deadline:
                     skipped = len(check_ids) - index
                     break
-                result = run_check(topic_id, login=login, lang=lang, app=app)
+                result = run_check(
+                    topic_id,
+                    login=login,
+                    lang=lang,
+                    app=app,
+                    exclude_task_id=exclude_task_id,
+                )
                 if result.status == STATUS_OK:
                     ok_titles.append(result.title)
                 for finding in result.findings:
@@ -3727,7 +3829,12 @@ def _partial_self_check_summary(
     return _SelfCheckSummary(problems=tuple(problems), ok_titles=ok_titles, skipped=skipped)
 
 
-def _bounded_self_check_summary(login: str | None, lang: str, app: Any) -> _SelfCheckSummary:
+def _bounded_self_check_summary(
+    login: str | None,
+    lang: str,
+    app: Any,
+    exclude_task_id: str | None = None,
+) -> _SelfCheckSummary:
     deadline = time.monotonic() + SELF_CHECK_BUDGET_S
     progress: dict[str, Any] = {
         "total": 0,
@@ -3741,7 +3848,12 @@ def _bounded_self_check_summary(login: str | None, lang: str, app: Any) -> _Self
     def worker() -> None:
         try:
             holder["summary"] = _self_check_summary(
-                login, lang, app, deadline=deadline, progress=progress
+                login,
+                lang,
+                app,
+                deadline=deadline,
+                progress=progress,
+                exclude_task_id=exclude_task_id,
             )
         except Exception:
             holder["failed"] = True
@@ -3761,9 +3873,10 @@ def run_self_check(
     login: str | None = None,
     lang: str = "en",
     app: Any = None,
+    exclude_task_id: str | None = None,
 ) -> list[Finding]:
     try:
-        summary = _bounded_self_check_summary(login, lang, app)
+        summary = _bounded_self_check_summary(login, lang, app, exclude_task_id)
     except Exception:
         return []
     with _locale_scope(lang, app):
@@ -3791,10 +3904,15 @@ def render_topic_list(*, lang: str = "en") -> str:
     return _render_topic_list(lang, None)
 
 
-def _render_self_check(login: str | None, lang: str, app: Any) -> str:
+def _render_self_check(
+    login: str | None,
+    lang: str,
+    app: Any,
+    exclude_task_id: str | None = None,
+) -> str:
     with _locale_scope(lang, app):
         try:
-            summary = _bounded_self_check_summary(login, lang, app)
+            summary = _bounded_self_check_summary(login, lang, app, exclude_task_id)
         except Exception:
             return _fit(_("⚠️ The help check could not be completed."))
         lines: list[str] = []
@@ -3817,13 +3935,14 @@ def help_tool_text(
     login: str | None = None,
     lang: str = "en",
     app: Any = None,
+    exclude_task_id: str | None = None,
 ) -> str:
     try:
         normalized = str(topic or "").strip()
         if not normalized:
             return _render_topic_list(lang, app)
         if normalized == SELF_CHECK_TOPIC:
-            return _render_self_check(login, lang, app)
+            return _render_self_check(login, lang, app, exclude_task_id)
         topic_obj = get_topic(normalized)
         if topic_obj is None:
             with _locale_scope(lang, app):
@@ -3833,7 +3952,13 @@ def help_tool_text(
                 )
                 return _fit(message)
         with _locale_scope(lang, app):
-            result = run_check(normalized, login=login, lang=lang, app=app)
+            result = run_check(
+                normalized,
+                login=login,
+                lang=lang,
+                app=app,
+                exclude_task_id=exclude_task_id,
+            )
             lines = [f"{result.title} ({result.topic})", _("Status: {status}").format(status=result.status)]
             for finding in result.findings:
                 lines.append(f"- {finding.text}")

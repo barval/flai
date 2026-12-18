@@ -54,6 +54,37 @@ def test_execute_tool_returns_rendered_topic(test_app, monkeypatch):
     assert captured == {"topic": "web_search", "login": "u", "lang": "en", "app": test_app}
 
 
+def test_execute_tool_rate_limits_flai_check_per_account(test_app, monkeypatch):
+    from types import SimpleNamespace
+
+    from app import help_checks, tools
+
+    class _Redis:
+        def __init__(self):
+            self.values = {}
+
+        def get(self, key):
+            return self.values.get(key)
+
+        def incr(self, key):
+            self.values[key] = int(self.values.get(key) or 0) + 1
+            return self.values[key]
+
+        def expire(self, key, ttl):
+            return True
+
+    monkeypatch.setattr(tools, "FLAI_CHECK_RATE_PER_MINUTE", 1)
+    monkeypatch.setattr(help_checks, "help_tool_text", lambda *a, **k: "rendered help")
+    fake_app = SimpleNamespace(request_queue=SimpleNamespace(redis=_Redis()))
+    with test_app.app_context():
+        ctx = {"lang": "en", "user_id": "flai-check-rate-user", "app": fake_app}
+        first = execute_tool("flai_check", {"topic": "web_search"}, ctx)
+        second = execute_tool("flai_check", {"topic": "web_search"}, ctx)
+    assert first == "rendered help"
+    assert second.startswith("⚠️ ")
+    assert "Too many help checks" in second
+
+
 def test_flai_check_is_offered_not_unavailable_or_foreign(test_app):
     with test_app.app_context():
         offered = {item["function"]["name"] for item in get_tool_definitions("en")}

@@ -107,3 +107,29 @@ def test_a_run_returns_the_native_result(service, client, monkeypatch):
     payload = response.get_json()
     assert payload["text"] == "A cat crosses the room."
     assert payload["seconds"] == 1.2
+
+
+def test_a_fractional_fps_reaches_the_native_command(service, client, monkeypatch):
+    captured = {}
+
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+
+        def communicate(self, timeout=None):
+            output = captured["command"][captured["command"].index("--output") + 1]
+            Path(output).write_text(json.dumps({"text": "ok"}), encoding="utf-8")
+            return "", ""
+
+    monkeypatch.setattr(service.subprocess, "Popen", FakeProcess)
+    response = client.post(
+        "/v1/understand",
+        data={"file": (io.BytesIO(b"clip"), "clip.mp4"), "fps": "0.2667", "max_frames": "32"},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 200
+    command = captured["command"]
+    assert command[command.index("--fps") + 1] == "0.2667"
+    assert command[command.index("--max-frames") + 1] == "32"

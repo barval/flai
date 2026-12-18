@@ -58,15 +58,15 @@
   recall when the sidecar is down or not configured. The `with-slm` profile now
   starts this sidecar instead of SuperLocalMemory; images workflow and Docker Hub
   metadata publish `flai-memory-embed`.
-- **Adaptive memory recall threshold.** Instead of dropping every non-profile
-  fact below a fixed 0.5 score, recall now requires the best candidate to clear
-  an absolute floor (`SLM_ADAPTIVE_FLOOR`, default 0.40), stand out from the
-  query's background median (`SLM_ADAPTIVE_CONTRAST`, 0.05), and keeps facts
-  within `SLM_ADAPTIVE_RATIO` (0.75) of the best, capped at
-  `SLM_ADAPTIVE_MAX_FACTS` (3). A 300-fact/300-question synthetic benchmark with
-  the real sidecar and 1200 unrelated probes raised production hit@1 from 0.50
-  (fixed 0.5) to 0.66 (adaptive 0.40), with noise 8.4% of unrelated probes.
-  `SLM_ADAPTIVE_RECALL=0` restores the fixed threshold.
+- **Adaptive memory recall threshold (opt-in, off by default).** The adaptive
+  cutoff requires the best candidate to clear `SLM_ADAPTIVE_FLOOR` (0.40), stand
+  out from the query's background median (`SLM_ADAPTIVE_CONTRAST`, 0.05), and
+  keeps facts within `SLM_ADAPTIVE_RATIO` (0.75), capped at
+  `SLM_ADAPTIVE_MAX_FACTS` (3) — but it ships off (`SLM_ADAPTIVE_RECALL=0`):
+  its four thresholds were tuned on too few questions (a five-question probe
+  hit@5 0.8 / MRR 0.7 is four hits of five), so the fixed
+  `SLM_MIN_RECALL_SCORE=0.5` is the default. The 300-fact synthetic benchmark
+  stays a diagnostic only.
 - **Memory migration and cleanup.** `flask memory-migrate-slm` imports active
   rows from a legacy SuperLocalMemory SQLite database (optionally with the
   wrapper metadata side store). Automatic history import on startup is gone;
@@ -133,6 +133,33 @@
   header's span rule is scoped to the first header row, so all four popup
   headings («Scheduled», «Internet search via Tavily», «Scheduler webhook»,
   «API keys») render at the same 16 px / 600 weight.
+
+### Fixed
+
+- **Self-diagnostic reports only real problems.** Idle-stopped optional sidecars
+  (crawler, SVG trace, Whisper) count as available because they wake on the next
+  request; the camera check trusts the loaded module instead of a 1 s probe that
+  raced the camera health endpoint; the running self-check task is excluded from
+  the queue and GPU-lock snapshot; expected expert-layer offload on a 16 GB
+  Qwen4 host is no longer reported as a warning. `flai_check` is rate-limited per
+  account (10/min, 60/hour), its progress label is localized ("Checking FLAI…")
+  instead of the raw `flai_check` name and diagnostics cache per request.
+- **WeMM-Video covers the whole clip and answers in the user's language.** Clips
+  with a known duration are sampled at `min(fps, max_frames/duration)` with
+  fractional fps support in the sidecar (so 32 frames cover 120 s instead of the
+  first 32 s), the answer carries an explicit coverage line, and a second pass
+  through the chat model turns WeMM's observation into a localized answer (raw
+  WeMM text remains the fallback).
+- **Memory defaults.** The embedding sidecar is enabled by default on deploy
+  (`--without-slm` opts out) so recall works across languages; automatic
+  extraction also runs on idle CPU hosts, and interruption is checked on every
+  raw stream line through `chat_stream(stop_check=...)` (~0.5 s) instead of
+  relying on held-back emitted text.
+- **Indexing is budgeted and lowest priority.** Daily per-account caps
+  `INDEX_DAILY_LIMIT` (100 documents) and `OCR_DAILY_PAGES` (100 vision-OCR
+  pages) refuse submissions with localized messages (and stop long scans with a
+  partial notice); pure indexing tasks are forced to slow-queue class 5 so chat
+  and media tasks go first.
 
 ## [v14.0] — 2026-12-16
 

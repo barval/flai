@@ -1193,6 +1193,19 @@ class RedisRequestQueue:
         if task_type:
             task["type"] = task_type
 
+        # Indexing is the lowest-priority slow-queue work: a media render or a
+        # chat turn goes first. The class is forced even when a caller passed
+        # the account's user class.
+        indexing_types = (
+            "index_document",
+            "reindex_all_embeddings",
+            "describe_document_image",
+            "describe_document_pdf",
+        )
+        if (task.get("type") or request_data.get("type")) in indexing_types:
+            task["user_class"] = 5
+            user_class = 5
+
         # Classify and route to appropriate queue
         queue_type = self._classify_task(task)
         if queue_type == "background":
@@ -1263,12 +1276,12 @@ class RedisRequestQueue:
             "session_id": "system",
             "type": "reindex_all_embeddings",
             "data": {},
-            "user_class": 0,  # Highest priority
+            "user_class": 5,  # Lowest priority: a reindex must not block chat or media
             "lang": lang,
             "timestamp": time.time(),
         }
         serialized = self._serialize(task)
-        self._enqueue_ready(self.slow_queue_key, serialized, user_class=0)
+        self._enqueue_ready(self.slow_queue_key, serialized, user_class=5)
         self.app.logger.info(f"Reindex task added: {task_id}")
         return task_id
 
@@ -4785,12 +4798,22 @@ class RedisRequestQueue:
             )
         language_name = {"ru": "Russian", "en": "English"}.get(lang, "the user's language")
         prompt = f"{question}\n\nAnswer in {language_name}."
+        plan = wemm.remember_plan(
+            duration,
+            fps=setting("WEMM_VIDEO_FPS", 1) or 1,
+            max_frames=setting("WEMM_VIDEO_MAX_FRAMES", 32) or 32,
+        )
 
         outcome: dict[str, Any] = {}
 
         def _work() -> None:
             try:
-                outcome["result"] = wemm.understand(str(path), prompt)
+                outcome["result"] = wemm.understand(
+                    str(path),
+                    prompt,
+                    fps=plan["fps"],
+                    max_frames=plan["max_frames"],
+                )
             except BaseException as exc:  # noqa: BLE001 - re-raised as a localized answer
                 outcome["error"] = exc
 
@@ -4837,18 +4860,60 @@ class RedisRequestQueue:
             )
 
         result = outcome.get("result") or {}
-        text = str(result.get("text") or "").strip()
+        raw_text = str(result.get("text") or "").strip()
+
+        # Second pass: WeMM's own text is an observation in the model's
+        # language; the chat model answers the user's question in the user's
+        # language from it. Keep the raw observation as the fallback when the
+        # chat model is unavailable.
+        answer_text = raw_text
+        second_messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You answer questions about a video from its analysis. Use only the "
+                    "provided analysis; do not invent details and do not mention internal models."
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Video analysis:\n{raw_text}\n\n"
+                    f"Question: {question}\n\n"
+                    f"Answer in {language_name}."
+                ),
+            },
+        ]
+        try:
+            reply = base.llamacpp.chat(second_messages, model_type="multimodal", lang=lang, temperature=0.2)
+            if isinstance(reply, str) and reply.strip() and not self._is_llm_error_string(reply):
+                answer_text = reply.strip()
+        except Exception as exc:  # noqa: BLE001 - the observation is still a useful answer
+            self.logger.warning(f"video_understand: second pass failed: {exc}")
+
+        coverage = plan.get("covered_seconds")
+        if duration is not None and coverage is not None and duration > 0:
+            covered_s = max(0, min(int(round(duration)), int(round(float(coverage)))))
+            total_s = max(1, int(round(float(duration))))
+            notice = base._("Covered 0–{covered} s of {total} s.", lang=lang).format(
+                covered=covered_s, total=total_s
+            )
+            answer_text = f"{answer_text}\n\n{notice}" if answer_text else str(notice)
+
         elapsed = round(time.time() - started, 1)
         return self._save_and_respond(
             session_id,
-            text,
-            "WeMM-Video",
+            answer_text,
+            self._get_model_name("multimodal") or "WeMM-Video",
             {"gen_time": elapsed},
             response_style=data.get("response_style") or "neutral",
             extra={
                 "task_id": task.get("id"),
                 "model_type": "video",
                 "video_seconds": result.get("seconds"),
+                "video_fps": plan["fps"],
+                "video_max_frames": plan["max_frames"],
+                "video_covered_seconds": plan["covered_seconds"],
             },
         )
 
@@ -7914,6 +7979,10 @@ class RedisRequestQueue:
                 "app": self.app,
                 "user_id": user_id,
                 "lang": lang,
+                # The queue task id lets the help check exclude the request that
+                # is running it from the queue/lock snapshot (self-diagnostics
+                # used to report the current chat as another busy task).
+                "task_id": task.get("id"),
                 # The network tools compare their argument against what the user
                 # actually typed: a small model merges neighbouring words into a
                 # host name (measured: prits.ru -> pritns.ru next to a phrase about
@@ -8803,33 +8872,47 @@ class RedisRequestQueue:
             if not prompt:
                 return {"status": "ok"}
 
-            # Streamed so that a chat request can cut it short: checked every
-            # 20 chunks (a Redis round-trip per token would cost more than the
-            # interruption is worth). An aborted extraction writes nothing and
+            # Streamed so that a chat request can cut it short: checked on every
+            # raw stream line (throttled in the callback) instead of waiting for
+            # yielded text, since a loop guard may hold the answer back until
+            # the generation is over. An aborted extraction writes nothing and
             # puts its task back at the head of the background queue.
             chunks: list[str] = []
-            last_check = 0.0
+            interrupted = {"flag": False}
+            last_check = [0.0]
+
+            def stop_check() -> bool:
+                if interrupted["flag"]:
+                    return True
+                now = time.monotonic()
+                if now - last_check[0] < 0.5:
+                    return False
+                last_check[0] = now
+                try:
+                    if self.redis.exists(self.MEMORY_EXTRACT_INTERRUPT_KEY):
+                        interrupted["flag"] = True
+                except Exception:  # noqa: BLE001 - a broken flag store must not stop extraction
+                    return False
+                return interrupted["flag"]
+
             for chunk in self.app.modules["base"].llamacpp.chat_stream(
                 [{"role": "user", "content": prompt}],
                 model_type="multimodal",
                 lang=lang,
+                stop_check=stop_check,
             ):
                 if isinstance(chunk, dict):
                     break
                 chunks.append(chunk)
                 if sum(len(part) for part in chunks) > 4000:
                     break
-                # Throttled to twice a second: a Redis round-trip per token would
-                # cost more than the interruption saves, and a short answer is
-                # over before the 20-chunk check would ever run.
-                now = time.monotonic()
-                interrupted = now - last_check > 0.5 and self.redis.exists(self.MEMORY_EXTRACT_INTERRUPT_KEY)
-                if now - last_check > 0.5:
-                    last_check = now
-                if interrupted:
-                    self.logger.info("Memory extraction interrupted by a user request — re-queued")
-                    self.redis.lpush(self.background_queue_key, self._serialize(task))
-                    return {"status": "interrupted"}
+                if stop_check():
+                    break
+
+            if interrupted["flag"]:
+                self.logger.info("Memory extraction interrupted by a user request — re-queued")
+                self.redis.lpush(self.background_queue_key, self._serialize(task))
+                return {"status": "interrupted"}
 
             answer = "".join(chunks)
             facts, notes = parse_answer(answer, source=query)
@@ -10650,12 +10733,22 @@ class RedisRequestQueue:
                 ocr_budget_s = int(self.app.config.get("OCR_TIME_BUDGET_S", 1800))
                 ocr_deadline = time.monotonic() + ocr_budget_s if ocr_budget_s > 0 else None
                 ocr_partial = False
+                ocr_quota_hit = False
+                from app.index_budget import charge_ocr_page
+
                 with tempfile.TemporaryDirectory(prefix="flai-pdf-ocr-") as temp_dir:
                     for page_number in range(1, page_count + 1):
                         if ocr_deadline is not None and page_number > 1 and time.monotonic() > ocr_deadline:
                             ocr_partial = True
                             self.app.logger.warning(
                                 f"OCR time budget expired for doc {doc_id} after page {page_number - 1}/{page_count}"
+                            )
+                            break
+                        if not charge_ocr_page(self.app, user_id):
+                            ocr_partial = True
+                            ocr_quota_hit = True
+                            self.app.logger.warning(
+                                f"OCR daily page quota reached for {user_id} at page {page_number}/{page_count}"
                             )
                             break
                         prefix = os.path.join(temp_dir, "page")
@@ -10712,6 +10805,21 @@ class RedisRequestQueue:
 
                 descriptions.append(description.strip())
 
+            if is_pdf and ocr_quota_hit and not descriptions:
+                update_document_index_status(doc_id, INDEX_STATUS_FAILED)
+                self._publish_document_event(user_id, doc_id, INDEX_STATUS_FAILED)
+                error_text = self.app.modules["base"]._(
+                    "Daily OCR page limit reached; try again tomorrow.", lang=lang
+                )
+                save_message(
+                    session_id=task.get("session_id") or "",
+                    role="assistant",
+                    content=str(error_text),
+                    model_name="system",
+                    response_time="0",
+                )
+                return {"success": False, "error": "Daily OCR page limit reached", "doc_id": doc_id}
+
             description = "\n\n".join(descriptions)
 
             # Save as companion .recognized_text file
@@ -10763,10 +10871,16 @@ class RedisRequestQueue:
                 from flask_babel import gettext as _
 
                 with force_locale(lang):
-                    partial_notice = _(
-                        "OCR time budget reached: recognized the first {pages} of {total} pages. "
-                        "They are being indexed now."
-                    ).format(pages=len(descriptions), total=page_count)
+                    if ocr_quota_hit:
+                        partial_notice = _(
+                            "Daily OCR page limit reached: recognized the first {pages} of {total} pages. "
+                            "They are being indexed now."
+                        ).format(pages=len(descriptions), total=page_count)
+                    else:
+                        partial_notice = _(
+                            "OCR time budget reached: recognized the first {pages} of {total} pages. "
+                            "They are being indexed now."
+                        ).format(pages=len(descriptions), total=page_count)
                 save_message(
                     session_id=task.get("session_id") or "",
                     role="assistant",

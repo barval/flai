@@ -158,6 +158,12 @@ def _save_task_documents(uploads: list[Any], task_id: str) -> tuple[list[str] | 
         quota_error = check_document_quota(user_id)
         if quota_error:
             return None, quota_error, 413
+        from app.index_budget import charge_document, document_quota_allowed
+
+        allowed_index, _used_docs, _limit_docs = document_quota_allowed(current_app, user_id)
+        if not allowed_index:
+            with force_locale(lang):
+                return None, str(_("Daily document indexing limit reached; it resets tomorrow.")), 429
 
         doc_id = str(uuid.uuid4())
         user_folder = os.path.join(documents_folder, user_id)
@@ -188,6 +194,7 @@ def _save_task_documents(uploads: list[Any], task_id: str) -> tuple[list[str] | 
             user_class=session.get("user_class", 100),
             lang=lang,
         )
+        charge_document(current_app, user_id)
         doc_ids.append(doc_id)
     return doc_ids, None, None
 

@@ -111,6 +111,12 @@ Special values of `flai_check`:
   matching.
 - Every result goes through `bound_tool_output` (4 000 characters); there is no
   exception for `flai_check`.
+- `flai_check` has its own per-account budget of 10 calls per minute and 60 per
+  hour (Redis counters; a refused call is not counted), so `topic="all"` cannot
+  run a 6 second sweep every message. The self-check excludes its own running
+  request from the queue and GPU-lock snapshot, counts an idle-stopped optional
+  sidecar (crawler, SVG trace, Whisper) as available because it wakes on demand,
+  and trusts the loaded camera module instead of racing the camera health probe.
 - Probes use a 1.0 second per-probe timeout and a 60 second TTL cache; checks are
   exceptions-safe (a failing check becomes `unknown` or empty and never raises to
   the model). For a single topic, at most two actionable findings are selected for

@@ -9,9 +9,9 @@ from app.memory_facts import auto_extract_enabled
 pytestmark = pytest.mark.unit
 
 
-def test_auto_extraction_stays_off_on_a_cpu_host():
-    """One extraction is ~100 tokens at CPU speed — half a minute of the model."""
-    assert auto_extract_enabled("auto", "cpu") is False
+def test_auto_extraction_runs_on_a_cpu_host_when_idle():
+    """The idle gate and mid-stream abort cover CPU auto extraction too."""
+    assert auto_extract_enabled("auto", "cpu") is True
 
 
 def test_auto_extraction_runs_on_a_gpu_host():

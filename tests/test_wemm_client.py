@@ -91,3 +91,30 @@ def test_availability_is_cached_and_reset(monkeypatch):
     wemm.reset_availability_cache()
     assert wemm.available() is True
     assert calls["n"] == 2
+
+
+def test_adaptive_sampling_covers_a_long_clip():
+    plan = wemm.remember_plan(120.0, fps=1.0, max_frames=32)
+    assert plan["max_frames"] == 32
+    assert plan["fps"] == pytest.approx(32 / 120, abs=1e-3)
+    assert plan["covered_seconds"] == pytest.approx(120.0, abs=0.2)
+
+
+def test_adaptive_sampling_keeps_short_clip_at_configured_rate():
+    plan = wemm.remember_plan(10.0, fps=1.0, max_frames=32)
+    assert plan["fps"] == 1.0
+    assert plan["covered_seconds"] == pytest.approx(10.0, abs=0.1)
+
+
+def test_understand_sends_the_planned_sampling(clip, monkeypatch):
+    monkeypatch.setattr(wemm, "_url", lambda: "http://wemm:8020")
+    captured = {}
+
+    def fake_post(url, files=None, data=None, timeout=None):
+        captured.update(data or {})
+        return _Response(200, {"text": "ok", "seconds": 1.0})
+
+    monkeypatch.setattr(wemm.requests, "post", fake_post)
+    wemm.understand(str(clip), "what happens?", fps=0.2667, max_frames=32)
+    assert captured["fps"] == "0.2667"
+    assert captured["max_frames"] == "32"

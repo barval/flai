@@ -1038,9 +1038,8 @@ def check_knowledge_graph(ctx: CheckContext) -> list[Finding]:
     else:
         findings.append(
             Finding(
-                STATUS_WARN,
+                STATUS_OK,
                 _("Knowledge-graph retrieval is disabled; the graph can still be built and viewed."),
-                _("Ask the installation administrator to enable knowledge-graph retrieval if you want it used in answers."),
             )
         )
 
@@ -1075,19 +1074,17 @@ def check_knowledge_graph(ctx: CheckContext) -> list[Finding]:
         elif nodes or done > 0 or total > 0:
             findings.append(
                 Finding(
-                    STATUS_WARN,
+                    STATUS_OK,
                     _("The knowledge graph is still being built: {done} of {total} chunks processed.").format(
                         done=done, total=max(total, done)
                     ),
-                    _("Wait for background graph extraction to finish."),
                 )
             )
         else:
             findings.append(
                 Finding(
-                    STATUS_WARN,
+                    STATUS_OK,
                     _("No knowledge graph has been built yet."),
-                    _("Ask the installation administrator to build the graph for your documents."),
                 )
             )
     except Exception:
@@ -3123,8 +3120,17 @@ def check_performance(ctx: CheckContext) -> list[Finding]:
         )
     total_vram = snapshot["total_vram_mb"]
     free_vram = snapshot["available_vram_mb"]
+    running = _llama_swap_running(ctx)
+    model_active = bool(running)
+    if not model_active and running is None and _has_real_app(ctx) and _has_time(ctx):
+        try:
+            from app.resource_manager import get_resource_manager
+
+            model_active = bool(get_resource_manager().is_gpu_busy())
+        except Exception:
+            model_active = False
     if snapshot["known"] and not cpu_only and total_vram:
-        if free_vram and free_vram < 1024:
+        if free_vram and free_vram < 1024 and not model_active:
             findings.append(
                 Finding(
                     STATUS_WARN,
@@ -3411,7 +3417,6 @@ def check_performance(ctx: CheckContext) -> list[Finding]:
         )
     else:
         findings.append(Finding(STATUS_UNKNOWN, _("Model placement could not be measured right now.")))
-    running = _llama_swap_running(ctx)
     if running is None:
         findings.append(Finding(STATUS_UNKNOWN, _("The model server state could not be read right now.")))
     else:
@@ -3420,9 +3425,8 @@ def check_performance(ctx: CheckContext) -> list[Finding]:
         if loading:
             findings.append(
                 Finding(
-                    STATUS_WARN,
+                    STATUS_OK,
                     _("A model is loading right now; the first answer may take longer."),
-                    _("Wait for the model to finish loading and ask again."),
                 )
             )
         if ready:
@@ -3437,9 +3441,8 @@ def check_performance(ctx: CheckContext) -> list[Finding]:
         elif not loading:
             findings.append(
                 Finding(
-                    STATUS_WARN,
+                    STATUS_OK,
                     _("No model is currently loaded; the next answer will load one first."),
-                    _("Wait for the first answer; the model is loaded on demand."),
                 )
             )
     if ctx_size > 0:

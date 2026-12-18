@@ -31,6 +31,7 @@ KEYS = (
 
 @pytest.mark.unit
 def test_config_defaults_are_raised(monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-for-testing-only")
     for key in KEYS:
         monkeypatch.delenv(key, raising=False)
     app = Flask(__name__)

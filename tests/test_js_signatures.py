@@ -312,17 +312,19 @@ def test_hub_fit_batched_per_repo():
 
 
 def test_hub_search_renders_fits_directly():
-    """A search with a context arg comes back with ready fit tiers: renderResults
-    paints them immediately and skips the sequential fit-all recalc phase."""
+    """A search returns the model list first and loads fit tiers asynchronously:
+    a cold fit computation for one repo must not hide the whole result list."""
     hub_src = (JS_DIR / "admin-modelHub.js").read_text(encoding="utf-8")
 
-    # The search request always carries the current context slider value.
-    assert "&context=${currentContext()}" in hub_src
-    # renderResults reads the server-provided flag and renders fit inline.
+    # The search request lists models without waiting for fit estimation.
+    assert "/admin/api/hub/search?q=${encodeURIComponent(q)}`" in hub_src
+    assert "&context=${currentContext()}" not in hub_src
+    # renderResults reads the server-provided flag and renders fit inline
+    # when the server supplied them.
     assert "data.fits_computed" in hub_src
     assert "fitTierClass(f.fit)" in hub_src
     assert "fitTierLabel(f.fit)" in hub_src
-    # The recalc phase runs only when the search did not compute fits.
+    # The recalc phase fills the fit column asynchronously in one request per repo.
     assert "if (!hasFits) recalcFits('hub_calculating')" in hub_src
     # Shared tier helpers (also used by the slider recalc path) exist.
     assert "function fitTierClass" in hub_src

@@ -486,9 +486,6 @@ def _select_companion_files(companions: list[dict], selected_paths: list[str] | 
 def _search_repo(r: dict, context_length: int | None = None) -> dict | None:
     """Build one search result entry for a repo dict from the HF /api/models list."""
     repo_id = r.get("id", "")
-    model_files = [f for f in _repo_files(repo_id) if not is_aux_file(f["path"])]
-    if not model_files:
-        return None
     model_files = []
     for f in (ff for ff in _repo_files(repo_id) if not is_aux_file(ff["path"])):
         # A multi-part model is shipped as many small shards; the first shard
@@ -523,6 +520,8 @@ def _search_repo(r: dict, context_length: int | None = None) -> dict | None:
                 "companion_choices": companion_choices,
             }
         )
+    if not model_files:
+        return None
     arch = get_repo_arch(repo_id) or {}
     mtype = classify_model_type(repo_id, arch.get("arch") or [])
     if context_length:

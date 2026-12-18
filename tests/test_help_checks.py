@@ -440,6 +440,42 @@ def test_self_check_covers_all_topics_and_respects_the_budget(monkeypatch):
     assert any("partial" in finding.text.lower() for finding in partial)
 
 
+def test_optional_knowledge_graph_is_not_a_problem(monkeypatch):
+    monkeypatch.setattr(help_checks, "_probe_http", lambda *a, **k: False)
+    clear_cache()
+    result = help_checks.run_check("knowledge_graph", lang="en", app=_StubApp())
+    assert all(f.status == STATUS_OK for f in result.findings if "graph" in f.text.lower())
+
+
+def test_loaded_model_uses_vram_without_a_warning(monkeypatch):
+    monkeypatch.setattr(
+        help_checks,
+        "_platform_snapshot",
+        lambda ctx: {
+            "known": True,
+            "platform": "nvidia",
+            "accelerator": "cuda",
+            "total_vram_mb": 16311,
+            "available_vram_mb": 850,
+        },
+    )
+    monkeypatch.setattr(
+        help_checks,
+        "_llama_swap_running",
+        lambda ctx: [{"model": "universal", "state": "ready"}],
+    )
+    monkeypatch.setattr(help_checks, "_ram_snapshot", lambda: (31693, 20000))
+    monkeypatch.setattr(help_checks, "_model_config", lambda ctx, module: None)
+    monkeypatch.setattr(help_checks, "_probe_http", lambda *a, **k: False)
+    monkeypatch.setattr(help_checks, "_probe_internet", lambda ctx: False)
+    clear_cache()
+    result = help_checks.run_check("performance", lang="en", app=_StubApp({"FLAI_PLATFORM": "nvidia"}))
+    assert not any(
+        f.status == STATUS_WARN and "Graphics memory is almost full" in f.text for f in result.findings
+    )
+    assert any(f.status == STATUS_OK and "Graphics memory:" in f.text for f in result.findings)
+
+
 def test_performance_check_reads_model_settings_and_offload_state(monkeypatch):
     configs = {
         "universal": {

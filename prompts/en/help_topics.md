@@ -176,7 +176,7 @@ The Tasks tab in the left sidebar (between Documents and Sessions) runs long bac
 2. The planner makes a step-by-step plan; progress, steps, tool results and clarifying questions appear in the same window. Answer a question in the input box when the task shows "Awaiting answer".
 3. Stop a running task with ■ and delete it with 🗑️. A task keeps its state across restarts.
 
-Limits: you may keep any number of chat sessions (separate conversation histories), but on one graphics card requests run one at a time: one chat request and at most one active task across the whole installation, the rest wait in the queue. A task needs a quiet window with no chat activity to start a step and is interrupted, then resumed, by a new chat message. Its execution budget is 24 hours by default (waits do not count). The administrator must enable the Tasks feature; plan and step limits are configured on the server.
+Limits: chat and Tasks are served by priority queues, chat first. You may keep any number of chat sessions and tasks, but on one graphics card one request runs at a time: active chats are not served concurrently, the rest wait in the queue; at most one active task exists across the whole installation and its steps run only while no chat is active. A new chat request interrupts the current task step, which resumes afterwards. Its execution budget is 24 hours by default (waits do not count). The administrator must enable the Tasks feature; plan and step limits are configured on the server.
 
 ## scheduler
 FLAI can act at a time, created entirely from chat:

@@ -93,7 +93,11 @@
         }, 1000);
         results.innerHTML = '';
         try {
-            const res = await fetchWithCSRF(`/admin/api/hub/search?q=${encodeURIComponent(q)}&context=${currentContext()}`);
+            // List results before computing fits: a cold repo with no
+            // config.json can need several GGUF header probes, and waiting for
+            // every fit in this request kept the results hidden for minutes.
+            // /fit-all fills the fit column asynchronously per repo.
+            const res = await fetchWithCSRF(`/admin/api/hub/search?q=${encodeURIComponent(q)}`);
             const data = await res.json();
             if (data && data.items) { lastData = data; installedList = (data.installed || []); }
             renderResults(data);

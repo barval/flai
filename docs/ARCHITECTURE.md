@@ -261,7 +261,7 @@ persistence and budget, not code.
 
 ### Request kernel
 
-`app/kernel.py` turns one multimodal call into a typed decision — `intent` (eleven
+`app/kernel.py` turns one multimodal call into a typed decision — `intent` (thirteen
 closed values, the router's marker names), `query`, `sources` and at most six
 `tools` — instead of a text marker parsed by substring.
 `BaseModule.process_message()` calls it when `KERNEL_ENABLED=1` and returns the
@@ -342,6 +342,47 @@ through that one filter. `allowed-tools` is validated when a skill is saved:
 `classify_allowed_tools()` sorts each name into offered / unavailable / typo /
 foreign, a typo blocks the write and the rest become marks in the panel. Details →
 [SKILLS.md](SKILLS.md).
+
+### Smart help and diagnostics (v14.1)
+
+`app/help_topics.py` is the static registry of thirty-one topics, each with a group,
+a gettext title, the check function name and optional `task_types`;
+TASK_TYPE_TOPICS maps queue task types to topics for failure diagnosis, and the
+shared queue exception handler uses that map so an unexpected failure of a mapped
+task type also gets the diagnostic block. The
+bilingual how-to text lives in `prompts/en/help_topics.md` and
+`prompts/ru/help_topics.md` (one `## <id>` section per topic, at most 1 500
+characters) and is read by `load_reference()`, falling back to English.
+
+`app/help_checks.py` runs the read-only checks: one `check_<id>` per topic returns
+`Finding` values (`ok`, `warn`, `fail`, `unknown`) with localized text and advice,
+with a 1.0 s probe timeout, a 60 s TTL cache per topic/login/language and exception
+guards so a check never raises to the model. `run_check` renders a single topic with
+its reference section, `run_self_check` runs every topic inside one 6 s deadline,
+and `help_tool_text` implements the `flai_check(topic="")` tool contract (empty
+topic lists topics, `topic="all"` returns the compact self-diagnostic report,
+unknown ids list the valid ids). Probes read settings, module availability,
+database rows and configured `/health` endpoints only; the sole outbound
+reachability probe is a fixed neutral `example.com` DNS lookup plus a short HTTPS
+`HEAD`, cached with the rest and used only by `web_search`, `page_reading` and
+`model_hub`.
+
+The help route is the kernel intent `help` or the marker category 16 `[-HELP-]`:
+both send the request to the chat loop with `flai_check` kept in the narrowed tool
+selection alongside the always-kept narrowing-exempt tools (skill loader, document
+tools, voice isolation, image-to-SVG and scheduler; the skill body forbids using them
+to perform actions) and the bundled `skills/flai-help` skill body loaded ahead of the
+question when the skill is active. A disabled `flai-help` still routes to
+`flai_check`, whose description tells the model when to call it. `diagnose_failure`
+and `append_diagnosis` render the deterministic `🩺` block from actionable fail/warn
+findings within a 2 s wall-clock budget; `app/queue.py` appends it to the original
+error for ordinary web-chat failures only, skipping API requests (`api_request`,
+sync and async `/v1`), background-task sessions, cancellations, validation errors
+and any path with no topic, and leaving the error byte-identical when nothing
+actionable is found or any exception occurs. Because the chat has no administrator
+account, every output is written for a regular user and never names secrets, hosts,
+ports, paths or admin-panel instructions; topics 25-30 are explained as managed by
+the installation administrator. Details → [HELP.md](HELP.md).
 
 ### Plan as a tool, and the research step
 

@@ -5910,13 +5910,9 @@ msgstr "Name"
 msgid "api_keys_col_key"
 msgstr "Key"
 
-#: app/templates/base.html:154
-msgid "api_keys_col_created"
-msgstr "Created"
-
-#: app/templates/base.html:155
-msgid "api_keys_col_last_used"
-msgstr "Last used"
+#: app/templates/base.html:156
+msgid "api_keys_col_dates"
+msgstr "Created / used"
 
 #: app/templates/base.html:192 app/templates/chat.html:318
 msgid "footer_about_hint"
@@ -7364,6 +7360,1854 @@ msgstr "Video generation timeout ({timeout}s)"
 #: modules/video.py:829
 msgid "Could not connect to video generation service"
 msgstr "Could not connect to video generation service"
+
+#: app/help_checks.py
+msgid "Media"
+msgstr "Media"
+
+#: app/help_checks.py
+msgid "Behaviour"
+msgstr "Behaviour"
+
+#: app/help_checks.py
+msgid "Integrations"
+msgstr "Integrations"
+
+#: app/help_checks.py
+msgid "Administration"
+msgstr "Administration"
+
+#: app/help_checks.py
+msgid "Page reading and site crawling"
+msgstr "Page reading and site crawling"
+
+#: app/help_checks.py
+msgid "Uploading documents"
+msgstr "Uploading documents"
+
+#: app/help_checks.py
+msgid "Scanned PDF recognition"
+msgstr "Scanned PDF recognition"
+
+#: app/help_checks.py
+msgid "Document folders, sharing and versions"
+msgstr "Document folders, sharing and versions"
+
+#: app/help_checks.py
+msgid "Creating and editing documents"
+msgstr "Creating and editing documents"
+
+#: app/help_checks.py
+msgid "Long-term memory"
+msgstr "Long-term memory"
+
+#: app/help_checks.py
+msgid "Image generation and editing"
+msgstr "Image generation and editing"
+
+#: app/help_checks.py
+msgid "Image to SVG"
+msgstr "Image to SVG"
+
+#: app/help_checks.py
+msgid "Understanding video clips"
+msgstr "Understanding video clips"
+
+#: app/help_checks.py
+msgid "Voice: transcription, speech and isolation"
+msgstr "Voice: transcription, speech and isolation"
+
+#: app/help_checks.py
+msgid "Background tasks"
+msgstr "Background tasks"
+
+#: app/help_checks.py
+msgid "Reminders and scheduled actions"
+msgstr "Reminders and scheduled actions"
+
+#: app/help_checks.py
+msgid "Chat interface and attachments"
+msgstr "Chat interface and attachments"
+
+#: app/help_checks.py
+msgid "API access"
+msgstr "API access"
+
+#: app/help_checks.py
+msgid "MCP servers"
+msgstr "MCP servers"
+
+#: app/help_checks.py
+msgid "AI models"
+msgstr "AI models"
+
+#: app/help_checks.py
+msgid "Settings and health monitoring"
+msgstr "Settings and health monitoring"
+
+#: app/help_checks.py
+msgid "User limits and permissions"
+msgstr "User limits and permissions"
+
+#: app/help_checks.py
+msgid "Branding and backups"
+msgstr "Branding and backups"
+
+#: app/help_checks.py
+msgid "Installation and hardware"
+msgstr "Installation and hardware"
+
+#: app/help_checks.py
+msgid "Why answers may be slow"
+msgstr "Why answers may be slow"
+
+#: app/help_checks.py
+msgid "Account-specific checks were skipped because no account was supplied."
+msgstr "Account-specific checks were skipped because no account was supplied."
+
+#: app/help_checks.py
+msgid "The live check was skipped because the time budget ran out."
+msgstr "The live check was skipped because the time budget ran out."
+
+#: app/help_checks.py
+msgid "Document sharing with other accounts is available."
+msgstr "Document sharing with other accounts is available."
+
+#: app/help_checks.py
+msgid "Open the share dialog on a document card to grant read-only access."
+msgstr "Open the share dialog on a document card to grant read-only access."
+
+#: app/help_checks.py
+msgid "Available help topics (pass one of these ids as the topic):"
+msgstr "Available help topics (pass one of these ids as the topic):"
+
+#: app/help_checks.py
+msgid "Use the topic id \"all\" for a full self-diagnostic."
+msgstr "Use the topic id \"all\" for a full self-diagnostic."
+
+#: app/help_checks.py
+msgid "Your document usage could not be read right now."
+msgstr "Your document usage could not be read right now."
+
+#: app/help_checks.py
+msgid "Delete some documents in the Documents tab to free space."
+msgstr "Delete some documents in the Documents tab to free space."
+
+#: app/help_checks.py
+msgid "The search module is not loaded."
+msgstr "The search module is not loaded."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the search configuration."
+msgstr "Ask the installation administrator to check the search configuration."
+
+#: app/help_checks.py
+msgid "Personal Tavily search keys are disabled on this installation."
+msgstr "Personal Tavily search keys are disabled on this installation."
+
+#: app/help_checks.py
+msgid "The local search engine is not configured."
+msgstr "The local search engine is not configured."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to configure local search, or add a personal Tavily key in the profile popup."
+msgstr "Ask the installation administrator to configure local search, or add a personal Tavily key in the profile popup."
+
+#: app/help_checks.py
+msgid "Outbound internet is reachable."
+msgstr "Outbound internet is reachable."
+
+#: app/help_checks.py
+msgid "Outbound internet is unreachable from the server."
+msgstr "Outbound internet is unreachable from the server."
+
+#: app/help_checks.py
+msgid "Check the server's network connection or contact the installation administrator."
+msgstr "Check the server's network connection or contact the installation administrator."
+
+#: app/help_checks.py
+msgid "Page reading and site crawling are disabled on this installation."
+msgstr "Page reading and site crawling are disabled on this installation."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable the page reader."
+msgstr "Ask the installation administrator to enable the page reader."
+
+#: app/help_checks.py
+msgid "Network diagnostics are disabled on this installation."
+msgstr "Network diagnostics are disabled on this installation."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable network diagnostics."
+msgstr "Ask the installation administrator to enable network diagnostics."
+
+#: app/help_checks.py
+msgid "The network diagnostics service is not configured."
+msgstr "The network diagnostics service is not configured."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the network diagnostics configuration."
+msgstr "Ask the installation administrator to check the network diagnostics configuration."
+
+#: app/help_checks.py
+msgid "The document storage folder is not writable."
+msgstr "The document storage folder is not writable."
+
+#: app/help_checks.py
+msgid "Contact the installation administrator to check the storage folders."
+msgstr "Contact the installation administrator to check the storage folders."
+
+#: app/help_checks.py
+msgid "The upload folder is not writable."
+msgstr "The upload folder is not writable."
+
+#: app/help_checks.py
+msgid "Document search storage is not configured."
+msgstr "Document search storage is not configured."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to configure document search."
+msgstr "Ask the installation administrator to configure document search."
+
+#: app/help_checks.py
+msgid "The embedding model is configured."
+msgstr "The embedding model is configured."
+
+#: app/help_checks.py
+msgid "The embedding model is not configured."
+msgstr "The embedding model is not configured."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to select an embedding model."
+msgstr "Ask the installation administrator to select an embedding model."
+
+#: app/help_checks.py
+msgid "PDF rendering tools for scanned pages are available."
+msgstr "PDF rendering tools for scanned pages are available."
+
+#: app/help_checks.py
+msgid "Scanned PDF recognition is missing required PDF rendering tools."
+msgstr "Scanned PDF recognition is missing required PDF rendering tools."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the PDF tools on the server."
+msgstr "Ask the installation administrator to check the PDF tools on the server."
+
+#: app/help_checks.py
+msgid "Scanned PDF recognition has no time limit."
+msgstr "Scanned PDF recognition has no time limit."
+
+#: app/help_checks.py
+msgid "The vision model for scanned pages is configured."
+msgstr "The vision model for scanned pages is configured."
+
+#: app/help_checks.py
+msgid "The vision model for scanned pages is not configured."
+msgstr "The vision model for scanned pages is not configured."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to configure a multimodal model."
+msgstr "Ask the installation administrator to configure a multimodal model."
+
+#: app/help_checks.py
+msgid "The document storage folder is not available."
+msgstr "The document storage folder is not available."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the document renderer dependencies."
+msgstr "Ask the installation administrator to check the document renderer dependencies."
+
+#: app/help_checks.py
+msgid "Document renderers for DOCX, XLSX and PDF are available."
+msgstr "Document renderers for DOCX, XLSX and PDF are available."
+
+#: app/help_checks.py
+msgid "Deep analysis is enabled."
+msgstr "Deep analysis is enabled."
+
+#: app/help_checks.py
+msgid "Deep analysis is disabled on this installation."
+msgstr "Deep analysis is disabled on this installation."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable deep analysis."
+msgstr "Ask the installation administrator to enable deep analysis."
+
+#: app/help_checks.py
+msgid "Deep analysis has no corpus size limit."
+msgstr "Deep analysis has no corpus size limit."
+
+#: app/help_checks.py
+msgid "The reasoning model for deep analysis is configured."
+msgstr "The reasoning model for deep analysis is configured."
+
+#: app/help_checks.py
+msgid "The reasoning model for deep analysis is not configured."
+msgstr "The reasoning model for deep analysis is not configured."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to configure a reasoning model."
+msgstr "Ask the installation administrator to configure a reasoning model."
+
+#: app/help_checks.py
+msgid "Knowledge-graph retrieval is enabled."
+msgstr "Knowledge-graph retrieval is enabled."
+
+#: app/help_checks.py
+msgid "Knowledge-graph retrieval is disabled; the graph can still be built and viewed."
+msgstr "Knowledge-graph retrieval is disabled; the graph can still be built and viewed."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable knowledge-graph retrieval if you want it used in answers."
+msgstr "Ask the installation administrator to enable knowledge-graph retrieval if you want it used in answers."
+
+#: app/help_checks.py
+msgid "Knowledge-graph build state could not be read right now."
+msgstr "Knowledge-graph build state could not be read right now."
+
+#: app/help_checks.py
+msgid "Long-term memory storage could not be checked."
+msgstr "Long-term memory storage could not be checked."
+
+#: app/help_checks.py
+msgid "Automatic memory extraction is enabled."
+msgstr "Automatic memory extraction is enabled."
+
+#: app/help_checks.py
+msgid "The optional semantic memory service is not configured; recall works by keywords."
+msgstr "The optional semantic memory service is not configured; recall works by keywords."
+
+#: app/help_checks.py
+msgid "Self-diagnostic report"
+msgstr "Self-diagnostic report"
+
+#: app/help_checks.py
+msgid "No problems found in the self-check."
+msgstr "No problems found in the self-check."
+
+#: app/help_checks.py
+msgid "The check produced no result."
+msgstr "The check produced no result."
+
+#: app/help_checks.py
+msgid "Your document storage: {count} of {max_docs} documents, {used_mb} of {max_mb} MB used."
+msgstr "Your document storage: {count} of {max_docs} documents, {used_mb} of {max_mb} MB used."
+
+#: app/help_checks.py
+msgid "The local search engine is reachable."
+msgstr "The local search engine is reachable."
+
+#: app/help_checks.py
+msgid "The page reader address is not configured."
+msgstr "The page reader address is not configured."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the page reader configuration."
+msgstr "Ask the installation administrator to check the page reader configuration."
+
+#: app/help_checks.py
+msgid "Your account has access to network diagnostics."
+msgstr "Your account has access to network diagnostics."
+
+#: app/help_checks.py
+msgid "Your account does not have access to network diagnostics."
+msgstr "Your account does not have access to network diagnostics."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to grant network diagnostics access to your account."
+msgstr "Ask the installation administrator to grant network diagnostics access to your account."
+
+#: app/help_checks.py
+msgid "Maximum document upload size: {limit} MB."
+msgstr "Maximum document upload size: {limit} MB."
+
+#: app/help_checks.py
+msgid "Your indexed documents could not be checked right now."
+msgstr "Your indexed documents could not be checked right now."
+
+#: app/help_checks.py
+msgid "Your folder usage could not be checked right now."
+msgstr "Your folder usage could not be checked right now."
+
+#: app/help_checks.py
+msgid "Generated documents keep up to {count} versions that can be restored."
+msgstr "Generated documents keep up to {count} versions that can be restored."
+
+#: app/help_checks.py
+msgid "No document writing formats are available."
+msgstr "No document writing formats are available."
+
+#: app/help_checks.py
+msgid "Document writing support could not be checked."
+msgstr "Document writing support could not be checked."
+
+#: app/help_checks.py
+msgid "Your documents for deep analysis could not be checked right now."
+msgstr "Your documents for deep analysis could not be checked right now."
+
+#: app/help_checks.py
+msgid "Long-term memory storage is reachable."
+msgstr "Long-term memory storage is reachable."
+
+#: app/help_checks.py
+msgid "Automatic memory extraction is disabled; explicit remember requests still work."
+msgstr "Automatic memory extraction is disabled; explicit remember requests still work."
+
+#: app/help_checks.py
+msgid "Unknown help topic"
+msgstr "Unknown help topic"
+
+#: app/help_checks.py
+msgid "The report is partial: the time budget ran out before every check finished."
+msgstr "The report is partial: the time budget ran out before every check finished."
+
+#: app/help_checks.py
+msgid "⚠️ The help check could not be completed."
+msgstr "⚠️ The help check could not be completed."
+
+#: app/help_checks.py
+msgid "The check could not be completed."
+msgstr "The check could not be completed."
+
+#: app/help_checks.py
+msgid "Your document quota is full: {count} of {max_docs} documents, {used_mb} of {max_mb} MB used."
+msgstr "Your document quota is full: {count} of {max_docs} documents, {used_mb} of {max_mb} MB used."
+
+#: app/help_checks.py
+msgid "The local search engine is not reachable."
+msgstr "The local search engine is not reachable."
+
+#: app/help_checks.py
+msgid "Web search can still work with your personal Tavily key; otherwise ask the installation administrator to enable local search."
+msgstr "Web search can still work with your personal Tavily key; otherwise ask the installation administrator to enable local search."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to start local search, or add a personal Tavily key in the profile popup."
+msgstr "Ask the installation administrator to start local search, or add a personal Tavily key in the profile popup."
+
+#: app/help_checks.py
+msgid "The network diagnostics service is reachable."
+msgstr "The network diagnostics service is reachable."
+
+#: app/help_checks.py
+msgid "The network diagnostics service is not reachable."
+msgstr "The network diagnostics service is not reachable."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to start or check the network diagnostics service."
+msgstr "Ask the installation administrator to start or check the network diagnostics service."
+
+#: app/help_checks.py
+msgid "Document search storage is reachable."
+msgstr "Document search storage is reachable."
+
+#: app/help_checks.py
+msgid "Document search storage is not reachable."
+msgstr "Document search storage is not reachable."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the document search service."
+msgstr "Ask the installation administrator to check the document search service."
+
+#: app/help_checks.py
+msgid "Scanned PDF recognition time budget: {seconds} seconds."
+msgstr "Scanned PDF recognition time budget: {seconds} seconds."
+
+#: app/help_checks.py
+msgid "The document storage is low on free space."
+msgstr "The document storage is low on free space."
+
+#: app/help_checks.py
+msgid "Some document renderers are missing: {missing}."
+msgstr "Some document renderers are missing: {missing}."
+
+#: app/help_checks.py
+msgid "Deep analysis corpus limit: {limit} characters."
+msgstr "Deep analysis corpus limit: {limit} characters."
+
+#: app/help_checks.py
+msgid "Wait for background graph extraction to finish."
+msgstr "Wait for background graph extraction to finish."
+
+#: app/help_checks.py
+msgid "No knowledge graph has been built yet."
+msgstr "No knowledge graph has been built yet."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to build the graph for your documents."
+msgstr "Ask the installation administrator to build the graph for your documents."
+
+#: app/help_checks.py
+msgid "Long-term memory storage is not reachable."
+msgstr "Long-term memory storage is not reachable."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the database."
+msgstr "Ask the installation administrator to check the database."
+
+#: app/help_checks.py
+msgid "Automatic memory extraction is off on this CPU-only installation; explicit remember requests still work."
+msgstr "Automatic memory extraction is off on this CPU-only installation; explicit remember requests still work."
+
+#: app/help_checks.py
+msgid "Automatic memory extraction runs in the background when the model is idle."
+msgstr "Automatic memory extraction runs in the background when the model is idle."
+
+#: app/help_checks.py
+msgid "Memory recall is adaptive and injects up to {limit} facts per question."
+msgstr "Memory recall is adaptive and injects up to {limit} facts per question."
+
+#: app/help_checks.py
+msgid "Memory recall injects up to {limit} facts per question."
+msgstr "Memory recall injects up to {limit} facts per question."
+
+#: app/help_checks.py
+msgid "The optional semantic memory service is reachable."
+msgstr "The optional semantic memory service is reachable."
+
+#: app/help_checks.py
+msgid "The optional semantic memory service is not reachable; recall falls back to keywords."
+msgstr "The optional semantic memory service is not reachable; recall falls back to keywords."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the semantic memory service."
+msgstr "Ask the installation administrator to check the semantic memory service."
+
+#: app/help_checks.py
+msgid "Works: {topics}"
+msgstr "Works: {topics}"
+
+#: app/help_checks.py
+msgid "⚠️ Unknown help topic: {topic}. Valid topics: {valid}"
+msgstr "⚠️ Unknown help topic: {topic}. Valid topics: {valid}"
+
+#: app/help_checks.py
+msgid "Status: {status}"
+msgstr "Status: {status}"
+
+#: app/help_checks.py
+msgid "No personal Tavily API key is saved for your account; add a free key in the profile popup to use Tavily search."
+msgstr "No personal Tavily API key is saved for your account; add a free key in the profile popup to use Tavily search."
+
+#: app/help_checks.py
+msgid "Your personal Tavily API key could not be checked right now."
+msgstr "Your personal Tavily API key could not be checked right now."
+
+#: app/help_checks.py
+msgid "The page reader service is reachable."
+msgstr "The page reader service is reachable."
+
+#: app/help_checks.py
+msgid "The page reader service is not reachable."
+msgstr "The page reader service is not reachable."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to start or check the page reader service."
+msgstr "Ask the installation administrator to start or check the page reader service."
+
+#: app/help_checks.py
+msgid "You have no indexed documents yet."
+msgstr "You have no indexed documents yet."
+
+#: app/help_checks.py
+msgid "Upload a document in the Documents tab and wait for it to be indexed."
+msgstr "Upload a document in the Documents tab and wait for it to be indexed."
+
+#: app/help_checks.py
+msgid "Delete unused folders in the Documents tab to create more."
+msgstr "Delete unused folders in the Documents tab to create more."
+
+#: app/help_checks.py
+msgid "Supported document formats: {formats}."
+msgstr "Supported document formats: {formats}."
+
+#: app/help_checks.py
+msgid "You have no documents available for deep analysis."
+msgstr "You have no documents available for deep analysis."
+
+#: app/help_checks.py
+msgid "Upload a document in the Documents tab or attach an image to the message."
+msgstr "Upload a document in the Documents tab or attach an image to the message."
+
+#: app/help_checks.py
+msgid "The knowledge graph is built: {nodes} entities and {edges} relations across {documents} documents."
+msgstr "The knowledge graph is built: {nodes} entities and {edges} relations across {documents} documents."
+
+#: app/help_checks.py
+msgid "The saved Tavily API key has an unsupported format; replace it in the profile popup."
+msgstr "The saved Tavily API key has an unsupported format; replace it in the profile popup."
+
+#: app/help_checks.py
+msgid "A personal Tavily API key is saved for your account."
+msgstr "A personal Tavily API key is saved for your account."
+
+#: app/help_checks.py
+msgid "Free space for documents: {gb} GB."
+msgstr "Free space for documents: {gb} GB."
+
+#: app/help_checks.py
+msgid "The knowledge graph is still being built: {done} of {total} chunks processed."
+msgstr "The knowledge graph is still being built: {done} of {total} chunks processed."
+
+#: app/help_checks.py
+msgid "You have {count} indexed documents ready for search."
+msgstr "You have {count} indexed documents ready for search."
+
+#: app/help_checks.py
+msgid "You have reached the folder limit: {count} of {max_folders}."
+msgstr "You have reached the folder limit: {count} of {max_folders}."
+
+#: app/help_checks.py
+msgid "Your folders: {count} of {max_folders} used."
+msgstr "Your folders: {count} of {max_folders} used."
+
+#: app/help_checks.py
+msgid "You have {count} documents available for deep analysis."
+msgstr "You have {count} documents available for deep analysis."
+
+#: app/help_checks.py
+msgid "Your personal Tavily API key has no credits left; local search is used."
+msgstr "Your personal Tavily API key has no credits left; local search is used."
+
+#: app/help_checks.py
+msgid "Wait for the monthly renewal, use local search, or replace the key in the profile popup."
+msgstr "Wait for the monthly renewal, use local search, or replace the key in the profile popup."
+
+#: app/help_checks.py
+msgid "The saved Tavily API key was rejected; replace it in the profile popup."
+msgstr "The saved Tavily API key was rejected; replace it in the profile popup."
+
+#: app/help_checks.py
+msgid "Tavily search will not work until the key is replaced; local search still works when reachable."
+msgstr "Tavily search will not work until the key is replaced; local search still works when reachable."
+
+#: app/help_checks.py
+msgid "A chat model is configured."
+msgstr "A chat model is configured."
+
+#: app/help_checks.py
+msgid "A model is loading right now; the first answer may take longer."
+msgstr "A model is loading right now; the first answer may take longer."
+
+#: app/help_checks.py
+msgid "A shared webhook destination is configured for reminders."
+msgstr "A shared webhook destination is configured for reminders."
+
+#: app/help_checks.py
+msgid "AMD and Intel graphics support is experimental on this installation."
+msgstr "AMD and Intel graphics support is experimental on this installation."
+
+#: app/help_checks.py
+msgid "API request limit per key owner: {limit}."
+msgstr "API request limit per key owner: {limit}."
+
+#: app/help_checks.py
+msgid "Add a webhook address in your profile if you want reminders delivered outside FLAI."
+msgstr "Add a webhook address in your profile if you want reminders delivered outside FLAI."
+
+#: app/help_checks.py
+msgid "Answers are generated on the graphics card ({platform}, {accelerator})."
+msgstr "Answers are generated on the graphics card ({platform}, {accelerator})."
+
+#: app/help_checks.py
+msgid "Application version: {version}."
+msgstr "Application version: {version}."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator if you need it."
+msgstr "Ask the installation administrator if you need it."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check backup storage."
+msgstr "Ask the installation administrator to check backup storage."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check cameras."
+msgstr "Ask the installation administrator to check cameras."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check clip understanding."
+msgstr "Ask the installation administrator to check clip understanding."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check image generation."
+msgstr "Ask the installation administrator to check image generation."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check music generation."
+msgstr "Ask the installation administrator to check music generation."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check speech recognition."
+msgstr "Ask the installation administrator to check speech recognition."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the MCP server settings."
+msgstr "Ask the installation administrator to check the MCP server settings."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the MCP servers."
+msgstr "Ask the installation administrator to check the MCP servers."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the branding settings."
+msgstr "Ask the installation administrator to check the branding settings."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the branding storage."
+msgstr "Ask the installation administrator to check the branding storage."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the internet connection of the server."
+msgstr "Ask the installation administrator to check the internet connection of the server."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the model selection."
+msgstr "Ask the installation administrator to check the model selection."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the platform notes."
+msgstr "Ask the installation administrator to check the platform notes."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the service queue."
+msgstr "Ask the installation administrator to check the service queue."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the settings storage."
+msgstr "Ask the installation administrator to check the settings storage."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the skills folder."
+msgstr "Ask the installation administrator to check the skills folder."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check the webhook destination."
+msgstr "Ask the installation administrator to check the webhook destination."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to check video generation."
+msgstr "Ask the installation administrator to check video generation."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to configure MCP servers."
+msgstr "Ask the installation administrator to configure MCP servers."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to configure speech recognition."
+msgstr "Ask the installation administrator to configure speech recognition."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to configure speech synthesis."
+msgstr "Ask the installation administrator to configure speech synthesis."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to configure this service."
+msgstr "Ask the installation administrator to configure this service."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable MCP servers if you need external tools."
+msgstr "Ask the installation administrator to enable MCP servers if you need external tools."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable background tasks."
+msgstr "Ask the installation administrator to enable background tasks."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable cameras."
+msgstr "Ask the installation administrator to enable cameras."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable clip understanding."
+msgstr "Ask the installation administrator to enable clip understanding."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable image-to-SVG tracing."
+msgstr "Ask the installation administrator to enable image-to-SVG tracing."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable the public API."
+msgstr "Ask the installation administrator to enable the public API."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable the scheduler."
+msgstr "Ask the installation administrator to enable the scheduler."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to enable the skills you need."
+msgstr "Ask the installation administrator to enable the skills you need."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to free disk space before downloading a model."
+msgstr "Ask the installation administrator to free disk space before downloading a model."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to grant camera rooms to your account."
+msgstr "Ask the installation administrator to grant camera rooms to your account."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to install the vector tracer."
+msgstr "Ask the installation administrator to install the vector tracer."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to lower the context window or choose a smaller model."
+msgstr "Ask the installation administrator to lower the context window or choose a smaller model."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to rename or remove the duplicate installed skill."
+msgstr "Ask the installation administrator to rename or remove the duplicate installed skill."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to restore the model file."
+msgstr "Ask the installation administrator to restore the model file."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to restore the vision projector."
+msgstr "Ask the installation administrator to restore the vision projector."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to select a chat model."
+msgstr "Ask the installation administrator to select a chat model."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to start or check this service."
+msgstr "Ask the installation administrator to start or check this service."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to switch to the LTX backend or wait for a graphics card."
+msgstr "Ask the installation administrator to switch to the LTX backend or wait for a graphics card."
+
+#: app/help_checks.py
+msgid "Ask the installation administrator to switch to the LTX backend."
+msgstr "Ask the installation administrator to switch to the LTX backend."
+
+#: app/help_checks.py
+msgid "Attachment size limits: documents {doc} MB, images {image} MB, audio {audio} MB."
+msgstr "Attachment size limits: documents {doc} MB, images {image} MB, audio {audio} MB."
+
+#: app/help_checks.py
+msgid "Audio uploads: up to {size} MB and {seconds} seconds."
+msgstr "Audio uploads: up to {size} MB and {seconds} seconds."
+
+#: app/help_checks.py
+msgid "Audio uploads: up to {size} MB with no duration limit."
+msgstr "Audio uploads: up to {size} MB with no duration limit."
+
+#: app/help_checks.py
+msgid "Background tasks are disabled on this installation."
+msgstr "Background tasks are disabled on this installation."
+
+#: app/help_checks.py
+msgid "Background tasks are enabled."
+msgstr "Background tasks are enabled."
+
+#: app/help_checks.py
+msgid "Background tasks wait {seconds} seconds after chat activity before starting."
+msgstr "Background tasks wait {seconds} seconds after chat activity before starting."
+
+#: app/help_checks.py
+msgid "Backup storage is available; {count} backup archives are kept."
+msgstr "Backup storage is available; {count} backup archives are kept."
+
+#: app/help_checks.py
+msgid "Backup storage is not available yet."
+msgstr "Backup storage is not available yet."
+
+#: app/help_checks.py
+msgid "Branding settings are not readable."
+msgstr "Branding settings are not readable."
+
+#: app/help_checks.py
+msgid "Branding settings are readable."
+msgstr "Branding settings are readable."
+
+#: app/help_checks.py
+msgid "Branding settings could not be checked right now."
+msgstr "Branding settings could not be checked right now."
+
+#: app/help_checks.py
+msgid "Branding storage is available."
+msgstr "Branding storage is available."
+
+#: app/help_checks.py
+msgid "Branding storage is not available."
+msgstr "Branding storage is not available."
+
+#: app/help_checks.py
+msgid "CPU-only installation: video uses smaller formats and Wan video generation is refused by default."
+msgstr "CPU-only installation: video uses smaller formats and Wan video generation is refused by default."
+
+#: app/help_checks.py
+msgid "Camera access is disabled on this installation."
+msgstr "Camera access is disabled on this installation."
+
+#: app/help_checks.py
+msgid "Camera permissions are checked per account; camera MCP tools are not offered in chat."
+msgstr "Camera permissions are checked per account; camera MCP tools are not offered in chat."
+
+#: app/help_checks.py
+msgid "Camera rooms assigned to your account: {count}."
+msgstr "Camera rooms assigned to your account: {count}."
+
+#: app/help_checks.py
+msgid "Camera service"
+msgstr "Camera service"
+
+#: app/help_checks.py
+msgid "Chat attachments: up to {images} images and {audio} audio files per message."
+msgstr "Chat attachments: up to {images} images and {audio} audio files per message."
+
+#: app/help_checks.py
+msgid "Clip understanding is not available on this installation."
+msgstr "Clip understanding is not available on this installation."
+
+#: app/help_checks.py
+msgid "Clip understanding is turned off; an attached clip is not analysed."
+msgstr "Clip understanding is turned off; an attached clip is not analysed."
+
+#: app/help_checks.py
+msgid "Clip understanding mode: {mode}."
+msgstr "Clip understanding mode: {mode}."
+
+#: app/help_checks.py
+msgid "Clips are understood from still images and a speech transcript."
+msgstr "Clips are understood from still images and a speech transcript."
+
+#: app/help_checks.py
+msgid "Clips are understood with the WeMM-Video model."
+msgstr "Clips are understood with the WeMM-Video model."
+
+#: app/help_checks.py
+msgid "Clips up to {seconds} seconds can be understood."
+msgstr "Clips up to {seconds} seconds can be understood."
+
+#: app/help_checks.py
+msgid "Configured MCP servers did not advertise any tools."
+msgstr "Configured MCP servers did not advertise any tools."
+
+#: app/help_checks.py
+msgid "Configured MCP servers: {count} ({names})."
+msgstr "Configured MCP servers: {count} ({names})."
+
+#: app/help_checks.py
+msgid "Create a reminder or a scheduled action in chat."
+msgstr "Create a reminder or a scheduled action in chat."
+
+#: app/help_checks.py
+msgid "Create an API key in the profile popup to use the public API."
+msgstr "Create an API key in the profile popup to use the public API."
+
+#: app/help_checks.py
+msgid "Daily graphics-card time limit per account: {minutes} minutes."
+msgstr "Daily graphics-card time limit per account: {minutes} minutes."
+
+#: app/help_checks.py
+msgid "Database health could not be checked right now."
+msgstr "Database health could not be checked right now."
+
+#: app/help_checks.py
+msgid "Database is not reachable."
+msgstr "Database is not reachable."
+
+#: app/help_checks.py
+msgid "Database is reachable."
+msgstr "Database is reachable."
+
+#: app/help_checks.py
+msgid "Detected graphics memory: {mb} MB."
+msgstr "Detected graphics memory: {mb} MB."
+
+#: app/help_checks.py
+msgid "Expect a very long wait; the installation administrator can switch to the LTX backend."
+msgstr "Expect a very long wait; the installation administrator can switch to the LTX backend."
+
+#: app/help_checks.py
+msgid "Expect reduced resolution or a wait; the installation administrator can check the model tier."
+msgstr "Expect reduced resolution or a wait; the installation administrator can check the model tier."
+
+#: app/help_checks.py
+msgid "Expected throughput for this hardware could not be determined right now."
+msgstr "Expected throughput for this hardware could not be determined right now."
+
+#: app/help_checks.py
+msgid "Free disk space for models is {free} GB, below the {margin} GB safety margin."
+msgstr "Free disk space for models is {free} GB, below the {margin} GB safety margin."
+
+#: app/help_checks.py
+msgid "Free disk space for models: {free} GB (safety margin {margin} GB)."
+msgstr "Free disk space for models: {free} GB (safety margin {margin} GB)."
+
+#: app/help_checks.py
+msgid "Graphics memory available for image generation: {total} MB."
+msgstr "Graphics memory available for image generation: {total} MB."
+
+#: app/help_checks.py
+msgid "Graphics memory could not be read right now."
+msgstr "Graphics memory could not be read right now."
+
+#: app/help_checks.py
+msgid "Graphics memory fit could not be checked right now."
+msgstr "Graphics memory fit could not be checked right now."
+
+#: app/help_checks.py
+msgid "Graphics memory for image generation could not be determined right now."
+msgstr "Graphics memory for image generation could not be determined right now."
+
+#: app/help_checks.py
+msgid "Graphics memory for video generation could not be determined right now."
+msgstr "Graphics memory for video generation could not be determined right now."
+
+#: app/help_checks.py
+msgid "Graphics memory for video generation: {total} MB."
+msgstr "Graphics memory for video generation: {total} MB."
+
+#: app/help_checks.py
+msgid "Graphics memory is almost full: {free} MB free of {total} MB."
+msgstr "Graphics memory is almost full: {free} MB free of {total} MB."
+
+#: app/help_checks.py
+msgid "Graphics memory: {free} MB free of {total} MB."
+msgstr "Graphics memory: {free} MB free of {total} MB."
+
+#: app/help_checks.py
+msgid "Graphics-card time used today: {minutes} minutes."
+msgstr "Graphics-card time used today: {minutes} minutes."
+
+#: app/help_checks.py
+msgid "Hardware platform: CPU-only mode (no graphics accelerator detected)."
+msgstr "Hardware platform: CPU-only mode (no graphics accelerator detected)."
+
+#: app/help_checks.py
+msgid "Hardware platform: {platform} with {accelerator} acceleration."
+msgstr "Hardware platform: {platform} with {accelerator} acceleration."
+
+#: app/help_checks.py
+msgid "Image generation service"
+msgstr "Image generation service"
+
+#: app/help_checks.py
+msgid "Image generation timeout: {seconds} seconds."
+msgstr "Image generation timeout: {seconds} seconds."
+
+#: app/help_checks.py
+msgid "Image-to-SVG service"
+msgstr "Image-to-SVG service"
+
+#: app/help_checks.py
+msgid "Image-to-SVG tracing is disabled on this installation."
+msgstr "Image-to-SVG tracing is disabled on this installation."
+
+#: app/help_checks.py
+msgid "Image-to-SVG tracing uses up to {tokens} tokens per drawing."
+msgstr "Image-to-SVG tracing uses up to {tokens} tokens per drawing."
+
+#: app/help_checks.py
+msgid "Installation version: {version}."
+msgstr "Installation version: {version}."
+
+#: app/help_checks.py
+msgid "LTX-Video"
+msgstr "LTX-Video"
+
+#: app/help_checks.py
+msgid "MCP server reachability could not be checked right now."
+msgstr "MCP server reachability could not be checked right now."
+
+#: app/help_checks.py
+msgid "MCP server reachability has not been checked yet."
+msgstr "MCP server reachability has not been checked yet."
+
+#: app/help_checks.py
+msgid "MCP servers are disabled on this installation."
+msgstr "MCP servers are disabled on this installation."
+
+#: app/help_checks.py
+msgid "MCP servers not offered in chat because they depend on the user: {names}."
+msgstr "MCP servers not offered in chat because they depend on the user: {names}."
+
+#: app/help_checks.py
+msgid "MCP tools currently available: {count}."
+msgstr "MCP tools currently available: {count}."
+
+#: app/help_checks.py
+msgid "Maximum model file size for download: {gb} GB."
+msgstr "Maximum model file size for download: {gb} GB."
+
+#: app/help_checks.py
+msgid "Model backend: {backend}."
+msgstr "Model backend: {backend}."
+
+#: app/help_checks.py
+msgid "Model offload settings could not be read right now."
+msgstr "Model offload settings could not be read right now."
+
+#: app/help_checks.py
+msgid "Model offload: 0 GPU layers, so the model runs only on the CPU."
+msgstr "Model offload: 0 GPU layers, so the model runs only on the CPU."
+
+#: app/help_checks.py
+msgid "Model offload: all layers are placed on the graphics card."
+msgstr "Model offload: all layers are placed on the graphics card."
+
+#: app/help_checks.py
+msgid "Model offload: {layers} expert layers run in system memory."
+msgstr "Model offload: {layers} expert layers run in system memory."
+
+#: app/help_checks.py
+msgid "Model offload: {layers} layers are on the graphics card and the rest run in system memory."
+msgstr "Model offload: {layers} layers are on the graphics card and the rest run in system memory."
+
+#: app/help_checks.py
+msgid "Model placement could not be measured right now."
+msgstr "Model placement could not be measured right now."
+
+#: app/help_checks.py
+msgid "Model placement looks healthy: {measured} MB used of about {expected} MB expected."
+msgstr "Model placement looks healthy: {measured} MB used of about {expected} MB expected."
+
+#: app/help_checks.py
+msgid "Model placement: part of the model is kept in system memory instead of the graphics card."
+msgstr "Model placement: part of the model is kept in system memory instead of the graphics card."
+
+#: app/help_checks.py
+msgid "Model placement: the model fits on the graphics card."
+msgstr "Model placement: the model fits on the graphics card."
+
+#: app/help_checks.py
+msgid "Model placement: {measured} MB of graphics memory is used while about {expected} MB is expected; part of the weights stayed in system memory."
+msgstr "Model placement: {measured} MB of graphics memory is used while about {expected} MB is expected; part of the weights stayed in system memory."
+
+#: app/help_checks.py
+msgid "Model server"
+msgstr "Model server"
+
+#: app/help_checks.py
+msgid "Monitoring sees {count} loaded modules: {names}."
+msgstr "Monitoring sees {count} loaded modules: {names}."
+
+#: app/help_checks.py
+msgid "Music duration: up to {max} seconds, default {default} seconds."
+msgstr "Music duration: up to {max} seconds, default {default} seconds."
+
+#: app/help_checks.py
+msgid "Music file format: {format}."
+msgstr "Music file format: {format}."
+
+#: app/help_checks.py
+msgid "Music generation service"
+msgstr "Music generation service"
+
+#: app/help_checks.py
+msgid "Music generation timeout: {seconds} seconds."
+msgstr "Music generation timeout: {seconds} seconds."
+
+#: app/help_checks.py
+msgid "No MCP servers are configured."
+msgstr "No MCP servers are configured."
+
+#: app/help_checks.py
+msgid "No MCP tools are offered to chat."
+msgstr "No MCP tools are offered to chat."
+
+#: app/help_checks.py
+msgid "No chat model is configured right now."
+msgstr "No chat model is configured right now."
+
+#: app/help_checks.py
+msgid "No failed webhook deliveries are waiting."
+msgstr "No failed webhook deliveries are waiting."
+
+#: app/help_checks.py
+msgid "No model is currently loaded; the next answer will load one first."
+msgstr "No model is currently loaded; the next answer will load one first."
+
+#: app/help_checks.py
+msgid "No optional modules are loaded for health monitoring."
+msgstr "No optional modules are loaded for health monitoring."
+
+#: app/help_checks.py
+msgid "No requests are waiting in the queue."
+msgstr "No requests are waiting in the queue."
+
+#: app/help_checks.py
+msgid "No skills are disabled."
+msgstr "No skills are disabled."
+
+#: app/help_checks.py
+msgid "No skills were discovered on this installation."
+msgstr "No skills were discovered on this installation."
+
+#: app/help_checks.py
+msgid "No webhook destination is configured; reminders appear in the chat."
+msgstr "No webhook destination is configured; reminders appear in the chat."
+
+#: app/help_checks.py
+msgid "On a 12 GB card, generation rates around 45 to 90 tokens per second are expected."
+msgstr "On a 12 GB card, generation rates around 45 to 90 tokens per second are expected."
+
+#: app/help_checks.py
+msgid "On a 16 GB card, generation rates around 70 to 120 tokens per second are expected."
+msgstr "On a 16 GB card, generation rates around 70 to 120 tokens per second are expected."
+
+#: app/help_checks.py
+msgid "On a 24 GB or larger card, generation rates around 100 tokens per second or more are expected."
+msgstr "On a 24 GB or larger card, generation rates around 100 tokens per second or more are expected."
+
+#: app/help_checks.py
+msgid "On a CPU-only host a typical chat answer takes about a minute and a reasoning answer about 20 seconds."
+msgstr "On a CPU-only host a typical chat answer takes about a minute and a reasoning answer about 20 seconds."
+
+#: app/help_checks.py
+msgid "On a CPU-only host images are generated at reduced resolution to fit the timeout."
+msgstr "On a CPU-only host images are generated at reduced resolution to fit the timeout."
+
+#: app/help_checks.py
+msgid "On a small graphics card, partial CPU offload and lower throughput are expected."
+msgstr "On a small graphics card, partial CPU offload and lower throughput are expected."
+
+#: app/help_checks.py
+msgid "On an 8 GB card, generation rates around 15 to 60 tokens per second are expected."
+msgstr "On an 8 GB card, generation rates around 15 to 60 tokens per second are expected."
+
+#: app/help_checks.py
+msgid "Photo and logo vector tracing is available."
+msgstr "Photo and logo vector tracing is available."
+
+#: app/help_checks.py
+msgid "Photo and logo vector tracing is not available."
+msgstr "Photo and logo vector tracing is not available."
+
+#: app/help_checks.py
+msgid "Reasoning budget: up to {tokens} thinking tokens per answer."
+msgstr "Reasoning budget: up to {tokens} thinking tokens per answer."
+
+#: app/help_checks.py
+msgid "Reminders and scheduled actions are disabled on this installation."
+msgstr "Reminders and scheduled actions are disabled on this installation."
+
+#: app/help_checks.py
+msgid "Reminders and scheduled actions are enabled."
+msgstr "Reminders and scheduled actions are enabled."
+
+#: app/help_checks.py
+msgid "Revoked API keys kept in your account: {count}."
+msgstr "Revoked API keys kept in your account: {count}."
+
+#: app/help_checks.py
+msgid "Scheduled actions repeat no more often than every {minutes} minutes."
+msgstr "Scheduled actions repeat no more often than every {minutes} minutes."
+
+#: app/help_checks.py
+msgid "Settings storage could not be checked right now."
+msgstr "Settings storage could not be checked right now."
+
+#: app/help_checks.py
+msgid "Settings storage is not readable."
+msgstr "Settings storage is not readable."
+
+#: app/help_checks.py
+msgid "Settings storage is readable; {count} saved overrides are active."
+msgstr "Settings storage is readable; {count} saved overrides are active."
+
+#: app/help_checks.py
+msgid "Single-model mode is active: one model serves chat, vision and reasoning, so switching roles does not reload weights."
+msgstr "Single-model mode is active: one model serves chat, vision and reasoning, so switching roles does not reload weights."
+
+#: app/help_checks.py
+msgid "Single-model mode is active: one model serves chat, vision and reasoning."
+msgstr "Single-model mode is active: one model serves chat, vision and reasoning."
+
+#: app/help_checks.py
+msgid "Skills could not be checked right now."
+msgstr "Skills could not be checked right now."
+
+#: app/help_checks.py
+msgid "Skills discovered: {bundled} bundled and {installed} installed."
+msgstr "Skills discovered: {bundled} bundled and {installed} installed."
+
+#: app/help_checks.py
+msgid "Some webhook deliveries did not reach their destination."
+msgstr "Some webhook deliveries did not reach their destination."
+
+#: app/help_checks.py
+msgid "Speech recognition"
+msgstr "Speech recognition"
+
+#: app/help_checks.py
+msgid "Speech recognition is not configured."
+msgstr "Speech recognition is not configured."
+
+#: app/help_checks.py
+msgid "Speech synthesis"
+msgstr "Speech synthesis"
+
+#: app/help_checks.py
+msgid "Speech synthesis is not configured."
+msgstr "Speech synthesis is not configured."
+
+#: app/help_checks.py
+msgid "Start a new chat or wait for the answer; the installation administrator can check the selected model."
+msgstr "Start a new chat or wait for the answer; the installation administrator can check the selected model."
+
+#: app/help_checks.py
+msgid "Start a new chat or wait; the installation administrator can reload the model to restore a faster placement."
+msgstr "Start a new chat or wait; the installation administrator can reload the model to restore a faster placement."
+
+#: app/help_checks.py
+msgid "Start a new chat to shorten the history, or wait for the answer; the installation administrator can add a compatible graphics card."
+msgstr "Start a new chat to shorten the history, or wait for the answer; the installation administrator can add a compatible graphics card."
+
+#: app/help_checks.py
+msgid "Start a new chat to shorten the prompt, or wait for the answer; the installation administrator can tune the context window or model."
+msgstr "Start a new chat to shorten the prompt, or wait for the answer; the installation administrator can tune the context window or model."
+
+#: app/help_checks.py
+msgid "Start a new chat to shorten the prompt, or wait for the answer; the installation administrator can tune the model offload."
+msgstr "Start a new chat to shorten the prompt, or wait for the answer; the installation administrator can tune the model offload."
+
+#: app/help_checks.py
+msgid "Start a new chat to shorten the prompt, or wait for the answer; the installation administrator can tune the model placement."
+msgstr "Start a new chat to shorten the prompt, or wait for the answer; the installation administrator can tune the model placement."
+
+#: app/help_checks.py
+msgid "Start a new chat to shorten the prompt, or wait for the slower answer; the installation administrator can reduce the context window or add a graphics card."
+msgstr "Start a new chat to shorten the prompt, or wait for the slower answer; the installation administrator can reduce the context window or add a graphics card."
+
+#: app/help_checks.py
+msgid "Start a new chat when answers slow down or earlier messages are cut off."
+msgstr "Start a new chat when answers slow down or earlier messages are cut off."
+
+#: app/help_checks.py
+msgid "Start a new chat when the history is long, or wait for the model to load; the installation administrator can check the model tier."
+msgstr "Start a new chat when the history is long, or wait for the model to load; the installation administrator can check the model tier."
+
+#: app/help_checks.py
+msgid "Stem separation accepts tracks up to {minutes} minutes."
+msgstr "Stem separation accepts tracks up to {minutes} minutes."
+
+#: app/help_checks.py
+msgid "Stem separation is not configured on this installation."
+msgstr "Stem separation is not configured on this installation."
+
+#: app/help_checks.py
+msgid "Stem separation service"
+msgstr "Stem separation service"
+
+#: app/help_checks.py
+msgid "System memory could not be read right now."
+msgstr "System memory could not be read right now."
+
+#: app/help_checks.py
+msgid "System memory is almost full: {free} MB free of {total} MB."
+msgstr "System memory is almost full: {free} MB free of {total} MB."
+
+#: app/help_checks.py
+msgid "System memory: {free} MB free of {total} MB."
+msgstr "System memory: {free} MB free of {total} MB."
+
+#: app/help_checks.py
+msgid "Task depth level: {level}."
+msgstr "Task depth level: {level}."
+
+#: app/help_checks.py
+msgid "Task limits: up to {steps} steps, {attempts} attempts per step and {revisions} plan revisions."
+msgstr "Task limits: up to {steps} steps, {attempts} attempts per step and {revisions} plan revisions."
+
+#: app/help_checks.py
+msgid "The MCP server configuration could not be read."
+msgstr "The MCP server configuration could not be read."
+
+#: app/help_checks.py
+msgid "The WeMM-Video service is disabled on this installation."
+msgstr "The WeMM-Video service is disabled on this installation."
+
+#: app/help_checks.py
+msgid "The WeMM-Video service is not configured; the hybrid path is used instead."
+msgstr "The WeMM-Video service is not configured; the hybrid path is used instead."
+
+#: app/help_checks.py
+msgid "The active model configuration could not be read right now."
+msgstr "The active model configuration could not be read right now."
+
+#: app/help_checks.py
+msgid "The camera module is not loaded."
+msgstr "The camera module is not loaded."
+
+#: app/help_checks.py
+msgid "The context window could not be read right now."
+msgstr "The context window could not be read right now."
+
+#: app/help_checks.py
+msgid "The context window is small ({tokens} tokens), so long conversations fill it quickly."
+msgstr "The context window is small ({tokens} tokens), so long conversations fill it quickly."
+
+#: app/help_checks.py
+msgid "The context window is {tokens} tokens."
+msgstr "The context window is {tokens} tokens."
+
+#: app/help_checks.py
+msgid "The graphics card has {total} MB, which may be too small for full-resolution image generation."
+msgstr "The graphics card has {total} MB, which may be too small for full-resolution image generation."
+
+#: app/help_checks.py
+msgid "The graphics card has {total} MB; Wan video needs about 15000 MB and may be reduced or refused."
+msgstr "The graphics card has {total} MB; Wan video needs about 15000 MB and may be reduced or refused."
+
+#: app/help_checks.py
+msgid "The graphics card is busy with another task right now."
+msgstr "The graphics card is busy with another task right now."
+
+#: app/help_checks.py
+msgid "The graphics card is busy with another task; background tasks are waiting."
+msgstr "The graphics card is busy with another task; background tasks are waiting."
+
+#: app/help_checks.py
+msgid "The graphics card is currently idle."
+msgstr "The graphics card is currently idle."
+
+#: app/help_checks.py
+msgid "The graphics card is not busy with another task."
+msgstr "The graphics card is not busy with another task."
+
+#: app/help_checks.py
+msgid "The graphics card state could not be checked right now."
+msgstr "The graphics card state could not be checked right now."
+
+#: app/help_checks.py
+msgid "The graphics memory fit of the model could not be calculated right now."
+msgstr "The graphics memory fit of the model could not be calculated right now."
+
+#: app/help_checks.py
+msgid "The graphics memory for WeMM-Video could not be determined right now."
+msgstr "The graphics memory for WeMM-Video could not be determined right now."
+
+#: app/help_checks.py
+msgid "The hardware platform could not be detected right now."
+msgstr "The hardware platform could not be detected right now."
+
+#: app/help_checks.py
+msgid "The hardware platform could not be read for the performance check."
+msgstr "The hardware platform could not be read for the performance check."
+
+#: app/help_checks.py
+msgid "The hybrid clip path needs speech recognition, which is not configured."
+msgstr "The hybrid clip path needs speech recognition, which is not configured."
+
+#: app/help_checks.py
+msgid "The image generation module is not loaded."
+msgstr "The image generation module is not loaded."
+
+#: app/help_checks.py
+msgid "The interface theme is stored in your browser."
+msgstr "The interface theme is stored in your browser."
+
+#: app/help_checks.py
+msgid "The longest clip is about {seconds} seconds."
+msgstr "The longest clip is about {seconds} seconds."
+
+#: app/help_checks.py
+msgid "The model catalog service is not reachable from the server."
+msgstr "The model catalog service is not reachable from the server."
+
+#: app/help_checks.py
+msgid "The model catalog service is reachable from the server."
+msgstr "The model catalog service is reachable from the server."
+
+#: app/help_checks.py
+msgid "The model configuration could not be read right now."
+msgstr "The model configuration could not be read right now."
+
+#: app/help_checks.py
+msgid "The model file for the {role} role is missing."
+msgstr "The model file for the {role} role is missing."
+
+#: app/help_checks.py
+msgid "The model file for the {role} role is present."
+msgstr "The model file for the {role} role is present."
+
+#: app/help_checks.py
+msgid "The model server state could not be read right now."
+msgstr "The model server state could not be read right now."
+
+#: app/help_checks.py
+msgid "The model storage disk could not be checked right now."
+msgstr "The model storage disk could not be checked right now."
+
+#: app/help_checks.py
+msgid "The model tier is chosen automatically from the graphics memory and system memory."
+msgstr "The model tier is chosen automatically from the graphics memory and system memory."
+
+#: app/help_checks.py
+msgid "The music generation module is not loaded."
+msgstr "The music generation module is not loaded."
+
+#: app/help_checks.py
+msgid "The public API is disabled on this installation."
+msgstr "The public API is disabled on this installation."
+
+#: app/help_checks.py
+msgid "The public API is enabled."
+msgstr "The public API is enabled."
+
+#: app/help_checks.py
+msgid "The request queue could not be checked right now."
+msgstr "The request queue could not be checked right now."
+
+#: app/help_checks.py
+msgid "The selected model fits the card: about {needed} MB of {total} MB."
+msgstr "The selected model fits the card: about {needed} MB of {total} MB."
+
+#: app/help_checks.py
+msgid "The selected model needs about {needed} MB, more than the {total} MB on the card; it may run partly on the CPU."
+msgstr "The selected model needs about {needed} MB, more than the {total} MB on the card; it may run partly on the CPU."
+
+#: app/help_checks.py
+msgid "The service queue could not be checked right now."
+msgstr "The service queue could not be checked right now."
+
+#: app/help_checks.py
+msgid "The service queue is not reachable."
+msgstr "The service queue is not reachable."
+
+#: app/help_checks.py
+msgid "The service queue is reachable."
+msgstr "The service queue is reachable."
+
+#: app/help_checks.py
+msgid "The skill loader can add skill instructions to a chat turn."
+msgstr "The skill loader can add skill instructions to a chat turn."
+
+#: app/help_checks.py
+msgid "The video generation module is not loaded."
+msgstr "The video generation module is not loaded."
+
+#: app/help_checks.py
+msgid "The vision projector for the {role} model is missing."
+msgstr "The vision projector for the {role} model is missing."
+
+#: app/help_checks.py
+msgid "There are {count} requests ahead of yours in the queue."
+msgstr "There are {count} requests ahead of yours in the queue."
+
+#: app/help_checks.py
+msgid "There is no daily limit on graphics-card time."
+msgstr "There is no daily limit on graphics-card time."
+
+#: app/help_checks.py
+msgid "This check is rendered in language: {lang}."
+msgstr "This check is rendered in language: {lang}."
+
+#: app/help_checks.py
+msgid "This graphics card ({total} MB) is below the {needed} MB threshold for WeMM-Video; the hybrid path is preferred."
+msgstr "This graphics card ({total} MB) is below the {needed} MB threshold for WeMM-Video; the hybrid path is preferred."
+
+#: app/help_checks.py
+msgid "This graphics card ({total} MB) meets the {needed} MB threshold for WeMM-Video."
+msgstr "This graphics card ({total} MB) meets the {needed} MB threshold for WeMM-Video."
+
+#: app/help_checks.py
+msgid "This installation runs on the CPU only, so answers are much slower than on a graphics card."
+msgstr "This installation runs on the CPU only, so answers are much slower than on a graphics card."
+
+#: app/help_checks.py
+msgid "This model keeps its n-gram table in system memory using a tensor offload rule, while the transformer stays on the graphics card."
+msgstr "This model keeps its n-gram table in system memory using a tensor offload rule, while the transformer stays on the graphics card."
+
+#: app/help_checks.py
+msgid "Throughput depends on the graphics card class; typical desktop cards range from about 15 to 120 tokens per second."
+msgstr "Throughput depends on the graphics card class; typical desktop cards range from about 15 to 120 tokens per second."
+
+#: app/help_checks.py
+msgid "Two-model mode is active: separate chat and reasoning models."
+msgstr "Two-model mode is active: separate chat and reasoning models."
+
+#: app/help_checks.py
+msgid "Two-model mode is active: switching between chat and reasoning reloads models and takes extra time."
+msgstr "Two-model mode is active: switching between chat and reasoning reloads models and takes extra time."
+
+#: app/help_checks.py
+msgid "Up to {count} API requests can wait for an answer at the same time."
+msgstr "Up to {count} API requests can wait for an answer at the same time."
+
+#: app/help_checks.py
+msgid "Upload storage allowance per account: {mb} MB."
+msgstr "Upload storage allowance per account: {mb} MB."
+
+#: app/help_checks.py
+msgid "Video backend: {backend}."
+msgstr "Video backend: {backend}."
+
+#: app/help_checks.py
+msgid "Video generation on the CPU uses a smaller format and takes longer."
+msgstr "Video generation on the CPU uses a smaller format and takes longer."
+
+#: app/help_checks.py
+msgid "Video generation service"
+msgstr "Video generation service"
+
+#: app/help_checks.py
+msgid "Video generation timeout: {seconds} seconds."
+msgstr "Video generation timeout: {seconds} seconds."
+
+#: app/help_checks.py
+msgid "Voice isolation accepts recordings up to {minutes} minutes (up to {seconds} seconds per request)."
+msgstr "Voice isolation accepts recordings up to {minutes} minutes (up to {seconds} seconds per request)."
+
+#: app/help_checks.py
+msgid "Voice isolation is not configured on this installation."
+msgstr "Voice isolation is not configured on this installation."
+
+#: app/help_checks.py
+msgid "Voice isolation service"
+msgstr "Voice isolation service"
+
+#: app/help_checks.py
+msgid "Wait a moment and try again; the model may need to reload."
+msgstr "Wait a moment and try again; the model may need to reload."
+
+#: app/help_checks.py
+msgid "Wait for other programs on the server to finish; the installation administrator can free memory."
+msgstr "Wait for other programs on the server to finish; the installation administrator can free memory."
+
+#: app/help_checks.py
+msgid "Wait for the current task to finish and try again."
+msgstr "Wait for the current task to finish and try again."
+
+#: app/help_checks.py
+msgid "Wait for the current task to finish."
+msgstr "Wait for the current task to finish."
+
+#: app/help_checks.py
+msgid "Wait for the first answer; the model is loaded on demand."
+msgstr "Wait for the first answer; the model is loaded on demand."
+
+#: app/help_checks.py
+msgid "Wait for the model to finish loading and ask again."
+msgstr "Wait for the model to finish loading and ask again."
+
+#: app/help_checks.py
+msgid "Wait for the queue to clear; one graphics card handles one task at a time."
+msgstr "Wait for the queue to clear; one graphics card handles one task at a time."
+
+#: app/help_checks.py
+msgid "Wan 2.2"
+msgstr "Wan 2.2"
+
+#: app/help_checks.py
+msgid "Wan video generation is disabled on a CPU-only host."
+msgstr "Wan video generation is disabled on a CPU-only host."
+
+#: app/help_checks.py
+msgid "Wan video generation on the CPU is extremely slow."
+msgstr "Wan video generation on the CPU is extremely slow."
+
+#: app/help_checks.py
+msgid "WeMM-Video service"
+msgstr "WeMM-Video service"
+
+#: app/help_checks.py
+msgid "Webhook delivery failures could not be checked right now."
+msgstr "Webhook delivery failures could not be checked right now."
+
+#: app/help_checks.py
+msgid "You have access to {count} camera rooms."
+msgstr "You have access to {count} camera rooms."
+
+#: app/help_checks.py
+msgid "You have no active API keys."
+msgstr "You have no active API keys."
+
+#: app/help_checks.py
+msgid "You have no scheduled items yet."
+msgstr "You have no scheduled items yet."
+
+#: app/help_checks.py
+msgid "You have {count} active API keys."
+msgstr "You have {count} active API keys."
+
+#: app/help_checks.py
+msgid "You have {count} scheduled items."
+msgstr "You have {count} scheduled items."
+
+#: app/help_checks.py
+msgid "Your API keys could not be checked right now."
+msgstr "Your API keys could not be checked right now."
+
+#: app/help_checks.py
+msgid "Your account can use network diagnostics."
+msgstr "Your account can use network diagnostics."
+
+#: app/help_checks.py
+msgid "Your account does not have network diagnostics access."
+msgstr "Your account does not have network diagnostics access."
+
+#: app/help_checks.py
+msgid "Your account has a webhook destination for reminders."
+msgstr "Your account has a webhook destination for reminders."
+
+#: app/help_checks.py
+msgid "Your account has no camera rooms assigned."
+msgstr "Your account has no camera rooms assigned."
+
+#: app/help_checks.py
+msgid "Your account permissions could not be checked right now."
+msgstr "Your account permissions could not be checked right now."
+
+#: app/help_checks.py
+msgid "Your camera room permissions could not be checked right now."
+msgstr "Your camera room permissions could not be checked right now."
+
+#: app/help_checks.py
+msgid "Your current chat has {count} messages."
+msgstr "Your current chat has {count} messages."
+
+#: app/help_checks.py
+msgid "Your last answer took {seconds} seconds."
+msgstr "Your last answer took {seconds} seconds."
+
+#: app/help_checks.py
+msgid "Your last answer used {prompt} input and {completion} output tokens."
+msgstr "Your last answer used {prompt} input and {completion} output tokens."
+
+#: app/help_checks.py
+msgid "Your request priority class: {value}."
+msgstr "Your request priority class: {value}."
+
+#: app/help_checks.py
+msgid "Your scheduled items could not be checked right now."
+msgstr "Your scheduled items could not be checked right now."
+
+#: app/help_checks.py
+msgid "{count} installed skills are shadowed by a bundled skill with the same name."
+msgstr "{count} installed skills are shadowed by a bundled skill with the same name."
+
+#: app/help_checks.py
+msgid "{count} model entries are loaded and ready in the model server."
+msgstr "{count} model entries are loaded and ready in the model server."
+
+#: app/help_checks.py
+msgid "{count} skills are disabled by the administrator."
+msgstr "{count} skills are disabled by the administrator."
+
+#: app/help_checks.py
+msgid "{service} is not configured on this installation."
+msgstr "{service} is not configured on this installation."
+
+#: app/help_checks.py
+msgid "{service} is not reachable."
+msgstr "{service} is not reachable."
+
+#: app/help_checks.py
+msgid "{service} is reachable."
+msgstr "{service} is reachable."
+
+#: app/help_checks.py
+msgid "Selected model: {model}."
+msgstr "Selected model: {model}."
+
+#: app/help_checks.py
+msgid "Chat/vision model: {model}."
+msgstr "Chat/vision model: {model}."
+
+#: app/help_checks.py
+msgid "Delete some files or documents in the chat and Documents tab to free space."
+msgstr "Delete some files or documents in the chat and Documents tab to free space."
+
+#: app/help_checks.py
+msgid "Model offload ({role}): 0 GPU layers, so the model runs only on the CPU."
+msgstr "Model offload ({role}): 0 GPU layers, so the model runs only on the CPU."
+
+#: app/help_checks.py
+msgid "Model offload ({role}): all layers are placed on the graphics card."
+msgstr "Model offload ({role}): all layers are placed on the graphics card."
+
+#: app/help_checks.py
+msgid "Model offload ({role}): {layers} expert layers run in system memory."
+msgstr "Model offload ({role}): {layers} expert layers run in system memory."
+
+#: app/help_checks.py
+msgid "Model offload ({role}): {layers} layers are on the graphics card and the rest run in system memory."
+msgstr "Model offload ({role}): {layers} layers are on the graphics card and the rest run in system memory."
+
+#: app/help_checks.py
+msgid "Model placement ({role}) looks healthy: {measured} MB used of about {expected} MB expected."
+msgstr "Model placement ({role}) looks healthy: {measured} MB used of about {expected} MB expected."
+
+#: app/help_checks.py
+msgid "Model placement ({role}): part of the model is kept in system memory instead of the graphics card."
+msgstr "Model placement ({role}): part of the model is kept in system memory instead of the graphics card."
+
+#: app/help_checks.py
+msgid "Model placement ({role}): the model fits on the graphics card."
+msgstr "Model placement ({role}): the model fits on the graphics card."
+
+#: app/help_checks.py
+msgid "Model placement ({role}): {measured} MB of graphics memory is used while about {expected} MB is expected; part of the weights stayed in system memory."
+msgstr "Model placement ({role}): {measured} MB of graphics memory is used while about {expected} MB is expected; part of the weights stayed in system memory."
+
+#: app/help_checks.py
+msgid "Reasoning model: {model}."
+msgstr "Reasoning model: {model}."
+
+#: app/help_checks.py
+msgid "Selected model for the {role} role: {model}."
+msgstr "Selected model for the {role} role: {model}."
+
+#: app/help_checks.py
+msgid "Start a new chat to free context if answers slow down or earlier messages are cut off."
+msgstr "Start a new chat to free context if answers slow down or earlier messages are cut off."
+
+#: app/help_checks.py
+msgid "The context window of the {role} model is small ({tokens} tokens), so long conversations fill it quickly."
+msgstr "The context window of the {role} model is small ({tokens} tokens), so long conversations fill it quickly."
+
+#: app/help_checks.py
+msgid "The context window of the {role} model is {tokens} tokens."
+msgstr "The context window of the {role} model is {tokens} tokens."
+
+#: app/help_checks.py
+msgid "This model ({role}) keeps its n-gram table in system memory using a tensor offload rule, while the transformer stays on the graphics card."
+msgstr "This model ({role}) keeps its n-gram table in system memory using a tensor offload rule, while the transformer stays on the graphics card."
+
+#: app/help_checks.py
+msgid "Upload storage has no size limit."
+msgstr "Upload storage has no size limit."
+
+#: app/help_checks.py
+msgid "Upload storage: {used} of {limit} MB used."
+msgstr "Upload storage: {used} of {limit} MB used."
+
+#: app/help_checks.py
+msgid "Your current session context size is {tokens} tokens."
+msgstr "Your current session context size is {tokens} tokens."
+
+#: app/help_checks.py
+msgid "Your current session context uses {used} of {total} tokens."
+msgstr "Your current session context uses {used} of {total} tokens."
+
+#: app/help_checks.py
+msgid "Your upload storage is almost full: {used} of {limit} MB used."
+msgstr "Your upload storage is almost full: {used} of {limit} MB used."
+
+#: app/help_checks.py
+msgid "Your upload storage is full: {used} of {limit} MB used."
+msgstr "Your upload storage is full: {used} of {limit} MB used."
+
+#: app/help_checks.py
+msgid "Your upload storage usage could not be checked right now."
+msgstr "Your upload storage usage could not be checked right now."
+
+#: app/help_checks.py
+msgid "chat/vision"
+msgstr "chat/vision"
+
+#: app/help_checks.py
+msgid "reasoning"
+msgstr "reasoning"
+
+#: app/help_checks.py
+msgid "universal"
+msgstr "universal"
 
 #~ msgid "Tool execution error: {error}"
 #~ msgstr "Tool execution error: {error}"

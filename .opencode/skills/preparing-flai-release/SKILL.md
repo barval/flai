@@ -37,6 +37,7 @@ python3 .opencode/skills/preparing-flai-release/scripts/check_behaviour_claims.p
 python3 .opencode/skills/preparing-flai-release/scripts/check_deploy_keys.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_mypy_ratchet.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_skills_coverage.py
+python3 .opencode/skills/preparing-flai-release/scripts/check_help_coverage.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_default_model.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_model_requirements.py
 python3 .opencode/skills/preparing-flai-release/scripts/check_readme_features.py
@@ -83,6 +84,8 @@ skills all worked. An unowned tool, a missing phrase in either language, or list
 length is a finding. A new chat tool is covered only when its entry in `TOOL_OWNER` names a
 capability **and** a bullet in both languages mentions it: measured, v13.7 added
 `list_documents` and `read_document` and the gate failed until both were declared.
+
+`check_help_coverage.py` compares the smart-help topic registry in `app/help_topics.py` with the reference files in both languages: every topic needs a non-empty `## <id>` section within the 1 500-character cap, and both files must carry the same ids, count and order. It also requires the bundled `flai-help` skill in both language variants to name `flai_check`, and both READMEs to link their HELP document. A topic added to the registry without a section, or a section without a matching README link, is a finding.
 
 `check_mypy_ratchet.py` reads the `ignore_errors` list from `pyproject.toml`, checks those
 modules again with the silence lifted, and fails when an entry reports nothing — a fixed

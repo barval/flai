@@ -131,8 +131,10 @@ header {
 .api-keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .api-keys-table th,
 .api-keys-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--flai-border); }
+.api-keys-date-line { display: block; white-space: nowrap; }
+.api-keys-table code { overflow-wrap: anywhere; }
 .api-keys-table tr.revoked td:not(:last-child) { opacity: 0.55; text-decoration: line-through; }
-.api-keys-revoke { padding: 2px 8px; color: var(--flai-danger); background: none; border: 1px solid var(--flai-danger); border-radius: 4px; cursor: pointer; }
+.api-keys-revoke { padding: 2px 8px; color: var(--flai-danger); background: none; border: 1px solid var(--flai-danger); border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
 .gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
 .tavily-title { font-weight: 600; margin-bottom: 4px; }
@@ -162,10 +164,14 @@ header {
 }
 .api-keys-header span { color: var(--flai-text); }
 @media (max-width: 600px) {
-    /* Narrow screens keep the horizontal scroll the keys table needs; the panel's own
-       vertical scroll comes from the base rule above, so the list never leaves the screen. */
-    .api-keys-panel { left: 16px; overflow-x: auto; }
-    .api-keys-table { min-width: 480px; }
+    /* The compact table combines Created/Used into two stacked lines, so it fits the
+       panel without a horizontal scrollbar; the panel's own vertical scroll comes from
+       the base rule above, so the list never leaves the screen. */
+    .api-keys-panel { left: 16px; overflow-x: hidden; }
+    .api-keys-table { min-width: 0; font-size: 12px; }
+    .api-keys-table th,
+    .api-keys-table td { padding: 4px 3px; word-break: break-word; }
+    .api-keys-date-line { white-space: normal; overflow-wrap: anywhere; }
 }
 
 .header-logo {

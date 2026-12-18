@@ -34,6 +34,7 @@ CLEAN_GATES = (
     "check_behaviour_claims.py",
     "check_deploy_keys.py",
     "check_skills_coverage.py",
+    "check_help_coverage.py",
     "check_readme_features.py",
 )
 
@@ -316,3 +317,51 @@ def test_readme_features_reports_an_unlinked_document(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert "UNLINKED DOC" in result.stdout and "docs/ORPHAN.md" in result.stdout
     assert "MISSING MARKER" in result.stdout and "[-FOO-]" in result.stdout
+
+
+@pytest.mark.unit
+def test_help_coverage_reports_a_missing_topic_section(tmp_path: Path) -> None:
+    """A registry topic without a reference section is a help answer with nothing to say."""
+    script = SCRIPTS / "check_help_coverage.py"
+    layout = tmp_path / ".opencode" / "skills" / "preparing-flai-release" / "scripts"
+    layout.mkdir(parents=True)
+    (layout / script.name).write_text(script.read_text(encoding="utf-8"), encoding="utf-8")
+
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "help_topics.py").write_text(
+        "HELP_TOPICS = (\n"
+        "    HelpTopic(\n"
+        '        id="alpha",\n'
+        "    ),\n"
+        "    HelpTopic(\n"
+        '        id="beta",\n'
+        "    ),\n"
+        ")\n",
+        encoding="utf-8",
+    )
+    for lang in ("en", "ru"):
+        folder = tmp_path / "prompts" / lang
+        folder.mkdir(parents=True)
+    (tmp_path / "prompts" / "en" / "help_topics.md").write_text(
+        "# Help\n\n## alpha\nAlpha steps.\n\n## beta\nBeta steps.\n", encoding="utf-8"
+    )
+    # The Russian file lost the second topic section.
+    (tmp_path / "prompts" / "ru" / "help_topics.md").write_text(
+        "# Help\n\n## alpha\nAlpha steps.\n", encoding="utf-8"
+    )
+    skill = tmp_path / "skills" / "flai-help"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("Call `flai_check`.\n", encoding="utf-8")
+    (skill / "SKILL.ru.md").write_text("Call `flai_check`.\n", encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "HELP.md").write_text("# Help\n", encoding="utf-8")
+    (tmp_path / "docs" / "HELP-ru.md").write_text("# Help\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("See [HELP.md](docs/HELP.md).\n", encoding="utf-8")
+    (tmp_path / "README-ru.md").write_text("See [HELP-ru.md](docs/HELP-ru.md).\n", encoding="utf-8")
+
+    result = _run(str(layout / script.name))
+
+    assert result.returncode == 1
+    assert "TOPIC MISSING" in result.stdout
+    assert "prompts/ru/help_topics.md" in result.stdout
+    assert "beta" in result.stdout

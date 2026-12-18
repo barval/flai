@@ -1,5 +1,29 @@
 ## [v14.1] — Unreleased
 
+### Added
+
+- **Smart help and diagnostics.** Chat how-to, setup and troubleshooting questions
+  (web search, video, documents, notifications, why an answer is slow, "check
+  yourself") now route through the kernel intent `help` or marker category 16
+  `[-HELP-]` to the chat loop with the bundled `skills/flai-help` skill and the
+  read-only `flai_check` tool. The registry `app/help_topics.py` defines 31 topics
+  with bilingual how-to references in `prompts/{en,ru}/help_topics.md`; the check
+  layer `app/help_checks.py` returns localized findings and reference steps
+  (`flai_check(topic="")` lists topics, `topic="all"` runs a 6 s self-diagnostic
+  report) with a 1.0 s probe timeout, a 60 s TTL cache, no writes and no secrets,
+  hosts, ports, paths or admin-panel instructions in user-facing text (the chat has
+  no administrator account; topics 25-30 are explained as managed by the installation
+  administrator). On an ordinary web-chat failure with an actionable finding, a
+  deterministic `🩺` cause and next step are appended to the same error message
+  (`diagnose_failure`, 2 s budget, no model call); API requests (sync and async
+  `/v1`), background-task sessions, cancellations, validation errors and healthy
+  checks leave the error unchanged. Docs: `docs/HELP.md` / `docs/HELP-ru.md`, README
+  links and the sixteen-category count, AGENTS map, ARCHITECTURE and SKILLS entries;
+  `check_readme_features.py` requires the smart-help phrase in both READMEs. Tests:
+  `tests/test_help_topics.py`, `tests/test_help_checks.py`, `tests/test_help_tool.py`,
+  `tests/test_help_skill.py`, `tests/test_kernel_help.py`, `tests/test_router_help.py`,
+  `tests/test_help_failure_diagnosis.py`, `tests/test_help_docs.py`.
+
 ### Changed
 
 - **New light and dark colour schemes on a shared token layer.** The light theme

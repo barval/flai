@@ -22,6 +22,9 @@ Choose exactly one:
 - schedule — the user asks to be reminded of something, or to have something done, at a
   stated time ("remind me tomorrow at nine", "every Friday at 16:00 check the logs",
   "in fifteen minutes remind me about the oven").
+- help — the user asks how to use or set up FLAI itself, where a control is, why a
+  feature does not work, why answers are slow, or asks to check the assistant's own
+  health ("check yourself", "run a self-diagnostic", "is everything working?").
 
 # KEY RULES
 - Past tense about the conversation itself is history, not the action it mentions. Past tense about the world —
@@ -85,6 +88,16 @@ Choose exactly one:
   "как файл") is none with write_document, never image or video — even when it describes a
   picture, a character or a scene. image means a raster picture; a drawing made of shapes and
   text that is asked for as a file is a document.
+- A question about FLAI's own features, setup or controls, a broken feature, slow answers,
+  or a request to check the assistant's own health is help — never search and never reasoning:
+  "how do I set up web search here", "how do I make a video", "how do I search in documents",
+  "I want to set up notifications — where do I go?", "why are you so slow", "run a self-diagnostic",
+  "как настроить здесь поиск", "подскажи как тут сделать видео", "как искать в документах",
+  "хочу настроить уведомления — куда зайти?", "почему так долго отвечаешь", "проверь себя".
+  Saying "search" or "video" in a how-to question about FLAI does not make it search or video.
+  A question about the world stays search or reasoning ("what is the weather", "how does a
+  search engine rank pages") and is not help. A request to actually make something ("make a
+  video of rain", "draw a cat") is video or image; help only explains how.
 
 # TOOLS
 The runtime tools currently available are listed below. Put at most 6 names in "tools"; use the exact names.
@@ -100,6 +113,7 @@ List a tool whenever the message needs a fact the model cannot know by itself:
 - throughput to an iperf3 server -> net_speed
 - a reminder at a stated time -> schedule_reminder
 - something to be DONE at a stated time -> schedule_action
+- how to use or set up FLAI, why a feature does not work, or a self-diagnostic -> flai_check
 For either scheduling tool, "query" is the user's request as written: the chat model needs
 their words to write the reminder or the goal.
 The six net_* tools exist only when the catalogue above lists them; when it does not, answer without them.

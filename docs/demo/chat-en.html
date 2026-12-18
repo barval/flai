@@ -704,8 +704,10 @@ header {
 .api-keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .api-keys-table th,
 .api-keys-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--flai-border); }
+.api-keys-date-line { display: block; white-space: nowrap; }
+.api-keys-table code { overflow-wrap: anywhere; }
 .api-keys-table tr.revoked td:not(:last-child) { opacity: 0.55; text-decoration: line-through; }
-.api-keys-revoke { padding: 2px 8px; color: var(--flai-danger); background: none; border: 1px solid var(--flai-danger); border-radius: 4px; cursor: pointer; }
+.api-keys-revoke { padding: 2px 8px; color: var(--flai-danger); background: none; border: 1px solid var(--flai-danger); border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
 .gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
 .tavily-title { font-weight: 600; margin-bottom: 4px; }
@@ -735,10 +737,14 @@ header {
 }
 .api-keys-header span { color: var(--flai-text); }
 @media (max-width: 600px) {
-    /* Narrow screens keep the horizontal scroll the keys table needs; the panel's own
-       vertical scroll comes from the base rule above, so the list never leaves the screen. */
-    .api-keys-panel { left: 16px; overflow-x: auto; }
-    .api-keys-table { min-width: 480px; }
+    /* The compact table combines Created/Used into two stacked lines, so it fits the
+       panel without a horizontal scrollbar; the panel's own vertical scroll comes from
+       the base rule above, so the list never leaves the screen. */
+    .api-keys-panel { left: 16px; overflow-x: hidden; }
+    .api-keys-table { min-width: 0; font-size: 12px; }
+    .api-keys-table th,
+    .api-keys-table td { padding: 4px 3px; word-break: break-word; }
+    .api-keys-date-line { white-space: normal; overflow-wrap: anywhere; }
 }
 
 .header-logo {
@@ -6997,8 +7003,10 @@ header {
 .api-keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .api-keys-table th,
 .api-keys-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--flai-border); }
+.api-keys-date-line { display: block; white-space: nowrap; }
+.api-keys-table code { overflow-wrap: anywhere; }
 .api-keys-table tr.revoked td:not(:last-child) { opacity: 0.55; text-decoration: line-through; }
-.api-keys-revoke { padding: 2px 8px; color: var(--flai-danger); background: none; border: 1px solid var(--flai-danger); border-radius: 4px; cursor: pointer; }
+.api-keys-revoke { padding: 2px 8px; color: var(--flai-danger); background: none; border: 1px solid var(--flai-danger); border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .tavily-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
 .gpu-budget-section { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--flai-border); text-align: left; }
 .tavily-title { font-weight: 600; margin-bottom: 4px; }
@@ -7028,10 +7036,14 @@ header {
 }
 .api-keys-header span { color: var(--flai-text); }
 @media (max-width: 600px) {
-    /* Narrow screens keep the horizontal scroll the keys table needs; the panel's own
-       vertical scroll comes from the base rule above, so the list never leaves the screen. */
-    .api-keys-panel { left: 16px; overflow-x: auto; }
-    .api-keys-table { min-width: 480px; }
+    /* The compact table combines Created/Used into two stacked lines, so it fits the
+       panel without a horizontal scrollbar; the panel's own vertical scroll comes from
+       the base rule above, so the list never leaves the screen. */
+    .api-keys-panel { left: 16px; overflow-x: hidden; }
+    .api-keys-table { min-width: 0; font-size: 12px; }
+    .api-keys-table th,
+    .api-keys-table td { padding: 4px 3px; word-break: break-word; }
+    .api-keys-date-line { white-space: normal; overflow-wrap: anywhere; }
 }
 
 .header-logo {
@@ -12438,8 +12450,7 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
                             <tr>
                                 <th>Name</th>
                                 <th>Key</th>
-                                <th>Created</th>
-                                <th>Last used</th>
+                                <th>Created / used</th>
                                 <th></th>
                             </tr>
                         </thead>
@@ -24719,15 +24730,19 @@ async function apiKeysLoad() {
         const nameCell = document.createElement('td');
         const prefixCell = document.createElement('td');
         const prefix = document.createElement('code');
-        const createdCell = document.createElement('td');
-        const usedCell = document.createElement('td');
+        const datesCell = document.createElement('td');
+        const createdLine = document.createElement('span');
+        const usedLine = document.createElement('span');
         const actionCell = document.createElement('td');
 
         nameCell.textContent = token.name;
         prefix.textContent = `${token.token_prefix}…`;
         prefixCell.appendChild(prefix);
-        createdCell.textContent = apiKeysFormatDate(token.created_at);
-        usedCell.textContent = token.revoked_at ? '—' : apiKeysFormatDate(token.last_used_at);
+        createdLine.className = 'api-keys-date-line';
+        createdLine.textContent = apiKeysFormatDate(token.created_at);
+        usedLine.className = 'api-keys-date-line';
+        usedLine.textContent = token.revoked_at ? '—' : apiKeysFormatDate(token.last_used_at);
+        datesCell.append(createdLine, usedLine);
 
         if (token.revoked_at) {
             row.classList.add('revoked');
@@ -24756,7 +24771,7 @@ async function apiKeysLoad() {
             actionCell.appendChild(revoke);
         }
 
-        row.append(nameCell, prefixCell, createdCell, usedCell, actionCell);
+        row.append(nameCell, prefixCell, datesCell, actionCell);
         body.appendChild(row);
     });
 }

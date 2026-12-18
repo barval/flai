@@ -81,6 +81,10 @@ sidecars, localisation and the UI — the way a person meets it.
    offloaded transformer layers and every timing in the report is wrong. A model or
    window that does not match the seed is a finding, not a fixture
    detail.
+6. Help routing inputs: `KERNEL_ENABLED`, and whether the bundled `flai-help` skill is
+   enabled (a disabled skill still routes help to `flai_check`; see block N). A
+   sidecar that is already down at this point is the input for N04; with every sidecar
+   up, N04's failure branch is `N/A`.
 
 ## The fixture
 
@@ -100,6 +104,7 @@ register, domain, cities, image) and then the cases:
 | I | negative and boundary cases | — |
 | J | router parity and languages | — |
 | M | long-term memory — PostgreSQL store, typed facts, adaptive recall, optional embedding sidecar | — |
+| N | smart help and diagnostics — help route, no actions, self-check, failure `🩺` block | 0 actions |
 
 Keep the counts: a chat request may spend at most **3** tool actions, a task at most
 **5** plan steps. A case that needs a sixth step is split into two tasks — that is the
@@ -327,6 +332,52 @@ Block I. Every limit: too many images, too large a file, a private address for t
 network tools, a forbidden camera room, a missing corpus for deep analysis, an SVG with
 a script, a malformed tool call, two uploads with one name, a cancelled task.
 
+### 8.5 Smart help and diagnostics (block N)
+
+Help questions about FLAI itself are routed to the chat loop with the tool selection
+narrowed to `flai_check` (plus the always-kept narrowing-exempt tools: skill loader,
+document tools, voice isolation, image-to-SVG and scheduler; no action is performed)
+and the bundled `flai-help` skill body loaded
+ahead of the question when that skill is enabled. If `flai-help` is disabled by the
+administrator, the help route still keeps `flai_check` and runs without the skill
+body. For the help turns N01–N03 and N05 (not N04's failure diagnosis) read
+`docker logs flai-web` for `Request kernel: intent=help` (or the marker fallback when
+the kernel is off), `Request kernel: skills=['flai-help'] -> chat loop`,
+`skill 'flai-help' loaded for this request` and `Tool call: flai_check(…)`; when
+`flai-help` is disabled, expect `flai_check` to be offered and called without the
+skill-loaded lines. The topic id is chosen by the model from the list offered by
+`flai_check`; record the id it passed and judge the answer against the returned check.
+The answer is judged on its content: verdict first, short numbered steps that name only
+real controls of this installation, the profile language, and no hostnames, ports,
+secrets, container names or admin-panel paths. `flai_check(topic="all")` for a
+self-diagnostic request returns problems and warnings with advice first and a
+"Works: …" summary after, or states that nothing failed.
+
+**A help turn performs nothing.** No `documents` row or file, no media artifact, no
+`tasks`/`task_steps` row, no `scheduler_items` row, no action tool call other than
+`flai_check` and no extra queued action task may appear for a help request — including
+one phrased with an action verb (N02). A help turn that creates anything is a finding
+even when its explanation is good.
+
+**N04 needs a sidecar that is down at the time of the sweep.** With one down, a
+web-chat request whose failure is wired to a topic (for example a song/`music`, video,
+images, transcription/`voice`, voice isolation or stem separation/`voice`, or an
+explicit crawl task/`page_reading`) ends in the usual localized `⚠️` error followed in
+the same message by the `🩺` cause and next-step block. The diagnosis is deterministic
+from the error handler: there is no help routing, skill load or `flai_check` call
+behind it, and N04 is judged on the saved message and the error log, not on a kernel
+decision. The TTS button route, the `read_page` tool (not offered while the crawler is
+down), the svg-trace, netdiag and optional memory-embed sidecars do not add the `🩺`
+block by design; a page-reading diagnosis needs the explicit crawl task. A healthy
+state, a user-input validation error, a cancelled request, an API request (`/v1`, sync
+or async) and a background-task session never get the block and their error text is
+unchanged. If no sidecar is down, mark the N04 failure branch `N/A` rather than failed;
+mark the healthy control `N/A` too when no healthy-path failure can be reproduced.
+
+**Cleanup for block N:** no artifacts are expected, so confirm the count of generated
+documents, tasks and media files did not change during the block. If N02 produced an
+artifact, record the finding and delete the file through the normal delete path.
+
 ### 9. Cleanup and report
 
 Delete every generated document through the application's own delete path, remove the
@@ -395,7 +446,7 @@ Two lists, in this order, plus the reason for anything that was not run:
 |------|------|-------|-------|----------|----------|
 
 `Evidence` is the log line, the file listing or the response id. Close the table with a
-one-line summary per block (`A`–`J`): "A — 6/6 routes correct in both languages", "E —
+one-line summary per block (`A`–`N`): "A — 6/6 routes correct in both languages", "E —
 9/9 formats open in a real reader", and so on. A block with a failure is summarised as
 the count that actually passed — never rounded up.
 

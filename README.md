@@ -18,7 +18,7 @@ FLAI is a self-hosted AI assistant that runs on your own computer or server. You
 
 - **Everything runs on your computer.** Chat, reasoning, image and video generation, voice, document search and web search work locally; nothing is sent to a cloud service. The only optional exception is web search through Tavily.
 - **One model at a time.** Heavy AI models take turns on your graphics card, so even an 8 GB card can run the basics and your computer does not run out of video memory.
-- **The assistant decides how to answer.** A language model classifies every message into one of fifteen categories — there are no keyword rules in the code.
+- **The assistant decides how to answer.** A language model classifies every message into one of sixteen categories — there are no keyword rules in the code.
 - **Understands text, pictures and documents.** Images and scanned PDFs are read by a vision model, the interface is available in English and Russian, and the assistant remembers useful facts between conversations.
 - **Works with other programs.** A public OpenAI-compatible API gives scripts and apps access to chat, embeddings, images, video, audio and files, with per-user keys and an interactive reference at `/v1/docs`.
 - **Runs with or without a graphics card.** NVIDIA cards with 8 GB of video memory or more are the recommended GPU option. AMD and Intel cards can run the core of FLAI on Vulkan, but that mode is still experimental. Without a graphics card, CPU-only mode runs the same features more slowly and automatically lowers media resolution to finish in time.
@@ -70,6 +70,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Music generation (ACE-Step 1.5 sidecar) | [MUSIC.md](docs/MUSIC.md) | [MUSIC-ru.md](docs/MUSIC-ru.md) |
 | Entities, relations, the knowledge-graph view | [GRAPH.md](docs/GRAPH.md) | [GRAPH-ru.md](docs/GRAPH-ru.md) |
 | Skills: format, installation, allowed-tools | [SKILLS.md](docs/SKILLS.md) | [SKILLS-ru.md](docs/SKILLS-ru.md) |
+| Smart help and diagnostics (31 topics, live checks, failure diagnosis) | [HELP.md](docs/HELP.md) | [HELP-ru.md](docs/HELP-ru.md) |
 | RAG quality measurement (hit@k, MRR, nDCG, latency) | [RAG_EVAL.md](docs/RAG_EVAL.md) | [RAG_EVAL-ru.md](docs/RAG_EVAL-ru.md) |
 | Users, backups, Model Hub, branding | [ADMINISTRATION.md](docs/ADMINISTRATION.md) | [ADMINISTRATION-ru.md](docs/ADMINISTRATION-ru.md) |
 | Health endpoint, Prometheus metrics | [MONITORING.md](docs/MONITORING.md) | [MONITORING-ru.md](docs/MONITORING-ru.md) |
@@ -84,6 +85,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v14.1
 
+- **Smart help and failure diagnosis.** Ask in chat how to set up web search, make a video or find your documents: the assistant loads the bundled `flai-help` skill, runs the read-only `flai_check` tool against this installation and answers with the current state and concrete steps in your language (topic `all` runs a self-diagnostic sweep over all 31 topics). When an ordinary web-chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background-task sessions are skipped. The chat has no administrator account, so help never shows secrets, hosts, ports or admin-panel paths. → [HELP.md](docs/HELP.md)
 - **Raised upload, storage and API limits, with tuned media ceilings.** Images, audio and voice notes accept up to 15 MB, documents up to 1000 files / 1 GB per user, and the API allows 120 requests per minute and 5000 per hour. Photos are resized to 2048 px on the longest side (1024 px when several images are attached), uploaded clips are stored at 768 px, audio transcription is capped at 30 minutes (`MAX_AUDIO_DURATION_SECONDS`) with a 600 s client timeout, and all limits stay editable in the admin panel. → [CONFIGURATION.md](docs/CONFIGURATION.md)
 
 ## 🖼 Demo
@@ -105,6 +107,7 @@ You do not need to enable everything: the basic installation already gives you c
 - **Intelligent chat** — the request kernel (or the marker router as its fallback) sends simple questions to a fast model and complex ones to a dedicated reasoning model, in one JSON decision.
 - **Native tool calling** — calculator, current time, date arithmetic, web search, document search, history search, page reading and camera snapshots, with live progress; every tool result is bounded and a repeated call is refused.
 - **Skills** — instruction sets in the portable `SKILL.md` format (Claude Code, opencode, pi). The catalog of names and descriptions enters the prompt, the body loads only when the model asks, and **Admin → Skills** installs, edits, disables and deletes them without touching git; a bundled skill wins a name collision. → [SKILLS.md](docs/SKILLS.md)
+- **Smart help and diagnostics** — ask how to set up a feature or why something is slow, or request a self-diagnostic: the bundled `flai-help` skill narrows the turn to the read-only `flai_check` tool alongside the always-kept narrowing-exempt tools (skill loader, document tools, voice isolation, image-to-SVG and scheduler; the skill body forbids using them to perform actions), which reports the live state of this installation and user-safe steps across 31 topics, in both languages. When a normal chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background tasks are skipped. → [HELP.md](docs/HELP.md)
 - **MCP servers** — connect external Model Context Protocol servers in the admin panel and their tools become callable, namespaced per server; a server that is down costs nothing.
 - **Deep analysis (RLM)** — a reasoning model works through your selected documents and an attached image step by step, with a sandboxed Python executor, sub-model calls, live lookups and a collapsible trace. → [DEEP_ANALYSIS.md](docs/DEEP_ANALYSIS.md)
 - **Network diagnostics** — DNS, whois, ping, traceroute, open ports, HTTP/TLS and link speed, each a typed tool that runs one program without a shell. The sidecar is optional, access is granted per user, and every call leaves an audit line. → [NET_TOOLS.md](docs/NET_TOOLS.md)
@@ -260,6 +263,7 @@ Every message is classified by the router model into one of these categories. Th
 | `[-WRITE-]` | **Create a document** | Ordinary chat with `write_document` | The tool's confirmation naming the file |
 | `[-VOICE-]` | **Isolate a voice from a recording** | Ordinary chat with `isolate_voice` over the attached audio | Audio message with the cleaned file, a player and a download |
 | `[-MUSIC-]` | **Song or instrumental music** | Ordinary chat with `generate_music` (lyrics are optional: empty means instrumental) | Audio message with the player, the lyrics and the file |
+| `[-HELP-]` | **Smart help** | Ordinary chat with the bundled `flai-help` skill and the read-only `flai_check` tool | The tool's live findings and the localized how-to steps for the topic |
 | `none` | **Chat with tools** | Multimodal model + native tool calling | Tool results + long-term memory + history |
 
 **How it behaves in practice:**

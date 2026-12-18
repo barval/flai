@@ -159,3 +159,25 @@ class TestApiKeyManagementRoutes:
 
         assert response.status_code == 201
         assert len(list_api_tokens("keyowner")) == 1
+
+    def test_key_table_combines_created_and_used_into_one_two_line_column(self, logged_in_client):
+        from pathlib import Path
+
+        html = logged_in_client.get("/chat").get_data(as_text=True)
+        header = re.search(r'<table class="api-keys-table">.*?</thead>', html, re.S)
+        assert header is not None
+        assert len(re.findall(r"<th(?:\s|>)", header.group(0))) == 4
+        assert "Создан / использован" in html or "Created / used" in html
+        assert "api_keys_col_created" not in html
+        assert "api_keys_col_last_used" not in html
+
+        script = Path("app/static/js/api-keys.js").read_text(encoding="utf-8")
+        assert script.count("api-keys-date-line") == 2
+        assert "row.append(nameCell, prefixCell, datesCell, actionCell)" in script
+
+        css = Path("app/static/css/header-footer.css").read_text(encoding="utf-8")
+        assert ".api-keys-date-line { display: block; white-space: nowrap; }" in css
+        assert ".api-keys-revoke { padding: 2px 8px;" in css
+        assert "cursor: pointer; white-space: nowrap; }" in css
+        assert "min-width: 480px" not in css
+        assert ".api-keys-panel { left: 16px; overflow-x: hidden; }" in css

@@ -65,6 +65,7 @@ CAPABILITIES: dict[str, tuple[str, str]] = {
     "backups": ("backups", "резервные копии"),
     "monitoring": ("monitoring", "мониторинг"),
     "universal_mode": ("one model or two", "одна модель или две"),
+    "help": ("smart help", "умные подсказки"),
 }
 
 NUMBER_WORDS: dict[int, tuple[str, str]] = {

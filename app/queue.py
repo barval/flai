@@ -1653,7 +1653,7 @@ class RedisRequestQueue:
         except Exception as e:
             self.app.logger.error(f"Error processing task {task_id}: {e}", exc_info=True)
             is_api_transcribe = (task.get("data") or {}).get("type") == "api_transcribe"
-            error_text = self._task_failure_text(task)
+            error_text = self._failure_text_for_task(task)
             self.redis.hset(
                 self.results_key,
                 task_id,
@@ -1926,6 +1926,115 @@ class RedisRequestQueue:
         self.app.logger.info(f"GPU budget refused task {task.get('id')} ({task_type}) for {login}: {used}s of {limit}m")
         return self._build_error_response(str(task.get("session_id") or ""), text, 0, lang)
 
+    @staticmethod
+    def _is_cancelled_error(error: str, lang: str, app: Any = None) -> bool:
+        """Whether the error is a user cancellation, which gets no diagnosis."""
+        text = str(error or "").strip()
+        if text.startswith("⚠️"):
+            text = text[len("⚠️") :].strip()
+        msgids = (
+            "Task cancelled",
+            "Task cancelled.",
+            "Request cancelled - too long in queue ({queue_time:.1f}s)",
+            "The action was cancelled",
+        )
+        prefixes = [msgid.split("{", 1)[0].strip() for msgid in msgids]
+        modules = getattr(app, "modules", None) if app is not None else None
+        base = modules.get("base") if isinstance(modules, dict) else None
+        if base is not None:
+            for msgid in msgids:
+                try:
+                    localized = str(base._(msgid, lang=lang) or "")
+                except Exception:
+                    continue
+                token = localized.split("{", 1)[0].strip()
+                if token:
+                    prefixes.append(token)
+        return any(prefix and text.startswith(prefix) for prefix in prefixes)
+
+    def _append_failure_diagnosis(
+        self,
+        error: str,
+        lang: str,
+        diagnostic_topic: str | None,
+        task: dict[str, Any] | None,
+        user_id: str | None,
+        *,
+        is_task_session: bool = False,
+    ) -> str:
+        """Append the localized failure diagnosis block when the topic applies.
+
+        A missing topic, an API request, a background-task session, a cancellation
+        or any exception from diagnostics leaves the original error untouched.
+        """
+        if not diagnostic_topic or is_task_session:
+            return error
+        is_api = bool(((task or {}).get("data") or {}).get("api_request"))
+        if is_api or self._is_cancelled_error(error, lang, self.app):
+            return error
+        login = user_id or (task or {}).get("user_id")
+        try:
+            from app import help_checks
+
+            diagnosed = help_checks.append_diagnosis(
+                error, diagnostic_topic, login=login, lang=lang, app=self.app
+            )
+        except Exception:
+            return error
+        return str(diagnosed) if diagnosed else error
+
+    def _diagnosed_error_text(
+        self,
+        session_id: str,
+        error: str,
+        lang: str,
+        diagnostic_topic: str,
+        task: dict[str, Any] | None,
+        user_id: str | None,
+    ) -> str:
+        """Append failure diagnosis for error paths that save their own message."""
+        try:
+            from .tasks.store import get_task
+
+            is_task_session = bool(session_id) and get_task(str(session_id)) is not None
+        except Exception:
+            is_task_session = False
+        return self._append_failure_diagnosis(
+            error, lang, diagnostic_topic, task, user_id, is_task_session=is_task_session
+        )
+
+    def _failure_text_for_task(self, task: dict[str, Any]) -> str:
+        """Unexpected-failure text for a task, with its mapped diagnosis when one applies."""
+        error_text = self._task_failure_text(task)
+        task_type = task.get("type") or (task.get("data") or {}).get("type")
+        if not task_type:
+            return error_text
+        try:
+            from app.help_topics import topic_for_task_type
+
+            topic = topic_for_task_type(str(task_type))
+        except Exception:
+            topic = None
+        if not topic:
+            return error_text
+        try:
+            context = (
+                self.app.app_context()
+                if callable(getattr(self.app, "app_context", None))
+                else contextlib.nullcontext()
+            )
+            with context:
+                return self._diagnosed_error_text(
+                    str(task.get("session_id") or ""),
+                    error_text,
+                    str(task.get("lang") or "ru"),
+                    topic,
+                    task,
+                    task.get("user_id"),
+                )
+        except Exception:
+            return error_text
+
     def _build_error_response(
         self,
         session_id: str,
@@ -1933,6 +2042,9 @@ class RedisRequestQueue:
         process_time: float,
         lang: str,
         http_status: int | None = None,
+        diagnostic_topic: str | None = None,
+        task: dict[str, Any] | None = None,
+        user_id: str | None = None,
     ) -> dict[str, Any]:
         """Build a standardized error response dict and save to DB.
 
@@ -1944,18 +2056,29 @@ class RedisRequestQueue:
         ever reads a chat message written there — the task view renders steps.
         Persisting one leaks an orphan ``messages`` row per failed step (15 found
         live), so it is skipped for a task session.
+
+        ``diagnostic_topic`` adds the read-only failure diagnosis block below the
+        original error for ordinary web-chat requests only.
         """
         from .db import save_message
         from .tasks.store import get_task
 
         completion_time = get_current_time_in_timezone_for_db(self.app)
-        prefix = "" if error.startswith("⚠️") else "⚠️ "
         msg_id = None
         try:
             is_task_session = session_id and get_task(str(session_id)) is not None
         except Exception as e:  # noqa: BLE001 — persistence must not mask the error
             self.app.logger.warning(f"task session lookup failed ({session_id}): {e}")
             is_task_session = False
+        error = self._append_failure_diagnosis(
+            error,
+            lang,
+            diagnostic_topic,
+            task,
+            user_id,
+            is_task_session=is_task_session,
+        )
+        prefix = "" if error.startswith("⚠️") else "⚠️ "
         if not is_task_session:
             msg_id = save_message(
                 session_id,
@@ -2655,13 +2778,16 @@ class RedisRequestQueue:
         if task and self._is_task_cancelled(task["id"]):
             self._publish_stream_event(task, "stream_cancelled")
             return self._build_error_response(
-                session_id, self.app.modules["base"]._("Task cancelled", lang=lang), 0, lang
+                session_id, self.app.modules["base"]._("Task cancelled", lang=lang), 0, lang,
+                diagnostic_topic="images",
+                task=task,
+                user_id=user_id,
             )
 
         # Wait for guaranteed free VRAM (multimodal model needs ~8GB with KV cache)
         if not self._wait_for_vram(self._get_vram_needed("multimodal")):
             error_msg = self.app.modules["base"]._("GPU memory unavailable. Try again in a moment.", lang=lang)
-            return self._build_error_response(session_id, error_msg, 0, lang)
+            return self._build_error_response(session_id, error_msg, 0, lang, diagnostic_topic="images", task=task, user_id=user_id)
 
         mm_start = time.time()
         if task:
@@ -2697,7 +2823,7 @@ class RedisRequestQueue:
         edit_data, error = self.app.modules["multimodal"].generate_edit_params(edit_prompt, file_data, lang=lang)
         mm_time = round(time.time() - mm_start, 1)
         if error:
-            return self._build_error_response(session_id, error, mm_time, lang)
+            return self._build_error_response(session_id, error, mm_time, lang, diagnostic_topic="images", task=task, user_id=user_id)
         # Repair mode: keep the edit local (low strength) so the rest of the
         # illustration survives; a full-strength edit would redraw the scene.
         if bool(data.get("repair")) and isinstance(edit_data, dict):
@@ -2722,7 +2848,10 @@ class RedisRequestQueue:
         if task and self._is_task_cancelled(task["id"]):
             self._publish_stream_event(task, "stream_cancelled")
             return self._build_error_response(
-                session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time, lang
+                session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time, lang,
+                diagnostic_topic="images",
+                task=task,
+                user_id=user_id,
             )
 
         edit_start = time.time()
@@ -2750,6 +2879,9 @@ class RedisRequestQueue:
                 image_result.get("error", self.app.modules["base"]._("Image editing failed", lang=lang)),
                 mm_time + edit_time,
                 lang,
+                diagnostic_topic="images",
+                task=task,
+                user_id=user_id,
             )
 
         # Show a notice when the image was downscaled — either the large-source
@@ -2879,7 +3011,10 @@ class RedisRequestQueue:
         data = (task or {}).get("data") or {}
         if "image" not in self.app.modules:
             return self._build_error_response(
-                session_id, self.app.modules["base"]._("Image generation module unavailable", lang=lang), 0, lang
+                session_id, self.app.modules["base"]._("Image generation module unavailable", lang=lang), 0, lang,
+                diagnostic_topic="images",
+                task=task,
+                user_id=user_id,
             )
         image_module = self.app.modules["image"]
         if not image_module.available:
@@ -2904,17 +3039,20 @@ class RedisRequestQueue:
         if task and self._is_task_cancelled(task["id"]):
             self._publish_stream_event(task, "stream_cancelled")
             return self._build_error_response(
-                session_id, self.app.modules["base"]._("Task cancelled", lang=lang), 0, lang
+                session_id, self.app.modules["base"]._("Task cancelled", lang=lang), 0, lang,
+                diagnostic_topic="images",
+                task=task,
+                user_id=user_id,
             )
 
         # Wait for guaranteed free VRAM (multimodal model needs ~8GB with KV cache)
         if not self._wait_for_vram(self._get_vram_needed("multimodal")):
             error_msg = self.app.modules["base"]._("GPU memory unavailable. Try again in a moment.", lang=lang)
-            return self._build_error_response(session_id, error_msg, 0, lang)
+            return self._build_error_response(session_id, error_msg, 0, lang, diagnostic_topic="images", task=task, user_id=user_id)
 
         if not self._check_vram_ready(self._get_vram_needed("multimodal")):
             error_msg = self.app.modules["base"]._("GPU memory check failed. Please try again.", lang=lang)
-            return self._build_error_response(session_id, error_msg, 0, lang)
+            return self._build_error_response(session_id, error_msg, 0, lang, diagnostic_topic="images", task=task, user_id=user_id)
 
         mm_start = time.time()
         if task:
@@ -2967,7 +3105,7 @@ class RedisRequestQueue:
         )
         mm_time = round(time.time() - mm_start, 1)
         if error:
-            return self._build_error_response(session_id, error, mm_time, lang)
+            return self._build_error_response(session_id, error, mm_time, lang, diagnostic_topic="images", task=task, user_id=user_id)
         prompt_data = self._ensure_prompt_entities(task, prompt_data)
         if isinstance(prompt_data, dict) and not explicit_text:
             prompt_data = self._append_no_text_clause(prompt_data, "prompt")
@@ -2975,7 +3113,10 @@ class RedisRequestQueue:
         if task and self._is_task_cancelled(task["id"]):
             self._publish_stream_event(task, "stream_cancelled")
             return self._build_error_response(
-                session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time, lang
+                session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time, lang,
+                diagnostic_topic="images",
+                task=task,
+                user_id=user_id,
             )
 
         gen_start = time.time()
@@ -2998,7 +3139,7 @@ class RedisRequestQueue:
         if not image_result["success"]:
             # Reload multimodal for next request even on failure
             self._preload_multimodal_sync()
-            return self._build_error_response(session_id, image_result["error"], mm_time + gen_time, lang)
+            return self._build_error_response(session_id, image_result["error"], mm_time + gen_time, lang, diagnostic_topic="images", task=task, user_id=user_id)
 
         # CPU mode halves the generation size: surface the reduced resolution.
         # Only for chat — a task step keeps the notice out of the chat tables.
@@ -3531,6 +3672,9 @@ class RedisRequestQueue:
                 self.app.modules["base"]._("Reasoning model unavailable: GPU memory check failed. Try again.", lang),
                 0,
                 lang,
+                diagnostic_topic="deep_analysis",
+                task=task,
+                user_id=user_id,
             )
 
         # Attached image: describe it with the multimodal model and treat the
@@ -3555,6 +3699,9 @@ class RedisRequestQueue:
                     ),
                     0,
                     lang,
+                    diagnostic_topic="deep_analysis",
+                    task=task,
+                    user_id=user_id,
                 )
             multimodal = self.app.modules.get("multimodal")
             if not multimodal:
@@ -3563,6 +3710,9 @@ class RedisRequestQueue:
                     self.app.modules["base"]._("Unable to recognize the image for deep analysis", lang),
                     0,
                     lang,
+                    diagnostic_topic="deep_analysis",
+                    task=task,
+                    user_id=user_id,
                 )
             # Describe each image one by one (one GPU session, sequential calls).
             for img_part in rlm_images:
@@ -3571,7 +3721,7 @@ class RedisRequestQueue:
                     message = describe_error or self.app.modules["base"]._(
                         "Unable to recognize the image for deep analysis", lang
                     )
-                    return self._build_error_response(session_id, message, 0, lang)
+                    return self._build_error_response(session_id, message, 0, lang, diagnostic_topic="deep_analysis", task=task, user_id=user_id)
                 image_name = img_part.get("name") or self.app.modules["base"]._("Image", lang=lang)
                 corpus[f"Изображение ({image_name})"] = description
 
@@ -3603,6 +3753,9 @@ class RedisRequestQueue:
                 ),
                 0,
                 lang,
+                diagnostic_topic="deep_analysis",
+                task=task,
+                user_id=user_id,
             )
 
         rm.mark_rlm_busy()
@@ -3651,7 +3804,7 @@ class RedisRequestQueue:
                 ),
             }
             error_msg = local_errors.get(result.error, result.error)
-            return self._build_error_response(session_id, error_msg, elapsed, lang)
+            return self._build_error_response(session_id, error_msg, elapsed, lang, diagnostic_topic="deep_analysis", task=task, user_id=user_id)
         if not result.answer.strip():
             # Empty answer without an error flag (e.g. the model burned every
             # step on failed tool calls) — surface a real error instead of
@@ -3661,6 +3814,9 @@ class RedisRequestQueue:
                 self.app.modules["base"]._("No response from reasoning model", lang),
                 elapsed,
                 lang,
+                diagnostic_topic="deep_analysis",
+                task=task,
+                user_id=user_id,
             )
 
         subtask_result = self._subtask_envelope(
@@ -3797,7 +3953,7 @@ class RedisRequestQueue:
             rag_time = round(time.time() - rag_start, 1)
             if rag_answer is not None:
                 if self._is_llm_error_string(rag_answer):
-                    return self._build_error_response(session_id, rag_answer, rag_time, lang)
+                    return self._build_error_response(session_id, rag_answer, rag_time, lang, diagnostic_topic="document_search", task=task, user_id=user_id)
                 model_name = rag_model.replace(".gguf", "") if rag_model else ""
                 model_used = model_name + " (RAG)" if model_name else "unknown (RAG)"
                 self.app.logger.info(f"RAG answered in reasoning request: {query[:50]}...")
@@ -3861,7 +4017,7 @@ class RedisRequestQueue:
             error_msg = self._gpu_refusal_message(
                 lang, "Reasoning model unavailable: GPU memory check failed. Try again."
             )
-            return self._build_error_response(session_id, error_msg, 0, lang)
+            return self._build_error_response(session_id, error_msg, 0, lang, diagnostic_topic="models", task=task, user_id=user_id)
 
         current_time_str = get_current_time_in_timezone(self.app)
         stream_start = time.time()
@@ -3946,9 +4102,12 @@ class RedisRequestQueue:
                     self.app.modules["base"]._("No response from reasoning model", lang),
                     reasoning_time,
                     lang,
+                    diagnostic_topic="models",
+                    task=task,
+                    user_id=user_id,
                 )
         if self._is_llm_error_string(full_response):
-            return self._build_error_response(session_id, full_response, reasoning_time, lang)
+            return self._build_error_response(session_id, full_response, reasoning_time, lang, diagnostic_topic="models", task=task, user_id=user_id)
 
         result = self._save_and_respond(
             session_id,
@@ -4022,7 +4181,9 @@ class RedisRequestQueue:
 
         if not visual or not audio:
             return self._build_error_response(
-                session_id, base._("The attached files could not be read", lang=lang), 0, lang
+                session_id, base._("The attached files could not be read", lang=lang), 0, lang,
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         out_dir = Path(self.app.config["UPLOAD_FOLDER"]) / session_id
@@ -4045,7 +4206,10 @@ class RedisRequestQueue:
         except MediaMuxError as exc:
             self.logger.warning(f"Media mux failed ({exc.code}): {exc.detail}")
             return self._build_error_response(
-                session_id, base._("Could not combine the video and the audio", lang=lang), 0, lang
+                session_id, base._("Could not combine the video and the audio", lang=lang), 0, lang,
+                diagnostic_topic="video",
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         prefix = "🎬 " + base._("Video with the attached audio", lang=lang)
@@ -4152,7 +4316,10 @@ class RedisRequestQueue:
         module = self.app.modules.get("music")
         if module is None:
             return self._build_error_response(
-                session_id, base._("Music generation module unavailable", lang=lang), 0, lang
+                session_id, base._("Music generation module unavailable", lang=lang), 0, lang,
+                diagnostic_topic="music",
+                task=task,
+                user_id=user_id,
             )
 
         self._publish_stream_event(task, "task_progress", {"stage": "preparing_gpu"})
@@ -4167,7 +4334,10 @@ class RedisRequestQueue:
         # "Music generation failed".
         if not self._wait_for_vram(needed, timeout=180):
             return self._build_error_response(
-                session_id, base._("GPU memory unavailable. Try again in a moment.", lang=lang), 0, lang
+                session_id, base._("GPU memory unavailable. Try again in a moment.", lang=lang), 0, lang,
+                diagnostic_topic="music",
+                task=task,
+                user_id=user_id,
             )
 
         seed: int | None = None
@@ -4233,7 +4403,10 @@ class RedisRequestQueue:
                     )
         except MusicError:
             return self._build_error_response(
-                session_id, base._("Music generation failed", lang=lang), time.time() - started, lang
+                session_id, base._("Music generation failed", lang=lang), time.time() - started, lang,
+                diagnostic_topic="music",
+                task=task,
+                user_id=user_id,
             )
         # The sidecar keeps ~5.5 GB and has no unload endpoint, so the card is
         # reclaimed by restarting it. That used to happen here, in a finally,
@@ -4345,7 +4518,7 @@ class RedisRequestQueue:
         self._publish_stream_event(task, "task_progress", {"stage": "voice_isolating"})
 
         if self._is_task_cancelled(str(task.get("id"))):
-            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang, diagnostic_topic="voice", task=task, user_id=task.get("user_id"))
 
         raw: bytes | None = None
         relative = str(data.get("file_path") or "")
@@ -4365,6 +4538,8 @@ class RedisRequestQueue:
                 base._("There is no audio attached to this message. Attach the recording and ask again.", lang=lang),
                 0,
                 lang,
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         # The sidecar counts minutes; the panel counts seconds.
@@ -4447,13 +4622,19 @@ class RedisRequestQueue:
                             base._("GPU memory unavailable. Try again in a moment.", lang=lang),
                             time.time() - started,
                             lang,
+                            diagnostic_topic="voice",
+                            task=task,
+                            user_id=task.get("user_id"),
                         )
                     cleaned = _isolate_cancellable()
             else:
                 cleaned = _isolate_cancellable()
             if cleaned is None:
                 return self._build_error_response(
-                    session_id, base._("Task cancelled", lang=lang), time.time() - started, lang
+                    session_id, base._("Task cancelled", lang=lang), time.time() - started, lang,
+                    diagnostic_topic="voice",
+                    task=task,
+                    user_id=task.get("user_id"),
                 )
         except voice_isolation.IsolationTooLongError:
             return self._build_error_response(
@@ -4463,6 +4644,8 @@ class RedisRequestQueue:
                 ).format(minutes=max_minutes),
                 time.time() - started,
                 lang,
+                task=task,
+                user_id=task.get("user_id"),
             )
         except voice_isolation.IsolationError as exc:
             self.logger.warning(f"voice_isolate: {exc}")
@@ -4471,6 +4654,9 @@ class RedisRequestQueue:
                 base._("The voice could not be isolated from this recording.", lang=lang),
                 time.time() - started,
                 lang,
+                diagnostic_topic="voice",
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         finally:
@@ -4494,6 +4680,9 @@ class RedisRequestQueue:
                 base._("The voice could not be isolated from this recording.", lang=lang),
                 elapsed,
                 lang,
+                diagnostic_topic="voice",
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         relative_out = os.path.join(session_id, file_name)
@@ -4546,13 +4735,15 @@ class RedisRequestQueue:
 
         self._publish_stream_event(task, "task_progress", {"stage": "watching_video"})
         if self._is_task_cancelled(str(task.get("id"))):
-            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang, diagnostic_topic="video_understanding", task=task, user_id=task.get("user_id"))
 
         relative = str(data.get("video_path") or "")
         path = Path(self.app.config["UPLOAD_FOLDER"]) / relative if relative else None
         if not path or not path.is_file():
             return self._build_error_response(
-                session_id, base._("The attached video could not be read.", lang=lang), 0, lang
+                session_id, base._("The attached video could not be read.", lang=lang), 0, lang,
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         cap = int(setting("WEMM_VIDEO_MAX_SECONDS", 120) or 120)
@@ -4565,6 +4756,8 @@ class RedisRequestQueue:
                 ).format(seconds=cap),
                 0,
                 lang,
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         needed = int(setting("WEMM_VIDEO_VRAM_MB", 7200) or 0)
@@ -4578,6 +4771,9 @@ class RedisRequestQueue:
                         base._("GPU memory unavailable. Try again in a moment.", lang=lang),
                         time.time() - started,
                         lang,
+                        diagnostic_topic="video_understanding",
+                        task=task,
+                        user_id=task.get("user_id"),
                     )
             except Exception as exc:  # noqa: BLE001 - the sidecar's own failure is clearer
                 self.logger.debug(f"video_understand: VRAM gate: {exc}")
@@ -4605,7 +4801,10 @@ class RedisRequestQueue:
                 wemm.cancel()
                 worker.join(timeout=30)
                 return self._build_error_response(
-                    session_id, base._("Task cancelled", lang=lang), time.time() - started, lang
+                    session_id, base._("Task cancelled", lang=lang), time.time() - started, lang,
+                    diagnostic_topic="video_understanding",
+                    task=task,
+                    user_id=task.get("user_id"),
                 )
             worker.join(timeout=1.0)
 
@@ -4620,7 +4819,10 @@ class RedisRequestQueue:
             }
             sentence = sentences.get(error.code, "Video analysis is not available right now.")
             return self._build_error_response(
-                session_id, base._(sentence, lang=lang), time.time() - started, lang
+                session_id, base._(sentence, lang=lang), time.time() - started, lang,
+                diagnostic_topic="video_understanding",
+                task=task,
+                user_id=task.get("user_id"),
             )
         if error is not None:
             self.logger.warning(f"video_understand: {error}")
@@ -4629,6 +4831,9 @@ class RedisRequestQueue:
                 base._("The video could not be analysed.", lang=lang),
                 time.time() - started,
                 lang,
+                diagnostic_topic="video_understanding",
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         result = outcome.get("result") or {}
@@ -4669,13 +4874,15 @@ class RedisRequestQueue:
 
         self._publish_stream_event(task, "task_progress", {"stage": "watching_video"})
         if self._is_task_cancelled(str(task.get("id"))):
-            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang, diagnostic_topic="video_understanding", task=task, user_id=task.get("user_id"))
 
         relative = str(data.get("video_path") or "")
         path = Path(self.app.config["UPLOAD_FOLDER"]) / relative if relative else None
         if not path or not path.is_file():
             return self._build_error_response(
-                session_id, base._("The attached video could not be read.", lang=lang), 0, lang
+                session_id, base._("The attached video could not be read.", lang=lang), 0, lang,
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         # No 120 s ceiling here: that is the WeMM sidecar's limit. The hybrid
@@ -4700,7 +4907,10 @@ class RedisRequestQueue:
                 frames_b64 = [base64.b64encode(frame.read_bytes()).decode() for frame in frames]
                 if self._is_task_cancelled(str(task.get("id"))):
                     return self._build_error_response(
-                        session_id, base._("Task cancelled", lang=lang), time.time() - started, lang
+                        session_id, base._("Task cancelled", lang=lang), time.time() - started, lang,
+                        diagnostic_topic="video_understanding",
+                        task=task,
+                        user_id=task.get("user_id"),
                     )
                 if frames and _clip_has_audio(str(path)):
                     audio = work / "soundtrack.mp3"
@@ -4733,7 +4943,10 @@ class RedisRequestQueue:
 
         if not frames_b64:
             return self._build_error_response(
-                session_id, base._("The video could not be analysed.", lang=lang), time.time() - started, lang
+                session_id, base._("The video could not be analysed.", lang=lang), time.time() - started, lang,
+                diagnostic_topic="video_understanding",
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         language_name = {"ru": "Russian", "en": "English"}.get(lang, "the user's language")
@@ -4768,6 +4981,9 @@ class RedisRequestQueue:
                 text or base._("The video could not be analysed.", lang=lang),
                 time.time() - started,
                 lang,
+                diagnostic_topic="video_understanding",
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         elapsed = round(time.time() - started, 1)
@@ -4805,7 +5021,7 @@ class RedisRequestQueue:
 
         self._publish_stream_event(task, "task_progress", {"stage": "separating_stems"})
         if self._is_task_cancelled(str(task.get("id"))):
-            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang)
+            return self._build_error_response(session_id, base._("Task cancelled", lang=lang), 0, lang, diagnostic_topic="voice", task=task, user_id=task.get("user_id"))
 
         raw: bytes | None = None
         relative = str(data.get("file_path") or "")
@@ -4821,7 +5037,9 @@ class RedisRequestQueue:
                 raw = None
         if not raw:
             return self._build_error_response(
-                session_id, base._("The attached recording could not be read.", lang=lang), 0, lang
+                session_id, base._("The attached recording could not be read.", lang=lang), 0, lang,
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         try:
@@ -4834,7 +5052,10 @@ class RedisRequestQueue:
         except stems.StemError as exc:
             self.logger.warning(f"stem_separate: {exc}")
             return self._build_error_response(
-                session_id, base._("Stem separation failed", lang=lang), time.time() - started, lang
+                session_id, base._("Stem separation failed", lang=lang), time.time() - started, lang,
+                diagnostic_topic="voice",
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         from datetime import datetime as _datetime
@@ -4846,7 +5067,10 @@ class RedisRequestQueue:
         except OSError as exc:
             self.logger.error(f"stem_separate: cannot write the archive: {exc}")
             return self._build_error_response(
-                session_id, base._("Stem separation failed", lang=lang), time.time() - started, lang
+                session_id, base._("Stem separation failed", lang=lang), time.time() - started, lang,
+                diagnostic_topic="voice",
+                task=task,
+                user_id=task.get("user_id"),
             )
 
         message_text = json.dumps(
@@ -4888,7 +5112,10 @@ class RedisRequestQueue:
         """Handle video generation from text (router action_type='video')."""
         if "video" not in self.app.modules:
             return self._build_error_response(
-                session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang
+                session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang,
+                diagnostic_topic="video",
+                task=task,
+                user_id=user_id,
             )
 
         # Pre-operation monitoring and cleanup
@@ -4902,12 +5129,12 @@ class RedisRequestQueue:
             # Wait for guaranteed free VRAM with no LLM processes (multimodal model)
             if not self._wait_for_vram(self._get_vram_needed("multimodal")):
                 error_msg = self.app.modules["base"]._("GPU memory unavailable. Try again in a moment.", lang=lang)
-                return self._build_error_response(session_id, error_msg, 0, lang)
+                return self._build_error_response(session_id, error_msg, 0, lang, diagnostic_topic="video", task=task, user_id=user_id)
 
             # Final verification that VRAM is usable
             if not self._check_vram_ready(self._get_vram_needed("multimodal")):
                 error_msg = self.app.modules["base"]._("GPU memory check failed. Please try again.", lang=lang)
-                return self._build_error_response(session_id, error_msg, 0, lang)
+                return self._build_error_response(session_id, error_msg, 0, lang, diagnostic_topic="video", task=task, user_id=user_id)
 
             mm_start = time.time()
             if task:
@@ -4933,7 +5160,7 @@ class RedisRequestQueue:
             )
             mm_time = round(time.time() - mm_start, 1)
             if error:
-                return self._build_error_response(session_id, error, mm_time, lang)
+                return self._build_error_response(session_id, error, mm_time, lang, diagnostic_topic="video", task=task, user_id=user_id)
             # A second, independent call on the same loaded model: it sees only the
             # user's request, never the visual prompt, and its answer never reaches
             # the video model. Measured: one JSON carrying both halves bled, the
@@ -4949,7 +5176,10 @@ class RedisRequestQueue:
             if task and self._is_task_cancelled(task["id"]):
                 self._publish_stream_event(task, "stream_cancelled")
                 return self._build_error_response(
-                    session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time, lang
+                    session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time, lang,
+                    diagnostic_topic="video",
+                    task=task,
+                    user_id=user_id,
                 )
 
             # CRITICAL: Unload multimodal model AFTER params generated but BEFORE video.
@@ -4964,11 +5194,11 @@ class RedisRequestQueue:
                 error_msg = self.app.modules["base"]._(
                     "GPU memory unavailable after unloading LLM. Try again.", lang=lang
                 )
-                return self._build_error_response(session_id, error_msg, mm_time, lang)
+                return self._build_error_response(session_id, error_msg, mm_time, lang, diagnostic_topic="video", task=task, user_id=user_id)
 
             prompt_data, cpu_error = self._apply_video_limits(task, prompt_data, lang, session_id)
             if cpu_error:
-                return self._build_error_response(session_id, cpu_error, 0, lang)
+                return self._build_error_response(session_id, cpu_error, 0, lang, diagnostic_topic="video", task=task, user_id=user_id)
             prompt_data = prompt_data or {}
 
             gen_start = time.time()
@@ -4991,7 +5221,10 @@ class RedisRequestQueue:
             if task and self._is_task_cancelled(task["id"]):
                 self._publish_stream_event(task, "stream_cancelled")
                 return self._build_error_response(
-                    session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time + gen_time, lang
+                    session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time + gen_time, lang,
+                    diagnostic_topic="video",
+                    task=task,
+                    user_id=user_id,
                 )
 
             if not video_result["success"]:
@@ -5006,7 +5239,7 @@ class RedisRequestQueue:
                         record_ltx_video_oom()
                     except Exception:
                         pass
-                return self._build_error_response(session_id, err_msg, mm_time + gen_time, lang)
+                return self._build_error_response(session_id, err_msg, mm_time + gen_time, lang, diagnostic_topic="video", task=task, user_id=user_id)
 
             # Record peak VRAM for future estimates
             try:
@@ -5071,7 +5304,10 @@ class RedisRequestQueue:
                 elif music_error == "cancelled":
                     self._publish_stream_event(task, "stream_cancelled")
                     return self._build_error_response(
-                        session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time + gen_time, lang
+                        session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time + gen_time, lang,
+                        diagnostic_topic="video",
+                        task=task,
+                        user_id=user_id,
                     )
                 else:
                     self.logger.warning(f"Clip answered without music ({music_error})")
@@ -5289,7 +5525,10 @@ class RedisRequestQueue:
         """Handle video generation from image + text ([-VIDEO-] marker route)."""
         if "video" not in self.app.modules:
             return self._build_error_response(
-                session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang
+                session_id, self.app.modules["base"]._("Video generation module unavailable", lang=lang), 0, lang,
+                diagnostic_topic="video",
+                task=task,
+                user_id=user_id,
             )
 
         # Pre-operation monitoring and VRAM cleanup
@@ -5303,11 +5542,11 @@ class RedisRequestQueue:
             # Wait for guaranteed free VRAM (multimodal model needs ~8GB with KV cache)
             if not self._wait_for_vram(self._get_vram_needed("multimodal")):
                 error_msg = self.app.modules["base"]._("GPU memory unavailable. Try again in a moment.", lang=lang)
-                return self._build_error_response(session_id, error_msg, 0, lang)
+                return self._build_error_response(session_id, error_msg, 0, lang, diagnostic_topic="video", task=task, user_id=user_id)
 
             if not self._check_vram_ready(self._get_vram_needed("multimodal")):
                 error_msg = self.app.modules["base"]._("GPU memory check failed. Please try again.", lang=lang)
-                return self._build_error_response(session_id, error_msg, 0, lang)
+                return self._build_error_response(session_id, error_msg, 0, lang, diagnostic_topic="video", task=task, user_id=user_id)
 
             mm_start = time.time()
             if task:
@@ -5338,12 +5577,15 @@ class RedisRequestQueue:
             )
             mm_time = round(time.time() - mm_start, 1)
             if error:
-                return self._build_error_response(session_id, error, mm_time, lang)
+                return self._build_error_response(session_id, error, mm_time, lang, diagnostic_topic="video", task=task, user_id=user_id)
 
             if task and self._is_task_cancelled(task["id"]):
                 self._publish_stream_event(task, "stream_cancelled")
                 return self._build_error_response(
-                    session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time, lang
+                    session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time, lang,
+                    diagnostic_topic="video",
+                    task=task,
+                    user_id=user_id,
                 )
 
             # CRITICAL: Unload multimodal model AFTER params generated but BEFORE video.
@@ -5355,7 +5597,7 @@ class RedisRequestQueue:
                 error_msg = self.app.modules["base"]._(
                     "GPU memory unavailable after unloading LLM. Try again.", lang=lang
                 )
-                return self._build_error_response(session_id, error_msg, mm_time, lang)
+                return self._build_error_response(session_id, error_msg, mm_time, lang, diagnostic_topic="video", task=task, user_id=user_id)
 
             # Resize the source image up-front so the resize notice reaches the
             # user BEFORE the memory-degradation decision below.
@@ -5399,7 +5641,7 @@ class RedisRequestQueue:
 
             prompt_data, cpu_error = self._apply_video_limits(task, prompt_data, lang, session_id)
             if cpu_error:
-                return self._build_error_response(session_id, cpu_error, 0, lang)
+                return self._build_error_response(session_id, cpu_error, 0, lang, diagnostic_topic="video", task=task, user_id=user_id)
             prompt_data = prompt_data or {}
 
             gen_start = time.time()
@@ -5423,7 +5665,10 @@ class RedisRequestQueue:
             if task and self._is_task_cancelled(task["id"]):
                 self._publish_stream_event(task, "stream_cancelled")
                 return self._build_error_response(
-                    session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time + gen_time, lang
+                    session_id, self.app.modules["base"]._("Task cancelled", lang=lang), mm_time + gen_time, lang,
+                    diagnostic_topic="video",
+                    task=task,
+                    user_id=user_id,
                 )
 
             if not video_result["success"]:
@@ -5438,7 +5683,7 @@ class RedisRequestQueue:
                         record_ltx_video_oom()
                     except Exception:
                         pass
-                return self._build_error_response(session_id, err_msg, mm_time + gen_time, lang)
+                return self._build_error_response(session_id, err_msg, mm_time + gen_time, lang, diagnostic_topic="video", task=task, user_id=user_id)
 
             # Record peak VRAM for future estimates
             try:
@@ -5583,16 +5828,20 @@ class RedisRequestQueue:
         current_time_str: str,
         lang: str,
         response_style: str = "neutral",
+        task: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Handle camera snapshot request (router action_type='camera')."""
         if "cam" not in self.app.modules or not self.app.modules["cam"].available:
             return self._build_error_response(
-                session_id, self.app.modules["base"]._("Camera module unavailable", lang=lang), 0, lang
+                session_id, self.app.modules["base"]._("Camera module unavailable", lang=lang), 0, lang,
+                diagnostic_topic="camera",
+                task=task,
+                user_id=user_id,
             )
 
         if query.strip() == "*":
             return self._process_camera_all_rooms(
-                session_id, user_id, message_text, current_time_str, lang, response_style
+                session_id, user_id, message_text, current_time_str, lang, response_style, task=task
             )
 
         camera_start = time.time()
@@ -5608,6 +5857,9 @@ class RedisRequestQueue:
                 camera_time,
                 lang,
                 http_status=camera_result.get("status_code"),
+                diagnostic_topic="camera",
+                task=task,
+                user_id=user_id,
             )
 
         first_message = self._save_camera_message(session_id, user_id, lang, camera_result, camera_time, response_style)
@@ -5853,6 +6105,9 @@ class RedisRequestQueue:
                 # request answered 500 task_failed while the Russian one named
                 # the unknown room and answered 404).
                 http_status=403,
+                diagnostic_topic="camera",
+                task=task,
+                user_id=user_id,
             )
 
         messages = [
@@ -6172,7 +6427,10 @@ class RedisRequestQueue:
         """Handle camera: show image immediately, then stream description."""
         if "cam" not in self.app.modules or not self.app.modules["cam"].available:
             return self._build_error_response(
-                session_id, self.app.modules["base"]._("Camera module unavailable", lang=lang), 0, lang
+                session_id, self.app.modules["base"]._("Camera module unavailable", lang=lang), 0, lang,
+                diagnostic_topic="camera",
+                task=task,
+                user_id=user_id,
             )
 
         self._publish_stream_event(task, "task_progress", {"stage": "capturing_snapshot"})
@@ -6199,6 +6457,9 @@ class RedisRequestQueue:
                 camera_time,
                 lang,
                 http_status=camera_result.get("status_code"),
+                diagnostic_topic="camera",
+                task=task,
+                user_id=user_id,
             )
 
         template = self.app.modules["base"]._("Camera snapshot: {room_name}", lang=lang)
@@ -6288,7 +6549,7 @@ class RedisRequestQueue:
             self.app.logger.info(f"Task {task['id']} cancelled during camera stream")
             self._publish_stream_event(task, "stream_cancelled")
         if self._is_llm_error_string(full_response):
-            return self._build_error_response(session_id, full_response, mm_time, lang)
+            return self._build_error_response(session_id, full_response, mm_time, lang, diagnostic_topic="camera", task=task, user_id=user_id)
         if str(full_response).strip().startswith(("[-IMAGE-EDIT-]", "[-IMAGE-]", "[-VIDEO-]")):
             # The stream already showed it, but the stored answer and the API
             # response must not carry the image-chat classifier's marker.
@@ -6446,7 +6707,16 @@ class RedisRequestQueue:
             # 503 (with the localized "try again" text) is the honest status, and
             # a retry of the same query usually succeeds (measured 2026-12-03:
             # three searches answered 500 while the SearXNG engines timed out).
-            return self._build_error_response(session_id, error, elapsed, lang, http_status=http_status)
+            return self._build_error_response(
+                session_id,
+                error,
+                elapsed,
+                lang,
+                http_status=http_status,
+                diagnostic_topic="web_search",
+                task=task,
+                user_id=user_id,
+            )
 
         self.app.logger.info(
             f"Process web search task: query='{query[:120]}' lang={lang} user={user_id} session={session_id}"
@@ -6561,9 +6831,28 @@ class RedisRequestQueue:
 
         return str(_tr(msgid, lang=lang, **kwargs))
 
-    def _crawl_error(self, session_id: str, msgid: str, lang: str, elapsed: float = 0, **kwargs: Any) -> dict[str, Any]:
+    def _crawl_error(
+        self,
+        session_id: str,
+        msgid: str,
+        lang: str,
+        elapsed: float = 0,
+        *,
+        task: dict[str, Any] | None = None,
+        user_id: str | None = None,
+        diagnostic_topic: str | None = "page_reading",
+        **kwargs: Any,
+    ) -> dict[str, Any]:
         """Build a persisted error response for a crawl-task failure."""
-        return self._build_error_response(session_id, self._crawl_msg(msgid, lang, **kwargs), elapsed, lang)
+        return self._build_error_response(
+            session_id,
+            self._crawl_msg(msgid, lang, **kwargs),
+            elapsed,
+            lang,
+            diagnostic_topic=diagnostic_topic,
+            task=task,
+            user_id=user_id,
+        )
 
     def _domain_document_id(self, user_id: str, url: str) -> str | None:
         """Return the id of the user's existing per-domain document, if any.
@@ -6738,10 +7027,23 @@ class RedisRequestQueue:
         query = data.get("query", "")
         url = data.get("url") or self._extract_first_url(query)
         if not url:
-            return self._crawl_error(session_id, N_("No link found in your message"), lang)
+            return self._crawl_error(
+                session_id,
+                N_("No link found in your message"),
+                lang,
+                task=task,
+                user_id=user_id,
+                diagnostic_topic=None,
+            )
         crawler = self.app.modules.get("crawler")
         if not crawler or not crawler.available:
-            return self._crawl_error(session_id, N_("Crawler service is unavailable"), lang)
+            return self._crawl_error(
+                session_id,
+                N_("Crawler service is unavailable"),
+                lang,
+                task=task,
+                user_id=user_id,
+            )
 
         # The previous crawl of this domain is replaced, not added, so it must
         # not count against the quota measured here.
@@ -6760,7 +7062,13 @@ class RedisRequestQueue:
 
             if isinstance(e, BlockedUrlError):
                 self.logger.warning(f"Crawl blocked: {url} — {e}")
-                return self._crawl_error(session_id, N_("This address is not available for reading"), lang)
+                return self._crawl_error(
+                    session_id,
+                    N_("This address is not available for reading"),
+                    lang,
+                    task=task,
+                    user_id=user_id,
+                )
             if isinstance(e, SiteBlockedError):
                 self.logger.warning(f"Crawl blocked by the site itself: {url} — {e}")
                 site_blocked = True
@@ -6772,7 +7080,14 @@ class RedisRequestQueue:
 
         if task.get("id") and self._is_task_cancelled(task["id"]):
             self._publish_stream_event(task, "stream_cancelled")
-            return self._crawl_error(session_id, N_("Task cancelled"), lang, round(time.time() - start_time, 1))
+            return self._crawl_error(
+                session_id,
+                N_("Task cancelled"),
+                lang,
+                round(time.time() - start_time, 1),
+                task=task,
+                user_id=user_id,
+            )
 
         if not pages:
             if site_blocked:
@@ -6803,12 +7118,17 @@ class RedisRequestQueue:
                     note or self.app.modules["base"]._("Web search failed", lang),
                     crawl_time,
                     lang,
+                    diagnostic_topic="web_search",
+                    task=task,
+                    user_id=user_id,
                 )
             return self._crawl_error(
                 session_id,
                 N_("Could not read any pages from {domain}"),
                 lang,
                 crawl_time,
+                task=task,
+                user_id=user_id,
                 domain=urlsplit(url).hostname or url,
             )
 
@@ -6818,7 +7138,13 @@ class RedisRequestQueue:
         quota_error_after = check_document_quota(user_id, excluded_doc_id=existing_doc_id, lang=lang)
         if quota_error_after:
             return self._crawl_error(
-                session_id, N_("Document quota reached — the collected materials were not saved"), lang, crawl_time
+                session_id,
+                N_("Document quota reached — the collected materials were not saved"),
+                lang,
+                crawl_time,
+                task=task,
+                user_id=user_id,
+                diagnostic_topic=None,
             )
 
         self.app.logger.info(
@@ -6828,7 +7154,13 @@ class RedisRequestQueue:
         doc_id = self._store_crawl_document(user_id, url, pages, task)
         if not doc_id:
             return self._crawl_error(
-                session_id, N_("Failed to save the collected materials"), lang, round(time.time() - start_time, 1)
+                session_id,
+                N_("Failed to save the collected materials"),
+                lang,
+                round(time.time() - start_time, 1),
+                task=task,
+                user_id=user_id,
+                diagnostic_topic="documents_upload",
             )
 
         process_time = round(time.time() - start_time, 1)
@@ -7154,12 +7486,16 @@ class RedisRequestQueue:
         router_time = round(time.time() - router_start, 1)
 
         if "error" in router_result:
+            router_status = self._request_error_status(str(router_result["error"]), lang)
             return self._build_error_response(
                 session_id,
                 router_result["error"],
                 router_time,
                 lang,
-                http_status=self._request_error_status(str(router_result["error"]), lang),
+                http_status=router_status,
+                diagnostic_topic="models" if router_status is None else None,
+                task=task,
+                user_id=user_id,
             )
 
         action_type = router_result["action"]
@@ -7250,7 +7586,7 @@ class RedisRequestQueue:
                     response_style,
                 )
             return self._process_camera_task(
-                query, session_id, user_id, message_text, current_time_str, lang, response_style
+                query, session_id, user_id, message_text, current_time_str, lang, response_style, task=task
             )
         if action_type == "rag":
             if stream:
@@ -7673,6 +8009,9 @@ class RedisRequestQueue:
                 self.app.modules["base"]._("Error loading prompt template", lang),
                 round(time.time() - stream_start, 1),
                 lang,
+                diagnostic_topic="models",
+                task=task,
+                user_id=user_id,
             )
 
         messages: list[dict[str, Any]] = [
@@ -7912,12 +8251,16 @@ class RedisRequestQueue:
         if loop_result.error:
             saved_answer = _saved_file_answer(executed_calls)
             if not saved_answer:
+                loop_status = self._request_error_status(str(loop_result.error), lang)
                 return self._build_error_response(
                     session_id,
                     loop_result.error,
                     round(time.time() - stream_start, 1),
                     lang,
-                    http_status=self._request_error_status(str(loop_result.error), lang),
+                    http_status=loop_status,
+                    diagnostic_topic="models" if loop_status is None else None,
+                    task=task,
+                    user_id=user_id,
                 )
             # The file reached the library before the round failed: saying it was
             # not created would be false, so the writer's own result is the answer.
@@ -8122,6 +8465,9 @@ class RedisRequestQueue:
                     self.app.modules["base"]._("No response from chat model. Try rephrasing your request.", lang),
                     round(time.time() - stream_start, 1),
                     lang,
+                    diagnostic_topic="models",
+                    task=task,
+                    user_id=user_id,
                 )
 
         if (
@@ -9429,7 +9775,7 @@ class RedisRequestQueue:
                     )
                     if fallback is not None:
                         return fallback
-                return self._build_error_response(session_id, full_response, process_time, lang)
+                return self._build_error_response(session_id, full_response, process_time, lang, diagnostic_topic="models", task=task, user_id=user_id)
             return self._save_and_respond(
                 session_id,
                 full_response,
@@ -9569,7 +9915,7 @@ class RedisRequestQueue:
                 )
                 if fallback is not None:
                     return fallback
-            return self._build_error_response(session_id, full_response, process_time, lang)
+            return self._build_error_response(session_id, full_response, process_time, lang, diagnostic_topic="models", task=task, user_id=user_id)
         return self._save_and_respond(
             session_id,
             full_response,
@@ -9625,7 +9971,14 @@ class RedisRequestQueue:
         audio_module = self.app.modules.get("audio")
         if not audio_module:
             process_time = round(time.time() - process_start_time, 1)
-            error_msg = "⚠️ " + self.app.modules["base"]._("Audio service unavailable", lang)
+            error_msg = "⚠️ " + self._diagnosed_error_text(
+                session_id,
+                self.app.modules["base"]._("Audio service unavailable", lang),
+                lang,
+                "voice",
+                task,
+                user_id,
+            )
             completion_time_for_db = get_current_time_in_timezone_for_db(self.app)
             message_id = save_message(
                 session_id, "assistant", error_msg, model_name="system", response_time=str(process_time)
@@ -9664,7 +10017,14 @@ class RedisRequestQueue:
         process_time = round(time.time() - process_start_time, 1)
 
         if transcribed_text is None:
-            error_msg = "⚠️ " + self.app.modules["base"]._("Failed to recognize speech", lang)
+            error_msg = "⚠️ " + self._diagnosed_error_text(
+                session_id,
+                self.app.modules["base"]._("Failed to recognize speech", lang),
+                lang,
+                "voice",
+                task,
+                user_id,
+            )
             completion_time_for_db = get_current_time_in_timezone_for_db(self.app)
             message_id = save_message(
                 session_id, "assistant", error_msg, model_name="system", response_time=str(process_time)
@@ -9781,7 +10141,14 @@ class RedisRequestQueue:
 
         audio_module = self.app.modules.get("audio")
         if not audio_module:
-            error_msg = self.app.modules["base"]._("Audio service unavailable", lang)
+            error_msg = self._diagnosed_error_text(
+                session_id,
+                self.app.modules["base"]._("Audio service unavailable", lang),
+                lang,
+                "voice",
+                task,
+                user_id,
+            )
             message_id = save_message(
                 session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
             )
@@ -9797,7 +10164,10 @@ class RedisRequestQueue:
             rm = get_resource_manager()
             if config.get("WHISPER_GPU"):
                 if not rm.ensure_vram_for("whisper"):
-                    error_msg = self._gpu_refusal_message(lang, "GPU memory unavailable. Try again in a moment.")
+                    raw_error = self._gpu_refusal_message(lang, "GPU memory unavailable. Try again in a moment.")
+                    error_msg = self._diagnosed_error_text(
+                        session_id, raw_error, lang, "voice", task, user_id
+                    )
                     message_id = save_message(
                         session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
                     )
@@ -9805,13 +10175,16 @@ class RedisRequestQueue:
                 rm._model_last_used["whisper"] = time.time()
             elif not rm.ensure_ram_for("whisper"):
                 refusal = rm.last_refusal or {}
-                error_msg = self.app.modules["base"]._(
+                raw_error = self.app.modules["base"]._(
                     "Not enough RAM for {service}: {needed} MB needed, {available} MB available.",
                     lang=lang,
                 ).format(
                     service="Whisper",
                     needed=refusal.get("needed_mb"),
                     available=refusal.get("available_mb"),
+                )
+                error_msg = self._diagnosed_error_text(
+                    session_id, raw_error, lang, "voice", task, user_id
                 )
                 message_id = save_message(
                     session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
@@ -9905,9 +10278,17 @@ class RedisRequestQueue:
         # when the audio has no speech: the visual is the subject (measured
         # 2026-12-07, F41/F49 — the turn ended with "Failed to recognize speech").
         if not transcribed and not file_is_soundtrack and not str(request_data.get("text") or "").strip():
-            error_msg = too_long_errors[0] if too_long_errors else self.app.modules["base"]._(
-                "Failed to recognize speech", lang
-            )
+            if too_long_errors:
+                error_msg = too_long_errors[0]
+            else:
+                error_msg = self._diagnosed_error_text(
+                    session_id,
+                    self.app.modules["base"]._("Failed to recognize speech", lang),
+                    lang,
+                    "voice",
+                    task,
+                    user_id,
+                )
             message_id = save_message(
                 session_id, "assistant", "⚠️ " + error_msg, model_name="system", response_time="0"
             )
@@ -10109,7 +10490,7 @@ class RedisRequestQueue:
                 error_text = _(
                     "Could not index the attached document. It was saved to your Documents; try again later."
                 )
-            return self._build_error_response(session_id, error_text, 0, lang)
+            return self._build_error_response(session_id, error_text, 0, lang, diagnostic_topic="documents_upload", task=task, user_id=user_id)
 
         # Re-queue the question as a normal text task carrying the new doc_ids
         # (+ images for the visual context, if any were attached).

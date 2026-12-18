@@ -584,6 +584,35 @@ _SEPARATE_STEMS_DEFINITION: dict[str, Any] = {
     },
 }
 
+FLAI_CHECK_TOOL = "flai_check"
+
+_FLAI_CHECK_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": FLAI_CHECK_TOOL,
+        "description": (
+            "Read-only guide and live check for FLAI itself. Call it for any question "
+            "about how to use, set up or troubleshoot a feature of this installation, "
+            "and for a self-diagnosis request. Pass a topic id for its current state "
+            "and steps; omit topic to list the available topics; pass topic=\"all\" "
+            "for a full self-check."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "topic": {
+                    "type": "string",
+                    "description": (
+                        "Help topic id, e.g. 'web_search' or 'video'; empty to list "
+                        "the topics; 'all' for a full self-diagnostic."
+                    ),
+                },
+            },
+            "required": [],
+        },
+    },
+}
+
 WRITE_DOCUMENT_TOOL = "write_document"
 
 # A page is a chat answer unless the person asked to keep it. The rule is in the
@@ -939,6 +968,7 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
     from modules import stems as _stems
 
     extras = [
+        _FLAI_CHECK_DEFINITION,
         _WRITE_DOCUMENT_DEFINITION,
         _EDIT_DOCUMENT_DEFINITION,
         _RESTORE_DOCUMENT_VERSION_DEFINITION,
@@ -1051,6 +1081,18 @@ def get_crawler_module() -> Any:
     if module and module.available:
         return module
     return None
+
+
+def _exec_flai_check(ctx: dict[str, Any], topic: str = "") -> str:
+    """Render the read-only help check for a topic, the topic list or a self-check."""
+    from app.help_checks import help_tool_text
+
+    return help_tool_text(
+        str(topic or ""),
+        login=ctx.get("user_id"),
+        lang=ctx.get("lang", "ru"),
+        app=ctx.get("app") or current_flai_app(),
+    )
 
 
 def _exec_get_current_time(ctx: dict[str, Any]) -> str:
@@ -2235,6 +2277,7 @@ def _exec_separate_stems(ctx: dict[str, Any]) -> str:
 
 
 _EXECUTOR_MAP: dict[str, Any] = {
+    FLAI_CHECK_TOOL: lambda ctx, **kw: _exec_flai_check(ctx, kw.get("topic", "")),
     "get_current_time": lambda ctx, **kw: _exec_get_current_time(ctx),
     "calculator": lambda ctx, **kw: _exec_calculator(ctx, kw.get("expression", "")),
     "generate_music": lambda ctx, **kw: _exec_generate_music(ctx, **kw),

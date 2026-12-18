@@ -1231,23 +1231,29 @@ class BaseModule(TranslationMixin):
             "[-HISTORY-]": "history",
             "[-MUSIC-]": "music",
             "[-VOICE-]": "voice",
+            "[-HELP-]": "help",
         }
 
         for marker, action in markers.items():
             if marker in response:
                 parts = response.split(marker, 1)
-                if action in ("net", "schedule", "write", "music", "voice"):
+                if action in ("net", "schedule", "write", "music", "voice", "help"):
                     # Both are ordinary chat with tools. The whole request has to survive:
                     # the chat model chooses the tool from the user's words, and "prits.ru"
                     # alone says nothing about measuring anything, nor "at nine" about what
-                    # to remind.
-                    return {
+                    # to remind. Help questions load the flai-help skill and narrow the
+                    # tool selection to the read-only flai_check tool.
+                    result: dict[str, Any] = {
                         "action": "none",
                         "query": original_query,
                         "needs_reasoning": False,
                         "tools": None,
                         "memory": None,
                     }
+                    if action == "help":
+                        result["skills"] = ("flai-help",)
+                        result["tools"] = ("flai_check",)
+                    return result
                 if action in ("image", "video"):
                     # Image/video: text after marker is unreliable (copied from history).
                     # Use the original user query instead.

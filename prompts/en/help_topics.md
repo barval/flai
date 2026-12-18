@@ -170,13 +170,13 @@ Prerequisites: the camera service is optional and enabled by the administrator. 
 ### Behaviour
 
 ## tasks
-The Tasks tab in the left sidebar (between Documents and Sessions) runs long background jobs: a multi-page report, research across sources, a set of images, a spreadsheet from documents. Tasks work at lower priority than chat and are paused whenever you chat, so chat stays responsive.
+The Tasks tab in the left sidebar (between Documents and Sessions) runs long background jobs: a multi-page report, research across sources, a set of images, a spreadsheet from documents. Chat and Tasks are two ordinary modes, not problems: chat answers in a dialogue, while a task runs a multi-step job in the background. Tasks work at lower priority than chat and are paused whenever you chat, so chat stays responsive.
 
 1. Open the Tasks tab and press ➕ to create a task; describe the result you want in the main window and send the description.
 2. The planner makes a step-by-step plan; progress, steps, tool results and clarifying questions appear in the same window. Answer a question in the input box when the task shows "Awaiting answer".
 3. Stop a running task with ■ and delete it with 🗑️. A task keeps its state across restarts.
 
-Limits: one task runs at a time across the installation; a task needs a quiet window with no chat activity to start a step and is interrupted, then resumed, by a new chat message. Its execution budget is 24 hours by default (waits do not count). The administrator must enable the Tasks feature; plan and step limits are configured on the server.
+Limits: you may keep any number of chat sessions (separate conversation histories), but on one graphics card requests run one at a time: one chat request and at most one active task across the whole installation, the rest wait in the queue. A task needs a quiet window with no chat activity to start a step and is interrupted, then resumed, by a new chat message. Its execution budget is 24 hours by default (waits do not count). The administrator must enable the Tasks feature; plan and step limits are configured on the server.
 
 ## scheduler
 FLAI can act at a time, created entirely from chat:

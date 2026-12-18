@@ -28,7 +28,7 @@ def test_payload_shape_and_alignment(test_app):
     for key in SERIES_KEYS:
         assert len(payload["series"][key]) == 24, f"{key} must align with the buckets"
     assert payload["totals"]["sessions"] == sum(v for v in payload["series"]["sessions"] if v)
-    assert payload["storage"]["limit_bytes"] == 500 * 1024 * 1024
+    assert payload["storage"]["limit_bytes"] == 1024 * 1024 * 1024
 
 
 def test_tokens_sum_chat_tasks_and_plans(test_app):

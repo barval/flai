@@ -1561,11 +1561,11 @@ def _safe_model_name(name: str) -> str:
 
 def _role_label(role: str) -> str:
     if role == "universal":
-        return _("universal")
+        return str(_("universal"))
     if role == "reasoning":
-        return _("reasoning")
+        return str(_("reasoning"))
     if role == "multimodal":
-        return _("chat/vision")
+        return str(_("chat/vision"))
     return role
 
 
@@ -3750,12 +3750,9 @@ def _bounded_self_check_summary(login: str | None, lang: str, app: Any) -> _Self
     thread.start()
     remaining = deadline - time.monotonic()
     thread.join(remaining if remaining > 0 else 0.0)
-    if (
-        not thread.is_alive()
-        and not holder.get("failed")
-        and isinstance(holder.get("summary"), _SelfCheckSummary)
-    ):
-        return holder["summary"]
+    summary = holder.get("summary")
+    if not thread.is_alive() and not holder.get("failed") and isinstance(summary, _SelfCheckSummary):
+        return summary
     return _partial_self_check_summary(progress, lang, app)
 
 

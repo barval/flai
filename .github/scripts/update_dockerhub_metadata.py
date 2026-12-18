@@ -4,6 +4,10 @@
 Runs from GitHub Actions on release tags, using the existing
 DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets. The token needs the
 repo:admin scope to edit repository metadata.
+
+A new service repository appears in Docker Hub only after the images workflow
+pushes its first image. The script therefore waits for missing repositories
+instead of failing the metadata run that starts beside the image builds.
 """
 
 from __future__ import annotations
@@ -11,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import requests
@@ -18,6 +23,8 @@ import requests
 ROOT = Path(__file__).resolve().parents[2]
 METADATA_PATH = ROOT / ".github" / "dockerhub-metadata.json"
 API = "https://hub.docker.com/v2"
+WAIT_SECONDS = 3600
+POLL_SECONDS = 30
 
 
 def auth_token(username: str, token: str) -> str:
@@ -31,6 +38,18 @@ def auth_token(username: str, token: str) -> str:
     if not access_token:
         raise RuntimeError("Docker Hub did not return an access_token")
     return str(access_token)
+
+
+def repository_exists(namespace: str, repository: str, headers: dict[str, str]) -> bool:
+    response = requests.get(
+        f"{API}/repositories/{namespace}/{repository}/",
+        headers=headers,
+        timeout=30,
+    )
+    if response.status_code == 404:
+        return False
+    response.raise_for_status()
+    return True
 
 
 def update_repository(namespace: str, repository: str, metadata: dict, headers: dict[str, str]) -> None:
@@ -82,9 +101,21 @@ def main() -> int:
 
     access_token = auth_token(username, token)
     headers = {"Authorization": f"Bearer {access_token}"}
-    for repository, repo_metadata in repositories.items():
-        update_repository(username, repository, repo_metadata, headers)
-        print(f"updated {username}/{repository}")
+    pending = dict(repositories)
+    deadline = time.monotonic() + WAIT_SECONDS
+    while pending:
+        for repository in list(pending):
+            if not repository_exists(username, repository, headers):
+                continue
+            update_repository(username, repository, pending.pop(repository), headers)
+            print(f"updated {username}/{repository}", flush=True)
+        if not pending:
+            break
+        if time.monotonic() >= deadline:
+            print(f"timed out waiting for Docker Hub repositories: {', '.join(pending)}", file=sys.stderr)
+            return 1
+        print(f"waiting for Docker Hub repositories: {', '.join(pending)}", flush=True)
+        time.sleep(POLL_SECONDS)
     return 0
 
 

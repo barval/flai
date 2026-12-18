@@ -2066,7 +2066,7 @@ class RedisRequestQueue:
         completion_time = get_current_time_in_timezone_for_db(self.app)
         msg_id = None
         try:
-            is_task_session = session_id and get_task(str(session_id)) is not None
+            is_task_session = bool(session_id) and get_task(str(session_id)) is not None
         except Exception as e:  # noqa: BLE001 — persistence must not mask the error
             self.app.logger.warning(f"task session lookup failed ({session_id}): {e}")
             is_task_session = False

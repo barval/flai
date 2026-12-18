@@ -70,8 +70,9 @@ are stored once); a generated file is stored in full. If that ever matters, it i
 | Documents storage per user | 1024 MB | `MAX_DOCUMENTS_STORAGE_MB` |
 | Folders per user | 1000 (same as the documents limit) | `MAX_DOCUMENTS_PER_USER` |
 | Scanned-PDF OCR budget | 30 min per document | `OCR_TIME_BUDGET_S` (0 = unlimited) |
+| Daily indexing per account | 100 documents and 100 OCR pages per day | `INDEX_DAILY_LIMIT`, `OCR_DAILY_PAGES` (0 = unlimited) |
 
-When the OCR budget expires, the pages recognized so far are indexed and the user is notified how far the recognition went.
+Indexing is the lowest-priority slow-queue work (class 5): chat and media tasks go first, and a daily per-account quota bounds the queue cost of large scans (`INDEX_DAILY_LIMIT` documents and `OCR_DAILY_PAGES` vision-OCR pages, both 100 by default; the quota resets tomorrow). When the OCR budget or the daily page quota expires, the pages recognized so far are indexed and the user is notified how far the recognition went.
 
 ## Documents the assistant writes
 

@@ -585,6 +585,8 @@ _SEPARATE_STEMS_DEFINITION: dict[str, Any] = {
 }
 
 FLAI_CHECK_TOOL = "flai_check"
+FLAI_CHECK_RATE_PER_MINUTE = 10
+FLAI_CHECK_RATE_PER_HOUR = 60
 
 _FLAI_CHECK_DEFINITION: dict[str, Any] = {
     "type": "function",
@@ -1086,16 +1088,65 @@ def get_crawler_module() -> Any:
     return None
 
 
+def _flai_check_rate_allowed(ctx: dict[str, Any]) -> bool:
+    """Per-account frequency cap for flai_check (topic=all sweeps up to 6 s).
+
+    Redis counters with minute and hour windows mirror the network-tool budget:
+    a refused call is not counted, and a Redis failure fails open so the help
+    tool stays available when the counter store is down.
+    """
+    login = str(ctx.get("user_id") or "")
+    app = ctx.get("app")
+    if not login or app is None:
+        return True
+    queue = getattr(app, "request_queue", None)
+    redis_client = getattr(queue, "redis", None) if queue is not None else None
+    if redis_client is None:
+        return True
+    now = int(time.time())
+    minute_key = f"help_check:rate:{login}:m{now // 60}"
+    hour_key = f"help_check:rate:{login}:h{now // 3600}"
+
+    def _used(key: str) -> int:
+        value = redis_client.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float, str, bytes)):
+            return 0
+        try:
+            return int(value or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    try:
+        used_minute = _used(minute_key)
+        used_hour = _used(hour_key)
+        if used_minute >= FLAI_CHECK_RATE_PER_MINUTE or used_hour >= FLAI_CHECK_RATE_PER_HOUR:
+            return False
+        redis_client.incr(minute_key)
+        redis_client.expire(minute_key, 120)
+        redis_client.incr(hour_key)
+        redis_client.expire(hour_key, 7200)
+    except Exception:  # noqa: BLE001 - a broken counter must not block the tool
+        return True
+    return True
+
+
 def _exec_flai_check(ctx: dict[str, Any], topic: str = "") -> str:
     """Render the read-only help check for a topic, the topic list or a self-check."""
     from app.help_checks import help_tool_text
 
-    return help_tool_text(
-        str(topic or ""),
-        login=ctx.get("user_id"),
-        lang=ctx.get("lang", "ru"),
-        app=ctx.get("app") or current_flai_app(),
-    )
+    lang = ctx.get("lang", "ru")
+    if not _flai_check_rate_allowed(ctx):
+        with force_locale(lang):
+            return "⚠️ " + str(_("Too many help checks; try again in a minute."))
+    kwargs: dict[str, Any] = {
+        "login": ctx.get("user_id"),
+        "lang": lang,
+        "app": ctx.get("app") or current_flai_app(),
+    }
+    task_id = str(ctx.get("task_id") or "")
+    if task_id:
+        kwargs["exclude_task_id"] = task_id
+    return help_tool_text(str(topic or ""), **kwargs)
 
 
 def _exec_get_current_time(ctx: dict[str, Any]) -> str:

@@ -28,7 +28,7 @@ QDRANT_URL=http://flai-qdrant:6333
 QDRANT_API_KEY=your_qdrant_api_key
 CAMERA_API_URL=http://flai-room-snapshot-api:5000
  LTX_VIDEO_WRAPPER_URL=http://flai-ltxvideo:7872  # LTX-Video video generation
- MEMORY_EMBED_URL=http://flai-memory-embed:8767    # optional memory embedding sidecar
+ MEMORY_EMBED_URL=http://flai-memory-embed:8767    # сайдкар эмбеддингов памяти (включён по умолчанию; --without-slm отключает)
  ```
 
 **Kokoro TTS (необязательный бэкенд):**
@@ -60,7 +60,9 @@ MAX_SOUNDTRACK_SIZE_MB=25       # Максимальный размер ауди
 MEDIA_STILL_MAX_SECONDS=300     # Предел для статичной картинки со звуком
 MEDIA_MUX_TIMEOUT_S=300         # Бюджет ffmpeg на склейку одного клипа
 LTX_VIDEO_TIMEOUT=10800         # Максимальное время генерации видео (сек)
-OCR_TIME_BUDGET_S=1800          # Scanned-PDF OCR budget per document task (0 = unlimited)
+OCR_TIME_BUDGET_S=1800          # Бюджет OCR сканированного PDF на документ (0 = без лимита)
+INDEX_DAILY_LIMIT=100           # Документов в день на аккаунт для индексации (0 = без лимита)
+OCR_DAILY_PAGES=100             # Страниц сканов в день на аккаунт через vision OCR (0 = без лимита)
 ```
 
 **Видеобэкенд:**
@@ -268,9 +270,9 @@ WHISPER_IDLE_TIMEOUT_S=1800 # останавливать контейнер по
 CPU_REASONING_TTL=60          # Только CPU: секунды простоя до выгрузки модели рассуждений из RAM (не используется, если она помещается рядом с чат-моделью)
 CPU_RAM_RESERVE_MB=4096       # Сколько RAM оставлять ОС, решая, помещаются ли обе модели
 MEMORY_EXTRACT_QUIET_S=45    # Извлечение в память прерывается любым запросом чата/API и ждёт столько секунд тишины
-SLM_AUTO_EXTRACT=auto        # 'auto' — извлекать после каждого личного сообщения там, где GPU держит модель резидентной; 'on' — и на CPU
-SLM_MIN_RECALL_SCORE=0.5     # Non-profile facts below this recall score are not injected
-SLM_ADAPTIVE_RECALL=1        # adaptive cutoff relative to the query (0 = fixed SLM_MIN_RECALL_SCORE)
+SLM_AUTO_EXTRACT=auto        # 'auto' — извлекать в простое на любой платформе (GPU и CPU); 'off' — отключить
+SLM_MIN_RECALL_SCORE=0.5     # Факты не из профиля ниже этого порога recall не внедряются
+SLM_ADAPTIVE_RECALL=0        # экспериментальный адаптивный порог (0 = фиксированный SLM_MIN_RECALL_SCORE, по умолчанию)
 SLM_ADAPTIVE_FLOOR=0.40      # absolute minimum score for a semantic recall
 SLM_ADAPTIVE_RATIO=0.75      # keep facts within this share of the best candidate
 SLM_ADAPTIVE_CONTRAST=0.05   # best candidate must beat the background median by this
@@ -305,7 +307,7 @@ API_CORS_ORIGINS=                           # Comma-separated exact origins allo
 API_SYNC_MAX_WAIT=600                       # Seconds a sync/streaming request waits for its task (default 600)
 ```
 
-**Model Hub:**
+**Хаб Моделей:**
 ```bash
 MODEL_HUB_MAX_FILE_GB=40              # Max single GGUF file size to allow (GB)
 MODEL_HUB_FREE_MARGIN_GB=4            # Required free disk margin for downloads (GB)
@@ -351,7 +353,7 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
 ## Скрипт развёртывания и сохранённые переопределения
 
 `deploy.sh` (и его русский близнец `deploy-ru.sh`) по-прежнему правит `.env`: флаги
-`--with-search`, `--with-crawler`, `--with-slm` и выбор голосового движка комментируют или
+`--with-search`, `--with-crawler`, `--with-slm` (включён по умолчанию; `--without-slm` отключает) и выбор голосового движка комментируют или
 раскомментируют `SEARXNG_URL`, `CRAWL_ENABLED`, `MEMORY_EMBED_URL`, `KOKORO_URL` и `PIPER_URL`.
 `--with-crawler` также добавляет `CRAWL_ENABLED=true` и общий `CRAWL4AI_API_TOKEN`, если
 в старом `.env` этих ключей не было. На существующем `.env` `--strict-stack` делает

@@ -13099,6 +13099,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'tool_net_ports': "\u0421\u043a\u0430\u043d\u0438\u0440\u0443\u044e \u043f\u043e\u0440\u0442\u044b\u2026",
     'tool_net_http': "\u0421\u043c\u043e\u0442\u0440\u044e \u043e\u0442\u0432\u0435\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0430\u2026",
     'tool_net_speed': "\u041c\u0435\u0440\u044f\u044e \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u044c\u2026",
+    'tool_flai_check': "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 FLAI...",
     'stage_preparing_gpu': "\u23f3 \u041f\u043e\u0434\u0433\u043e\u0442\u043e\u0432\u043a\u0430 \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u0432...",
     'stage_waiting_for_gpu': "\u23f3 \u041e\u0436\u0438\u0434\u0430\u044e \u0432\u0438\u0434\u0435\u043e\u043a\u0430\u0440\u0442\u0443...",
     'stage_generating_music': "\ud83c\udfb5 \u0413\u0435\u043d\u0435\u0440\u0438\u0440\u0443\u044e \u043c\u0443\u0437\u044b\u043a\u0443...",
@@ -19205,7 +19206,12 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         msgDiv.appendChild(extraRow);
     }
 
-    container.appendChild(msgDiv);
+    const existingProgress = container.querySelector('.task-progress');
+    if (existingProgress) {
+        container.insertBefore(msgDiv, existingProgress);
+    } else {
+        container.appendChild(msgDiv);
+    }
     if (isNearBottom(container)) scrollToBottom(container);
     updateMessageCount();
 
@@ -20896,6 +20902,7 @@ const TOOL_META = {
     net_ports: ['📡', 'tool_net_ports'],
     net_http: ['📡', 'tool_net_http'],
     net_speed: ['📡', 'tool_net_speed'],
+    flai_check: ['🩺', 'tool_flai_check'],
 };
 
 function getToolLabel(toolName) {
@@ -21049,6 +21056,11 @@ function _updateProgressElement(taskId, sessionId, text) {
         progressEl.className = 'task-progress';
         progressEl.setAttribute('data-task-id', taskId);
         progressEl.setAttribute('data-session-id', sessionId);
+        chatMessages.appendChild(progressEl);
+    }
+    // The progress line is always the last child: if a message arrived after it
+    // (a late acknowledge or a queued task's answer), move the line below it.
+    if (chatMessages.lastElementChild !== progressEl) {
         chatMessages.appendChild(progressEl);
     }
     // `undefined` means "the stage id is unknown to this tab": keep whatever label
@@ -21376,7 +21388,16 @@ function onStreamToken(data) {
         streamMsg.setAttribute('data-role', 'assistant');
         streamMsg.dataset.sessionId = data.session_id;
         streamMsg.dataset.startTime = String(reqInfo.timestamp || reqInfo.streamStartTime || Date.now());
-        chatMessages.appendChild(streamMsg);
+        // Keep the stage/progress line below the message it belongs to. When a
+        // queued task starts before the chat finishes its answer (music/video),
+        // its progress element already exists in the container; appending the
+        // answer after it put «Generating music…» above the message.
+        const existingProgress = chatMessages.querySelector('.task-progress');
+        if (existingProgress) {
+            chatMessages.insertBefore(streamMsg, existingProgress);
+        } else {
+            chatMessages.appendChild(streamMsg);
+        }
 
         // Header with timestamp, streaming indicator, cancel button
         const headerDiv = document.createElement('span');

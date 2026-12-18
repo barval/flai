@@ -62,17 +62,14 @@ def detect_language(text: str, fallback: str = "ru") -> str:
 def auto_extract_enabled(mode: str, platform: str) -> bool:
     """Whether automatic extraction may run on this host.
 
-    ``auto`` means "only where a model is already resident and fast": on a
-    CPU-only host the same call costs ~30 s of the model that chat is using, so
-    the explicit "remember this" path stays available but the per-message
-    extraction does not run unless the admin forces it with ``SLM_AUTO_EXTRACT=on``.
+    ``auto`` runs on every platform: the idle gate keeps extraction from
+    starting during a conversation, and an extraction already running is
+    aborted between stream chunks when any chat request arrives. On a CPU host
+    the one call costs ~30 s only while the installation is otherwise idle, so
+    CPU accounts receive automatic memory just like GPU ones.
     """
     value = (mode or "auto").strip().lower()
-    if value in ("off", "0", "false", "no"):
-        return False
-    if value in ("on", "1", "true", "yes"):
-        return True
-    return (platform or "").strip().lower() != "cpu"
+    return value not in ("off", "0", "false", "no")
 
 
 def _clean(text: str) -> str:

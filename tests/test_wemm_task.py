@@ -68,3 +68,11 @@ def test_an_unreadable_file_has_no_duration(tmp_path):
     junk = tmp_path / "junk.mp4"
     junk.write_bytes(b"not a video")
     assert media_probe.video_duration_seconds(str(junk)) is None
+
+
+def test_wemm_adaptive_sampling_and_second_pass_are_wired():
+    queue = _read("app/queue.py")
+    assert "wemm.remember_plan(" in queue
+    assert "base.llamacpp.chat(second_messages" in queue
+    assert 'Covered 0–{covered} s of {total} s.' in queue
+    assert "video_fps" in queue and "video_covered_seconds" in queue

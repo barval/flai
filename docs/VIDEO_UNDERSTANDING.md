@@ -13,8 +13,11 @@ Attach a clip to a chat message and ask a question:
 - «Есть ли на видео кошка?»
 
 A clip with no text is analysed with a default question: describe the scene and
-summarize the speech. The answer is WeMM's own text — there is no second pass
-through the chat model in v1.
+summarize the speech. Since v14.1 WeMM's observation goes through a second pass
+of the chat model, which answers the user's question in the user's language
+(the raw WeMM text stays the fallback if the chat model is unavailable). The
+answer ends with an explicit coverage line — for example «Covered 0–32 s of
+120 s» — so a partial sampling never reads as a complete clip.
 
 The request goes to the `video_understand` queue type on the slow worker. On a
 CUDA host the task takes the GPU gate and evicts the chat model for the measured
@@ -88,13 +91,15 @@ seven questions over four clips:
 | File size | the document upload limit, 50 MB |
 | Duration | `WEMM_VIDEO_MAX_SECONDS`, 120 s |
 | Frames | `WEMM_VIDEO_MAX_FRAMES`, 32 by default, 128 maximum |
-| Sampling | `WEMM_VIDEO_FPS`, 1 frame per second by default |
+| Sampling | `WEMM_VIDEO_FPS`, up to 1 frame per second by default; adaptive `min(fps, max_frames/duration)` |
 | Context | `WEMM_VIDEO_CONTEXT`, 32 768 tokens |
 
-A 120 s clip at `fps=1` needs 120 frames to cover the whole recording; with the
-default 32 the first part is what the model sees. Raise the frame limit or lower
-the rate for full coverage. A longer clip is refused before the sidecar is
-called. **These limits are WeMM's.** The hybrid path (stills + Whisper) has no
+Sampling is adaptive: for a known duration the rate is
+`min(WEMM_VIDEO_FPS, WEMM_VIDEO_MAX_FRAMES / duration)`, so 32 frames over a
+120 s clip become ~0.27 fps and cover the whole recording instead of the first
+32 seconds. The sidecar accepts fractional fps (0.01–30); if a clip still cannot
+be covered, the answer says how far the frames reached (for example «Covered
+0–32 s of 120 s»). A longer clip is refused before the sidecar is called. **These limits are WeMM's.** The hybrid path (stills + Whisper) has no
 duration ceiling: it takes `VIDEO_FRAMES_COUNT` stills from anywhere in the clip
 and gives the transcript a 600 s budget (measured 2026-12-14: the WeMM cap was
 wrongly applied to a 19 MB cartoon and refused it).
@@ -138,7 +143,7 @@ at a time and is cancellable.
 | `WEMM_VIDEO_TIMEOUT_S` | 900 | one analysis, sidecar side |
 | `WEMM_VIDEO_MAX_SECONDS` | 120 | longest accepted clip |
 | `WEMM_VIDEO_MAX_FRAMES` | 32 | frame ceiling |
-| `WEMM_VIDEO_FPS` | 1 | frames sampled per second |
+| `WEMM_VIDEO_FPS` | 1 | maximum frames sampled per second (lowered adaptively to `max_frames/duration`) |
 | `WEMM_VIDEO_CONTEXT` | 32768 | context window of the runtime |
 | `WEMM_VIDEO_THREADS` | 0 | CPU threads (0 = runtime default) |
 | `WEMM_VIDEO_VRAM_MB` | 7200 | budget on a GPU host |

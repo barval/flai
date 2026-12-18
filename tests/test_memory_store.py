@@ -279,7 +279,7 @@ class TestAdaptiveRecall:
         from app.memory_store import adaptive_recall_settings
 
         defaults = adaptive_recall_settings({})
-        assert defaults["adaptive"] is True
+        assert defaults["adaptive"] is False
         assert defaults["adaptive_floor"] == 0.40
         assert defaults["adaptive_ratio"] == 0.75
         assert defaults["adaptive_contrast"] == 0.05
@@ -287,7 +287,7 @@ class TestAdaptiveRecall:
 
         custom = adaptive_recall_settings(
             {
-                "SLM_ADAPTIVE_RECALL": "0",
+                "SLM_ADAPTIVE_RECALL": "1",
                 "SLM_ADAPTIVE_FLOOR": "0.5",
                 "SLM_ADAPTIVE_RATIO": "0.8",
                 "SLM_ADAPTIVE_CONTRAST": "0.1",
@@ -295,7 +295,7 @@ class TestAdaptiveRecall:
             }
         )
         assert custom == {
-            "adaptive": False,
+            "adaptive": True,
             "adaptive_floor": 0.5,
             "adaptive_ratio": 0.8,
             "adaptive_contrast": 0.1,

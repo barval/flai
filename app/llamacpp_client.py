@@ -712,6 +712,7 @@ class AbstractLlamaBackend:
         status_callback: Callable[[str], None] | None = None,
         tool_choice: str | None = None,
         tool_call_started: Callable[[str, str], bool] | None = None,
+        stop_check: Callable[[], bool] | None = None,
     ) -> Generator[str | dict[str, Any]]:
         raise NotImplementedError
 
@@ -856,6 +857,7 @@ class DirectLlamaBackend(AbstractLlamaBackend):
         status_callback: Callable[[str], None] | None = None,
         tool_choice: str | None = None,
         tool_call_started: Callable[[str, str], bool] | None = None,
+        stop_check: Callable[[], bool] | None = None,
     ) -> Generator[str | dict[str, Any]]:
         base_url = self.get_base_url()
         context = config.get("context_length", 4096)
@@ -943,6 +945,14 @@ class DirectLlamaBackend(AbstractLlamaBackend):
             _finish_reason = ""
 
             for line in response.iter_lines():
+                if stop_check is not None:
+                    try:
+                        if stop_check():
+                            with contextlib.suppress(Exception):
+                                response.close()
+                            return
+                    except Exception:
+                        pass
                 if not line:
                     continue
                 decoded = line.decode("utf-8")
@@ -1349,6 +1359,7 @@ class LlamaSwapBackend(AbstractLlamaBackend):
         status_callback: Callable[[str], None] | None = None,
         tool_choice: str | None = None,
         tool_call_started: Callable[[str, str], bool] | None = None,
+        stop_check: Callable[[], bool] | None = None,
     ) -> Generator[str | dict[str, Any]]:
         base_url = self.get_base_url()
         temp = temperature if temperature is not None else config.get("temperature", 0.7)
@@ -1512,6 +1523,14 @@ class LlamaSwapBackend(AbstractLlamaBackend):
                     _finish_reason = ""
 
                     for line in response.iter_lines():
+                        if stop_check is not None:
+                            try:
+                                if stop_check():
+                                    with contextlib.suppress(Exception):
+                                        response.close()
+                                    return
+                            except Exception:
+                                pass
                         if not line:
                             continue
                         decoded = line.decode("utf-8")
@@ -1935,6 +1954,7 @@ class LlamaCppClient:
         status_callback: Callable[[str], None] | None = None,
         tool_choice: str | None = None,
         tool_call_started: Callable[[str, str], bool] | None = None,
+        stop_check: Callable[[], bool] | None = None,
     ) -> Generator[str | dict[str, Any]]:
         if validate:
             error = self._validate_prompt(messages, model_type, lang)
@@ -1957,18 +1977,23 @@ class LlamaCppClient:
             return
 
         timeout = config.get("timeout", 600)
+        stream_kwargs: dict[str, Any] = {
+            "model_type": model_type,
+            "tools": tools,
+            "temperature": temperature,
+            "status_callback": status_callback,
+            "tool_choice": tool_choice,
+            "tool_call_started": tool_call_started,
+        }
+        if stop_check is not None:
+            stream_kwargs["stop_check"] = stop_check
         yield from self.backend.chat_stream(
             messages,
             model,
             config,
             timeout,
             lang,
-            model_type=model_type,
-            tools=tools,
-            temperature=temperature,
-            status_callback=status_callback,
-            tool_choice=tool_choice,
-            tool_call_started=tool_call_started,
+            **stream_kwargs,
         )
 
     def chat_with_image(self, text: str, image_base64: str, model_type: str = "multimodal", lang: str = "ru") -> str:

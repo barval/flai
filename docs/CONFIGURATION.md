@@ -28,7 +28,7 @@ QDRANT_URL=http://flai-qdrant:6333
 QDRANT_API_KEY=your_qdrant_api_key
 CAMERA_API_URL=http://flai-room-snapshot-api:5000
  LTX_VIDEO_WRAPPER_URL=http://flai-ltxvideo:7872  # LTX-Video video generation
- MEMORY_EMBED_URL=http://flai-memory-embed:8767    # optional memory embedding sidecar
+ MEMORY_EMBED_URL=http://flai-memory-embed:8767    # memory embedding sidecar (on by default; --without-slm omits it)
  ```
 
 **Kokoro TTS (optional backend):**
@@ -61,6 +61,8 @@ MEDIA_STILL_MAX_SECONDS=300     # Cap for a still image shown with an attached a
 MEDIA_MUX_TIMEOUT_S=300         # ffmpeg budget for muxing one attached clip
 LTX_VIDEO_TIMEOUT=10800         # Max video generation time (seconds)
 OCR_TIME_BUDGET_S=1800          # Scanned-PDF OCR budget per document task (0 = unlimited)
+INDEX_DAILY_LIMIT=100           # Documents one account may index per day (0 = unlimited)
+OCR_DAILY_PAGES=100             # Scanned pages one account may vision-OCR per day (0 = unlimited)
 ```
 
 **Video backend:**
@@ -266,9 +268,9 @@ WHISPER_IDLE_TIMEOUT_S=1800 # stop the container after this many idle seconds (0
 CPU_REASONING_TTL=60          # CPU-only hosts: idle seconds before the reasoning model releases its RAM (unused when it fits next to the chat model)
 CPU_RAM_RESERVE_MB=4096       # RAM kept free for the OS when deciding that both CPU models fit
 MEMORY_EXTRACT_QUIET_S=45    # Memory extraction is interrupted by any chat/API request and waits this long before resuming
-SLM_AUTO_EXTRACT=auto        # 'auto' extracts after each personal message where a GPU keeps the model resident; 'on' also on CPU
+SLM_AUTO_EXTRACT=auto        # 'auto' extracts while the installation is idle on every platform (GPU or CPU); 'off' disables
 SLM_MIN_RECALL_SCORE=0.5     # Non-profile facts below this recall score are not injected
-SLM_ADAPTIVE_RECALL=1        # adaptive cutoff relative to the query (0 = fixed SLM_MIN_RECALL_SCORE)
+SLM_ADAPTIVE_RECALL=0        # experimental adaptive cutoff (0 = fixed SLM_MIN_RECALL_SCORE, default)
 SLM_ADAPTIVE_FLOOR=0.40      # absolute minimum score for a semantic recall
 SLM_ADAPTIVE_RATIO=0.75      # keep facts within this share of the best candidate
 SLM_ADAPTIVE_CONTRAST=0.05   # best candidate must beat the background median by this
@@ -349,7 +351,7 @@ the environment, and the ↺ button next to a field drops the override so the `.
 ## Deployment Script and Stored Overrides
 
 `deploy.sh` (and its Russian twin `deploy-ru.sh`) still edit `.env`: `--with-search`,
-`--with-crawler`, `--with-slm` and the voice backend flags comment or uncomment `SEARXNG_URL`,
+`--with-crawler`, `--with-slm` (enabled by default; `--without-slm` opts out) and the voice backend flags comment or uncomment `SEARXNG_URL`,
 `CRAWL_ENABLED`, `MEMORY_EMBED_URL`, `KOKORO_URL` and `PIPER_URL`. `--with-crawler` also appends
 `CRAWL_ENABLED=true` and the shared `CRAWL4AI_API_TOKEN` when an older `.env` never had them.
 On an existing `.env`, `--strict-stack` does the opposite of the additive default: optional services this deployment does not ask for are switched off instead of kept.

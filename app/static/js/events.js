@@ -281,6 +281,7 @@ const TOOL_META = {
     net_ports: ['📡', 'tool_net_ports'],
     net_http: ['📡', 'tool_net_http'],
     net_speed: ['📡', 'tool_net_speed'],
+    flai_check: ['🩺', 'tool_flai_check'],
 };
 
 function getToolLabel(toolName) {
@@ -434,6 +435,11 @@ function _updateProgressElement(taskId, sessionId, text) {
         progressEl.className = 'task-progress';
         progressEl.setAttribute('data-task-id', taskId);
         progressEl.setAttribute('data-session-id', sessionId);
+        chatMessages.appendChild(progressEl);
+    }
+    // The progress line is always the last child: if a message arrived after it
+    // (a late acknowledge or a queued task's answer), move the line below it.
+    if (chatMessages.lastElementChild !== progressEl) {
         chatMessages.appendChild(progressEl);
     }
     // `undefined` means "the stage id is unknown to this tab": keep whatever label
@@ -761,7 +767,16 @@ function onStreamToken(data) {
         streamMsg.setAttribute('data-role', 'assistant');
         streamMsg.dataset.sessionId = data.session_id;
         streamMsg.dataset.startTime = String(reqInfo.timestamp || reqInfo.streamStartTime || Date.now());
-        chatMessages.appendChild(streamMsg);
+        // Keep the stage/progress line below the message it belongs to. When a
+        // queued task starts before the chat finishes its answer (music/video),
+        // its progress element already exists in the container; appending the
+        // answer after it put «Generating music…» above the message.
+        const existingProgress = chatMessages.querySelector('.task-progress');
+        if (existingProgress) {
+            chatMessages.insertBefore(streamMsg, existingProgress);
+        } else {
+            chatMessages.appendChild(streamMsg);
+        }
 
         // Header with timestamp, streaming indicator, cancel button
         const headerDiv = document.createElement('span');

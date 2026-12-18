@@ -313,6 +313,11 @@ def load_config(app):
     # after this many seconds the collected pages are indexed and the user is
     # notified how far the recognition got.
     app.config["OCR_TIME_BUDGET_S"] = int(os.getenv("OCR_TIME_BUDGET_S", 1800))
+    # Daily per-account indexing budget: documents submitted for indexing and
+    # pages sent through vision OCR. 0 disables either ceiling. Indexing is the
+    # lowest-priority slow-queue work, so chat and media tasks go first.
+    app.config["INDEX_DAILY_LIMIT"] = int(os.getenv("INDEX_DAILY_LIMIT", 100))
+    app.config["OCR_DAILY_PAGES"] = int(os.getenv("OCR_DAILY_PAGES", 100))
 
     # Whisper ASR settings
     # Empty means "derive from WHISPER_GPU": the CPU and the GPU ASR containers
@@ -365,7 +370,7 @@ def load_config(app):
     app.config["MEMORY_EXTRACT_QUIET_S"] = int(os.getenv("MEMORY_EXTRACT_QUIET_S", "45"))
     app.config["SLM_AUTO_EXTRACT"] = os.getenv("SLM_AUTO_EXTRACT", "auto")
     app.config["SLM_MIN_RECALL_SCORE"] = float(os.getenv("SLM_MIN_RECALL_SCORE", "0.5"))
-    app.config["SLM_ADAPTIVE_RECALL"] = os.getenv("SLM_ADAPTIVE_RECALL", "1")
+    app.config["SLM_ADAPTIVE_RECALL"] = os.getenv("SLM_ADAPTIVE_RECALL", "0")
     app.config["SLM_ADAPTIVE_FLOOR"] = float(os.getenv("SLM_ADAPTIVE_FLOOR", "0.40"))
     app.config["SLM_ADAPTIVE_RATIO"] = float(os.getenv("SLM_ADAPTIVE_RATIO", "0.75"))
     app.config["SLM_ADAPTIVE_CONTRAST"] = float(os.getenv("SLM_ADAPTIVE_CONTRAST", "0.05"))

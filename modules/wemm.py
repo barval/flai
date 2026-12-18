@@ -72,11 +72,43 @@ def available(force: bool = False) -> bool:
     return ok
 
 
+def remember_plan(duration: float | None, fps: float = 1.0, max_frames: int = 32) -> dict:
+    """Pick sampling that covers the whole clip with the configured frame budget.
+
+    A fixed ``fps=1`` with ``max_frames=32`` samples only the first 32 seconds
+    of a two-minute clip. Lowering the rate to ``min(fps, max_frames/duration)``
+    spreads the same frames across the full recording; the returned
+    ``covered_seconds`` states how far the chosen rate reaches when the clip
+    still cannot be covered (unknown duration or a very low configured rate).
+    """
+    try:
+        frame_cap = max(4, min(128, int(max_frames or 32)))
+    except (TypeError, ValueError):
+        frame_cap = 32
+    try:
+        desired = float(fps if fps is not None else 1.0)
+    except (TypeError, ValueError):
+        desired = 1.0
+    desired = max(0.01, min(30.0, desired))
+    effective = desired
+    if duration is not None and duration > 0:
+        effective = min(desired, frame_cap / float(duration))
+    effective = max(0.01, min(30.0, effective))
+    covered = None
+    if duration is not None and duration > 0:
+        covered = min(float(duration), frame_cap / effective)
+    return {
+        "fps": round(effective, 4),
+        "max_frames": frame_cap,
+        "covered_seconds": round(covered, 1) if covered is not None else None,
+    }
+
+
 def understand(
     video_path: str,
     prompt: str,
     *,
-    fps: int | None = None,
+    fps: float | None = None,
     max_frames: int | None = None,
     context: int | None = None,
     threads: int | None = None,

@@ -1154,8 +1154,8 @@ FLAI v14.1 — Скрипт развёртывания
   --with-svg-trace    Развернуть перевод изображений в SVG (Unlimited-SVG, CPU-сайдкар)
   --with-video-understand  Развернуть понимание видео (WeMM-Video 2B, GPU-сайдкар)
   --with-slm          Развернуть лёгкий CPU-сайдкар эмбеддингов
-                      для семантической долговременной памяти
-                      (по умолчанию: выключено, используйте флаг для включения)
+                      для семантической долговременной памяти (по умолчанию: включён)
+  --without-slm       Не разворачивать сайдкар эмбеддингов (только лексический recall)
   --cpu               Принудительный режим только CPU (GPU не требуется)
   --gpu-nvidia        Платформа NVIDIA/CUDA (по умолчанию, если найден nvidia-smi)
   --gpu-amd           Платформа AMD (Vulkan) — ЭКСПЕРИМЕНТАЛЬНО, не проверялась
@@ -1219,7 +1219,7 @@ WITH_MUSIC=false
 WITH_STEMS=false
 WITH_SVG_TRACE=false
 WITH_VIDEO_UNDERSTAND=false
-WITH_SLM=false
+WITH_SLM=true
 WITH_SEARCH=false
 WITH_CRAWLER=false
 WITH_NET_TOOLS=false
@@ -1252,6 +1252,7 @@ for arg in "$@"; do
         --with-svg-trace)                WITH_SVG_TRACE=true ;;
         --with-video-understand)         WITH_VIDEO_UNDERSTAND=true ;;
         --with-slm)                      WITH_SLM=true ;;
+        --without-slm)                   WITH_SLM=false ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;
         --with-net-tools)                 WITH_NET_TOOLS=true ;;

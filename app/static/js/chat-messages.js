@@ -875,7 +875,12 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         msgDiv.appendChild(extraRow);
     }
 
-    container.appendChild(msgDiv);
+    const existingProgress = container.querySelector('.task-progress');
+    if (existingProgress) {
+        container.insertBefore(msgDiv, existingProgress);
+    } else {
+        container.appendChild(msgDiv);
+    }
     if (isNearBottom(container)) scrollToBottom(container);
     updateMessageCount();
     

@@ -1145,7 +1145,8 @@ Options:
   --with-music        Deploy ACE-Step 1.5 music generation (songs from lyrics)
                       (adds the flai-music container; ~11 GB of weights on first start)
   --with-slm          Deploy the lightweight CPU memory-embedding sidecar
-                      for semantic long-term memory (default: disabled)
+                      for semantic long-term memory (default: enabled)
+  --without-slm       Do not deploy the memory-embedding sidecar (lexical recall only)
   --cpu               Force CPU-only mode (no GPU required)
   --gpu-nvidia        NVIDIA/CUDA platform (default when nvidia-smi is present)
   --gpu-amd           AMD platform (Vulkan) — EXPERIMENTAL, not verified
@@ -1205,7 +1206,7 @@ WITH_RAG=false
 WITH_IMAGE_GEN=false
 WITH_VIDEO=false
 WITH_MUSIC=false
-WITH_SLM=false
+WITH_SLM=true
 WITH_SEARCH=false
 WITH_CRAWLER=false
 WITH_STEMS=false
@@ -1238,6 +1239,7 @@ for arg in "$@"; do
         --with-video-wan)                WITH_VIDEO=true; VIDEO_USE_WAN=true ;;
         --with-music)                    WITH_MUSIC=true ;;
         --with-slm)                      WITH_SLM=true ;;
+        --without-slm)                   WITH_SLM=false ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;
         --with-stems)                    WITH_STEMS=true ;;

@@ -362,6 +362,12 @@ def api_upload_document():
     if quota_error:
         return jsonify({"error": quota_error}), 413
 
+    from app.index_budget import charge_document, document_quota_allowed
+
+    allowed_index, _used_docs, _limit_docs = document_quota_allowed(current_app, session["login"])
+    if not allowed_index:
+        return jsonify({"error": _("Daily document indexing limit reached; it resets tomorrow.")}), 429
+
     doc_id = str(uuid.uuid4())
     filename = file.filename
 
@@ -454,6 +460,7 @@ def api_upload_document():
         user_class=session.get("user_class", 100),
         lang=session.get("language", "ru"),
     )
+    charge_document(current_app, session["login"])
 
     return jsonify({"status": "ok", "id": doc_id})
 
@@ -920,6 +927,11 @@ def set_document_indexing(doc_id):
     enabled = bool((request.get_json(silent=True) or {}).get("enabled"))
 
     if enabled:
+        from app.index_budget import charge_document, document_quota_allowed
+
+        allowed_index, _used_docs, _limit_docs = document_quota_allowed(current_app, login)
+        if not allowed_index:
+            return jsonify({"error": "⚠️ " + _("Daily document indexing limit reached; it resets tomorrow.")}), 429
         db.update_document_index_status(doc_id, db.INDEX_STATUS_PENDING)
         file_path = os.path.join(current_app.config["DOCUMENTS_FOLDER"], doc["file_path"])
         current_app.request_queue.add_request(
@@ -929,6 +941,7 @@ def set_document_indexing(doc_id):
             user_class=session.get("user_class", 100),
             lang=session.get("language", "ru"),
         )
+        charge_document(current_app, login)
     else:
         rag = current_app.modules.get("rag")
         if rag and rag.available:

@@ -359,7 +359,7 @@ def adaptive_recall_settings(config: Any) -> dict[str, Any]:
     """Read the adaptive-recall parameters from an app config mapping."""
     get = getattr(config, "get", lambda *_: None)
     return {
-        "adaptive": _config_flag(get("SLM_ADAPTIVE_RECALL", True)),
+        "adaptive": _config_flag(get("SLM_ADAPTIVE_RECALL", False)),
         "adaptive_floor": float(get("SLM_ADAPTIVE_FLOOR", 0.40) or 0.40),
         "adaptive_ratio": float(get("SLM_ADAPTIVE_RATIO", 0.75) or 0.75),
         "adaptive_contrast": float(get("SLM_ADAPTIVE_CONTRAST", 0.05) or 0.0),

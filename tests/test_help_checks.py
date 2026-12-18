@@ -610,6 +610,7 @@ def test_expected_expert_offload_is_not_a_problem(monkeypatch):
     result = help_checks.run_check("performance", lang="en", app=_StubApp({"FLAI_PLATFORM": "nvidia"}))
     matches = [f for f in result.findings if "expert layers" in f.text]
     assert matches and all(f.status == STATUS_OK and not f.advice for f in matches)
+    assert not any(f.status == STATUS_WARN and "part of the model is kept" in f.text for f in result.findings)
 
 
 def test_runtime_snapshot_reads_queue_keys_without_writing_redis():

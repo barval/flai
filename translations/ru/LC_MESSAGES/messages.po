@@ -5084,6 +5084,14 @@ msgstr "Включить публичный OpenAI-совместимый API"
 msgid "Rate limits, e.g. 120 per minute;5000 per hour"
 msgstr "Лимиты, например 120 per minute;5000 per hour"
 
+#: app/templates/admin.html:1005
+msgid "Web chat message limit, e.g. 30 per minute;600 per hour"
+msgstr "Лимит сообщений веб-чата, например 30 per minute;600 per hour"
+
+#: app/templates/admin.html:1006
+msgid "Login attempts limit, e.g. 5 per minute;30 per hour"
+msgstr "Лимит попыток входа, например 5 per minute;30 per hour"
+
 #: app/templates/admin.html:995
 msgid "Synchronous API waiters per instance"
 msgstr "Одновременных ожиданий API на инстанс"
@@ -8498,40 +8506,8 @@ msgid "Model offload settings could not be read right now."
 msgstr "Сейчас не удалось прочитать настройки выгрузки модели."
 
 #: app/help_checks.py
-msgid "Model offload: 0 GPU layers, so the model runs only on the CPU."
-msgstr "Выгрузка модели: 0 слоёв на GPU, поэтому модель работает только на CPU."
-
-#: app/help_checks.py
-msgid "Model offload: all layers are placed on the graphics card."
-msgstr "Выгрузка модели: все слои размещены на видеокарте."
-
-#: app/help_checks.py
-msgid "Model offload: {layers} expert layers run in system memory."
-msgstr "Выгрузка модели: {layers} слоёв экспертов работают в оперативной памяти."
-
-#: app/help_checks.py
-msgid "Model offload: {layers} layers are on the graphics card and the rest run in system memory."
-msgstr "Выгрузка модели: {layers} слоёв находятся на видеокарте, остальные работают в оперативной памяти."
-
-#: app/help_checks.py
 msgid "Model placement could not be measured right now."
 msgstr "Сейчас не удалось измерить размещение модели."
-
-#: app/help_checks.py
-msgid "Model placement looks healthy: {measured} MB used of about {expected} MB expected."
-msgstr "Размещение модели выглядит исправным: занято {measured} МБ из ожидаемых примерно {expected} МБ."
-
-#: app/help_checks.py
-msgid "Model placement: part of the model is kept in system memory instead of the graphics card."
-msgstr "Размещение модели: часть модели находится в оперативной памяти вместо видеокарты."
-
-#: app/help_checks.py
-msgid "Model placement: the model fits on the graphics card."
-msgstr "Размещение модели: модель помещается на видеокарте."
-
-#: app/help_checks.py
-msgid "Model placement: {measured} MB of graphics memory is used while about {expected} MB is expected; part of the weights stayed in system memory."
-msgstr "Размещение модели: занято {measured} МБ видеопамяти при ожидаемых примерно {expected} МБ; часть весов осталась в оперативной памяти."
 
 #: app/help_checks.py
 msgid "Model server"
@@ -8794,14 +8770,6 @@ msgid "The context window could not be read right now."
 msgstr "Сейчас не удалось прочитать окно контекста."
 
 #: app/help_checks.py
-msgid "The context window is small ({tokens} tokens), so long conversations fill it quickly."
-msgstr "Окно контекста небольшое ({tokens} токенов), поэтому длинные разговоры быстро его заполняют."
-
-#: app/help_checks.py
-msgid "The context window is {tokens} tokens."
-msgstr "Окно контекста: {tokens} токенов."
-
-#: app/help_checks.py
 msgid "The graphics card has {total} MB, which may be too small for full-resolution image generation."
 msgstr "У видеокарты {total} МБ памяти, этого может не хватать для генерации изображений в полном разрешении."
 
@@ -8964,10 +8932,6 @@ msgstr "Эта видеокарта ({total} МБ) соответствует п
 #: app/help_checks.py
 msgid "This installation runs on the CPU only, so answers are much slower than on a graphics card."
 msgstr "Эта установка работает только на CPU, поэтому ответы намного медленнее, чем на видеокарте."
-
-#: app/help_checks.py
-msgid "This model keeps its n-gram table in system memory using a tensor offload rule, while the transformer stays on the graphics card."
-msgstr "Эта модель держит таблицу n-грамм в оперативной памяти по правилу выгрузки тензора, а трансформер остаётся на видеокарте."
 
 #: app/help_checks.py
 msgid "Throughput depends on the graphics card class; typical desktop cards range from about 15 to 120 tokens per second."
@@ -9156,10 +9120,6 @@ msgstr "Недоступно: {service}."
 #: app/help_checks.py
 msgid "{service} is reachable."
 msgstr "Доступно: {service}."
-
-#: app/help_checks.py
-msgid "Selected model: {model}."
-msgstr "Выбранная модель: {model}."
 
 #: app/help_checks.py
 msgid "Chat/vision model: {model}."

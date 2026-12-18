@@ -8772,8 +8772,9 @@ class RedisRequestQueue:
             if not slm or not slm.available:
                 return {"status": "ok"}
 
+            from app.database import get_db
             from app.memory_facts import detect_language, looks_personal
-            from app.memory_triples import parse_answer, store_triple
+            from app.memory_triples import active_triples, parse_answer, store_triple
 
             if not looks_personal(query):
                 return {"status": "ok", "skipped": "not personal"}
@@ -8781,8 +8782,15 @@ class RedisRequestQueue:
             # answered "[]" to a Russian personal statement.
             lang = detect_language(query, fallback=lang)
 
-            existing = slm.list_facts(limit=50, profile=user_id)
-            known = "\n".join(f"- {str(f.get('text') or f.get('content') or '')[:200]}" for f in existing[:30])
+            # Dedupe against active typed facts, not the free-text memory_entries:
+            # an explicit remember stores the statement as a profile entry first,
+            # and feeding it back as "known" made the extractor answer [] so no
+            # typed fact or validity interval was ever created.
+            with get_db() as conn:
+                existing = active_triples(conn, user_id, limit=30)
+            known = "\n".join(
+                f"- {str(item.get('sentence') or item.get('value') or '')[:200]}" for item in existing[:30]
+            )
             prompt = format_prompt(
                 "memory_triples.template",
                 {
@@ -8832,8 +8840,6 @@ class RedisRequestQueue:
             # A typed fact belongs where its interval can be queried; the notes
             # keep whatever the closed predicate list cannot hold.
             if facts:
-                from app.database import get_db
-
                 with get_db() as conn:
                     for fact in facts:
                         if store_triple(conn, user_id, fact) in ("added", "superseded"):

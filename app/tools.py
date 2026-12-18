@@ -593,9 +593,12 @@ _FLAI_CHECK_DEFINITION: dict[str, Any] = {
         "description": (
             "Read-only guide and live check for FLAI itself. Call it for any question "
             "about how to use, set up or troubleshoot a feature of this installation, "
-            "and for a self-diagnosis request. Pass a topic id for its current state "
-            "and steps; omit topic to list the available topics; pass topic=\"all\" "
-            "for a full self-check."
+            "and for a self-diagnosis request. Pass the exact topic id from the topic "
+            "list (e.g. 'net_tools' for network permissions, 'camera' for room access, "
+            "'web_search' or 'video') for its current state and steps; omit topic to "
+            "list the available topics; pass topic=\"all\" for a full self-check. "
+            "A help turn only explains: do not call action tools such as net_ping, "
+            "camera_snapshot or web_search to answer a how-to question."
         ),
         "parameters": {
             "type": "object",

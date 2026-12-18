@@ -1,4 +1,4 @@
-## [v14.1] — Unreleased
+## [v14.1] — 2026-12-18
 
 ### Added
 
@@ -109,6 +109,30 @@
   stills because the frame cap is 768); Whisper took 6.9/7.2/13.8 s for
   30/60/120 s audio after a ~7 s cold start (RTF 0.11–0.12), so 30 minutes need
   about 200–230 s.
+
+- **Memory and help follow-up fixes.** `flask memory-migrate-slm` (declared in
+  `app/cli.py`) is now registered on the app CLI, so the documented legacy-memory
+  migration command runs instead of `No such command`. Typed fact extraction
+  deduplicates against active `memory_facts` instead of the free-text
+  `memory_entries` list: a personal statement first stored by the explicit
+  `remember` path no longer suppresses the extractor with an "already known"
+  profile entry, so `lives_in` / `has_pet` facts and their validity intervals are
+  created and a later move closes the old interval. The kernel help rule and the
+  bundled `flai-help` skill now route "how do I look at the room?" or "how do I
+  check ping?" to `help`/`flai_check` with the exact `camera`/`net_tools` topic
+  instead of camera or action tools (and ask for concise, non-repeating answers).
+- **Web chat and login limits are configurable and raised.** `POST /api/send_message`
+  now allows 30 messages per minute and 600 per hour per login (or IP for a guest),
+  and `/login` allows 5 attempts per minute and 30 per hour. Both are editable in
+  **Admin → Settings → API** (defaults in `.env` are `WEB_SEND_RATE_LIMIT` and
+  `LOGIN_RATE_LIMIT`), so a panel save applies without a restart. The web UI sends a localized 429 once a budget is
+  spent; the public API budget stays `API_RATE_LIMIT` (120/min, 5000/hour).
+- **API keys popup layout.** The Created and Used columns are merged into one
+  two-line «Created / used» column so the key table fits a phone without
+  horizontal scrolling, and the Revoke and Delete buttons stay on one line. The
+  header's span rule is scoped to the first header row, so all four popup
+  headings («Scheduled», «Internet search via Tavily», «Scheduler webhook»,
+  «API keys») render at the same 16 px / 600 weight.
 
 ## [v14.0] — 2026-12-16
 

@@ -683,6 +683,11 @@ def load_config(app):
     # Image token estimation
     app.config["IMAGE_TOKENS_PER_IMAGE"] = int(os.getenv("IMAGE_TOKENS_PER_IMAGE", 1000))
 
+    # Web chat and login rate limits (flask-limiter syntax); each key is per
+    # login (or per IP for a guest) and applies to the web UI only.
+    app.config["WEB_SEND_RATE_LIMIT"] = os.getenv("WEB_SEND_RATE_LIMIT", "30 per minute;600 per hour")
+    app.config["LOGIN_RATE_LIMIT"] = os.getenv("LOGIN_RATE_LIMIT", "5 per minute;30 per hour")
+
     # Public OpenAI-compatible API
     app.config["API_ENABLED"] = os.getenv("API_ENABLED", "true").lower() == "true"
     # Blocking wait budget for /v1/chat/completions. Kept below the gunicorn

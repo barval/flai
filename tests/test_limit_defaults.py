@@ -19,6 +19,8 @@ KEYS = (
     "MAX_DOCUMENTS_STORAGE_MB",
     "MAX_UPLOAD_STORAGE_MB",
     "API_RATE_LIMIT",
+    "WEB_SEND_RATE_LIMIT",
+    "LOGIN_RATE_LIMIT",
     "MAX_IMAGE_SIZE",
     "MAX_IMAGE_SIZE_MULTI",
     "VIDEO_UPLOAD_MAX_WIDTH",
@@ -40,6 +42,8 @@ def test_config_defaults_are_raised(monkeypatch):
     assert app.config["MAX_DOCUMENTS_STORAGE_MB"] == 1024
     assert app.config["MAX_UPLOAD_STORAGE_MB"] == 1024
     assert app.config["API_RATE_LIMIT"] == "120 per minute;5000 per hour"
+    assert app.config["WEB_SEND_RATE_LIMIT"] == "30 per minute;600 per hour"
+    assert app.config["LOGIN_RATE_LIMIT"] == "5 per minute;30 per hour"
     assert app.config["MAX_IMAGE_SIZE"] == 2048
     assert app.config["MAX_IMAGE_SIZE_MULTI"] == 1024
     assert app.config["VIDEO_UPLOAD_MAX_WIDTH"] == 768
@@ -58,6 +62,8 @@ def test_env_example_documents_the_raised_defaults():
         "MAX_DOCUMENTS_STORAGE_MB=1024",
         "MAX_UPLOAD_STORAGE_MB=1024",
         "API_RATE_LIMIT=120 per minute;5000 per hour",
+        "WEB_SEND_RATE_LIMIT=30 per minute;600 per hour",
+        "LOGIN_RATE_LIMIT=5 per minute;30 per hour",
         "MAX_IMAGE_SIZE=2048",
         "MAX_IMAGE_SIZE_MULTI=1024",
         "# VIDEO_UPLOAD_MAX_WIDTH=768",
@@ -76,7 +82,10 @@ def test_docs_describe_the_raised_limits():
     assert "image 15 MB" in faq
     assert "2048 px" in faq and "30 minutes" in faq
     assert "120 requests per minute and 5000 per hour" in faq
+    assert "30 messages per minute and 600 per hour" in faq
     config = (ROOT / "docs" / "CONFIGURATION.md").read_text(encoding="utf-8")
+    assert "WEB_SEND_RATE_LIMIT=30 per minute;600 per hour" in config
+    assert "LOGIN_RATE_LIMIT=5 per minute;30 per hour" in config
     assert "MAX_IMAGE_SIZE=2048" in config
     assert "MAX_AUDIO_DURATION_SECONDS=1800" in config
     assert "WHISPER_API_TIMEOUT=600" in config

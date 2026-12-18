@@ -126,6 +126,7 @@ def test_the_kernel_prompt_documents_help_in_both_languages():
     assert "help" in KERNEL_RESPONSE_SCHEMA["properties"]["intent"]["enum"]
     assert "- help —" in prompt
     assert "never search and never reasoning" in prompt
+    assert "is help, never camera or another action" in prompt
     assert FLAI_CHECK_TOOL in prompt
 
     for example in (
@@ -133,6 +134,7 @@ def test_the_kernel_prompt_documents_help_in_both_languages():
         "подскажи как тут сделать видео",
         "почему так долго отвечаешь",
         "проверь себя",
+        "как посмотреть, что сейчас в кабинете",
         "how do I set up web search here",
         "how do I make a video",
         "why are you so slow",

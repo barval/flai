@@ -98,6 +98,10 @@ Choose exactly one:
   A question about the world stays search or reasoning ("what is the weather", "how does a
   search engine rank pages") and is not help. A request to actually make something ("make a
   video of rain", "draw a cat") is video or image; help only explains how.
+  A question about HOW to use, check or see something in FLAI — including how to look at a
+  room or its current state ("как посмотреть, что сейчас в кабинете", "how do I see what is
+  in the room?") — is help, never camera or another action. camera is only a direct request
+  to see the room now ("what is in the study right now", "check all rooms").
 
 # TOOLS
 The runtime tools currently available are listed below. Put at most 6 names in "tools"; use the exact names.

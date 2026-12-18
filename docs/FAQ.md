@@ -159,7 +159,9 @@ Yes — a public OpenAI-compatible API. `/v1/chat/completions`, `/v1/embeddings`
 
 ### Is the API rate-limited?
 
-Yes: 120 requests per minute and 5000 per hour, counted per API key owner (all of one user's keys share one budget). See [API.md](API.md).
+Yes: 120 requests per minute and 5000 per hour, counted per API key owner (all of one user's keys share one budget). See [API.md](docs/API.md).
+
+The web chat has its own per-login budget — 30 messages per minute and 600 per hour — and login attempts allow 5 per minute and 30 per hour; both are editable in Admin → Settings → API (the `.env` defaults are `WEB_SEND_RATE_LIMIT` and `LOGIN_RATE_LIMIT`). See [CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ---
 

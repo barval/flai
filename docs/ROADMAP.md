@@ -6,13 +6,17 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-**v13.9 is signed off on 2026-12-14.** The line carries the video-attachment
-pipeline (a clip stored re-encoded, sent in pieces when it is large, and watched by
-the WeMM-Video sidecar or the hybrid frames path), SVG tracing and vectorisation, the
-Qwen4 GSQ-RCO default, HTML pages saved on request, the context-fill badge and
-karaoke lyrics. The delivered work is in [../CHANGELOG.md](../CHANGELOG.md); the
-research verdicts recorded during the line (Ming-Image, WeMM-Video, OmniEVIE, the
-Qwen4 PLE table) stay in the planned list below. No next release line is open yet.
+**v14.1 is signed off on 2026-12-18.** The line carries smart help and failure
+diagnostics (31 topics with live read-only checks and the bundled `flai-help`
+skill), long-term memory moved from the SuperLocalMemory SQLite daemon into
+PostgreSQL with an optional lightweight CPU embedding sidecar and adaptive recall
+thresholds, raised upload, storage and API limits with tuned image, video and
+audio ceilings, new Cool Slate and Graphite theme tokens, deletion of revoked API
+keys and a dependency/runtime refresh to Python 3.13, llama-swap v283 /
+llama.cpp b13360 and refreshed service pins. The delivered work is in
+[../CHANGELOG.md](../CHANGELOG.md); the research verdicts recorded during the
+line (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE table) stay in the planned
+list below. No next release line is open yet.
 
 ## 📅 Planned
 

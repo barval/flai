@@ -290,6 +290,13 @@ GPU_BUDGET_MINUTES_PER_DAY=0    # daily GPU minutes per account, media and isola
 DEBUG_API_ENABLED=false   # Set to 'true' only for development/testing
 ```
 
+**Лимиты веб-чата и входа:**
+```bash
+WEB_SEND_RATE_LIMIT=30 per minute;600 per hour  # Бюджет сообщений веб-чата на логин (или IP)
+LOGIN_RATE_LIMIT=5 per minute;30 per hour       # Бюджет POST /login на логин (или IP)
+```
+Оба лимита редактируются в **Админ-панель → Настройки → API**; сохранённое значение панели перекрывает значение по умолчанию из `.env`.
+
 **Публичный API (/v1):**
 ```bash
 API_RATE_LIMIT=120 per minute;5000 per hour  # Per-key-owner request budget for chat, embeddings, audio, media, files, RLM, sessions, tasks

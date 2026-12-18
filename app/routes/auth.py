@@ -1,7 +1,7 @@
 # app/routes/auth.py
 import logging
 
-from flask import Blueprint, jsonify, make_response, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, jsonify, make_response, redirect, render_template, request, session, url_for
 from flask_babel import gettext as _
 from flask_limiter.errors import RateLimitExceeded
 from werkzeug.security import check_password_hash
@@ -25,10 +25,14 @@ def handle_rate_limit(error):
     return response, 429
 
 
+def _login_rate_limit() -> str:
+    return str(current_app.config.get("LOGIN_RATE_LIMIT", "5 per minute;30 per hour"))
+
+
 @bp.route("/login", methods=["GET", "POST"])
 @csrf.exempt
 @limiter.limit(
-    "5 per minute;10 per hour",
+    _login_rate_limit,
     key_func=lambda: request.form.get("login") or request.remote_addr or "unknown",  # type: ignore[arg-type, return-value]
     methods=["POST"],
 )

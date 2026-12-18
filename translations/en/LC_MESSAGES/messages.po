@@ -5037,6 +5037,14 @@ msgstr "Enable the public OpenAI-compatible API"
 msgid "Rate limits, e.g. 120 per minute;5000 per hour"
 msgstr "Rate limits, e.g. 120 per minute;5000 per hour"
 
+#: app/templates/admin.html:1005
+msgid "Web chat message limit, e.g. 30 per minute;600 per hour"
+msgstr "Web chat message limit, e.g. 30 per minute;600 per hour"
+
+#: app/templates/admin.html:1006
+msgid "Login attempts limit, e.g. 5 per minute;30 per hour"
+msgstr "Login attempts limit, e.g. 5 per minute;30 per hour"
+
 #: app/templates/admin.html:995
 msgid "Synchronous API waiters per instance"
 msgstr "Synchronous API waiters per instance"
@@ -8442,40 +8450,8 @@ msgid "Model offload settings could not be read right now."
 msgstr "Model offload settings could not be read right now."
 
 #: app/help_checks.py
-msgid "Model offload: 0 GPU layers, so the model runs only on the CPU."
-msgstr "Model offload: 0 GPU layers, so the model runs only on the CPU."
-
-#: app/help_checks.py
-msgid "Model offload: all layers are placed on the graphics card."
-msgstr "Model offload: all layers are placed on the graphics card."
-
-#: app/help_checks.py
-msgid "Model offload: {layers} expert layers run in system memory."
-msgstr "Model offload: {layers} expert layers run in system memory."
-
-#: app/help_checks.py
-msgid "Model offload: {layers} layers are on the graphics card and the rest run in system memory."
-msgstr "Model offload: {layers} layers are on the graphics card and the rest run in system memory."
-
-#: app/help_checks.py
 msgid "Model placement could not be measured right now."
 msgstr "Model placement could not be measured right now."
-
-#: app/help_checks.py
-msgid "Model placement looks healthy: {measured} MB used of about {expected} MB expected."
-msgstr "Model placement looks healthy: {measured} MB used of about {expected} MB expected."
-
-#: app/help_checks.py
-msgid "Model placement: part of the model is kept in system memory instead of the graphics card."
-msgstr "Model placement: part of the model is kept in system memory instead of the graphics card."
-
-#: app/help_checks.py
-msgid "Model placement: the model fits on the graphics card."
-msgstr "Model placement: the model fits on the graphics card."
-
-#: app/help_checks.py
-msgid "Model placement: {measured} MB of graphics memory is used while about {expected} MB is expected; part of the weights stayed in system memory."
-msgstr "Model placement: {measured} MB of graphics memory is used while about {expected} MB is expected; part of the weights stayed in system memory."
 
 #: app/help_checks.py
 msgid "Model server"
@@ -8738,14 +8714,6 @@ msgid "The context window could not be read right now."
 msgstr "The context window could not be read right now."
 
 #: app/help_checks.py
-msgid "The context window is small ({tokens} tokens), so long conversations fill it quickly."
-msgstr "The context window is small ({tokens} tokens), so long conversations fill it quickly."
-
-#: app/help_checks.py
-msgid "The context window is {tokens} tokens."
-msgstr "The context window is {tokens} tokens."
-
-#: app/help_checks.py
 msgid "The graphics card has {total} MB, which may be too small for full-resolution image generation."
 msgstr "The graphics card has {total} MB, which may be too small for full-resolution image generation."
 
@@ -8908,10 +8876,6 @@ msgstr "This graphics card ({total} MB) meets the {needed} MB threshold for WeMM
 #: app/help_checks.py
 msgid "This installation runs on the CPU only, so answers are much slower than on a graphics card."
 msgstr "This installation runs on the CPU only, so answers are much slower than on a graphics card."
-
-#: app/help_checks.py
-msgid "This model keeps its n-gram table in system memory using a tensor offload rule, while the transformer stays on the graphics card."
-msgstr "This model keeps its n-gram table in system memory using a tensor offload rule, while the transformer stays on the graphics card."
 
 #: app/help_checks.py
 msgid "Throughput depends on the graphics card class; typical desktop cards range from about 15 to 120 tokens per second."
@@ -9100,10 +9064,6 @@ msgstr "{service} is not reachable."
 #: app/help_checks.py
 msgid "{service} is reachable."
 msgstr "{service} is reachable."
-
-#: app/help_checks.py
-msgid "Selected model: {model}."
-msgstr "Selected model: {model}."
 
 #: app/help_checks.py
 msgid "Chat/vision model: {model}."

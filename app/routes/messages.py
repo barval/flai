@@ -143,8 +143,12 @@ def session_state():
     return jsonify({"login": session["login"], "session_expired": False})
 
 
+def _web_send_rate_limit() -> str:
+    return str(current_app.config.get("WEB_SEND_RATE_LIMIT", "30 per minute;600 per hour"))
+
+
 @bp.route("/send_message", methods=["POST"])
-@limiter.limit("15 per minute;60 per hour", key_func=lambda: session.get("login") or request.remote_addr)  # type: ignore[arg-type, return-value]
+@limiter.limit(_web_send_rate_limit, key_func=lambda: session.get("login") or request.remote_addr)  # type: ignore[arg-type, return-value]
 def send_message():
     current_app.logger.info("=" * 50)
     current_app.logger.info("send_message: START PROCESSING")

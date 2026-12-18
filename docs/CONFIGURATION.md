@@ -288,6 +288,13 @@ GPU_BUDGET_MINUTES_PER_DAY=0    # daily GPU minutes per account, media and isola
 DEBUG_API_ENABLED=false   # Set to 'true' only for development/testing
 ```
 
+**Web chat and login rate limits:**
+```bash
+WEB_SEND_RATE_LIMIT=30 per minute;600 per hour  # Per-login (or IP) web chat message budget
+LOGIN_RATE_LIMIT=5 per minute;30 per hour       # Per-login (or IP) POST /login budget
+```
+Both are editable in **Admin → Settings → API**; a saved panel value overrides the `.env` default.
+
 **Public API (/v1):**
 ```bash
 API_RATE_LIMIT=120 per minute;5000 per hour  # Per-key-owner request budget for chat, embeddings, audio, media, files, RLM, sessions, tasks

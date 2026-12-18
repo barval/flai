@@ -40,6 +40,13 @@ BOOTSTRAP_KEYS = {
     # Read by the sd container's wrapper, not by this app: compose passes it as
     # the container's environment, so changing it needs a container recreate.
     "WAN_OFFLOAD_BELOW_VRAM_MB",
+    # Read by a sidecar container or compose rather than the web app; changing
+    # one needs the container recreated (compose passes the .env value).
+    "CRAWL4AI_API_TOKEN",
+    "LLAMA_SWAP_IMAGE",
+    "KOKORO_G2P_IDLE_TIMEOUT",
+    "KOKORO_WARMUP_G2P",
+    "KOKORO_WORKER_IDLE_TIMEOUT",
 }
 
 # Environment name → app.config key, when they differ.
@@ -378,6 +385,8 @@ GROUPS: dict[str, tuple[str, list[str]]] = {
         [
             "API_ENABLED",
             "API_RATE_LIMIT",
+            "WEB_SEND_RATE_LIMIT",
+            "LOGIN_RATE_LIMIT",
             "API_MAX_CONCURRENT_WAITS",
             "API_SYNC_MAX_WAIT",
             "API_CORS_ORIGINS",
@@ -794,6 +803,8 @@ DESCRIPTIONS: dict[str, str] = {
     "MESSAGES_MAX_LIMIT": "Largest message page the API returns",
     "API_ENABLED": "Enable the public OpenAI-compatible API",
     "API_RATE_LIMIT": "Rate limits, e.g. 120 per minute;5000 per hour",
+    "WEB_SEND_RATE_LIMIT": "Web chat message limit, e.g. 30 per minute;600 per hour",
+    "LOGIN_RATE_LIMIT": "Login attempts limit, e.g. 5 per minute;30 per hour",
     "API_MAX_CONCURRENT_WAITS": "Synchronous API waiters per instance",
     "API_SYNC_MAX_WAIT": "How long a synchronous request waits (seconds)",
     "API_CORS_ORIGINS": "Allowed origins for /v1, comma separated",

@@ -1005,11 +1005,11 @@ build_and_launch() {
     if [[ "$COMPOSE_FILE" == "docker-compose.gpu.yml" ]] && command -v nvidia-smi &>/dev/null; then
         VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
         if [[ "$VRAM_MB" -ge 16000 ]]; then
-            info "VRAM: ${VRAM_MB}MB (уровень: 16GB+) — полная производительность (Qwen3.6-35B-A3B рассуждения)"
+            info "VRAM: ${VRAM_MB}MB (уровень: 16GB+) — полная производительность; модель по умолчанию выбирается по VRAM и RAM"
         elif [[ "$VRAM_MB" -ge 12000 ]]; then
-            info "VRAM: ${VRAM_MB}MB (уровень: 12GB) — хорошая посадка (Qwen3.6-35B-A3B рассуждения)"
+            info "VRAM: ${VRAM_MB}MB (уровень: 12GB) — хорошая посадка; модель по умолчанию выбирается по VRAM и RAM"
         elif [[ "$VRAM_MB" -ge 8000 ]]; then
-            info "VRAM: ${VRAM_MB}MB (уровень: 8GB) — тесно (Qwen3.6-35B-A3B рассуждения, частичный CPU offload)"
+            info "VRAM: ${VRAM_MB}MB (уровень: 8GB) — тесно; пара по умолчанию работает с частичным CPU offload"
         else
             warn "VRAM: ${VRAM_MB}MB — менее 8GB минимума. Производительность будет сильно ограничена."
         fi
@@ -1189,12 +1189,14 @@ FLAI v14.2 — Скрипт развёртывания
 
 Размеры скачиваемых моделей (примерно):
   llama.cpp (auto скачивает ОДИН набор по умолчанию):
-    24+ ГБ VRAM  Qwen3.6-35B UD-Q4_K_M + mmproj           ~21 ГБ + 0,9 ГБ
-    16 ГБ VRAM   Qwen3.6-35B UD-IQ3_XXS + mmproj          ~13 ГБ + 0,9 ГБ
-    12 ГБ VRAM   Qwen3.6-35B UD-Q2_K_XL + mmproj          ~12 ГБ + 0,9 ГБ
-    8 ГБ VRAM    Qwen3VL-4B + Qwen3.6 Q2 + проекторы     ~2,5 + 12 + 1,5 ГБ
-    CPU >=15 ГБ RAM  Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 ГБ + 0,9 ГБ
-    CPU <15 ГБ RAM   Qwen3VL-4B + gpt-oss-20b             ~2,5 + 12 ГБ
+    24+ ГБ VRAM, 32+ ГБ RAM  Qwen4-35B GSQ-RCO IQ3_XXS + mmproj  ~15 ГБ + ~11 ГБ таблица + ~1 ГБ
+    16 ГБ VRAM, 32+ ГБ RAM   Qwen4-35B GSQ-RCO IQ3_XXS + mmproj  ~15 ГБ + ~11 ГБ таблица + ~1 ГБ
+    24+ ГБ VRAM, <32 ГБ RAM  Qwen3.6-35B UD-Q4_K_M + mmproj       ~21 ГБ + 0,9 ГБ
+    16 ГБ VRAM, <32 ГБ RAM   Qwen3.6-35B UD-IQ3_XXS + mmproj      ~13 ГБ + 0,9 ГБ
+    12 ГБ VRAM               Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 ГБ + 0,9 ГБ
+    8 ГБ VRAM                Qwen3VL-4B + Qwen3.6 Q2 + проекторы  ~2,5 + 12 + 1,5 ГБ
+    CPU >=15 ГБ RAM          Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 ГБ + 0,9 ГБ
+    CPU <15 ГБ RAM           Qwen3VL-4B + gpt-oss-20b             ~2,5 + 12 ГБ
     bge-m3 Q8_0 (эмбеддинги)                               ~1,5 ГБ
     bge-reranker-v2-m3 Q4_K_M                              ~0,4 ГБ
   Генерация изображений (Z-Image Turbo) ~6,5 ГБ

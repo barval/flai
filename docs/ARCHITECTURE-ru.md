@@ -231,14 +231,20 @@ SD и LTX-Video используют отдельные GPU-контексты. 
 
 `app/tools.py` — нативный OpenAI-совместимый вызов инструментов с `--jinja` в llama-server.
 
-**7 инструментов**:
+**11 встроенных инструментов** в `TOOL_DEFINITIONS` (необязательные инструменты добавляются в `get_tool_definitions()`):
 1. `get_current_time`
 2. `calculator` (безопасный разбор AST)
-3. `web_search` (SearXNG)
-4. `rag_search` (Qdrant)
-5. `history_search` (лексический поиск по PostgreSQL в прошлых сессиях)
-6. `camera_snapshot`
-7. `time_calc` (9 операций с датой/временем через Pendulum)
+3. `isolate_voice`
+4. `generate_music`
+5. `web_search` (SearXNG)
+6. `read_page` (Crawl4AI)
+7. `rag_search` (Qdrant)
+8. `history_search` (лексический поиск по PostgreSQL в прошлых сессиях)
+9. `camera_snapshot`
+10. `list_rooms`
+11. `time_calc` (9 операций с датой/временем через Pendulum)
+
+Необязательные инструменты — планировщик (`schedule_reminder`, `schedule_action`), сетевая диагностика (`net_*`), инструменты документов (`write_document`, `edit_document`, `restore_document_version`, `list_documents`, `read_document`), `flai_check`, `separate_stems`, `image_to_svg`, `activate_skill` и настроенные MCP-инструменты — добавляются в `get_tool_definitions()` при доступности их модуля, сайдкара или конфигурации.
 
 - `MAX_TOOL_ITERATIONS = 5`.
 - Инструменты передаются в `chat()`/`chat_stream()` через параметр `tools`.

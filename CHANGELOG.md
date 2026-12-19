@@ -1,5 +1,25 @@
 ## [v14.2] — Unreleased
 
+### Fixed
+
+- **Expired sessions are noticed when the tab wakes and before a message is sent.**
+  `_FlaiSessionInterface.should_set_cookie()` keeps the `/api/session` liveness poll out
+  of the eight-hour idle timeout, every 401 under `/api/` carries `session_expired`, and
+  the chat checks the session on focus, `pageshow`, `online`, input focus and before
+  send, redirecting once to the login page with the draft preserved. Tests:
+  `tests/test_session_state.py`.
+- **Text selection is visible on message bubbles in both themes.** Separate
+  `--flai-selection_bg` / `--flai-selection_text` tokens replace the pale accent-soft
+  selection colour in `app/static/css/theme.css`.
+- **SVG requests and unadvertised tool calls are handled correctly.** The request kernel's
+  `svg-graphics` skill now takes over an `image` intent so the request reaches the chat
+  loop and produces SVG instead of a raster image; an explicit empty kernel tool list
+  no longer offers `generate_music` and `isolate_voice`; a tool call that was not offered
+  in the current turn is refused instead of executed, and the chat prompts forbid
+  `generate_music` unless the person asks for music. Tests:
+  `tests/test_kernel_route.py`, `tests/test_kernel_tool_selection.py`,
+  `tests/test_tool_call_wiring.py`, `tests/test_chat_engine_wiring.py`.
+
 ## [v14.1] — 2026-12-19
 
 ### Added

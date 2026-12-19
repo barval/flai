@@ -62,7 +62,7 @@ When releasing a new version:
   - `pyproject.toml`: `version = "X.Y.Z"`
 - `app/config.py`: `APP_VERSION = "X.Y"` — the only place the version is defined (metrics, templates and `window.FLAI_VERSION` all read it)
   - `AGENTS.md`: version title `# AGENTS.md — FLAI vX.Y`
-  - `README.md`: `### What's New in vX.Y`
+  - `README.md`: `## 🆕 What's New in vX.Y`
   - `translations/{en,ru}/LC_MESSAGES/messages.po`: `Project-Id-Version` header only (then `pybabel compile -d translations` and commit both `.po` and `.mo`) — the footer strings no longer contain a version
   - `deploy.sh`, `deploy-ru.sh`: version string in headers, success messages, and usage text
   - `docs/*.md`: version in titles and change notes
@@ -121,21 +121,19 @@ When updating README.md and README-ru.md, follow the rules in `docs/LOCALIZATION
 ### README.md (English)
 
 Sections to update:
-  1. **Features list** (`### ✨ Features`) — add new features, remove deprecated ones
-  2. **What's New list** (`### What's New in vX.X`) — update version number and add new features
-  3. **Core Components table** (`### Core Components`) — add/remove services, update ports
-  4. **Hardware Tiers** (`### Hardware Tiers`) — update VRAM/RAM requirements if changed
-  5. **Model Benchmarks** (`### Model Benchmarks`) — add new models, update performance data
-  6. **Quick Start commands** (`### Quick Start`) — update deploy.sh flags if profiles changed
-  7. **Docker Compose profiles** — list all available profiles with descriptions
-  8. **Configuration** section — update environment variables if added/changed
-  9. **`.env` / `.env.example` sync** — if env vars were added/changed in `app/config.py`, ensure both `.env` and `.env.example` are updated. `.env` has real values; `.env.example` has placeholders and comments. Section order must match.
+  1. **What's New list** (`## 🆕 What's New in vX.Y`) — update the version and add the significant changes
+  2. **Full documentation table** (`### 📚 Full documentation`) — add a link pair for every new document
+  3. **Features list** (`## ✨ Features` and its `###` groups) — add new features, remove deprecated ones
+  4. **Hardware tiers and operating modes** (`### Hardware tiers`, `### Operating modes: one model or two`, `### What each optional profile costs`) — update VRAM/RAM requirements and measured footprints if changed
+  5. **Quick Start and configuration** (`## 🚀 Quick Start`, `### Configuration`) — update deploy.sh flags, profiles and environment variables if changed
+  6. **Types of Requests & Search Mechanisms** (`## 🧭 Types of Requests & Search Mechanisms`) — keep the category list and count current
+  7. **`.env` / `.env.example` sync** — if env vars were added/changed in `app/config.py`, ensure both `.env` and `.env.example` are updated. `.env` has real values; `.env.example` has placeholders and comments. Section order must match.
 
 Format rules:
-  - Use tables for structured data (components, benchmarks, tiers)
+  - Use tables for structured data (tiers, profiles, request types)
   - Use emoji prefixes for feature lists (consistent with existing style)
   - Keep descriptions concise (1-2 lines per feature)
-  - Include version number in "What's New" header: ### What's New in vX.X
+  - Include version number in "What's New" header: `## 🆕 What's New in vX.Y`
 
 ### README-ru.md (Russian)
 
@@ -148,9 +146,10 @@ Translation rules:
 
 Sections that MUST be translated:
   - Feature list (all bullet points)
-  - What's New table (Feature column translated, Notes column translated)
-  - Core Components table (Component and Purpose columns translated)
-  - Hardware Tiers (Feature column translated)
+  - What's New list (all bullets)
+  - Full documentation table (both columns)
+  - Hardware tiers and operating modes (all prose and tables)
+  - Request types (all prose and tables)
   - Quick Start instructions (descriptions, not commands)
   - All explanatory text and notes
 
@@ -180,25 +179,16 @@ All notable changes to FLAI are documented in this file.
 
 ## [vX.Y] — YYYY-MM-DD
 
-### ✨ New Features
+### Added
 - **Feature name** — brief description
 
-### 🐛 Bug Fixes
+### Changed
+- **Change description** — what changed and why
+
+### Fixed
 - **Fix description** — what was broken and how it was fixed
 
-### 🔧 Improvements
-- **Improvement description**
-
-### 📦 Dependencies
-- Updated `package` from `X.Y` to `A.B`
-
-### 🗑️ Removed
-- Removed deprecated `feature_name`
-
-### 🔒 Security
-- Security fix description
-
-### 📝 Migration Notes
+### Migration
 - Any breaking changes or migration steps
 ```
 

@@ -235,14 +235,20 @@ Free-text memories live in PostgreSQL (`memory_entries`: notes, the always-injec
 
 `app/tools.py` — native OpenAI-compatible tool calling with `--jinja` in llama-server.
 
-**7 tools**:
+**11 built-in tools** in `TOOL_DEFINITIONS` (optional tools are appended in `get_tool_definitions()`):
 1. `get_current_time`
 2. `calculator` (safe AST eval)
-3. `web_search` (SearXNG)
-4. `rag_search` (Qdrant)
-5. `history_search` (PostgreSQL lexical search across prior sessions)
-6. `camera_snapshot`
-7. `time_calc` (9 date/time operations via Pendulum)
+3. `isolate_voice`
+4. `generate_music`
+5. `web_search` (SearXNG)
+6. `read_page` (Crawl4AI)
+7. `rag_search` (Qdrant)
+8. `history_search` (PostgreSQL lexical search across prior sessions)
+9. `camera_snapshot`
+10. `list_rooms`
+11. `time_calc` (9 date/time operations via Pendulum)
+
+Optional tools — scheduler (`schedule_reminder`, `schedule_action`), network diagnostics (`net_*`), document tools (`write_document`, `edit_document`, `restore_document_version`, `list_documents`, `read_document`), `flai_check`, `separate_stems`, `image_to_svg`, `activate_skill` and configured MCP tools — are appended by `get_tool_definitions()` when their module, sidecar or configuration is available.
 
 - `MAX_TOOL_ITERATIONS = 5`.
 - Tools passed to `chat()`/`chat_stream()` via `tools` parameter.

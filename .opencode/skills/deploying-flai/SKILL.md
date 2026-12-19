@@ -267,7 +267,7 @@ FLAI deployment — <host>
 
 Mode:        GPU (NVIDIA, 16 GB) / CPU
 Profiles:    image gen, RAG, search
-Version:     v13.3
+Version:     vX.Y
 URL:         http://<host>:5000
 Models:      downloaded (N GB) / deferred
 Health:      status ok · database ok · redis ok · llamacpp ok · slm ok

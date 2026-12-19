@@ -85,6 +85,9 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v14.2
 
+- **Expired sessions are noticed when the tab wakes and before a message is sent** — the liveness poll no longer extends the session, and the typed text is kept across the login redirect.
+- **Text selection stays readable on message bubbles** in both the light and dark themes.
+- **SVG requests stay SVG, and tools the model was not offered cannot run** — the `svg-graphics` skill wins over the raster image route, and an empty tool list no longer exposes background media generators.
 
 ## 🖼 Demo
 

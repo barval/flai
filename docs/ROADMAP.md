@@ -6,17 +6,11 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-**v14.1 is signed off on 2026-12-18.** The line carries smart help and failure
-diagnostics (31 topics with live read-only checks and the bundled `flai-help`
-skill), long-term memory moved from the SuperLocalMemory SQLite daemon into
-PostgreSQL with a default lightweight CPU embedding sidecar (adaptive recall off by
-default), raised upload, storage and API limits with tuned image, video and
-audio ceilings, new Cool Slate and Graphite theme tokens, deletion of revoked API
-keys and a dependency/runtime refresh to Python 3.13, llama-swap v283 /
-llama.cpp b13360 and refreshed service pins. The delivered work is in
-[../CHANGELOG.md](../CHANGELOG.md); the research verdicts recorded during the
-line (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE table) stay in the planned
-list below. No next release line is open yet.
+**v14.2 is open.** The previous release, v14.1, was signed off on 2026-12-19 and
+its record lives in [../CHANGELOG.md](../CHANGELOG.md). Research verdicts
+recorded during that line (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE
+table) stay in the planned list below; current v14.2 work is recorded in the
+CHANGELOG as it lands.
 
 ## 📅 Planned
 
@@ -102,6 +96,39 @@ list below. No next release line is open yet.
   on an 8 GB card against 72.6 t/s for the incumbent there. What would unpark it: the architecture
   merged with a CUDA kernel path, plus one `llama-bench` run on this card.
 
+### Suggestions from the 2026-12-20 review
+
+- **Installable PWA and background delivery for reminders and tasks** — a manifest and
+  service worker make the interface installable, and reminders/scheduled actions can reach
+  the person while the tab is closed. The push transport stays optional and local-first: a
+  self-hosted `ntfy` sidecar (Apache-2.0) or another permissively licensed relay, with an
+  authenticated/signed payload and no cloud requirement for the rest of the app; browser
+  Web Push, if added, is documented as an opt-in external push service. Service workers
+  require a secure context (localhost or HTTPS). This closes the real gap that a reminder
+  currently pops up only in an open tab.
+- **Clickable source citations in RAG answers** — ask the model to cite the numbered
+  context fragments (`[1]`, `[2]`) and render each reference as a link to the
+  caller-readable document preview/first fragment. The mapping must come from the retrieved
+  chunks and never expose paths or another user's document. Cheap and directly raises trust
+  in answers; the prompt change must be measured in both languages before shipping.
+- **Instant session search and session organisation** — a PostgreSQL full-text search box
+  in the Sessions panel (without a model call), plus session folders/pinning for the
+  signed-in account. Message editing, answer regeneration and branching are the next,
+  larger design step: they need a message tree, context/history rebuild, memory and RAG
+  invalidation rules, and tests; keep them as a separate feature rather than a quick win.
+- **Observability pack: dashboard JSON and alert rules** — ship a ready Grafana dashboard
+  JSON and Prometheus alert rules on top of the existing `/metrics` data (queue depth,
+  GPU-lock wait, VRAM, open FDs, latency by stage) with documentation. Do not bundle the
+  Grafana container itself: Grafana is AGPL-3.0, which the project's dependency rule
+  forbids; the artefacts target an operator-managed Prometheus/Grafana and also work with
+  plain Prometheus.
+- **Admin update check and `deploy.sh --rollback`** — an opt-in, cached admin check for a
+  newer FLAI release with a localized banner (no telemetry; the network check can be
+  disabled) and a rollback command that remembers the previous image tag and restores it.
+  Rollback must always take a database backup first, warn when the newer schema is
+  incompatible with the previous code, and never silently downgrade the database; the
+  exact migration policy needs design.
+
 ### Candidates from the v13.8 review
 
 Recorded from the backlog review that opened v13.8. Each entry is a candidate, not a commitment; the measurements quoted are the ones already in this repository, and a number that is not here has to be measured before it is written down.
@@ -117,7 +144,6 @@ Recorded 2026-12-06 from the user's list. Each is a research candidate, not a co
 - **OmniEVIE-4B (Tencent, Apache-2.0, late November 2026)** — an open multimodal embedding and semantic-retrieval model (Evidence-Vector-Informed Embedding) from the IMA Product Center and Youtu Lab. What to check: whether it can replace or augment the current `bge-m3` embedding half of RAG; its vector dimension and multilingual (Russian) quality; its VRAM at the production window; whether it ships a usable inference path (GGUF, ONNX, or a sidecar) because FLAI's embedding entry is llama.cpp — **checked 2026-12-09:** it is a `sentence-transformers` late-interaction (ColBERT, multi-vector) retriever based on Qwen3.5-4B, and a GGUF exists, but a multi-vector index does not fit FLAI's single-vector Qdrant collections without a schema and ranking change; and how it scores on the existing retrieval set (`docs/RAG_EVAL.md`). Integration point: `modules/rag.py` / `app/llama_swap_config.py` or a new sidecar, keeping the per-user collection layout unchanged.
 - **Ming-Image-0.2-Design (InclusionAI / Ant Group, MIT)** — an open image model for graphic design and text inside the image. **Checked 2026-12-09:** the repository is 52.9 GB across an mllm + connector + transformer + vae pipeline, served by custom diffusers code; a 16 GB card cannot hold it and the low-VRAM route is third-party ComfyUI quants FLAI does not run. It needs a 24 GB+ card and a diffusers sidecar before the Cyrillic comparison is worth a run. What to check: Cyrillic and mixed-language text quality, the VRAM footprint against the current SD backend (`z_image_turbo`), output resolution, and whether it runs offline on the reference card. Integration point: `modules/sd_cpp.py` or a sibling sidecar behind the same image task contract; the chat and `/v1/images/generations` surfaces must not change.
 - **AlphaAnything (ByteDance and Tsinghua University researchers)** — a framework that adds an alpha channel (transparent background) to existing RGB image models. What to check: how it attaches to the current SD pipeline, whether the alpha is clean enough for logos and icons, its cost, and its license (not stated in the source). Integration point: a post-processing step for `sd_cpp` images or a sidecar; the output should be a PNG with alpha, and the generated-file flow must keep the name/format contract.
-- **Unlimited-SVG (Baidu)** — a multimodal model that converts raster images (drawings, diagrams, photographs) into editable SVG. What to check: license and weights availability, CPU/GPU cost, the quality of text and repeated shapes, and whether it can turn an uploaded or generated image into an editable document without breaking the current `svg-graphics`/`write_document` policy (a drawing printed in the answer is shown, not stored; a file exists only when asked). Integration point: a new document conversion path or a tool beside `write_document`, with the SVG safety validator (`app/svg_safety.py`) applied to the result.
 
 - **LookAtMyQuant (MIT), a KL-driven quantization compiler with its own runtimes** — checked 2026-12-11 against v0.7.0. The compiler measures what compressing each tensor does to the output (KL against the full-precision model) and then spends a byte budget where it costs least. Two things could serve FLAI, and they carry very different risk. **First, `gguf_compiler.py`:** it runs the same measure → allocate → build cycle over llama.cpp's own tensor types (`prepare` → `measure` → `llama-quantize` with a `--tensor-type` override per tensor), so the result is an ordinary GGUF that runs in the pinned build — a better mixed-type recipe at the same file size, exactly what the 8/12/16 GB tiers need, and no new runtime. **Second, its published checkpoints:** an 11.8/14.0 GB Qwen4-35B-A3B pack claims near-BF16 quality where the 16 GB seed (at the time of this check a 13 GB Q2 file; now Qwen4 GSQ-RCO IQ3_XXS), but it needs the `lamq` runtime and its own pack format, not GGUF. That runtime is OpenAI-shaped (`/v1/chat/completions`, `/v1/models`, `/health`, `/tokenize`, streaming, `reasoning_content`, tool calls `auto|none`) and single-sequence, which suits a serialized GPU queue, but it has no `response_format` (the kernel already falls back to its text parser), no embeddings (those stay on llama.cpp), no `/props`, no hot model switch, and vision only for Qwen4. Against adoption now: the compiler wants `torch==2.14.0` and a CUDA llama.cpp checkout on an H100-class card (5–8 GPU-hours per model); the CUDA kernels are tuned per GPU and this host's RTX 5060 Ti (SM 120) is untested; 67 GB of free disk is tight for the 20 GB Compact editions; the Sentinel monitor runs on the MLX runtime only, so it cannot run on an NVIDIA host at all; and every benchmark number is the author's own. **Next:** one bounded spike — `gguf_compiler.py` on SmolLM2-360M, then the 8 GB seed, comparing KL and perplexity at equal bytes against the shipped mix; only if the gain is real, one `lamq serve` probe of the 11.8 GB Qwen4 pack with tools and streaming on this card. Check each checkpoint's weight licence before anything ships.
 

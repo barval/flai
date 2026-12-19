@@ -56,7 +56,16 @@ self.addEventListener('push', function(event) {
     } catch (e) {
         if (event.data) payload.body = event.data.text();
     }
-    event.waitUntil(flaiShowNotification(payload));
+    event.waitUntil((async function() {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        // An open, visible app window already receives the SSE event and shows
+        // its local notification; avoid a duplicate while still allowing push
+        // in a hidden tab or in the background.
+        if (windows.some(function(client) { return client.visibilityState === 'visible' && client.focused; })) {
+            return;
+        }
+        await flaiShowNotification(payload);
+    })());
 });
 
 self.addEventListener('notificationclick', function(event) {

@@ -142,9 +142,11 @@ this cheap baseline before the first case and again after cleanup:
   `flai_web_info{version="..."}`.
 - v14.2 surfaces baseline: `/manifest.webmanifest` answers 200 as
   `application/manifest+json` with `display: standalone` and 192/512 icons; `/sw.js`
-  answers 200 with `Service-Worker-Allowed: /`; PostgreSQL has `session_folders` and
-  `chat_sessions.folder_id`/`pinned`; both files under `monitoring/` exist and every
-  `flai_*` series they name appears in `/metrics`.
+  answers 200 with `Service-Worker-Allowed: /`; PostgreSQL has `session_folders`,
+  `chat_sessions.folder_id`/`pinned`, `chat_sessions.active_leaf_id`, `messages.parent_id`
+  and `push_subscriptions`; both files under `monitoring/` exist and every `flai_*` series
+  they name is declared/served by `/metrics` (including `flai_stage_duration_seconds` and
+  `flai_gpu_lock_wait_seconds` after a completed chat turn).
 - Gzip and logging: `curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip'
   http://127.0.0.1:5000/static/js/events.js` answers `Content-Encoding: gzip` and
   `Vary: Accept-Encoding`, while the same request without the header is plain;
@@ -389,14 +391,17 @@ artifact, record the finding and delete the file through the normal delete path.
 ### 8.6 UI, PWA, observability and release surfaces (block O)
 
 Block O covers the v14.2 user surfaces that do not ride the chat pipeline: RAG citation
-links, the Sessions panel search/folders/pinning, the installable PWA and notifications,
-the admin update check, the metrics/dashboard pack and deploy rollback preconditions.
+links, the Sessions panel search/folders/pinning, inline message editing/regeneration and
+variant branches, targeted document edits, the installable PWA with local and optional
+background Web Push notifications, the admin update check, the metrics/dashboard pack and
+deploy rollback preconditions.
 Read evidence from the DOM/network log, the API response or the generated files — not
-from a visual impression. Notifications require permission and a secure context
+from a visual impression. Notifications and Web Push require permission and a secure context
 (HTTPS or localhost); mark the permission branch `blocked` when the browser refuses it
 and record the popup fallback instead. Never run a destructive `--rollback` against the
 user's live installation: O08 only verifies the help text, the recorded state file and
-the backup-first safety path unless a disposable host is explicitly provided.
+the backup-first safety path unless a disposable host is explicitly provided. For O12 clean up
+the synthetic push subscription/unsubscription and the generated branch/edited documents too.
 
 ### 9. Cleanup and report
 

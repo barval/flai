@@ -1035,6 +1035,11 @@ def create_app() -> FlaiApp:
         metrics_output.append("# TYPE flai_uptime_seconds counter")
         metrics_output.append(f"flai_uptime_seconds {uptime:.0f}")
 
+        from app import metrics_store
+
+        metrics_output.append("")
+        metrics_output.extend(metrics_store.render_prometheus())
+
         return "\n".join(metrics_output) + "\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
 
     @app.route("/manifest.webmanifest")

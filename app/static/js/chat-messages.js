@@ -180,7 +180,7 @@ function loadMessages(sessionId) {
                         dlog('loadMessages: Displaying user message:', msg.id);
                         dlog('loadMessages: msg.fields=', 'file_name=', msg.file_name, 'file_path=', msg.file_path, 'file_size=', msg.file_size, 'file_data=', msg.file_data ? 'present' : 'null');
                         lastUserMessage = msg;
-                        displayMessage(
+                        const rendered = displayMessage(
                             msg.role,
                             msg.content,
                             msg.file_data,
@@ -191,6 +191,9 @@ function loadMessages(sessionId) {
                             null, null, null, null, null, null,
                             msg.id, null, null, msg.file_size
                         );
+                        if (rendered && typeof window.applyBranchMetadata === 'function') {
+                            window.applyBranchMetadata(rendered, msg);
+                        }
                         return;
                     }
 
@@ -251,7 +254,7 @@ function loadMessages(sessionId) {
                             };
                         }
 
-                        displayMessage(
+                        const renderedAssistant = displayMessage(
                             msg.role,
                             msg.content,
                             msg.file_data,
@@ -273,6 +276,9 @@ function loadMessages(sessionId) {
                             msg.prompt_tokens,
                             msg.scheduler_kind
                         );
+                        if (renderedAssistant && typeof window.applyBranchMetadata === 'function') {
+                            window.applyBranchMetadata(renderedAssistant, msg);
+                        }
                         lastUserMessage = null;
                         }
                     }
@@ -620,6 +626,14 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         copyButton.title = t('copy_text');
         copyButton.textContent = '📋';
         headerDiv.appendChild(copyButton);
+
+        if (!isSystemErrorRow && modelName !== 'whisper' && !schedulerKind) {
+            const regenerateButton = document.createElement('button');
+            regenerateButton.className = 'regenerate-message-button';
+            regenerateButton.title = t('regenerate_answer');
+            regenerateButton.textContent = '🔄';
+            headerDiv.appendChild(regenerateButton);
+        }
     }
 
     // …and on user messages too (user request: TTS and copy in the headers of
@@ -637,6 +651,12 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         userCopyButton.title = t('copy_text');
         userCopyButton.textContent = '📋';
         headerDiv.appendChild(userCopyButton);
+
+        const editButton = document.createElement('button');
+        editButton.className = 'edit-message-button';
+        editButton.title = t('edit_message');
+        editButton.textContent = '✏️';
+        headerDiv.appendChild(editButton);
     }
 
     let contentHTML = '<div class="message-content">';
@@ -925,6 +945,21 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                     copyButton.title = originalTitle;
                 }, 2000);
             }
+        });
+    }
+
+    const editButton = msgDiv.querySelector('.edit-message-button');
+    if (editButton) {
+        editButton.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (typeof window.startEditMessage === 'function') window.startEditMessage(msgDiv);
+        });
+    }
+    const regenerateButton = msgDiv.querySelector('.regenerate-message-button');
+    if (regenerateButton) {
+        regenerateButton.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (typeof window.regenerateMessage === 'function') window.regenerateMessage(msgDiv);
         });
     }
     

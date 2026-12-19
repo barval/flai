@@ -767,13 +767,16 @@ _EDIT_DOCUMENT_DEFINITION: dict[str, Any] = {
     "function": {
         "name": EDIT_DOCUMENT_TOOL,
         "description": (
-            "Replace the contents of a document this assistant wrote. Call it whenever the "
-            "user names a document and asks to change it — the document lives in the library, "
-            "not at a URL, so never try to open it with read_page. Only a generated "
-            "document can be changed: an uploaded file is never modified in place, because "
-            "its bytes may be shared — write a NEW document from it with write_document "
-            "instead — and say so at once, without asking what to change. The format stays what it was and the whole new body is passed, not a "
-            "diff. The previous state is kept as a version, so the change can be undone."
+            "Change a document this assistant wrote. Call it whenever the user names a document "
+            "and asks to change it — the document lives in the library, not at a URL, so never "
+            "try to open it with read_page. Only a generated document can be changed: an uploaded "
+            "file is never modified in place, because its bytes may be shared — write a NEW "
+            "document from it with write_document instead — and say so at once, without asking "
+            "what to change. Prefer targeted `edits` with a locator (replace one exact snippet, "
+            "rewrite a markdown heading section, or update one table row/cell) so the rest of "
+            "the body is preserved; the whole body may still be passed with `content`/`rows`/"
+            "`sheets`, never both modes at once. The format stays what it was, and the previous "
+            "state is kept as a version so the change can be undone."
         ),
         "parameters": {
             "type": "object",
@@ -798,6 +801,35 @@ _EDIT_DOCUMENT_DEFINITION: dict[str, Any] = {
                             "rows": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}},
                         },
                         "required": ["name", "rows"],
+                    },
+                },
+                "edits": {
+                    "type": "array",
+                    "description": (
+                        "Targeted edits applied in order to the current body. Each item has kind: "
+                        "'replace' with find+replace (one exact unique text), 'heading' with "
+                        "heading+content (markdown section), 'row' with row+values (+ sheet for "
+                        "xlsx), or 'cell' with cell+value (+ sheet). Do not combine with content/rows/sheets."
+                    ),
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "kind": {"type": "string", "enum": ["replace", "heading", "row", "cell"]},
+                            "find": {"type": "string", "description": "Exact text to replace (must occur once)"},
+                            "replace": {"type": "string", "description": "Replacement text for kind=replace"},
+                            "heading": {"type": "string", "description": "Markdown heading text for kind=heading"},
+                            "content": {"type": "string", "description": "New section body for kind=heading"},
+                            "row": {"type": "integer", "description": "1-based row number for kind=row"},
+                            "values": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "New cell values for kind=row",
+                            },
+                            "cell": {"type": "string", "description": "A1-style cell address, e.g. B2"},
+                            "value": {"type": "string", "description": "New value for kind=cell"},
+                            "sheet": {"type": "string", "description": "Sheet name for xlsx (default first)"},
+                        },
+                        "required": ["kind"],
                     },
                 },
             },
@@ -2482,6 +2514,14 @@ def _write_document_message(code: str, detail: str, lang: str) -> str:
                 "budget (30 minutes per document by default)."
             ),
             "read_empty": _("The document is empty: {detail}"),
+            "edit_bad": _("The edit request is malformed: {detail}"),
+            "edit_mode": _("Use either targeted edits or a whole replacement, not both"),
+            "edit_kind": _("This edit does not fit the document format: {detail}"),
+            "edit_no_match": _("The text to replace was not found: \"{detail}\""),
+            "edit_ambiguous": _("The edit locator matches more than once: {detail}"),
+            "edit_no_heading": _("No markdown heading with that text was found: {detail}"),
+            "edit_no_sheet": _("No sheet with that name was found: {detail}"),
+            "edit_row_range": _("That row is outside the table (rows: {detail})"),
         }
         text = messages.get(code, _("The document could not be written"))
         if "{detail}" in text:
@@ -2664,6 +2704,39 @@ def _exec_edit_document(ctx: dict[str, Any], **kw: Any) -> str:
     if not login:
         with force_locale(lang):
             return "⚠️ " + str(_("User not identified for documents"))
+
+    whole_keys = ("content", "rows", "sheets")
+    edits = kw.get("edits")
+    has_whole = any(kw.get(key) not in (None, "", []) for key in whole_keys)
+    if edits is not None:
+        if has_whole:
+            with force_locale(lang):
+                return "⚠️ " + str(_("Use either targeted edits or a whole replacement, not both"))
+        if not isinstance(edits, list) or not edits:
+            with force_locale(lang):
+                return "⚠️ " + str(_("The edit request is malformed: {detail}")).format(detail="edits")
+        try:
+            written, changes = documents_write.apply_document_edits(
+                login,
+                str(kw.get("document") or ""),
+                edits,
+            )
+        except documents_write.DocumentWriteError as exc:
+            return _write_document_message(exc.code, exc.detail, lang)
+        except Exception:  # noqa: BLE001 - a failed edit is a sentence, not a crash
+            logger.exception("edit_document failed")
+            with force_locale(lang):
+                return "⚠️ " + str(_("The tool could not complete the request."))
+        with force_locale(lang):
+            size_kb = max(1, round(written.size / 1024))
+            return str(
+                _("Updated {name} — version {version} ({size} KB). Changed: {changes}.").format(
+                    name=written.filename,
+                    version=written.version,
+                    size=size_kb,
+                    changes="; ".join(changes),
+                )
+            )
 
     try:
         written = documents_write.edit_document_file(

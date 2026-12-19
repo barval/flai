@@ -4382,6 +4382,71 @@ body.dark-theme .context-usage-high {
 .dark-theme .doc-version-diff {
     border-color: var(--flai-border);
 }
+
+/* Message branching: edit/regenerate buttons, variant switcher and inline editor */
+.edit-message-button,
+.regenerate-message-button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 0 0.15rem;
+    line-height: 1;
+}
+.edit-message-button:hover,
+.regenerate-message-button:hover { transform: scale(1.1); }
+.branch-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.45rem;
+    font-size: 0.8rem;
+    color: var(--text-muted, #888);
+}
+.branch-switcher button {
+    background: none;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.7rem;
+    line-height: 1;
+    padding: 0.1rem 0.25rem;
+}
+.branch-switcher button:disabled { opacity: 0.35; cursor: default; }
+.message-edit-box {
+    margin-top: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+.message-edit-input {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    min-height: 3.2rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 6px;
+    font: inherit;
+    color: inherit;
+    background: var(--input-bg, transparent);
+}
+.message-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+.message-edit-actions button {
+    padding: 0.25rem 0.6rem;
+    border-radius: 5px;
+    border: 1px solid var(--border-color, #ccc);
+    background: var(--button-bg, transparent);
+    color: inherit;
+    cursor: pointer;
+}
+.message-edit-actions button:disabled { opacity: 0.5; cursor: default; }
+.message-edit-error { color: #c0392b; font-size: 0.85rem; }
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -6200,9 +6265,11 @@ window.CURRENT_THEME = 'light';
 <\/script>
     <\!-- Installable PWA service worker and local notifications -->
     <script>// app/static/js/pwa.js
-// Registers the installable PWA service worker and exposes local notifications.
+// Registers the installable PWA service worker and exposes local notifications
+// plus optional background Web Push subscriptions.
 (function() {
     const pwaSupported = 'serviceWorker' in navigator;
+    let serviceWorkerPromise = null;
 
     async function registerServiceWorker() {
         if (!pwaSupported) return null;
@@ -6277,8 +6344,158 @@ window.CURRENT_THEME = 'light';
         }
     }
 
+    function pushSupported() {
+        return Boolean(
+            window.isSecureContext
+            && pwaSupported
+            && 'PushManager' in window
+            && notificationPermission() !== 'unsupported'
+        );
+    }
+
+    function pushRequest(url, options) {
+        if (typeof window.fetchWithCSRF === 'function') return window.fetchWithCSRF(url, options);
+        return fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}));
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(base64);
+        const output = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
+        return output;
+    }
+
+    function setPushStatus(text) {
+        const status = document.getElementById('push-status');
+        if (!status) return;
+        status.hidden = !text;
+        status.textContent = text || '';
+    }
+
+    async function pushRegistration() {
+        if (!pwaSupported) return null;
+        serviceWorkerPromise = serviceWorkerPromise || registerServiceWorker();
+        try {
+            return await navigator.serviceWorker.ready;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async function currentPushSubscription() {
+        const registration = await pushRegistration();
+        if (!registration || !registration.pushManager) return null;
+        try {
+            return await registration.pushManager.getSubscription();
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async function updatePushButton() {
+        const button = document.getElementById('enable-push-button');
+        const section = document.getElementById('push-section');
+        if (!button || !section) return;
+        if (!pushSupported()) {
+            button.disabled = true;
+            button.textContent = section.dataset.unsupportedLabel || button.textContent;
+            setPushStatus('');
+            return;
+        }
+        const subscription = await currentPushSubscription();
+        button.disabled = false;
+        button.dataset.subscribed = subscription ? 'true' : 'false';
+        if (subscription) {
+            button.textContent = section.dataset.disableLabel || button.textContent;
+            setPushStatus(section.dataset.enabledLabel || '');
+        } else {
+            button.textContent = section.dataset.enableLabel || button.textContent;
+            setPushStatus('');
+        }
+    }
+
+    async function enableBackgroundPush() {
+        const section = document.getElementById('push-section');
+        const button = document.getElementById('enable-push-button');
+        if (!section || !button) return;
+        if (!pushSupported()) {
+            setPushStatus(section.dataset.unsupportedLabel || '');
+            return;
+        }
+        button.disabled = true;
+        try {
+            if (notificationPermission() !== 'granted') {
+                const permission = await enableNotifications();
+                updateNotificationButton();
+                if (permission !== 'granted') {
+                    setPushStatus(permission === 'denied' ? (section.dataset.blockedLabel || '') : '');
+                    return;
+                }
+            }
+            const registration = await pushRegistration();
+            if (!registration || !registration.pushManager) {
+                setPushStatus(section.dataset.unsupportedLabel || '');
+                return;
+            }
+            const keyResponse = await pushRequest('/api-keys/push/key');
+            const keyData = await keyResponse.json().catch(() => ({}));
+            if (!keyResponse.ok || !keyData.public_key) {
+                throw new Error(keyData.error || 'key unavailable');
+            }
+            const subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(keyData.public_key)
+            });
+            const response = await pushRequest('/api-keys/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(subscription.toJSON())
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'subscribe failed');
+            }
+            setPushStatus(section.dataset.enabledLabel || '');
+        } catch (e) {
+            if (window.DEBUG_JS) console.warn('Background push enable failed:', e);
+            setPushStatus(section.dataset.errorLabel || '');
+        } finally {
+            await updatePushButton();
+        }
+    }
+
+    async function disableBackgroundPush() {
+        const section = document.getElementById('push-section');
+        if (!section) return;
+        try {
+            const subscription = await currentPushSubscription();
+            if (subscription) {
+                const endpoint = subscription.endpoint;
+                if (typeof subscription.unsubscribe === 'function') await subscription.unsubscribe();
+                await pushRequest('/api-keys/push/unsubscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ endpoint: endpoint })
+                }).catch(() => {});
+            }
+            setPushStatus(section.dataset.disabledLabel || '');
+        } catch (e) {
+            setPushStatus(section.dataset.errorLabel || '');
+        }
+        await updatePushButton();
+    }
+
+    function toggleBackgroundPush() {
+        const button = document.getElementById('enable-push-button');
+        if (!button) return;
+        if (button.dataset.subscribed === 'true') disableBackgroundPush();
+        else enableBackgroundPush();
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
-        registerServiceWorker();
+        serviceWorkerPromise = registerServiceWorker();
         const button = document.getElementById('enable-notifications-button');
         if (button) {
             updateNotificationButton();
@@ -6290,6 +6507,11 @@ window.CURRENT_THEME = 'light';
                     }
                 });
             });
+        }
+        const pushButton = document.getElementById('enable-push-button');
+        if (pushButton) {
+            pushButton.addEventListener('click', toggleBackgroundPush);
+            updatePushButton();
         }
     });
 })();
@@ -10850,6 +11072,71 @@ body.dark-theme .context-usage-high {
 .dark-theme .doc-version-diff {
     border-color: var(--flai-border);
 }
+
+/* Message branching: edit/regenerate buttons, variant switcher and inline editor */
+.edit-message-button,
+.regenerate-message-button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 0 0.15rem;
+    line-height: 1;
+}
+.edit-message-button:hover,
+.regenerate-message-button:hover { transform: scale(1.1); }
+.branch-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.45rem;
+    font-size: 0.8rem;
+    color: var(--text-muted, #888);
+}
+.branch-switcher button {
+    background: none;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.7rem;
+    line-height: 1;
+    padding: 0.1rem 0.25rem;
+}
+.branch-switcher button:disabled { opacity: 0.35; cursor: default; }
+.message-edit-box {
+    margin-top: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+.message-edit-input {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    min-height: 3.2rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 6px;
+    font: inherit;
+    color: inherit;
+    background: var(--input-bg, transparent);
+}
+.message-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+.message-edit-actions button {
+    padding: 0.25rem 0.6rem;
+    border-radius: 5px;
+    border: 1px solid var(--border-color, #ccc);
+    background: var(--button-bg, transparent);
+    color: inherit;
+    cursor: pointer;
+}
+.message-edit-actions button:disabled { opacity: 0.5; cursor: default; }
+.message-edit-error { color: #c0392b; font-size: 0.85rem; }
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -17910,6 +18197,10 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
         }
 
         if (typeof updateLastVisit === 'function') updateLastVisit(currentSessionId);
+        if (typeof window.ensureMessageActions === 'function') window.ensureMessageActions(streamMsg);
+        if (result && result.branch && typeof window.applyBranchMetadata === 'function') {
+            window.applyBranchMetadata(streamMsg, Object.assign({ id: result.message_id }, result.branch));
+        }
         if (typeof addCopyButtonsToMessage === 'function') addCopyButtonsToMessage(streamMsg);
         scrollToBottom(chatMessages);
     } else if (resultSessionId === currentSessionId && data.result?.response) {
@@ -18098,12 +18389,15 @@ function handleCompletedResult(result, expectedSessionId) {
 
             if (resultSessionId === currentSessionId
                 && !(typeof isTaskViewActive === 'function' && isTaskViewActive())) {
-                window.displayMessage('assistant', result.response, result.file_data,
+                var shownMessage = window.displayMessage('assistant', result.response, result.file_data,
                     result.file_type, result.file_name, result.file_path,
                     result.assistant_timestamp || new Date().toISOString(), responseTime, modelUsed,
                     null, null, null, null, result.message_id,
                     result.response_style, result.completion_tokens,
                     result.file_size, result.model_type, result.prompt_tokens);
+                if (shownMessage && result.branch && typeof window.applyBranchMetadata === 'function') {
+                    window.applyBranchMetadata(shownMessage, Object.assign({ id: result.message_id }, result.branch));
+                }
                 if (result.rlm_trace_task_id && typeof result.rlm_steps === 'number') {
                     appendRlmTraceBlock(result.rlm_steps);
                 }
@@ -22768,9 +23062,11 @@ window.CURRENT_THEME = 'light';
 <\/script>
     <\!-- Installable PWA service worker and local notifications -->
     <script>// app/static/js/pwa.js
-// Registers the installable PWA service worker and exposes local notifications.
+// Registers the installable PWA service worker and exposes local notifications
+// plus optional background Web Push subscriptions.
 (function() {
     const pwaSupported = 'serviceWorker' in navigator;
+    let serviceWorkerPromise = null;
 
     async function registerServiceWorker() {
         if (!pwaSupported) return null;
@@ -22845,8 +23141,158 @@ window.CURRENT_THEME = 'light';
         }
     }
 
+    function pushSupported() {
+        return Boolean(
+            window.isSecureContext
+            && pwaSupported
+            && 'PushManager' in window
+            && notificationPermission() !== 'unsupported'
+        );
+    }
+
+    function pushRequest(url, options) {
+        if (typeof window.fetchWithCSRF === 'function') return window.fetchWithCSRF(url, options);
+        return fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}));
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(base64);
+        const output = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
+        return output;
+    }
+
+    function setPushStatus(text) {
+        const status = document.getElementById('push-status');
+        if (!status) return;
+        status.hidden = !text;
+        status.textContent = text || '';
+    }
+
+    async function pushRegistration() {
+        if (!pwaSupported) return null;
+        serviceWorkerPromise = serviceWorkerPromise || registerServiceWorker();
+        try {
+            return await navigator.serviceWorker.ready;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async function currentPushSubscription() {
+        const registration = await pushRegistration();
+        if (!registration || !registration.pushManager) return null;
+        try {
+            return await registration.pushManager.getSubscription();
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async function updatePushButton() {
+        const button = document.getElementById('enable-push-button');
+        const section = document.getElementById('push-section');
+        if (!button || !section) return;
+        if (!pushSupported()) {
+            button.disabled = true;
+            button.textContent = section.dataset.unsupportedLabel || button.textContent;
+            setPushStatus('');
+            return;
+        }
+        const subscription = await currentPushSubscription();
+        button.disabled = false;
+        button.dataset.subscribed = subscription ? 'true' : 'false';
+        if (subscription) {
+            button.textContent = section.dataset.disableLabel || button.textContent;
+            setPushStatus(section.dataset.enabledLabel || '');
+        } else {
+            button.textContent = section.dataset.enableLabel || button.textContent;
+            setPushStatus('');
+        }
+    }
+
+    async function enableBackgroundPush() {
+        const section = document.getElementById('push-section');
+        const button = document.getElementById('enable-push-button');
+        if (!section || !button) return;
+        if (!pushSupported()) {
+            setPushStatus(section.dataset.unsupportedLabel || '');
+            return;
+        }
+        button.disabled = true;
+        try {
+            if (notificationPermission() !== 'granted') {
+                const permission = await enableNotifications();
+                updateNotificationButton();
+                if (permission !== 'granted') {
+                    setPushStatus(permission === 'denied' ? (section.dataset.blockedLabel || '') : '');
+                    return;
+                }
+            }
+            const registration = await pushRegistration();
+            if (!registration || !registration.pushManager) {
+                setPushStatus(section.dataset.unsupportedLabel || '');
+                return;
+            }
+            const keyResponse = await pushRequest('/api-keys/push/key');
+            const keyData = await keyResponse.json().catch(() => ({}));
+            if (!keyResponse.ok || !keyData.public_key) {
+                throw new Error(keyData.error || 'key unavailable');
+            }
+            const subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(keyData.public_key)
+            });
+            const response = await pushRequest('/api-keys/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(subscription.toJSON())
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'subscribe failed');
+            }
+            setPushStatus(section.dataset.enabledLabel || '');
+        } catch (e) {
+            if (window.DEBUG_JS) console.warn('Background push enable failed:', e);
+            setPushStatus(section.dataset.errorLabel || '');
+        } finally {
+            await updatePushButton();
+        }
+    }
+
+    async function disableBackgroundPush() {
+        const section = document.getElementById('push-section');
+        if (!section) return;
+        try {
+            const subscription = await currentPushSubscription();
+            if (subscription) {
+                const endpoint = subscription.endpoint;
+                if (typeof subscription.unsubscribe === 'function') await subscription.unsubscribe();
+                await pushRequest('/api-keys/push/unsubscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ endpoint: endpoint })
+                }).catch(() => {});
+            }
+            setPushStatus(section.dataset.disabledLabel || '');
+        } catch (e) {
+            setPushStatus(section.dataset.errorLabel || '');
+        }
+        await updatePushButton();
+    }
+
+    function toggleBackgroundPush() {
+        const button = document.getElementById('enable-push-button');
+        if (!button) return;
+        if (button.dataset.subscribed === 'true') disableBackgroundPush();
+        else enableBackgroundPush();
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
-        registerServiceWorker();
+        serviceWorkerPromise = registerServiceWorker();
         const button = document.getElementById('enable-notifications-button');
         if (button) {
             updateNotificationButton();
@@ -22858,6 +23304,11 @@ window.CURRENT_THEME = 'light';
                     }
                 });
             });
+        }
+        const pushButton = document.getElementById('enable-push-button');
+        if (pushButton) {
+            pushButton.addEventListener('click', toggleBackgroundPush);
+            updatePushButton();
         }
     });
 })();

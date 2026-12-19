@@ -15,19 +15,42 @@
 - **Installable PWA and browser notifications.** `/manifest.webmanifest` and root-scoped
   `/sw.js` make the web UI installable on HTTPS/localhost; the service worker never caches
   API/admin responses. The profile button requests notification permission, and reminders
-  and finished tasks post notifications through it; closed-browser delivery uses the
-  signed scheduler webhook (for example a self-hosted `ntfy` topic) or an optional Web Push
-  endpoint. Tests: `tests/test_pwa.py`.
-- **Observability pack.** `monitoring/grafana/flai-dashboard.json` and
-  `monitoring/prometheus/flai-alerts.yml` cover the existing `/metrics` series; Grafana is
-  not bundled (AGPL-3.0) and remains operator-managed. Docs: `docs/MONITORING*.md`; tests:
-  `tests/test_monitoring_pack.py`.
+  and finished tasks post notifications through it; optional background Web Push sends to
+  subscribed browsers through the browser's push service while FLAI is closed (see below).
+  Tests: `tests/test_pwa.py`.
+- **Optional background Web Push.** `app/web_push.py` implements VAPID ES256 and RFC 8291
+  `aes128gcm` delivery without a bundled relay; each account opts in from the profile
+  popup, subscriptions live in `push_subscriptions`, keys are generated once in
+  `WEB_PUSH_VAPID_FILE` (mode 0600), and `cryptography` is declared explicitly. Scheduler
+  deliveries and one deduplicated terminal task update trigger it best-effort; expired
+  endpoints (404/410) are dropped. Requires HTTPS/localhost and outbound internet to the
+  browser push service. Tests: `tests/test_web_push.py`.
+- **Observability pack and detailed metrics.** `monitoring/grafana/flai-dashboard.json` and
+  `monitoring/prometheus/flai-alerts.yml` cover existing `/metrics` series plus p95 panels
+  and the `FlaiGpuLockWaitHigh` alert for the new histograms; Grafana is not bundled
+  (AGPL-3.0) and remains operator-managed. `/metrics` now exposes
+  `flai_stage_duration_seconds{stage}` and `flai_gpu_lock_wait_seconds{worker}` recorded by
+  the queue. Docs: `docs/MONITORING*.md`; tests: `tests/test_monitoring_pack.py`,
+  `tests/test_metrics_detail.py`.
 - **Admin update check and `deploy.sh --rollback`.** An explicit admin button calls a
   cached, read-only GitHub release check (no background polling or telemetry) and shows a
   localized banner/link. Deploy scripts record the previous image tag and stack state in
-  git-ignored `.flai-deploy-state`; `--rollback` takes a mandatory pre-rollback PostgreSQL
-  dump, restores the previous tag, and warns that database schema changes are not reversed.
-  Tests: `tests/test_admin_update_check.py`, `tests/test_deploy_rollback.py`.
+  git-ignored `.flai-deploy-state` and update `FLAI_IMAGE_TAG` in `.env`; `--rollback` takes
+  a mandatory pre-rollback PostgreSQL dump, restores the previous tag, and warns that
+  database schema changes are not reversed. Tests: `tests/test_admin_update_check.py`,
+  `tests/test_deploy_rollback.py`.
+- **Message editing, answer regeneration and branching.** `messages.parent_id` and
+  `chat_sessions.active_leaf_id` form a message tree (existing linear rows are backfilled);
+  history/context reads follow the active branch, branch mutations clear the rolling
+  summary, and regeneration skips memory extraction. New owner-scoped routes switch a
+  variant, edit a user message (creating a sibling and requeueing the answer), and
+  regenerate an answer (creating a new active sibling); the chat UI has an inline editor,
+  regenerate button and variant switcher. Tests: `tests/test_message_branching.py`.
+- **Targeted edits inside a document.** `edit_document` accepts an `edits` list with
+  locators — unique `replace` snippet, markdown `heading` section, spreadsheet `row` or
+  `cell` (optional sheet) — beside whole-body replacement, refusing ambiguous/missing
+  locators before writing; the version note records what changed and the versions dialog
+  keeps its diff. Tests: `tests/test_document_targeted_edits.py`.
 
 ### Fixed
 

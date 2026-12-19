@@ -179,7 +179,7 @@ docker exec flai-web flask admin-password '<password>'
 | `/health` | `status: ok`, and `services.database`, `redis`, `llamacpp` are `ok` |
 | Memory | `services.slm` is `ok` (PostgreSQL memory store, always enabled); `services.memory_embed` is `ok` when the default `--with-slm` sidecar is deployed, `unreachable` is expected with `--without-slm`; if the sidecar is down memory still recalls lexically, so check both values |
 | Login page | `GET /` answers `200` |
-| PWA and metrics | `GET /manifest.webmanifest` answers `200` as `application/manifest+json`, `/sw.js` answers `200` with `Service-Worker-Allowed: /`, and `/metrics` carries `flai_open_fds` and `flai_web_info` |
+| PWA and metrics | `GET /manifest.webmanifest` answers `200` as `application/manifest+json`, `/sw.js` answers `200` with `Service-Worker-Allowed: /`, and `/metrics` carries `flai_open_fds`, `flai_web_info`, `flai_stage_duration_seconds` and `flai_gpu_lock_wait_seconds`; `WEB_PUSH_VAPID_FILE` (default `data/web_push_vapid.json`) is writable under the bind-mounted data directory |
 | Admin | the password command returns success; it is set, not printed |
 | Operating mode | `curl -s -b <admin-cookie> /admin/api/models/universal` lists the mode the hardware should have; a model entry means single-model mode |
 | First answer | one real message through the UI or `/v1/chat/completions` returns text |

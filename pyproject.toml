@@ -48,6 +48,7 @@ dependencies = [
     "tree-sitter>=0.25,<0.26",
     "tree-sitter-javascript>=0.25,<0.26",
     "vtracer>=1.0.0",
+    "cryptography>=51.0.1",
     "flasgger==0.9.7.1",
 ]
 

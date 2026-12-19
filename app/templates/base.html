@@ -137,6 +137,21 @@
                         </div>
                         <span class="tavily-status" id="webhook-status" hidden></span>
                     </div>
+                    <div class="tavily-section" id="push-section"
+                         data-enable-label="{{ _('Enable background notifications') }}"
+                         data-disable-label="{{ _('Disable background notifications') }}"
+                         data-enabled-label="{{ _('Background notifications are enabled') }}"
+                         data-disabled-label="{{ _('Background notifications are off') }}"
+                         data-blocked-label="{{ _('Notifications are blocked in this browser') }}"
+                         data-unsupported-label="{{ _('Background notifications are not supported in this browser') }}"
+                         data-error-label="{{ _('Could not enable background notifications') }}">
+                        <div class="tavily-title">{{ _('Background notifications') }}</div>
+                        <p class="tavily-hint">{{ _('Receive reminders and finished-task notifications through the browser push service, even when FLAI is closed. Requires HTTPS or localhost and internet access to the browser push service.') }}</p>
+                        <div class="tavily-create">
+                            <button type="button" id="enable-push-button" class="notifications-btn">{{ _('Enable background notifications') }}</button>
+                        </div>
+                        <span class="tavily-status" id="push-status" hidden></span>
+                    </div>
                     <div class="gpu-budget-section" id="gpu-budget-section" hidden
                          data-remaining-template="{{ _('{remaining} of {limit} minutes left today') }}">
                         <div class="api-keys-header"><span>{{ _('GPU today') }}</span></div>

@@ -114,6 +114,53 @@ def set_webhook_settings():
     return jsonify({"status": "saved", "url": url, "has_secret": bool(secret)})
 
 
+@bp.route("/push/key", methods=["GET"])
+def get_push_key():
+    """Public VAPID key the browser needs to create a push subscription."""
+    login = session.get("login")
+    if not login:
+        return jsonify({"error": "⚠️ " + _("Not authorized")}), 401
+    try:
+        from app import web_push
+
+        return jsonify({"public_key": web_push.vapid_public_key_b64()})
+    except Exception:  # noqa: BLE001 - a missing key file is a localized refusal
+        current_app.logger.warning("Web Push key unavailable", exc_info=True)
+        return jsonify({"error": "⚠️ " + _("Web Push is not available")}), 503
+
+
+@bp.route("/push/subscribe", methods=["POST"])
+def subscribe_push():
+    """Store this browser's push subscription for the signed-in account."""
+    login = session.get("login")
+    if not login:
+        return jsonify({"error": "⚠️ " + _("Not authorized")}), 401
+    from app import db, web_push
+
+    try:
+        endpoint, p256dh, auth = web_push.validate_subscription(request.get_json(silent=True) or {})
+    except web_push.PushError as exc:
+        return jsonify({"error": "⚠️ " + _("Invalid push subscription: {detail}").format(detail=str(exc))}), 400
+    db.save_push_subscription(login, endpoint, p256dh, auth)
+    return jsonify({"status": "subscribed"})
+
+
+@bp.route("/push/unsubscribe", methods=["POST"])
+def unsubscribe_push():
+    """Remove a subscription owned by the signed-in account."""
+    login = session.get("login")
+    if not login:
+        return jsonify({"error": "⚠️ " + _("Not authorized")}), 401
+    payload = request.get_json(silent=True) or {}
+    endpoint = str(payload.get("endpoint") or "").strip()
+    if not endpoint:
+        return jsonify({"error": "⚠️ " + _("Invalid push subscription: {detail}").format(detail="endpoint")}), 400
+    from app import db
+
+    deleted = db.delete_push_subscription(login, endpoint)
+    return jsonify({"status": "unsubscribed", "deleted": deleted})
+
+
 @bp.route("/tokens", methods=["GET"])
 def get_tokens():
     """List the authenticated user's API keys without secret hashes."""

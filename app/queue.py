@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 import redis
 from flask_babel import force_locale
 
-from app import db
+from app import db, metrics_store
 from modules.audio import AudioTooLongError
 
 from .code_check import check_answer
@@ -1181,6 +1181,14 @@ class RedisRequestQueue:
         task_type: str | None = None,
     ) -> tuple[str, dict[str, Any]]:
         """Add a request to the appropriate queue (fast or slow)."""
+        branch = db.current_message_branch_context()
+        if branch is not None:
+            if request_data.get("answer_parent_id") is None and branch.get("parent_id") is not None:
+                request_data["answer_parent_id"] = branch["parent_id"]
+            if branch.get("activate"):
+                request_data.setdefault("activate_branch", True)
+            if branch.get("skip_memory_extract"):
+                request_data.setdefault("skip_memory_extract", True)
         task_id = str(uuid.uuid4())
         task = {
             "id": task_id,
@@ -1595,6 +1603,7 @@ class RedisRequestQueue:
         if not task_id:
             return
         if self._drop_cancelled_task(task):
+            metrics_store.stage_done(str(task_id))
             return
         publish_result = task.get("data", {}).get("type") not in ("api_embedding", "api_transcribe")
 
@@ -1644,10 +1653,23 @@ class RedisRequestQueue:
             self._finalize_dropped_service_run(task, "queue_timeout")
             if publish_result:
                 self._publish_result_event(task, "error", {"error": error_text, "session_id": task.get("session_id")})
+            metrics_store.stage_done(str(task_id))
             return
 
         final_result = None
         started_at: float | None = None
+        branch_data = task.get("data") or {}
+        branch_parent = branch_data.get("answer_parent_id", branch_data.get("current_message_id"))
+        try:
+            branch_parent_id = int(branch_parent) if branch_parent is not None else None
+        except (TypeError, ValueError):
+            branch_parent_id = None
+        branch_token = db.set_message_branch_context(
+            branch_parent_id,
+            activate=bool(branch_data.get("activate_branch")),
+            session_id=task.get("session_id"),
+            skip_memory_extract=bool(branch_data.get("skip_memory_extract")),
+        )
         try:
             with self.app.app_context():
                 started_at = time.time()
@@ -1687,6 +1709,8 @@ class RedisRequestQueue:
             # Drop any leftover usage account (early error return, requeue that
             # did not consume it). The thread-local must not leak into the next
             # task processed by this worker thread.
+            db.reset_message_branch_context(branch_token)
+            metrics_store.stage_done(str(task_id))
             finish_usage_account()
             pipe = self.redis.pipeline()
             pipe.hdel(processing_key, task_id)
@@ -1738,7 +1762,9 @@ class RedisRequestQueue:
                     # event the chat shows nothing until the work actually starts
                     # (measured 2026-11-29: 68 s of silence).
                     self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
+                    wait_started = time.monotonic()
                     with self._gpu_lock:
+                        metrics_store.observe_gpu_lock_wait("fast", time.monotonic() - wait_started)
                         self._process_single_task(task, self.processing_key)
                 else:
                     self._process_single_task(task, self.processing_key)
@@ -1776,7 +1802,9 @@ class RedisRequestQueue:
                     # The user-facing slow queue waits on the same lock a chat
                     # turn holds; announce it before the wait, not after.
                     self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
+                    wait_started = time.monotonic()
                     with self._gpu_lock:
+                        metrics_store.observe_gpu_lock_wait("slow", time.monotonic() - wait_started)
                         self._process_single_task(task, self.slow_processing_key)
                     continue
 
@@ -1800,7 +1828,9 @@ class RedisRequestQueue:
                         # extraction, which needs the resident model and must
                         # therefore wait for the GPU like any other call.
                         if task.get("type") in ("memory_extract_task", "session_summary_task", "graph_extract_task"):
+                            wait_started = time.monotonic()
                             with self._gpu_lock:
+                                metrics_store.observe_gpu_lock_wait("background", time.monotonic() - wait_started)
                                 self._process_single_task(task, self.background_processing_key)
                         else:
                             self._process_single_task(task, self.background_processing_key)
@@ -2440,6 +2470,12 @@ class RedisRequestQueue:
         result = self._build_success_response(
             session_id, text, model_name, process_time, message_id=msg_id, extra=extra
         )
+        try:
+            branch_info = db.get_branch_info_for_message(session_id, msg_id)
+            if branch_info:
+                result["branch"] = branch_info
+        except Exception:  # noqa: BLE001 - branch metadata is cosmetic
+            pass
         if is_error:
             # Strip style/tokens/response_time so the client header shows only
             # the model name (e.g. "system") — no ⏱️/🚀/🤖 decorations.
@@ -4130,7 +4166,7 @@ class RedisRequestQueue:
 
         # Memory extraction runs on the background queue, idle only: the resident
         # model does the reasoning, so the old regex thread is retired.
-        if full_response.strip() and len(full_response) > 20:
+        if full_response.strip() and len(full_response) > 20 and not (task.get("data") or {}).get("skip_memory_extract"):
             self.add_memory_extract_task(user_id, session_id, query, full_response[:3000], lang)
 
         # The multimodal model is restored by _cleanup_vram_after_task() once the
@@ -8621,7 +8657,7 @@ class RedisRequestQueue:
 
         # Memory extraction runs on the background queue, idle only: the resident
         # model does the reasoning, so the old regex thread is retired.
-        if full_response.strip() and len(full_response) > 20:
+        if full_response.strip() and len(full_response) > 20 and not (task.get("data") or {}).get("skip_memory_extract"):
             self.add_memory_extract_task(user_id, session_id, query, full_response[:3000], lang)
 
         return result
@@ -11186,6 +11222,8 @@ class RedisRequestQueue:
         """Publish a streaming lifecycle event (e.g. stream_cancelled)."""
         if task is None:
             raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
+        if event_type == "task_progress" and extra and extra.get("stage"):
+            metrics_store.stage_transition(str(task.get("id") or ""), str(extra.get("stage")))
         user_id = task.get("user_id")
         if not user_id:
             return

@@ -1248,6 +1248,10 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
         }
 
         if (typeof updateLastVisit === 'function') updateLastVisit(currentSessionId);
+        if (typeof window.ensureMessageActions === 'function') window.ensureMessageActions(streamMsg);
+        if (result && result.branch && typeof window.applyBranchMetadata === 'function') {
+            window.applyBranchMetadata(streamMsg, Object.assign({ id: result.message_id }, result.branch));
+        }
         if (typeof addCopyButtonsToMessage === 'function') addCopyButtonsToMessage(streamMsg);
         scrollToBottom(chatMessages);
     } else if (resultSessionId === currentSessionId && data.result?.response) {
@@ -1436,12 +1440,15 @@ function handleCompletedResult(result, expectedSessionId) {
 
             if (resultSessionId === currentSessionId
                 && !(typeof isTaskViewActive === 'function' && isTaskViewActive())) {
-                window.displayMessage('assistant', result.response, result.file_data,
+                var shownMessage = window.displayMessage('assistant', result.response, result.file_data,
                     result.file_type, result.file_name, result.file_path,
                     result.assistant_timestamp || new Date().toISOString(), responseTime, modelUsed,
                     null, null, null, null, result.message_id,
                     result.response_style, result.completion_tokens,
                     result.file_size, result.model_type, result.prompt_tokens);
+                if (shownMessage && result.branch && typeof window.applyBranchMetadata === 'function') {
+                    window.applyBranchMetadata(shownMessage, Object.assign({ id: result.message_id }, result.branch));
+                }
                 if (result.rlm_trace_task_id && typeof result.rlm_steps === 'number') {
                     appendRlmTraceBlock(result.rlm_steps);
                 }

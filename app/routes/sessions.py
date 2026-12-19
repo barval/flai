@@ -145,6 +145,25 @@ def api_set_session_pinned(session_id):
     return jsonify({"status": "ok", "pinned": bool(data.get("pinned"))})
 
 
+@bp.route("/sessions/<session_id>/branch", methods=["POST"])
+def api_select_session_branch(session_id):
+    """Make one stored variant visible; its newest descendant becomes the active leaf."""
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    if not validate_session_ownership(session_id, session["login"]):
+        return jsonify({"error": _("Session not found or access denied")}), 404
+    data = request.get_json(silent=True) or {}
+    try:
+        message_id = int(data.get("message_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "⚠️ " + _("Missing message_id")}), 400
+    leaf = db.resolve_branch_leaf(session_id, message_id)
+    if leaf is None:
+        return jsonify({"error": "⚠️ " + _("Message not found")}), 404
+    db.clear_session_summary(session_id)
+    return jsonify({"status": "ok", "active_leaf_id": leaf})
+
+
 @bp.route("/sessions/<session_id>/switch", methods=["POST"])
 def api_switch_session(session_id):
     if "login" not in session:

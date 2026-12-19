@@ -9958,3 +9958,108 @@ msgstr "Открыть страницу релиза"
 #~ " этой установке без видеокарты; явные "
 #~ "просьбы запомнить всё равно работают."
 
+
+msgid "Use either targeted edits or a whole replacement, not both"
+msgstr "Используйте либо точечные правки, либо полную замену, но не одновременно"
+
+msgid "The edit request is malformed: {detail}"
+msgstr "Запрос правки некорректен: {detail}"
+
+msgid "This edit does not fit the document format: {detail}"
+msgstr "Эта правка не подходит для формата документа: {detail}"
+
+msgid "The text to replace was not found: \"{detail}\""
+msgstr "Заменяемый текст не найден: \"{detail}\""
+
+msgid "The edit locator matches more than once: {detail}"
+msgstr "Указатель правки совпадает более одного раза: {detail}"
+
+msgid "No markdown heading with that text was found: {detail}"
+msgstr "Заголовок Markdown с таким текстом не найден: {detail}"
+
+msgid "No sheet with that name was found: {detail}"
+msgstr "Лист с таким названием не найден: {detail}"
+
+msgid "That row is outside the table (rows: {detail})"
+msgstr "Эта строка вне таблицы (строки: {detail})"
+
+msgid "Updated {name} — version {version} ({size} KB). Changed: {changes}."
+msgstr "Обновлён {name} — версия {version} ({size} КБ). Изменено: {changes}."
+
+msgid "Web Push is not available"
+msgstr "Web Push недоступен"
+
+msgid "Invalid push subscription: {detail}"
+msgstr "Некорректная подписка на Push: {detail}"
+
+msgid "Background notifications"
+msgstr "Фоновые уведомления"
+
+msgid "Enable background notifications"
+msgstr "Включить фоновые уведомления"
+
+msgid "Disable background notifications"
+msgstr "Отключить фоновые уведомления"
+
+msgid "Background notifications are enabled"
+msgstr "Фоновые уведомления включены"
+
+msgid "Background notifications are off"
+msgstr "Фоновые уведомления отключены"
+
+msgid "Background notifications are not supported in this browser"
+msgstr "Фоновые уведомления не поддерживаются в этом браузере"
+
+msgid "Could not enable background notifications"
+msgstr "Не удалось включить фоновые уведомления"
+
+msgid "Receive reminders and finished-task notifications through the browser push service, even when FLAI is closed. Requires HTTPS or localhost and internet access to the browser push service."
+msgstr "Получайте напоминания и уведомления о завершённых задачах через push-сервис браузера, даже когда FLAI закрыт. Нужны HTTPS или localhost и доступ сервера к push-сервису браузера в интернете."
+
+msgid "Task failed"
+msgstr "Задача не выполнена"
+
+msgid "Task expired"
+msgstr "Время задачи истекло"
+
+msgid "Editing and regeneration are available only for text messages and messages with attached images"
+msgstr "Редактирование и перегенерация доступны только для текстовых сообщений и сообщений с прикреплёнными изображениями"
+
+msgid "The attachment of this message could not be read"
+msgstr "Не удалось прочитать вложение этого сообщения"
+
+msgid "The message text cannot be empty"
+msgstr "Текст сообщения не может быть пустым"
+
+msgid "This message cannot be regenerated"
+msgstr "Это сообщение нельзя перегенерировать"
+
+msgid "The original question for this message was not found"
+msgstr "Исходный вопрос для этого сообщения не найден"
+
+msgid "The request could not be completed"
+msgstr "Запрос не удалось выполнить"
+
+msgid "Missing message_id"
+msgstr "Не указан message_id"
+
+msgid "Edit message"
+msgstr "Редактировать сообщение"
+
+msgid "Regenerate answer"
+msgstr "Сгенерировать ответ заново"
+
+msgid "Could not edit the message"
+msgstr "Не удалось отредактировать сообщение"
+
+msgid "Could not regenerate the answer"
+msgstr "Не удалось сгенерировать ответ заново"
+
+msgid "Could not switch the branch"
+msgstr "Не удалось переключить ветку"
+
+msgid "Previous variant"
+msgstr "Предыдущий вариант"
+
+msgid "Next variant"
+msgstr "Следующий вариант"

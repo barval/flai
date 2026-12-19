@@ -26,6 +26,8 @@ def test_dashboard_and_rules_are_present_and_dashboard_is_valid_json():
 def test_every_expression_uses_a_metric_exposed_by_metrics_endpoint(client):
     body = client.get("/metrics").get_data(as_text=True)
     exposed = set(re.findall(r"^([a-z_][a-z0-9_]*)\{?", body, re.MULTILINE))
+    for family in re.findall(r"^# TYPE ([a-z0-9_]+) histogram$", body, re.MULTILINE):
+        exposed.update({family, f"{family}_bucket", f"{family}_sum", f"{family}_count"})
     texts = [DASHBOARD.read_text(encoding="utf-8"), ALERTS.read_text(encoding="utf-8")]
     referenced = set()
     for text in texts:

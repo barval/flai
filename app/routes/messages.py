@@ -124,8 +124,17 @@ def api_get_messages(session_id):
     limit = min(limit, 200)  # Max 200 messages at once
     offset = max(offset, 0)  # No negative offset
 
-    messages = db.get_session_messages(session_id, since=since, limit=limit, offset=offset)
-    return jsonify({"messages": messages, "limit": limit, "offset": offset, "has_more": len(messages) >= limit})
+    since = request.args.get("since")
+    view = db.get_session_branch_view(session_id, since=since, limit=limit, offset=offset)
+    return jsonify(
+        {
+            "messages": view["messages"],
+            "active_leaf_id": view.get("active_leaf_id"),
+            "limit": limit,
+            "offset": offset,
+            "has_more": len(view["messages"]) >= limit,
+        }
+    )
 
 
 @bp.route("/session", methods=["GET"])
@@ -726,7 +735,9 @@ def send_message():
         )
 
     user_content_json = json.dumps(user_content, ensure_ascii=False)
-    user_message_id = db.save_message(session_id, "user", user_content_json, file_data, file_type, file_name, file_path)
+    user_message_id = db.save_message(
+        session_id, "user", user_content_json, file_data, file_type, file_name, file_path, activate=True
+    )
 
     if pending_notice:
         # After the message, so the chat reads "you -> reduced notice -> answer".
@@ -734,6 +745,7 @@ def send_message():
             session_id, "assistant", pending_notice, model_name="system", response_time="0"
         )
         resize_notice = pending_notice
+    answer_parent_id = resize_notice_id or user_message_id
 
     # Mark session as visited when user sends a message (prevents "unread" bug)
     db.update_session_visit(user_id, session_id)
@@ -827,6 +839,7 @@ def send_message():
             # The chat task that answers the transcript must know which message
             # carried the audio: the isolate tool reads the attachment by id.
             "current_message_id": user_message_id,
+            "answer_parent_id": answer_parent_id,
             "audios": audios,
             "text": message_text,
             "file_data": first_audio.get("data"),
@@ -855,6 +868,7 @@ def send_message():
                 request_data["images"] = all_images
         if media_request_data is not None:
             request_data = media_request_data
+            request_data["answer_parent_id"] = answer_parent_id
         elif file_path and audio_parts and not voice_file_data:
             # An audio file next to typed text may still become a soundtrack:
             # the video task reads this path when the router names a video intent.
@@ -957,6 +971,7 @@ def send_message():
         request_data["doc_ids"] = corpus_ids
     if scope_docs is not None:
         request_data["scope_docs"] = scope_docs
+    request_data["answer_parent_id"] = answer_parent_id
 
     request_id, position_info = current_app.request_queue.add_request(
         user_id, session_id, request_data, user_class, lang=session.get("language", "ru")
@@ -978,6 +993,278 @@ def send_message():
         response_data["resize_notice"] = resize_notice
         response_data["resize_notice_id"] = resize_notice_id
     return jsonify(response_data)
+
+
+def _message_parts_and_text(raw_content, row: dict) -> tuple[list[dict], str]:
+    """Split a stored user message into its content parts and visible text."""
+    parts: list[dict] = []
+    raw_text = "" if raw_content is None else str(raw_content)
+    try:
+        parsed = json.loads(raw_text)
+    except (TypeError, ValueError):
+        parsed = None
+    if isinstance(parsed, list):
+        parts = [dict(part) for part in parsed if isinstance(part, dict)]
+    elif isinstance(parsed, dict) and isinstance(parsed.get("text"), str):
+        parts = [{"type": "text", "text": parsed["text"]}]
+    elif raw_text.strip():
+        parts = [{"type": "text", "text": raw_text}]
+    if (
+        str(row.get("file_type") or "").startswith("image/")
+        and row.get("file_path")
+        and not any(part.get("type") == "image" for part in parts)
+    ):
+        parts.append(
+            {
+                "type": "image",
+                "file_type": row.get("file_type"),
+                "file_name": row.get("file_name"),
+                "file_path": row.get("file_path"),
+            }
+        )
+    for part in parts:
+        if part.get("type") == "image" and not part.get("file_path") and row.get("file_path"):
+            part["file_path"] = row.get("file_path")
+            part.setdefault("file_type", row.get("file_type"))
+            part.setdefault("file_name", row.get("file_name"))
+    text = "\n".join(
+        str(part.get("text") or "") for part in parts if part.get("type") == "text"
+    ).strip()
+    return parts, text
+
+
+def _replayable_parts(raw_content, row: dict) -> tuple[list[dict], str]:
+    """Only text and image attachments can be replayed for edit/regeneration."""
+    parts, text = _message_parts_and_text(raw_content, row)
+    images = [part for part in parts if part.get("type") == "image"]
+    for part in parts:
+        kind = part.get("type")
+        if kind == "text":
+            continue
+        if kind == "image" and part.get("file_path"):
+            continue
+        raise ValueError("unsupported_message")
+    if not text and not images:
+        raise ValueError("unsupported_message")
+    return parts, text
+
+
+def _replay_request_from_parts(
+    user_id: str,
+    parts: list[dict],
+    text: str,
+    *,
+    response_style: str,
+    current_message_id: int,
+    answer_parent_id: int | None,
+    activate_branch: bool = False,
+    skip_memory_extract: bool = False,
+) -> dict:
+    root = os.path.realpath(str(current_app.config.get("UPLOAD_FOLDER", "data/uploads")))
+    images: list[dict[str, str]] = []
+    for part in parts:
+        if part.get("type") != "image":
+            continue
+        relative = str(part.get("file_path") or "")
+        absolute = os.path.realpath(relative if os.path.isabs(relative) else os.path.join(root, relative))
+        if not relative or not absolute.startswith(root + os.sep) or not os.path.isfile(absolute):
+            raise ValueError("attachment_unreadable")
+        try:
+            with open(absolute, "rb") as handle:
+                encoded = base64.b64encode(handle.read()).decode("utf-8")
+        except OSError as exc:
+            raise ValueError("attachment_unreadable") from exc
+        name = str(part.get("file_name") or os.path.basename(relative))
+        file_type = str(part.get("file_type") or mimetypes.guess_type(name)[0] or "image/png")
+        images.append({"data": encoded, "type": file_type, "name": name})
+    if images:
+        first = images[0]
+        request_data = {
+            "type": "image",
+            "text": text,
+            "file_data": first["data"],
+            "file_type": first["type"],
+            "file_name": first["name"],
+            "preview": (text[:50] + "...") if text else (first["name"] or _("Image")),
+            "response_style": response_style or "neutral",
+            "stream": True,
+        }
+        if len(images) > 1:
+            request_data["images"] = [image["data"] for image in images]
+    else:
+        request_data = {
+            "type": "text",
+            "text": text,
+            "preview": (text[:50] + "...") if text else _("Text request"),
+            "response_style": response_style or "neutral",
+            "stream": True,
+        }
+    request_data["current_message_id"] = current_message_id
+    request_data["answer_parent_id"] = answer_parent_id
+    if activate_branch:
+        request_data["activate_branch"] = True
+    if skip_memory_extract:
+        request_data["skip_memory_extract"] = True
+    return request_data
+
+
+def _replay_error(code: str) -> tuple[dict, int]:
+    messages = {
+        "unsupported_message": _(
+            "Editing and regeneration are available only for text messages and messages with attached images"
+        ),
+        "attachment_unreadable": _("The attachment of this message could not be read"),
+        "empty_text": _("The message text cannot be empty"),
+        "message_not_found": _("Message not found"),
+        "not_regenerable": _("This message cannot be regenerated"),
+        "original_not_found": _("The original question for this message was not found"),
+    }
+    status = 404 if code == "message_not_found" else (404 if code == "original_not_found" else 400)
+    return {"error": "⚠️ " + str(messages.get(code, _("The request could not be completed")))}, status
+
+
+@bp.route("/sessions/<session_id>/messages/<int:message_id>/edit", methods=["POST"])
+@limiter.limit(_web_send_rate_limit, key_func=lambda: session.get("login") or request.remote_addr)  # type: ignore[arg-type, return-value]
+def edit_message(session_id, message_id):
+    """Edit a user message: create a sibling on its branch and answer the new wording."""
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    login = session["login"]
+    if not validate_session_ownership(session_id, login):
+        return jsonify({"error": _("Session not found")}), 404
+    data = request.get_json(silent=True) or {}
+    new_text = str(data.get("text") or "").strip()
+    if not new_text:
+        return jsonify(_replay_error("empty_text")[0]), 400
+    original = db.get_message_raw(session_id, message_id)
+    if not original or original.get("role") != "user":
+        return jsonify(_replay_error("message_not_found")[0]), 404
+    try:
+        original_parts, _old_text = _replayable_parts(original.get("content"), original)
+    except ValueError as exc:
+        return jsonify(_replay_error(str(exc))[0]), 400
+    new_parts: list[dict] = []
+    placed = False
+    for part in original_parts:
+        if part.get("type") == "text":
+            if not placed:
+                new_parts.append({**part, "text": new_text})
+                placed = True
+        else:
+            new_parts.append(part)
+    if not placed:
+        new_parts.insert(0, {"type": "text", "text": new_text})
+    new_content = json.dumps(new_parts, ensure_ascii=False)
+    try:
+        request_data = _replay_request_from_parts(
+            login,
+            new_parts,
+            new_text,
+            response_style=str(original.get("response_style") or "neutral"),
+            current_message_id=0,
+            answer_parent_id=None,
+        )
+    except ValueError as exc:
+        return jsonify(_replay_error(str(exc))[0]), 400
+    copied_file_path = original.get("file_path") if str(original.get("file_type") or "").startswith("image/") else None
+    new_user_id = db.save_message(
+        session_id,
+        "user",
+        new_content,
+        file_type=original.get("file_type") if copied_file_path else None,
+        file_name=original.get("file_name") if copied_file_path else None,
+        file_path=copied_file_path,
+        parent_id=original.get("parent_id"),
+        activate=True,
+    )
+    request_data["current_message_id"] = new_user_id
+    request_data["answer_parent_id"] = new_user_id
+    db.clear_session_summary(session_id)
+    request_id, position_info = current_app.request_queue.add_request(
+        login,
+        session_id,
+        request_data,
+        session.get("service_class", 2),
+        lang=session.get("language", "ru"),
+    )
+    return jsonify(
+        {
+            "status": "queued",
+            "request_id": request_id,
+            "position": position_info["position"],
+            "estimated_wait": position_info["estimated_seconds"],
+            "message": _("Request queued (position {pos})").format(pos=position_info["position"]),
+            "user_message_id": new_user_id,
+        }
+    )
+
+
+@bp.route("/sessions/<session_id>/messages/<int:message_id>/regenerate", methods=["POST"])
+@limiter.limit(_web_send_rate_limit, key_func=lambda: session.get("login") or request.remote_addr)  # type: ignore[arg-type, return-value]
+def regenerate_message(session_id, message_id):
+    """Answer the question behind an assistant message again as a sibling branch."""
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    login = session["login"]
+    if not validate_session_ownership(session_id, login):
+        return jsonify({"error": _("Session not found")}), 404
+    assistant = db.get_message_raw(session_id, message_id)
+    if not assistant or assistant.get("role") != "assistant":
+        return jsonify(_replay_error("message_not_found")[0]), 404
+    if str(assistant.get("model_name") or "") in ("system", "whisper") or assistant.get("scheduler_kind"):
+        return jsonify(_replay_error("not_regenerable")[0]), 400
+    current = assistant
+    user_row = None
+    seen: set[int] = set()
+    while current is not None and current.get("parent_id") is not None:
+        parent_id = int(current["parent_id"])
+        if parent_id in seen:
+            break
+        seen.add(parent_id)
+        parent = db.get_message_raw(session_id, parent_id)
+        if not parent:
+            break
+        if parent.get("role") == "user":
+            user_row = parent
+            break
+        current = parent
+    if user_row is None:
+        return jsonify(_replay_error("original_not_found")[0]), 404
+    try:
+        parts, text = _replayable_parts(user_row.get("content"), user_row)
+        answer_parent = assistant.get("parent_id")
+        if answer_parent is None:
+            answer_parent = user_row["id"]
+        request_data = _replay_request_from_parts(
+            login,
+            parts,
+            text,
+            response_style=str(assistant.get("response_style") or "neutral"),
+            current_message_id=int(user_row["id"]),
+            answer_parent_id=int(answer_parent),
+            activate_branch=True,
+            skip_memory_extract=True,
+        )
+    except ValueError as exc:
+        return jsonify(_replay_error(str(exc))[0]), 400
+    db.clear_session_summary(session_id)
+    request_id, position_info = current_app.request_queue.add_request(
+        login,
+        session_id,
+        request_data,
+        session.get("service_class", 2),
+        lang=session.get("language", "ru"),
+    )
+    return jsonify(
+        {
+            "status": "queued",
+            "request_id": request_id,
+            "position": position_info["position"],
+            "estimated_wait": position_info["estimated_seconds"],
+            "message": _("Request queued (position {pos})").format(pos=position_info["position"]),
+            "user_message_id": int(user_row["id"]),
+        }
+    )
 
 
 @bp.route("/cancel_task/<task_id>", methods=["POST"])

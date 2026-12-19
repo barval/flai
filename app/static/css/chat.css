@@ -3103,3 +3103,68 @@ body.dark-theme .context-usage-high {
 .dark-theme .doc-version-diff {
     border-color: var(--flai-border);
 }
+
+/* Message branching: edit/regenerate buttons, variant switcher and inline editor */
+.edit-message-button,
+.regenerate-message-button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 0 0.15rem;
+    line-height: 1;
+}
+.edit-message-button:hover,
+.regenerate-message-button:hover { transform: scale(1.1); }
+.branch-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.45rem;
+    font-size: 0.8rem;
+    color: var(--text-muted, #888);
+}
+.branch-switcher button {
+    background: none;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.7rem;
+    line-height: 1;
+    padding: 0.1rem 0.25rem;
+}
+.branch-switcher button:disabled { opacity: 0.35; cursor: default; }
+.message-edit-box {
+    margin-top: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+.message-edit-input {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    min-height: 3.2rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 6px;
+    font: inherit;
+    color: inherit;
+    background: var(--input-bg, transparent);
+}
+.message-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+.message-edit-actions button {
+    padding: 0.25rem 0.6rem;
+    border-radius: 5px;
+    border: 1px solid var(--border-color, #ccc);
+    background: var(--button-bg, transparent);
+    color: inherit;
+    cursor: pointer;
+}
+.message-edit-actions button:disabled { opacity: 0.5; cursor: default; }
+.message-edit-error { color: #c0392b; font-size: 0.85rem; }

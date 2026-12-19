@@ -166,6 +166,14 @@ the diff says there is no text to compare instead of pretending.
 An edit marks an indexed document `stale`: search must not keep serving the old body until
 the person ticks the index switch again.
 
+Besides whole-body replacement, `edit_document` accepts a targeted `edits` list with locators:
+`replace` (one exact unique snippet in text-based formats), `heading` (a markdown section body;
+the heading line stays, the content is replaced until the next same-or-higher-level heading),
+`row` (1-based row in csv/xlsx, optional sheet) and `cell` (A1-style cell in csv/xlsx). An
+ambiguous or missing locator refuses the whole call before anything is written; the stored
+version note records the touched locators (`edited: …`), the tool result names them, and the
+versions dialog still shows the unified diff of the stored body.
+
 The library is also reachable by name without the panel: `list_documents` returns the exact
 display names (newest first, with an optional filter), `read_document` returns the text — of a
 generated document from its newest version, of an upload from its indexed chunks or by extracting

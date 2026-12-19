@@ -365,7 +365,7 @@ asks the database first (the `flai-postgres` container and its `settings` table)
 
 On a fresh installation the database does not exist yet, so the flags behave as they always did.
 Bootstrap keys (`SECRET_KEY`, `DATABASE_URL`, `UPLOAD_FOLDER`, `DOCUMENTS_FOLDER`,
-`BRANDING_FOLDER`, `HTTPS_ENABLED`, `FLAI_PLATFORM`, `DEBUG_JS`, `DEBUG_TRANSLATIONS`) are never
+`BRANDING_FOLDER`, `WEB_PUSH_VAPID_FILE`, `HTTPS_ENABLED`, `FLAI_PLATFORM`, `DEBUG_JS`, `DEBUG_TRANSLATIONS`) are never
 stored in the database, and `REDIS_URL` is supplied by Docker Compose.
 
 To hand a key back to `.env`, press ↺ next to its field.

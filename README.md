@@ -87,9 +87,11 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 - **RAG answers cite their sources** — numbered retrieved chunks become clickable links that open the document preview, never exposing paths or other users' files.
 - **Instant session search, folders and pinning** — search titles and messages without a model call, organise sessions in folders and pin important chats.
-- **Installable PWA with browser notifications** — the web UI installs on HTTPS/localhost; reminders and finished tasks notify through the service worker (closed-browser delivery via the signed scheduler webhook or optional Web Push).
-- **Monitoring pack** — import the bundled Grafana dashboard and load Prometheus alert rules for the existing `/metrics` series; Grafana itself stays out of the stack (AGPL-3.0).
+- **Installable PWA with browser notifications and optional background Web Push** — the web UI installs on HTTPS/localhost; reminders and finished tasks notify through the service worker, and an opt-in background Web Push can reach closed browsers through the browser push service (local scheduler webhook stays as fallback).
+- **Monitoring pack and detailed metrics** — import the bundled Grafana dashboard and load Prometheus alert rules for existing `/metrics` series plus per-stage duration and GPU-lock wait histograms; Grafana itself stays out of the stack (AGPL-3.0).
 - **Admin update check and `deploy.sh --rollback`** — an explicit cached update button, previous image tag state and a rollback that always takes a PostgreSQL backup first.
+- **Message editing, answer regeneration and branching** — edit a sent message inline, regenerate an answer, and switch between answer variants; history/context follow the active branch.
+- **Targeted edits inside a document** — change one unique snippet, markdown section, spreadsheet row or cell while keeping the rest of a generated document and recording the change in its versions.
 - **Expired sessions are noticed when the tab wakes and before a message is sent** — the liveness poll no longer extends the session, and the typed text is kept across the login redirect.
 - **Text selection stays readable on message bubbles** in both the light and dark themes.
 - **SVG requests stay SVG, and tools the model was not offered cannot run** — the `svg-graphics` skill wins over the raster image route, and an empty tool list no longer exposes background media generators.
@@ -118,7 +120,7 @@ You do not need to enable everything: the basic installation already gives you c
 - **Deep analysis (RLM)** — a reasoning model works through your selected documents and an attached image step by step, with a sandboxed Python executor, sub-model calls, live lookups and a collapsible trace. → [DEEP_ANALYSIS.md](docs/DEEP_ANALYSIS.md)
 - **Network diagnostics** — DNS, whois, ping, traceroute, open ports, HTTP/TLS and link speed, each a typed tool that runs one program without a shell. The sidecar is optional, access is granted per user, and every call leaves an audit line. → [NET_TOOLS.md](docs/NET_TOOLS.md)
 - **Response styles** — neutral, academic, professional, friendly or funny, switchable in the chat header.
-- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, folders and pinned chats, exportable as HTML with embedded media.
+- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, folders and pinned chats, inline message editing, answer regeneration and variant branches, exportable as HTML with embedded media.
 
 ### 🎨 Media
 - **Image generation** — stable-diffusion.cpp with automatic prompt optimization. → [IMAGE_GENERATION.md](docs/IMAGE_GENERATION.md)
@@ -144,7 +146,7 @@ You do not need to enable everything: the basic installation already gives you c
 - **Document search (RAG)** — PDF, DOC, DOCX, MD, HTML, ODT, RTF, TXT, CSV, JSON, EPUB, XLSX, XLS, PPTX, FB2, XML, YAML, TOML, INI, LOG, EML and images, indexed in Qdrant; every indexed file is guaranteed a slot in the context. RAG answers cite their retrieved chunks with clickable source links that open the document preview. **Hybrid search** (vectors + full-text with reciprocal rank fusion, on by default) and an optional **CPU cross-encoder reranker** handle entity questions the vectors miss. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Document folders** — single-level folders in the Documents panel: create, rename and delete (deleting a folder also deletes the documents inside); move documents by button or drag-and-drop; select several at once to move or delete (the bar shows the total size); upload straight into a folder. The same checkboxes feed the Deep Analysis corpus when the 🔬 toggle is on, and the 🔍 search scope mirrors them live (folder, **Unfiled** root, upload dates) with no separate Apply step. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Document sharing** — give another account read-only access to a document (👥): it appears in their library and is searched by their questions, while rename, move, delete and re-sharing stay with the owner.
-- **Files the assistant writes** — a report, a table, a letter or a drawing (`.md`, `.csv`, `.json`, `.txt`, `.docx`, `.xlsx`, `.pdf`, `.svg`): an SVG diagram, chart or icon is validated before it is stored and previewed as an image; it can change what it wrote and roll the change back. The file is not indexed until you tick the switch on its card. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Files the assistant writes** — a report, a table, a letter or a drawing (`.md`, `.csv`, `.json`, `.txt`, `.docx`, `.xlsx`, `.pdf`, `.svg`): an SVG diagram, chart or icon is validated before it is stored and previewed as an image; it can change what it wrote (including targeted edits of a section, row or cell) and roll the change back. The file is not indexed until you tick the switch on its card. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Scanned PDF OCR** — pages with no extractable text are rendered and transcribed by the vision model before indexing.
 - **Site reading and deep study** — open one URL or crawl a whole site into a searchable document.
 - **Knowledge graph** — every indexed document is mined for entities and typed relations and drawn as a 3D cloud (2D without WebGL): a document's neighbourhood, the whole corpus, paths between entities, and the source document behind each relation. It is a reading instrument, not a retriever: retrieval use is opt-in because measurements show no gain. → [GRAPH.md](docs/GRAPH.md)
@@ -192,7 +194,7 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 - **Camera snapshots (optional)** — request a frame from an IP camera and analyse it with the vision model, with per-user permissions. → [CAMERA.md](docs/CAMERA.md)
 - **Attachments** — up to 4 images, one document or up to 4 audio items (one voice message plus audio files: 1 voice + 3 files, or 4 files) per chat message. Images appear as thumbnails no taller than the Send button; documents, audio and voice appear as emoji chips. A document is indexed into RAG so the model can answer questions about it; several images are analysed together (compare/group questions); every audio item is transcribed in order and answered. Clipboard paste (Ctrl+V) adds to the queue. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Queue visibility** — live position and stage indicators, progress bars, task cancellation, unread markers.
-- **Installable PWA and notifications** — the web UI installs as a standalone app on HTTPS or localhost, and delivered reminders and finished tasks can show browser notifications (the profile popup has the permission button). → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Installable PWA and notifications** — the web UI installs as a standalone app on HTTPS or localhost; delivered reminders and finished tasks can show browser notifications (the profile popup has the permission button and an opt-in background Web Push toggle for closed-browser delivery through the browser push service). → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **HTML blocks** — run generated HTML from a message in a sandboxed preview tab.
 
 ### 🔌 API & automation
@@ -206,7 +208,7 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 - **Model Hub** — search Hugging Face for GGUF models, see a VRAM/RAM fit estimate before downloading, download with progress and resume, delete what you no longer need.
 - **Backups** — full or per-user backup and restore from the admin panel.
 - **Personalization** — your own header logo and localized site names, included in full backups.
-- **Monitoring** — hardware and database overview plus a usage tab: storage, sessions, messages, tasks, tokens, files, documents and internet requests per user over 1 h – 30 d; the repository also ships an optional Grafana dashboard JSON and Prometheus alert rules under `monitoring/` for the existing `/metrics` series. → [MONITORING.md](docs/MONITORING.md)
+- **Monitoring** — hardware and database overview plus a usage tab: storage, sessions, messages, tasks, tokens, files, documents and internet requests per user over 1 h – 30 d; the repository also ships an optional Grafana dashboard JSON and Prometheus alert rules under `monitoring/` for existing `/metrics` series plus stage-duration and GPU-lock wait histograms. → [MONITORING.md](docs/MONITORING.md)
 - **CLI tools** — admin password, upload cleanup, message-format migration, memory migration and maintenance (PostgreSQL). → [DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
 ### 🔒 Privacy & security

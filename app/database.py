@@ -868,6 +868,20 @@ def _init_postgresql():
         ON session_folders (user_id, lower(name))
     """)
     c.execute("""
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+            id UUID PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            endpoint TEXT NOT NULL UNIQUE,
+            p256dh TEXT NOT NULL,
+            auth TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+    """)
+    c.execute("""
+        CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user
+        ON push_subscriptions (user_id)
+    """)
+    c.execute("""
         DO $migrate$
         BEGIN
             IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'folder_id') THEN
@@ -1358,6 +1372,47 @@ def _init_postgresql():
             END IF;
         END
         $migrate$
+    """)
+
+    # v14.2 message branching: each message is a child of the previous message on its
+    # branch; chat_sessions.active_leaf_id names the visible tip. Existing linear rows
+    # are folded into a parent chain and the newest row becomes the active leaf.
+    c.execute("""
+        DO $migrate$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                          WHERE table_name = 'messages' AND column_name = 'parent_id') THEN
+                ALTER TABLE messages ADD COLUMN parent_id INTEGER;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                          WHERE table_name = 'chat_sessions' AND column_name = 'active_leaf_id') THEN
+                ALTER TABLE chat_sessions ADD COLUMN active_leaf_id INTEGER;
+            END IF;
+        END
+        $migrate$
+    """)
+    c.execute("CREATE INDEX IF NOT EXISTS idx_messages_parent ON messages (parent_id)")
+    c.execute("""
+        WITH ordered AS (
+            SELECT id,
+                   LAG(id) OVER (PARTITION BY session_id ORDER BY timestamp ASC, id ASC) AS prev_id
+            FROM messages
+        )
+        UPDATE messages m
+        SET parent_id = o.prev_id
+        FROM ordered o
+        WHERE m.id = o.id AND m.parent_id IS NULL AND o.prev_id IS NOT NULL
+    """)
+    c.execute("""
+        WITH leaf AS (
+            SELECT DISTINCT ON (session_id) session_id, id
+            FROM messages
+            ORDER BY session_id, timestamp DESC, id DESC
+        )
+        UPDATE chat_sessions cs
+        SET active_leaf_id = leaf.id
+        FROM leaf
+        WHERE cs.id = leaf.session_id AND cs.active_leaf_id IS NULL
     """)
 
     # camera_rooms — configurable camera/room definitions (single source of truth)

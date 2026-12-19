@@ -55,12 +55,9 @@ CHANGELOG as it lands.
   measured run of the default Qwen4 on this card, and evidence that the mmap'd PLE
   table is not the bottleneck.
 
-- **Targeted edits inside a document** — replacing a whole document shipped in v13.6
-  (`edit_document`, `restore_document_version`, versions and rollback). Changing **one
-  paragraph or one cell** is the remaining step, and it waits for a real need: the whole-body
-  replacement already answers "rewrite the summary", while a targeted edit needs a locator the
-  model can trust (a heading, a row number) and a way to show what changed. An upload stays out
-  of scope by the same rule: never edit in place, build a new document from it.
+- **Targeted edits inside a document** — shipped in v14.2: `edit_document` accepts a targeted
+  `edits` list (unique text replacement, markdown heading section, spreadsheet row/cell) beside
+  whole-body replacement, stores the locators in the version note and keeps the versions diff.
 
 - **Long-term memory with facts in it** — v13.4 found and fixed the reason typed facts never
   appeared: the parser required a `confidence` field the rules never asked for, so a correct fact
@@ -98,20 +95,18 @@ CHANGELOG as it lands.
 
 ### Follow-ups from the 2026-12-20 review
 
-The five review suggestions were implemented in v14.2 (see CHANGELOG): RAG source
-citations, session search/folders/pinning, the observability pack, the installable PWA
-with local notifications, and the admin update check plus `deploy.sh --rollback`.
-Remaining larger follow-ups:
+The review suggestions and their follow-ups were implemented in v14.2 (see CHANGELOG):
+RAG source citations, session search/folders/pinning, the observability pack with
+per-stage and GPU-lock metrics, the installable PWA with local and optional background
+Web Push notifications, the admin update check plus `deploy.sh --rollback`, message
+editing/regeneration/branching, and targeted edits inside a document. Remaining larger
+follow-ups:
 
-- **Message editing, answer regeneration and branching** — needs a message tree,
-  context/history rebuild, memory and RAG invalidation rules, and tests; kept separate
-  from the search/folders work.
-- **Optional background Web Push or push relay** — the PWA shows local notifications
-  through the service worker and closed-browser delivery uses the signed scheduler
-  webhook (for example a self-hosted `ntfy` topic); a bundled relay or opt-in Web Push
-  transport remains a separate design.
-- **More `/metrics` detail** — the dashboard and alerts use existing series; per-stage
-  latency and GPU-lock wait Prometheus series can be added when needed.
+- **A bundled push relay for offline networks** — the optional Web Push sends through the
+  browser vendor's push service (requires outbound internet); a self-hosted relay or Web
+  Push transport that works on an isolated LAN remains a separate design.
+- **Branch management extras** — renaming/deleting a branch as a unit or comparing two
+  variants side by side is not part of the first message-tree cut.
 
 ### Candidates from the v13.8 review
 

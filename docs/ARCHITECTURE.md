@@ -108,7 +108,8 @@ Document indexing is batched: `RagModule.index_document()` embeds and upserts 64
 - **Idle chat and request polling:** hidden tabs skip the SSE reconcile poll and session check; `/api/queue/status` carries `counts` so the header counter does not poll a second endpoint, and the reconcile interval is 15 s while SSE events refresh immediately (`tests/test_idle_resource_guards.py`).
 - **Caching and executor:** `branding_settings` is cached 60 s and invalidated by both writers; a deterministic empty MCP tool list (every configured server `user_scoped`) is cached while a failed enumeration is retried next turn; the task executor reads in-progress tasks once and asks for an unanswered `user_input` only when a task is `awaiting_user` (`tests/test_branding.py`, `tests/test_mcp_registry.py`, `tests/test_tasks_executor.py`).
 - **Idle sidecars and observability:** `app/sidecar_idle.py` stops `flai-svg-trace`, `flai-whisper` and `flai-crawler` after `SVG_TRACE_IDLE_TIMEOUT_S`, `WHISPER_IDLE_TIMEOUT_S` and `CRAWLER_IDLE_TIMEOUT_S` (1800 s each, `0` = never) and the next use wakes them; `/metrics` exposes `flai_open_fds`, the worker's open descriptor count (`tests/test_sidecar_idle.py`, `tests/test_open_fds_metric.py`).
-- **Installable PWA and notifications (v14.2):** `/manifest.webmanifest` and `/sw.js` (served from root with `Service-Worker-Allowed: /`) make the UI installable on HTTPS or localhost; the service worker never caches `/api/` or admin responses. The profile button requests browser notification permission and delivered reminders/finished tasks show notifications through the service worker (`window.flaiNotifications`); closed-browser delivery uses the signed scheduler webhook (for example a self-hosted `ntfy` topic) or an optional Web Push endpoint. `tests/test_pwa.py` covers the manifest, scope and wiring.
+- **Installable PWA and notifications (v14.2):** `/manifest.webmanifest` and `/sw.js` (served from root with `Service-Worker-Allowed: /`) make the UI installable on HTTPS or localhost; the service worker never caches `/api/` or admin responses. The profile button requests browser notification permission and delivered reminders/finished tasks show notifications through the service worker (`window.flaiNotifications`). Optional background Web Push (`app/web_push.py`) stores browser subscriptions in `push_subscriptions`, signs VAPID ES256 requests with keys in `WEB_PUSH_VAPID_FILE` (generated once, mode 0600) and encrypts small `aes128gcm` payloads with `cryptography`; scheduler deliveries and one deduplicated terminal task update trigger it best-effort, and expired endpoints (404/410) are removed. Push works while FLAI is closed but requires outbound access to the browser's push service; the signed scheduler webhook (for example a self-hosted `ntfy` topic) remains the independent fallback. `tests/test_pwa.py` and `tests/test_web_push.py` cover the manifest, scope, encryption and wiring.
+- **Stage and GPU-lock metrics (v14.2):** `app/metrics_store.py` keeps in-process histograms exposed on `/metrics`: `flai_stage_duration_seconds{stage}` (progress stages recorded by `_publish_stream_event`, closed at task end) and `flai_gpu_lock_wait_seconds{worker}` (wait before the fast, slow and background GPU-lock acquisitions). The observability pack adds p95 panels and a `FlaiGpuLockWaitHigh` alert for these families (`tests/test_metrics_detail.py`).
 
 ## Docker & Services
 
@@ -523,6 +524,27 @@ search plus a substring fallback, and accepts `folder_id="__unfiled__"` or a fol
 `session_folders` (unique per user and lower-case name) and `chat_sessions.folder_id`/`pinned`
 back owner-scoped folder CRUD, moving a session and pinning it; pinned sessions sort first.
 `tests/test_session_search.py` pins the route filters, validation and UI wiring.
+
+### Message editing, regeneration and branches (v14.2)
+
+`messages.parent_id` links every message to the previous message on its branch and
+`chat_sessions.active_leaf_id` names the visible tip; startup backfills existing linear rows
+into a parent chain (ordered by timestamp, id) and sets the newest row as the leaf. History and
+context readers (`get_session_messages`, `get_session_recent_history`, summaries) walk only the
+active path; other variants remain stored and are excluded from the model context.
+`save_message()` resolves a missing parent from the active leaf and advances it for a child of
+the current leaf (or explicitly activated branch); a request-scoped branch context in the queue
+chains notices/transcripts/answers across requeues through `add_request()`.
+
+Routes (owner-scoped): `GET /api/sessions/<id>/messages` returns the active path plus
+`branch_index`/`branch_count`/`sibling_ids` and `active_leaf_id`; `POST /api/sessions/<id>/branch`
+selects a variant's newest descendant leaf; `POST /api/sessions/<id>/messages/<mid>/edit`
+creates a sibling user message with the new text (text and image attachments) and requeues the
+answer; `POST /api/sessions/<id>/messages/<mid>/regenerate` answers the original user message
+again as a new active sibling with `skip_memory_extract`. Branch mutations clear the rolling
+summary so it is rebuilt from the active path. The chat UI shows an inline editor (✏️), a
+regenerate action (🔄) and a variant switcher (`◀ 1/N ▶`) on sibling user/assistant messages.
+Tests: `tests/test_message_branching.py`.
 
 ### Admin update check and deployment rollback (v14.2)
 

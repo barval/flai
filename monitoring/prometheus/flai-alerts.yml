@@ -42,3 +42,11 @@ groups:
         annotations:
           summary: "FLAI web worker approaches its descriptor limit"
           description: "flai_open_fds has exceeded 40000 for five minutes; the deployment's 65536 soft limit is at risk."
+      - alert: FlaiGpuLockWaitHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(flai_gpu_lock_wait_seconds_bucket[10m]))) > 30
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "FLAI tasks wait long for the GPU lock"
+          description: "The 95th percentile GPU-lock wait has exceeded 30 seconds for ten minutes; check the slow worker and media sidecars."

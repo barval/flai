@@ -320,8 +320,12 @@ class _MockDatabase:
                 s = self._sessions.get(sid)
                 if s:
                     # Return just the requested columns
-                    req = {"id": s["id"], "user_id": s.get("user_id", "")}
-                    if "USER_ID" in sql_u:
+                    req = {
+                        "id": s["id"],
+                        "user_id": s.get("user_id", ""),
+                        "active_leaf_id": s.get("active_leaf_id"),
+                    }
+                    if "SELECT ACTIVE_LEAF_ID" in sql_u or "USER_ID" in sql_u:
                         self._result(req, rowcount=1)
                     else:
                         msg_count = len([m for m in self._messages if m.get("session_id") == s["id"]])
@@ -396,6 +400,13 @@ class _MockDatabase:
                 return
             session_id = params[0]
             msgs = [dict(m) for m in self._messages if m.get("session_id") == session_id]
+            if sql_u.strip().startswith("SELECT ID FROM MESSAGES") and "ORDER BY TIMESTAMP DESC" in sql_u:
+                msgs.sort(key=lambda m: (str(m.get("timestamp", "")), m.get("id", 0)), reverse=True)
+                self._result(msgs[0] if msgs else None, rowcount=1 if msgs else 0)
+                return
+            if "SELECT ID, PARENT_ID FROM MESSAGES" in sql_u:
+                self._result(list(msgs), rowcount=len(msgs))
+                return
             # Only filter by file_path when it's a WHERE clause, not a CASE WHEN expression
             if "WHERE" in sql_u and "FILE_PATH IS NOT NULL" in sql_u and "CASE" not in sql_u:
                 msgs = [m for m in msgs if m.get("file_path")]
@@ -596,26 +607,31 @@ class _MockDatabase:
         if "INTO MESSAGES" in sql_u:
             msg_id = self._next_msg_id
             self._next_msg_id += 1
+            has_parent = "PARENT_ID" in sql_u
             msg = {
                 "id": msg_id,
                 "session_id": params[0],
-                "role": params[1],
-                "content": params[2],
-                "file_data": params[3],
-                "file_type": params[4],
-                "file_name": params[5],
-                "file_path": params[6],
-                "model_name": params[7],
-                "timestamp": params[8],
-                "response_time": params[9] if len(params) > 9 else None,
-                "mm_time": params[10] if len(params) > 10 else None,
-                "gen_time": params[11] if len(params) > 11 else None,
-                "mm_model": params[12] if len(params) > 12 else None,
-                "gen_model": params[13] if len(params) > 13 else None,
-                "response_style": params[14] if len(params) > 14 else None,
-                "completion_tokens": params[15] if len(params) > 15 else None,
-                "model_type": params[16] if len(params) > 16 else None,
-                "prompt_tokens": params[17] if len(params) > 17 else None,
+                "parent_id": params[1] if has_parent else None,
+                "role": params[2] if has_parent else params[1],
+                "content": params[3] if has_parent else params[2],
+                "file_data": params[4] if has_parent else params[3],
+                "file_type": params[5] if has_parent else params[4],
+                "file_name": params[6] if has_parent else params[5],
+                "file_path": params[7] if has_parent else params[6],
+                "model_name": params[8] if has_parent else params[7],
+                "timestamp": params[9] if has_parent else params[8],
+                "response_time": params[10] if has_parent else params[9],
+                "mm_time": params[11] if has_parent else params[10],
+                "gen_time": params[12] if has_parent else params[11],
+                "mm_model": params[13] if has_parent else params[12],
+                "gen_model": params[14] if has_parent else params[13],
+                "response_style": params[15] if has_parent else params[14],
+                "completion_tokens": params[16] if has_parent else params[15],
+                "model_type": params[17] if has_parent else params[16],
+                "prompt_tokens": params[18] if has_parent else params[17],
+                "context_tokens": params[19] if has_parent and len(params) > 19 else None,
+                "scheduler_item_id": params[20] if has_parent and len(params) > 20 else None,
+                "scheduler_kind": params[21] if has_parent and len(params) > 21 else None,
             }
             self._messages.append(msg)
             self._lastrowid = msg_id

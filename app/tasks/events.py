@@ -15,12 +15,6 @@ from typing import Any
 from app.events import get_events_publisher
 
 _TERMINAL_TASK_STATUSES = {"completed", "failed", "cancelled", "expired"}
-_TASK_STATUS_MSGID = {
-    "completed": "Task finished",
-    "failed": "Task failed",
-    "cancelled": "Task cancelled",
-    "expired": "Task expired",
-}
 _notified_terminal: set[tuple[str, str]] = set()
 _notified_lock = threading.Lock()
 
@@ -45,7 +39,14 @@ def _notify_task_finished(app: Any, task: dict) -> None:
         from flask_babel import gettext as _
 
         with app.app_context(), force_locale(lang):
-            label = str(_(_TASK_STATUS_MSGID[status]))
+            if status == "completed":
+                label = str(_("Task finished"))
+            elif status == "failed":
+                label = str(_("Task failed"))
+            elif status == "cancelled":
+                label = str(_("Task cancelled"))
+            else:
+                label = str(_("Task expired"))
         title = str(task.get("title") or label)
         from app import web_push
 

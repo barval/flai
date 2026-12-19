@@ -98,7 +98,7 @@ PostgreSQL only via `app/database.py:get_db()`, a pooled context manager (up to 
 
 Document indexing is batched: `RagModule.index_document()` embeds and upserts 64 chunks at a time with the same point ids, payloads, vectors and centroid, and deletes partially written points when a batch fails. The lexical BM25 cache (`rag_stats`, `rag_term_df`) updates by the per-document term delta and refreshes exact totals on every chunk store, re-index or delete; the first document and a missing cache row still rebuild fully, and ranking is unchanged.
 
-**Tables**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
+**Tables**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_folders`, `push_subscriptions`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
 
 ## Performance and idle behaviour (v14.0)
 

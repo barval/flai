@@ -701,6 +701,9 @@ def _publish_message_event(session_id, message_id, role, user_id=None):
         pass
 
 
+_UNSET_BRANCH_PARENT = object()
+
+
 def save_message(
     session_id,
     role,
@@ -723,7 +726,7 @@ def save_message(
     context_tokens=None,
     scheduler_item_id=None,
     scheduler_kind=None,
-    parent_id=None,
+    parent_id: Any = _UNSET_BRANCH_PARENT,
     activate=None,
 ):
     """Save a message to the database.
@@ -731,19 +734,22 @@ def save_message(
     If *user_id* is provided, publishes a ``message_new`` SSE event. A message
     is placed under its branch parent (explicit, request-scoped, or the session's
     active leaf) and advances ``chat_sessions.active_leaf_id`` when it is a child
-    of the current leaf or the caller explicitly activates the branch.
+    of the current leaf or the caller explicitly activates the branch. Passing an
+    explicit ``parent_id=None`` makes a root message (a sibling of the first
+    message in the session).
     """
     if response_style is None:
         response_style = "neutral"
     branch_ctx = current_message_branch_context()
-    if parent_id is None and branch_ctx is not None and branch_ctx.get("parent_id") is not None:
-        parent_id = int(branch_ctx["parent_id"])
-        if activate is None and branch_ctx.get("activate"):
+    if parent_id is _UNSET_BRANCH_PARENT:
+        if branch_ctx is not None and branch_ctx.get("parent_id") is not None:
+            parent_id = int(branch_ctx["parent_id"])
+        if activate is None and branch_ctx is not None and branch_ctx.get("activate"):
             activate = True
     with get_db() as conn:
         c = conn.cursor()
         current_time = get_current_time_for_db()
-        if parent_id is None:
+        if parent_id is _UNSET_BRANCH_PARENT:
             c.execute("SELECT active_leaf_id FROM chat_sessions WHERE id = %s", (session_id,))
             session_row = c.fetchone()
             active_leaf = session_row["active_leaf_id"] if session_row else None

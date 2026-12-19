@@ -203,8 +203,8 @@ It keeps the existing `.env`, pulls the prebuilt images for the new release tag
 restarts the old images and is not an update. The script prints the compose command it
 used; take the file and profiles from that output, never from memory. After a successful
 deployment the script writes `.flai-deploy-state` (previous image tag, current tag, compose
-file and profiles; git-ignored) so `./deploy.sh --rollback` can return to the previous tag
-after a fresh PostgreSQL backup.
+file and profiles; git-ignored) and updates `FLAI_IMAGE_TAG` in `.env` so
+`./deploy.sh --rollback` can return to the previous tag after a fresh PostgreSQL backup.
 
 Without the script, the equivalent sequence — note `pull` before `up -d`:
 

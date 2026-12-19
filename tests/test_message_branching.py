@@ -85,6 +85,23 @@ def test_edit_message_creates_a_sibling_user_message_and_requeues_the_answer(cli
 
 
 @pytest.mark.unit
+def test_edit_root_message_passes_an_explicit_null_parent(client, test_app):
+    _login(client)
+    raw = {"id": 5, "role": "user", "parent_id": None, "content": json.dumps([{"type": "text", "text": "root"}])}
+    with (
+        patch("app.routes.messages.validate_session_ownership", return_value=True),
+        patch.object(db, "get_message_raw", return_value=raw),
+        patch.object(db, "save_message", return_value=43) as save,
+        patch.object(db, "clear_session_summary"),
+        patch.object(test_app.request_queue, "add_request", return_value=_queue_result(test_app)),
+    ):
+        response = client.post("/api/sessions/s1/messages/5/edit", json={"text": "edited root"})
+    assert response.status_code == 200
+    assert "parent_id" in save.call_args.kwargs and save.call_args.kwargs["parent_id"] is None
+    assert save.call_args.kwargs["activate"] is True
+
+
+@pytest.mark.unit
 def test_edit_message_refuses_empty_text_unsupported_attachment_and_foreign_message(client):
     _login(client)
     with patch("app.routes.messages.validate_session_ownership", return_value=True):

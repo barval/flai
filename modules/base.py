@@ -1191,7 +1191,12 @@ class BaseModule(TranslationMixin):
         route = decision_to_route(decision, message_text, cam)
         tool_count = "no-opinion" if decision.tools is None else len(decision.tools)
         if decision.skills:
-            self.logger.info(f"Request kernel: skills={list(decision.skills)} -> chat loop")
+            if route.get("skills"):
+                self.logger.info(f"Request kernel: skills={list(decision.skills)} -> chat loop")
+            else:
+                self.logger.info(
+                    f"Request kernel: skills={list(decision.skills)} dropped for intent={decision.intent}"
+                )
         prompt_tokens = estimate_tokens(prompt, "multimodal", lang)
         self.logger.info(
             f"Request kernel: intent={decision.intent} confidence={decision.confidence:.2f} "

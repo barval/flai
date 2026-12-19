@@ -58,6 +58,7 @@ from .tools import (
     repeated_call_message,
     select_tool_definitions,
     transcript_safe_calls,
+    unavailable_tool_message,
 )
 from .utils import (
     N_,
@@ -7918,6 +7919,7 @@ class RedisRequestQueue:
         session: ChatSession | None = None,
         outcomes: list[tuple[str, str]] | None = None,
         truncated: bool = False,
+        allowed_tools: set[str] | frozenset[str] | None = None,
     ) -> str:
         """Execute tool calls and append assistant/tool messages to history.
 
@@ -7959,6 +7961,15 @@ class RedisRequestQueue:
                 # query, which teaches the model nothing about what went wrong.
                 self.logger.warning(f"{log_label}: {tool_name} arguments are not valid JSON, rejecting the call")
                 rejection = invalid_arguments_message(lang, tool_name, truncated)
+                session.append_tool(tc_id, rejection)
+                session.report_tool_result(tool_name, rejection)
+                continue
+            if allowed_tools is not None and tool_name not in allowed_tools:
+                # A model can name a tool that was not in this turn's catalogue
+                # (measured 2026-12-19: generate_music for "can you draw me?").
+                # Only what was advertised may run, regardless of the catalogue.
+                self.logger.warning(f"{log_label}: {tool_name} was not offered for this turn, refusing the call")
+                rejection = unavailable_tool_message(lang, tool_name)
                 session.append_tool(tc_id, rejection)
                 session.report_tool_result(tool_name, rejection)
                 continue
@@ -8269,6 +8280,14 @@ class RedisRequestQueue:
         # limit — the call's JSON is cut, and repeating it cannot succeed.
         round_meta: dict[str, bool] = {"truncated": False}
 
+        # What the model may actually call this turn. ``tools`` is None when the
+        # tool definitions were not exposed at all: then no call is offered.
+        allowed_tool_names = frozenset(
+            str(item.get("function", {}).get("name") or "")
+            for item in (tools or [])
+            if item.get("function", {}).get("name")
+        )
+
         def execute(tool_calls: list[dict[str, Any]], assistant_content: str) -> str:
             label = current_label["value"]
             current_label["value"] = "Tool call"
@@ -8284,6 +8303,7 @@ class RedisRequestQueue:
                 session=session,
                 outcomes=executed_calls,
                 truncated=round_meta["truncated"],
+                allowed_tools=allowed_tool_names,
             )
             page = _refused_html_page(tool_calls, result)
             if page and not recovered_page["content"]:

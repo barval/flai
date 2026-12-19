@@ -2762,6 +2762,16 @@ NARROWING_EXEMPT_TOOLS: tuple[str, ...] = (
     *SCHEDULER_TOOLS,
 )
 
+# Background media tasks spend minutes on the slow worker; an explicit empty
+# kernel tool list must not expose them to a chat model guessing at tools.
+EMPTY_SELECTION_EXCLUDED_TOOLS: frozenset[str] = frozenset({"generate_music", "isolate_voice"})
+
+
+def unavailable_tool_message(lang: str = "ru", tool_name: str = "") -> str:
+    """What the model is told when it calls a tool it was not offered."""
+    with force_locale(lang):
+        return str(_("Unknown tool: {tool}")).format(tool=tool_name)
+
 
 def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") -> list[dict[str, Any]]:
     """Advertise only the tools the request kernel chose.
@@ -2778,8 +2788,18 @@ def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") 
     tokens for eight tools), so a request that needs none of them pays for none.
     """
     definitions = get_tool_definitions(lang)
-    if not selected:
+    if selected is None:
         return definitions
+    if not selected:
+        # The kernel answered an explicit empty list: the message needs no tool.
+        # Keep general tools as a safety net for the small model's occasional
+        # empty answer, but never expose background media generators — exposed
+        # there, generate_music was once called while the user asked to draw.
+        return [
+            item
+            for item in definitions
+            if item.get("function", {}).get("name") not in EMPTY_SELECTION_EXCLUDED_TOOLS
+        ]
     wanted = set(selected)
     chosen = [item for item in definitions if item.get("function", {}).get("name") in wanted]
     if not chosen:

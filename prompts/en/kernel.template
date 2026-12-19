@@ -88,6 +88,10 @@ Choose exactly one:
   "как файл") is none with write_document, never image or video — even when it describes a
   picture, a character or a scene. image means a raster picture; a drawing made of shapes and
   text that is asked for as a file is a document.
+- A request to draw something "as SVG", "in SVG", "как SVG" or "в SVG" is none with the
+  svg-graphics skill and write_document, never image — even when the verb is "draw" or
+  "нарисуй". The requested result is vector markup, not a raster picture, and image would
+  produce a PNG instead of SVG.
 - A question about FLAI's own features, setup or controls, a broken feature, slow answers,
   or a request to check the assistant's own health is help — never search and never reasoning:
   "how do I set up web search here", "how do I make a video", "how do I search in documents",

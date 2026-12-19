@@ -31,7 +31,7 @@ def _call(tool: str, arguments: str, call_id: str = "c1") -> dict:
     return {"id": call_id, "function": {"name": tool, "arguments": arguments}}
 
 
-def _run(app, tool_calls, loop_guard=None):
+def _run(app, tool_calls, loop_guard=None, allowed_tools=None):
     messages: list[dict] = []
     stub = _Stub(app)
     events: list[tuple[str, dict]] = []
@@ -41,7 +41,14 @@ def _run(app, tool_calls, loop_guard=None):
         patch("flask_babel.gettext", lambda text: text),
     ):
         RedisRequestQueue._run_tool_calls(
-            stub, {"id": "task1"}, messages, tool_calls, "user", "en", loop_guard=loop_guard
+            stub,
+            {"id": "task1"},
+            messages,
+            tool_calls,
+            "user",
+            "en",
+            loop_guard=loop_guard,
+            allowed_tools=allowed_tools,
         )
     return messages, executed, events
 
@@ -102,6 +109,20 @@ def test_arguments_are_repaired_before_the_tool_sees_them(app):
     _, executed, _ = _run(app, [_call("calculator", '{"expression": "2+2"}')])
     assert executed.call_count == 1
     assert executed.call_args.args[1] == {"expression": "2+2"}
+
+
+@pytest.mark.unit
+def test_a_call_outside_the_advertised_tools_is_refused(app):
+    """A tool the model was not offered must not run even if it names it."""
+    messages, executed, _ = _run(
+        app,
+        [_call("generate_music", '{"prompt": "ambient"}')],
+        allowed_tools={"calculator"},
+    )
+    assert executed.call_count == 0
+    tool_messages = [message for message in messages if message["role"] == "tool"]
+    assert len(tool_messages) == 1
+    assert "generate_music" in tool_messages[0]["content"]
 
 
 @pytest.mark.unit

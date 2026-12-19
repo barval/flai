@@ -116,3 +116,24 @@ def test_the_marker_path_expresses_no_opinion_about_memory(app):
     module.KERNEL_ENABLED = False
     module.call_llamacpp = lambda *args, **kwargs: "[-RAG-] contract"
     assert module.process_message("contract", "2026-10-30")["memory"] is None
+
+
+@pytest.mark.unit
+def test_svg_graphics_skill_takes_over_an_image_intent():
+    """The kernel may return both svg-graphics and image for 'draw me as SVG'.
+
+    An SVG request is answered by the chat loop with the skill; running the
+    raster image pipeline instead produced a PNG for a request that named SVG.
+    """
+    decision = KernelDecision(
+        intent="image",
+        query="нарисуй меня как SVG",
+        sources=SourceFlags(),
+        tools=(),
+        confidence=0.85,
+        skills=("svg-graphics",),
+    )
+    route = decision_to_route(decision, "нарисуй меня как SVG", cam=None)
+    assert route["action"] == "none"
+    assert route["skills"] == ("svg-graphics",)
+    assert route["query"] == "нарисуй меня как SVG"

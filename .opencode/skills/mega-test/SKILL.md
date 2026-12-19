@@ -103,8 +103,11 @@ register, domain, cities, image) and then the cases:
 | H | API surface | — |
 | I | negative and boundary cases | — |
 | J | router parity and languages | — |
+| K | media handover and visible progress | — |
+| L | notifications, audio quality and measurement | — |
 | M | long-term memory — PostgreSQL store, typed facts, adaptive recall, optional embedding sidecar | — |
 | N | smart help and diagnostics — help route, no actions, self-check, failure `🩺` block | 0 actions |
+| O | UI, PWA, observability and release surfaces (v14.2) | — |
 
 Keep the counts: a chat request may spend at most **3** tool actions, a task at most
 **5** plan steps. A case that needs a sixth step is split into two tasks — that is the
@@ -137,6 +140,11 @@ this cheap baseline before the first case and again after cleanup:
 - `/metrics` exposes `flai_open_fds`; record it with the baseline and after cleanup —
   a value that climbs between requests is a finding. `/metrics` also carries
   `flai_web_info{version="..."}`.
+- v14.2 surfaces baseline: `/manifest.webmanifest` answers 200 as
+  `application/manifest+json` with `display: standalone` and 192/512 icons; `/sw.js`
+  answers 200 with `Service-Worker-Allowed: /`; PostgreSQL has `session_folders` and
+  `chat_sessions.folder_id`/`pinned`; both files under `monitoring/` exist and every
+  `flai_*` series they name appears in `/metrics`.
 - Gzip and logging: `curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip'
   http://127.0.0.1:5000/static/js/events.js` answers `Content-Encoding: gzip` and
   `Vary: Accept-Encoding`, while the same request without the header is plain;
@@ -378,11 +386,25 @@ mark the healthy control `N/A` too when no healthy-path failure can be reproduce
 documents, tasks and media files did not change during the block. If N02 produced an
 artifact, record the finding and delete the file through the normal delete path.
 
+### 8.6 UI, PWA, observability and release surfaces (block O)
+
+Block O covers the v14.2 user surfaces that do not ride the chat pipeline: RAG citation
+links, the Sessions panel search/folders/pinning, the installable PWA and notifications,
+the admin update check, the metrics/dashboard pack and deploy rollback preconditions.
+Read evidence from the DOM/network log, the API response or the generated files — not
+from a visual impression. Notifications require permission and a secure context
+(HTTPS or localhost); mark the permission branch `blocked` when the browser refuses it
+and record the popup fallback instead. Never run a destructive `--rollback` against the
+user's live installation: O08 only verifies the help text, the recorded state file and
+the backup-first safety path unless a disposable host is explicitly provided.
+
 ### 9. Cleanup and report
 
 Delete every generated document through the application's own delete path, remove the
 uploaded files **by the exact paths this sweep created**, rebuild the lexical statistics
-once, revoke the test API key, restore the language. Then produce the report.
+once, revoke the test API key, restore the language. Delete the synthetic session folders
+and unpin any synthetic sessions created by block O; delete synthetic sessions through the
+normal session delete route. Then produce the report.
 
 **Before deleting anything: back up.** `docker exec flai-postgres pg_dump -U flai -d flai >
 backups/pre-work_<ts>.sql` and `tar czf backups/uploads_<ts>.tar.gz -C data uploads`. Never run
@@ -446,7 +468,7 @@ Two lists, in this order, plus the reason for anything that was not run:
 |------|------|-------|-------|----------|----------|
 
 `Evidence` is the log line, the file listing or the response id. Close the table with a
-one-line summary per block (`A`–`N`): "A — 6/6 routes correct in both languages", "E —
+one-line summary per block (`A`–`O`): "A — 6/6 routes correct in both languages", "E —
 9/9 formats open in a real reader", and so on. A block with a failure is summarised as
 the count that actually passed — never rounded up.
 

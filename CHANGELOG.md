@@ -1,5 +1,34 @@
 ## [v14.2] — Unreleased
 
+### Added
+
+- **Clickable RAG citations.** Numbered retrieved chunks carry a safe
+  `/api/documents/<id>?chunk=<index>` link in the prompt; answers repeat that exact Markdown
+  link and the chat client opens the caller's document preview instead of downloading. The
+  citation prompt is installed in both languages and only links to retrieved, readable
+  documents. Tests: `tests/test_rag_citations.py`.
+- **Instant session search, folders and pinning.** `GET /api/sessions` accepts `q`
+  (PostgreSQL full-text plus substring fallback over titles and messages, no model call) and
+  `folder_id`; `session_folders` plus `chat_sessions.folder_id`/`pinned` back the new
+  folder CRUD, per-session folder and pin endpoints, and the Sessions toolbar/filter UI.
+  Tests: `tests/test_session_search.py`.
+- **Installable PWA and browser notifications.** `/manifest.webmanifest` and root-scoped
+  `/sw.js` make the web UI installable on HTTPS/localhost; the service worker never caches
+  API/admin responses. The profile button requests notification permission, and reminders
+  and finished tasks post notifications through it; closed-browser delivery uses the
+  signed scheduler webhook (for example a self-hosted `ntfy` topic) or an optional Web Push
+  endpoint. Tests: `tests/test_pwa.py`.
+- **Observability pack.** `monitoring/grafana/flai-dashboard.json` and
+  `monitoring/prometheus/flai-alerts.yml` cover the existing `/metrics` series; Grafana is
+  not bundled (AGPL-3.0) and remains operator-managed. Docs: `docs/MONITORING*.md`; tests:
+  `tests/test_monitoring_pack.py`.
+- **Admin update check and `deploy.sh --rollback`.** An explicit admin button calls a
+  cached, read-only GitHub release check (no background polling or telemetry) and shows a
+  localized banner/link. Deploy scripts record the previous image tag and stack state in
+  git-ignored `.flai-deploy-state`; `--rollback` takes a mandatory pre-rollback PostgreSQL
+  dump, restores the previous tag, and warns that database schema changes are not reversed.
+  Tests: `tests/test_admin_update_check.py`, `tests/test_deploy_rollback.py`.
+
 ### Fixed
 
 - **Expired sessions are noticed when the tab wakes and before a message is sent.**

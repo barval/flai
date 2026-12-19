@@ -33,6 +33,15 @@ curl http://localhost:5000/metrics
 from `/proc/self/fd`); a growing value between requests exposes a descriptor leak
 before it reaches the process limit.
 
+The repository ships an optional observability pack: `monitoring/grafana/flai-dashboard.json`
+(import into an operator-managed Grafana) and `monitoring/prometheus/flai-alerts.yml` (load
+through `rule_files` in an operator-managed Prometheus scraping `job="flai"`). It only reads the
+existing `/metrics` series (`flai_web_info`, `flai_uptime_seconds`, `flai_requests_total`,
+`flai_queue_length`, `flai_queue_processing`, `flai_open_fds`, `flai_database_size_bytes` and
+Prometheus `up`). **Grafana is not bundled or started** by compose because its upstream license
+is AGPL-3.0, which the project dependency rule forbids; use the JSON with your own Prometheus and
+Grafana, or plain Prometheus alerts without Grafana.
+
 ---
 
 ## Admin Monitoring Tab

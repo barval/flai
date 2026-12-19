@@ -18,12 +18,23 @@
                 <!-- Sessions tab -->
                 <div class="header-tab sessions-tab {% if active_view == 'sessions' or not active_view %}active{% endif %}" data-view="sessions">
                     <span class="tab-text">{{ _('Sessions') }} (<span id="sessions-count">{{ sessions|length }}</span>)</span>
+                    <button id="new-session-folder-button" class="new-tab-button" title="{{ _('New folder') }}">📁</button>
                     <button id="new-session-button" class="new-tab-button" title="{{ _('New session') }}">➕</button>
                 </div>
             </div>
         </div>
 
         <!-- Sessions list (visible by default) -->
+        <div class="session-toolbar">
+            <input type="search" id="session-search-input" class="session-search-input" placeholder="{{ _('Search sessions') }}" autocomplete="off">
+            <div class="session-folder-filter-row">
+                <select id="session-folder-filter" class="session-folder-filter" title="{{ _('Folder') }}">
+                    <option value="">{{ _('All folders') }}</option>
+                    <option value="__unfiled__">{{ _('Unfiled') }}</option>
+                </select>
+                <button id="delete-session-folder-button" class="new-tab-button hidden" title="{{ _('Delete folder') }}">🗑️</button>
+            </div>
+        </div>
         <div class="sessions-list" id="sessions-list">
             {% for s in sessions %}
             {% set title_mark = '' if s.title[:1] in ('🔔', '⚙️') else '📝 ' %}
@@ -184,6 +195,11 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'Search scope': {{ _('Search scope')|tojson }},
     'All documents': {{ _('All documents')|tojson }},
     'Folder': {{ _('Folder')|tojson }},
+    'search_sessions': {{ _('Search sessions')|tojson }},
+    'all_folders': {{ _('All folders')|tojson }},
+    'pin_session': {{ _('Pin session')|tojson }},
+    'unpin_session': {{ _('Unpin session')|tojson }},
+    'Task finished': {{ _('Task finished')|tojson }},
     'Folders': {{ _('Folders')|tojson }},
     'folders ({count})': {{ _('folders ({count})')|tojson }},
     'documents ({count})': {{ _('documents ({count})')|tojson }},

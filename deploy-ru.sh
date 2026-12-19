@@ -1176,6 +1176,8 @@ FLAI v14.2 — Скрипт развёртывания
   --run-tests         Запустить тесты после развёртывания
   --down              Остановить стек и выйти (основной compose-проект и сайдкар
                       камеры); сообщает о контейнерах flai-*, запущенных не отсюда
+  --rollback          Вернуть предыдущий тег образов после обязательной резервной
+                      копии базы; база молча не откатывается
   --two-models        Оставить две модели (мультимодальная + рассуждающая) вместо
                       одной универсальной, даже там, где одна помещается
   --skip-disk-check   Продолжить несмотря на оценку диска. Оценка считает полную
@@ -1229,6 +1231,7 @@ DOWNLOAD_MODELS=false
 MODELS_MODE="ask"
 RUN_TESTS=false
 DOWN=false
+ROLLBACK=false
 TWO_MODELS=false
 STRICT_STACK=false
 SKIP_DISK_CHECK=false
@@ -1268,6 +1271,7 @@ for arg in "$@"; do
         --models=none|--no-models)       MODELS_MODE=none ;;
         --run-tests)                     RUN_TESTS=true ;;
         --down)                          DOWN=true ;;
+        --rollback)                      ROLLBACK=true ;;
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
         --skip-disk-check)               SKIP_DISK_CHECK=true ;;
@@ -1294,6 +1298,98 @@ VOICE_BACKEND=""
 [[ "$VOICE_KOKORO" == "true" ]] && VOICE_BACKEND="kokoro"
 
 # ── Основной запуск ──
+DEPLOY_STATE_FILE=".flai-deploy-state"
+
+state_value() {
+    local key="$1" file="${2:-$DEPLOY_STATE_FILE}"
+    [[ -f "$file" ]] || return 1
+    sed -n "s/^${key}=//p" "$file" | head -1
+}
+
+capture_previous_image_tag() {
+    local running_image running_tag=""
+    running_image=$(docker inspect --format '{{.Config.Image}}' flai-web 2>/dev/null || true)
+    if [[ -n "$running_image" ]]; then
+        running_tag="${running_image##*:}"
+    fi
+    if [[ -z "$running_tag" ]]; then
+        running_tag=$(state_value IMAGE_TAG || true)
+    fi
+    if [[ -n "$running_tag" && "$running_tag" == "$IMAGE_TAG" ]]; then
+        running_tag=""
+    fi
+    PREVIOUS_IMAGE_TAG="$running_tag"
+}
+
+save_deploy_state() {
+    {
+        printf 'PREVIOUS_IMAGE_TAG=%s\n' "${PREVIOUS_IMAGE_TAG:-}"
+        printf 'IMAGE_TAG=%s\n' "$IMAGE_TAG"
+        printf 'COMPOSE_FILE=%s\n' "$COMPOSE_FILE"
+        printf 'PROFILES=%s\n' "$PROFILES"
+    } > "$DEPLOY_STATE_FILE"
+    if [[ -f .env ]]; then
+        set_env_key_value FLAI_IMAGE_TAG "$IMAGE_TAG"
+    fi
+}
+
+run_rollback() {
+    local prev compose_file profiles current_tag pg_user pg_db dump
+    if [[ ! -f "$DEPLOY_STATE_FILE" ]]; then
+        error "Файл $DEPLOY_STATE_FILE не найден — сначала выполните развёртывание."
+        exit 1
+    fi
+    prev=$(state_value PREVIOUS_IMAGE_TAG || true)
+    compose_file=$(state_value COMPOSE_FILE || true)
+    profiles=$(state_value PROFILES || true)
+    current_tag=$(state_value IMAGE_TAG || true)
+    if [[ -z "$prev" || "$prev" == "$current_tag" ]]; then
+        error "В $DEPLOY_STATE_FILE не записан предыдущий тег образов."
+        exit 1
+    fi
+    if [[ -z "$compose_file" || ! -f "$compose_file" ]]; then
+        error "Откат невозможен: записанный compose-файл '$compose_file' отсутствует."
+        exit 1
+    fi
+    mkdir -p backups
+    pg_user=$(sed -n 's/^POSTGRES_USER=//p' .env 2>/dev/null | head -1)
+    pg_db=$(sed -n 's/^POSTGRES_DB=//p' .env 2>/dev/null | head -1)
+    pg_user="${pg_user:-flai}"
+    pg_db="${pg_db:-flai}"
+    if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'flai-postgres'; then
+        error "Безопасный откат невозможен: flai-postgres не запущен, обязательную резервную копию базы сделать нельзя."
+        exit 1
+    fi
+    dump="backups/pre-rollback_$(date +%Y-%m-%d_%H-%M-%S).sql"
+    info "Делаю резервную копию базы перед откатом: $dump"
+    if ! docker exec flai-postgres pg_dump -U "$pg_user" -d "$pg_db" > "$dump"; then
+        rm -f "$dump"
+        error "Резервная копия базы перед откатом не удалась — откат отменён."
+        exit 1
+    fi
+    if [[ ! -s "$dump" ]]; then
+        error "Резервная копия базы пуста — откат отменён."
+        exit 1
+    fi
+    warn "Откатываю образы ${current_tag:-unknown} -> $prev. База НЕ откатывается; если новая схема не читается старым кодом, явно восстановите копию выше."
+    export FLAI_IMAGE_TAG="$prev"
+    export FLAI_IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
+    if ! docker compose -f "$compose_file" $profiles up -d; then
+        error "Откат не смог запустить предыдущий тег — резервная копия: $dump."
+        exit 1
+    fi
+    if [[ -f .env ]]; then
+        set_env_key_value FLAI_IMAGE_TAG "$prev"
+    fi
+    {
+        printf 'PREVIOUS_IMAGE_TAG=%s\n' "$current_tag"
+        printf 'IMAGE_TAG=%s\n' "$prev"
+        printf 'COMPOSE_FILE=%s\n' "$compose_file"
+        printf 'PROFILES=%s\n' "$profiles"
+    } > "$DEPLOY_STATE_FILE"
+    info "Откат завершён: FLAI запущен на теге $prev (копия: $dump)."
+}
+
 resolve_models_mode() {
     if [[ "$MODELS_MODE" == "ask" ]]; then
         if [[ -t 0 ]]; then
@@ -1332,11 +1428,17 @@ main() {
         exit 0
     fi
 
+    if [[ "$ROLLBACK" == "true" ]]; then
+        run_rollback
+        exit 0
+    fi
+
     setup_dirs
     setup_env
     validate_env
     enable_env_features
     resolve_stack
+    capture_previous_image_tag
     resolve_models_mode
     check_resources
     generate_llama_swap_config
@@ -1361,7 +1463,7 @@ main() {
     fi
 
     if build_and_launch; then
-        :
+        save_deploy_state
     else
         warn "Сборка/запуск прерваны. Проверьте вывод выше и подсказки."
     fi

@@ -2,6 +2,11 @@
 // Session management functions
 
 let sessionsReloadPending = false;
+let sessionFolders = [];
+let sessionSearchQuery = '';
+let sessionFolderFilter = '';
+let sessionSearchTimer = null;
+let sessionSearchResults = null;
 
 // A scheduler chat is created on the server the first time it delivers something, so the
 // sidebar has no row for it: the reminder arrived, the popup closed, and the chat stayed
@@ -92,6 +97,8 @@ function loadSessionsFromServer() {
                     sessionsData[s.id] = {
                         title: s.title,
                         scheduler_kind: s.scheduler_kind,
+                        folder_id: s.folder_id || null,
+                        pinned: Boolean(s.pinned),
                         updated_at: s.updated_at,
                         message_count: s.message_count,
                         total_prompt_tokens: s.total_prompt_tokens,
@@ -106,6 +113,12 @@ function loadSessionsFromServer() {
                         sessionsData[s.id].message_count = s.message_count;
                         sessionsData[s.id].total_prompt_tokens = s.total_prompt_tokens;
                         sessionsData[s.id].total_completion_tokens = s.total_completion_tokens;
+                        titleChanged = true;
+                    }
+                    if (sessionsData[s.id].folder_id !== (s.folder_id || null)
+                        || Boolean(sessionsData[s.id].pinned) !== Boolean(s.pinned)) {
+                        sessionsData[s.id].folder_id = s.folder_id || null;
+                        sessionsData[s.id].pinned = Boolean(s.pinned);
                         titleChanged = true;
                     }
                     // Only update message_count if it actually differs — don't use
@@ -145,10 +158,14 @@ function loadSessionsFromServer() {
             // Only rebuild sessions list HTML if something VISIBLE changed
             // (title or count — not just updated_at which changes constantly during processing)
             if (titleChanged || countChanged) {
-                const sessionsList = sessionsForRender();
-                updateSessionsList(sessionsList);
-                // Update dedup cache so updateUIFromQueueStatus doesn't rebuild again
-                window._lastSessionsJson = JSON.stringify(sessionsList);
+                if (sessionSearchQuery || sessionFolderFilter) {
+                    runSessionSearch();
+                } else {
+                    const sessionsList = sessionsForRender();
+                    updateSessionsList(sessionsList);
+                    // Update dedup cache so updateUIFromQueueStatus doesn't rebuild again
+                    window._lastSessionsJson = JSON.stringify(sessionsList);
+                }
             }
 
             // Don't call loadMessages here — syncMessagesForCurrentSession already
@@ -175,6 +192,8 @@ function sessionsForRender() {
         id: id,
         title: sessionsData[id].title,
         scheduler_kind: sessionsData[id].scheduler_kind,
+        folder_id: sessionsData[id].folder_id || null,
+        pinned: Boolean(sessionsData[id].pinned),
         updated_at: sessionsData[id].updated_at,
         message_count: sessionsData[id].message_count,
         total_prompt_tokens: sessionsData[id].total_prompt_tokens,
@@ -188,6 +207,10 @@ function sessionsForRender() {
 function updateSessionsListFromData() {
     if (sessionsUpdateTimeout) {
         clearTimeout(sessionsUpdateTimeout);
+    }
+    if (sessionSearchQuery || sessionFolderFilter) {
+        sessionsUpdateTimeout = null;
+        return;
     }
     // Restore pending requests from sessionStorage before rebuilding UI
     restorePendingRequests();
@@ -208,12 +231,89 @@ function updateSessionsListFromData() {
     }, 300);
 }
 
+function sessionFolderOptions(selectedId) {
+    let html = '<option value="">' + escapeHtml(t('Unfiled')) + '</option>';
+    sessionFolders.forEach(folder => {
+        const selected = folder.id === selectedId ? ' selected' : '';
+        html += '<option value="' + escapeHtml(folder.id) + '"' + selected + '>' + escapeHtml(folder.name) + '</option>';
+    });
+    return html;
+}
+
+function updateSessionFolderDeleteButton() {
+    const button = document.getElementById('delete-session-folder-button');
+    if (!button) return;
+    button.classList.toggle('hidden', !sessionFolderFilter || sessionFolderFilter === '__unfiled__');
+}
+
+function runSessionSearch() {
+    if (!sessionSearchQuery && !sessionFolderFilter) {
+        sessionSearchResults = null;
+        updateSessionsList(sessionsForRender());
+        return Promise.resolve([]);
+    }
+    const params = new URLSearchParams();
+    if (sessionSearchQuery) params.set('q', sessionSearchQuery);
+    if (sessionFolderFilter) params.set('folder_id', sessionFolderFilter);
+    return fetch('/api/sessions?' + params.toString())
+        .then(res => res.json())
+        .then(list => {
+            const rows = Array.isArray(list) ? list.map(s => ({
+                id: s.id,
+                title: s.title,
+                scheduler_kind: s.scheduler_kind,
+                folder_id: s.folder_id || null,
+                pinned: Boolean(s.pinned),
+                updated_at: s.updated_at,
+                message_count: s.message_count,
+                total_prompt_tokens: s.total_prompt_tokens,
+                total_completion_tokens: s.total_completion_tokens,
+                has_unread: (s.has_unread || newMessageIndicators[s.id]) ? true : false,
+                queue_info: sessionQueueInfo[s.id] || null,
+                ttsPlaying: currentPlayingSessionId === s.id
+            })) : [];
+            sessionSearchResults = rows;
+            updateSessionsList(rows);
+            return rows;
+        })
+        .catch(() => []);
+}
+
+function loadSessionFolders() {
+    return fetch('/api/session-folders')
+        .then(res => res.json())
+        .then(folders => {
+            sessionFolders = Array.isArray(folders) ? folders : [];
+            const filter = document.getElementById('session-folder-filter');
+            if (filter) {
+                const previous = filter.value || sessionFolderFilter;
+                let html = '<option value="">' + escapeHtml(t('all_folders')) + '</option>';
+                html += '<option value="__unfiled__">' + escapeHtml(t('Unfiled')) + '</option>';
+                sessionFolders.forEach(folder => {
+                    html += '<option value="' + escapeHtml(folder.id) + '">' + escapeHtml(folder.name) + '</option>';
+                });
+                filter.innerHTML = html;
+                filter.value = previous;
+                if (filter.value !== previous) {
+                    filter.value = '';
+                    sessionFolderFilter = '';
+                }
+            }
+            updateSessionFolderDeleteButton();
+        })
+        .catch(() => {});
+}
+
 function updateSessionsList(sessions) {
     const sessionsList = document.getElementById('sessions-list');
     if (!sessionsList) return;
     
     const currentActiveId = currentSessionId;
-    sessions.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+    sessions.sort((a, b) => {
+        const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+        if (pinDiff !== 0) return pinDiff;
+        return new Date(b.updated_at) - new Date(a.updated_at);
+    });
     
     let html = '';
     sessions.forEach(s => {
@@ -260,17 +360,26 @@ function updateSessionsList(sessions) {
             ttsIcon = '<span class="session-status-icon tts playing" title="' + t('speak') + '">🗣️</span>';
         }
         
+        const pinned = Boolean(s.pinned);
+        const pinTitle = pinned ? t('unpin_session') : t('pin_session');
         html += `
-<div class="session-item ${isActive}" data-session-id="${s.id}" data-session-title="${escapeHtml(s.title)}">
+<div class="session-item ${isActive}" data-session-id="${s.id}" data-session-title="${escapeHtml(s.title)}" data-pinned="${pinned ? 'true' : 'false'}">
     <div class="session-content">
         <div class="session-info">
             <div class="session-title">
                 ${ttsIcon}${statusIcons}
                 <span class="session-title-mark${unreadMark ? ' unread' : ''}"${unreadMark ? ' title="' + t('new_response') + '"' : ''}>${escapeHtml(splitTitleMark(s.title).mark)}</span> ${escapeHtml(splitTitleMark(s.title).rest)}
+                ${pinned ? '<span class="session-pin-mark" title="' + escapeHtml(pinTitle) + '">📌</span>' : ''}
             </div>
             <div class="session-date">📅 ${dateStr} [${s.message_count}]${sessionTokenStatsHTML(s.total_prompt_tokens, s.total_completion_tokens)}</div>
         </div>
-        <button class="delete-session-button" title="${t('delete_session')}">🗑️</button>
+        <div class="session-actions">
+            <button class="pin-session-button" type="button" title="${escapeHtml(pinTitle)}">${pinned ? '📌' : '📍'}</button>
+            <select class="session-folder-select" title="${escapeHtml(t('Folder'))}">
+                ${sessionFolderOptions(s.folder_id)}
+            </select>
+            <button class="delete-session-button" title="${escapeHtml(t('delete_session'))}">🗑️</button>
+        </div>
     </div>
 </div>
 `;
@@ -298,7 +407,7 @@ function closeMobilePanel() {
 function attachSessionEventHandlers() {
     document.querySelectorAll('.session-item').forEach(el => {
         el.addEventListener('click', function(e) {
-            if (e.target.closest('.delete-session-button')) return;
+            if (e.target.closest('.delete-session-button, .pin-session-button, .session-folder-select')) return;
             const sessionId = this.dataset.sessionId;
             if (sessionId === currentSessionId) {
                 dlog('Session already active, reloading messages');
@@ -324,6 +433,43 @@ function attachSessionEventHandlers() {
             deleteSession(sessionId, sessionTitle, sessionDate);
         });
     });
+
+    document.querySelectorAll('.pin-session-button').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const sessionItem = this.closest('.session-item');
+            const sessionId = sessionItem.dataset.sessionId;
+            const pinned = sessionItem.dataset.pinned !== 'true';
+            fetchWithCSRF('/api/sessions/' + sessionId + '/pin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pinned: pinned })
+            }).then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                if (sessionsData[sessionId]) sessionsData[sessionId].pinned = pinned;
+                if (sessionSearchQuery || sessionFolderFilter) runSessionSearch();
+                else updateSessionsList(sessionsForRender());
+            }).catch(err => alert(t('error') + ': ' + err.message));
+        });
+    });
+
+    document.querySelectorAll('.session-folder-select').forEach(select => {
+        select.addEventListener('change', function(e) {
+            e.stopPropagation();
+            const sessionId = this.closest('.session-item').dataset.sessionId;
+            const folderId = this.value || null;
+            fetchWithCSRF('/api/sessions/' + sessionId + '/folder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ folder_id: folderId })
+            }).then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                if (sessionsData[sessionId]) sessionsData[sessionId].folder_id = folderId;
+                if (sessionSearchQuery || sessionFolderFilter) runSessionSearch();
+                else updateSessionsList(sessionsForRender());
+            }).catch(err => alert(t('error') + ': ' + err.message));
+        });
+    });
 }
 
 function createNewSession() {
@@ -343,6 +489,8 @@ function createNewSession() {
             
             sessionsData[data.id] = {
                 title: data.title,
+                folder_id: null,
+                pinned: false,
                 updated_at: new Date().toISOString(),
                 message_count: 0,
                 total_prompt_tokens: 0,
@@ -428,6 +576,7 @@ function deleteSession(sessionId, sessionTitle, sessionDate) {
                         setTimeout(() => createNewSession(), 50);
                     }
                 }
+                if (sessionSearchQuery || sessionFolderFilter) runSessionSearch();
             }
         })
         .catch(err => alert(t('error') + ': ' + err.message));
@@ -532,3 +681,71 @@ window.loadSessionsFromServer = loadSessionsFromServer;
 window.switchSession = switchSession;
 window.closeMobilePanel = closeMobilePanel;
 window.isMobileViewport = isMobileViewport;
+window.runSessionSearch = runSessionSearch;
+window.loadSessionFolders = loadSessionFolders;
+
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('session-search-input');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            if (sessionSearchTimer) clearTimeout(sessionSearchTimer);
+            sessionSearchTimer = setTimeout(() => {
+                sessionSearchQuery = this.value.trim();
+                runSessionSearch();
+                sessionSearchTimer = null;
+            }, 200);
+        });
+    }
+
+    const folderFilter = document.getElementById('session-folder-filter');
+    if (folderFilter) {
+        folderFilter.addEventListener('change', function() {
+            sessionFolderFilter = this.value;
+            updateSessionFolderDeleteButton();
+            runSessionSearch();
+        });
+    }
+
+    const newFolderButton = document.getElementById('new-session-folder-button');
+    if (newFolderButton) {
+        newFolderButton.addEventListener('click', function() {
+            const name = prompt(t('folder_name_label'));
+            if (!name || !name.trim()) return;
+            fetchWithCSRF('/api/session-folders', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name.trim() })
+            }).then(res => res.json().then(data => {
+                if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                return loadSessionFolders();
+            })).then(() => {
+                if (sessionSearchQuery || sessionFolderFilter) runSessionSearch();
+                else updateSessionsList(sessionsForRender());
+            }).catch(err => alert(t('error') + ': ' + err.message));
+        });
+    }
+
+    const deleteFolderButton = document.getElementById('delete-session-folder-button');
+    if (deleteFolderButton) {
+        deleteFolderButton.addEventListener('click', function() {
+            if (!sessionFolderFilter || sessionFolderFilter === '__unfiled__') return;
+            const folder = sessionFolders.find(item => item.id === sessionFolderFilter);
+            if (!folder) return;
+            if (!confirm(formatString(t('folder_delete_confirm'), { name: folder.name }))) return;
+            fetchWithCSRF('/api/session-folders/' + encodeURIComponent(folder.id), {
+                method: 'DELETE'
+            }).then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                sessionFolderFilter = '';
+                return loadSessionFolders();
+            }).then(() => {
+                const filter = document.getElementById('session-folder-filter');
+                if (filter) filter.value = '';
+                updateSessionFolderDeleteButton();
+                runSessionSearch();
+            }).catch(err => alert(t('error') + ': ' + err.message));
+        });
+    }
+
+    loadSessionFolders();
+});

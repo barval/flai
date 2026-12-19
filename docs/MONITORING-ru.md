@@ -34,6 +34,16 @@ curl http://localhost:5000/metrics
 (gauge из `/proc/self/fd`); рост значения между запросами показывает утечку
 дескрипторов до достижения лимита процесса.
 
+В репозитории есть необязательный пакет наблюдаемости: `monitoring/grafana/flai-dashboard.json`
+(импортируется в управляемую оператором Grafana) и `monitoring/prometheus/flai-alerts.yml`
+(подключается через `rule_files` в управляемом оператором Prometheus, который скрейпит
+`job="flai"`). Он читает только существующие серии `/metrics` (`flai_web_info`,
+`flai_uptime_seconds`, `flai_requests_total`, `flai_queue_length`, `flai_queue_processing`,
+`flai_open_fds`, `flai_database_size_bytes` и Prometheus `up`). **Grafana не поставляется и не
+запускается** compose, потому что её лицензия — AGPL-3.0, что запрещено правилом зависимостей
+проекта; используйте JSON со своими Prometheus и Grafana или обычные алерты Prometheus без
+Grafana.
+
 ## Вкладка «Мониторинг» в админ-панели
 
 Вкладка **Мониторинг** (между **Пользователями** и **Хабом моделей**) показывает, как

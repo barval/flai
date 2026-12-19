@@ -18,6 +18,9 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css', v=config.STATIC_VERSION) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=config.STATIC_VERSION) }}">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#2b6cb0">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
     <script>
         window.DEBUG_JS = {% if config.get('DEBUG_JS') %}true{% else %}false{% endif %};
         window.FLAI_VERSION = {{ config.APP_VERSION|tojson }};
@@ -86,6 +89,10 @@
                          data-confirm-template="{{ _('Delete the schedule "{title}"?') }}">
                         <div class="api-keys-header"><span>{{ _('Scheduled') }}</span></div>
                         <p class="api-keys-hint">{{ _('Created from chat. Deleting one stops it.') }}</p>
+                        <button type="button" id="enable-notifications-button" class="notifications-btn"
+                                data-enabled-label="{{ _('Notifications enabled') }}"
+                                data-blocked-label="{{ _('Notifications are blocked in this browser') }}"
+                                data-success-label="{{ _('Notifications enabled') }}">{{ _('Enable notifications') }}</button>
                         <div class="scheduler-items" id="scheduler-items"></div>
                     </div>
                     <div class="tavily-section" id="tavily-section"
@@ -220,6 +227,8 @@
 
     <!-- Base translations and settings module -->
     <script src="{{ url_for('static', filename='js/base-translations.js', v=config.STATIC_VERSION) }}"></script>
+    <!-- Installable PWA service worker and local notifications -->
+    <script src="{{ url_for('static', filename='js/pwa.js', v=config.STATIC_VERSION) }}"></script>
     <!-- Header JavaScript module -->
     <script src="{{ url_for('static', filename='js/header.js', v=config.STATIC_VERSION) }}"></script>
     {% if 'login' in session %}

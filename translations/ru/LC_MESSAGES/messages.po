@@ -9729,6 +9729,58 @@ msgstr "Превышено время ожидания генерации вид
 msgid "Could not connect to video generation service"
 msgstr "Не удалось подключиться к сервису генерации видео"
 
+#: app/routes/sessions.py
+msgid "Search sessions"
+msgstr "Поиск по сессиям"
+
+#: app/routes/sessions.py
+msgid "All folders"
+msgstr "Все папки"
+
+#: app/static/js/chat-sessions.js
+msgid "Pin session"
+msgstr "Закрепить сессию"
+
+#: app/static/js/chat-sessions.js
+msgid "Unpin session"
+msgstr "Открепить сессию"
+
+#: app/static/js/chat-tasks.js
+msgid "Task finished"
+msgstr "Задача завершена"
+
+#: app/templates/base.html
+msgid "Enable notifications"
+msgstr "Включить уведомления"
+
+#: app/templates/base.html
+msgid "Notifications enabled"
+msgstr "Уведомления включены"
+
+#: app/templates/base.html
+msgid "Notifications are blocked in this browser"
+msgstr "Уведомления заблокированы в этом браузере"
+
+#: app/templates/admin.html
+msgid "Check for updates"
+msgstr "Проверить обновления"
+
+#: app/templates/admin.html
+msgid "Update available: v{version}"
+msgstr "Доступно обновление: v{version}"
+
+#: app/templates/admin.html
+msgid "You are running the latest version (v{version})"
+msgstr "У вас последняя версия (v{version})"
+
+#: app/templates/admin.html
+msgid "Could not check for updates"
+msgstr "Не удалось проверить обновления"
+
+#: app/templates/admin.html
+msgid "Open release page"
+msgstr "Открыть страницу релиза"
+
 #~ msgid "Tool execution error: {error}"
 #~ msgstr "Ошибка выполнения инструмента: {error}"
 

@@ -61,6 +61,7 @@ venv/
 .env
 .env.local
 .env.*
+.flai-deploy-state
 
 # Build/dist directories
 dist/

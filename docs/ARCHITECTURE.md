@@ -32,7 +32,7 @@ For critical rules and commands, see the root `AGENTS.md`.
 - **`app/api_bridge.py`** owns session resolution (`api_conv:<login>:<sha1(user)>` pointers, `metadata.session_id` pinning), enqueue, synchronous/SSE waiting, and the Redis task-owner registry (`api:task:<id>` hash + capped 500-ID per-owner sorted set, `REDIS_RESULT_TTL`); requeued children are followed only with an exact ownership metadata match.
 - **Everything heavy goes through the existing queue.** Embeddings/transcriptions run as dedicated `api_*` task types on the fast worker; images, videos, edits and RLM enqueue on the slow worker with the standard GPU lock — no model generation ever runs inside an HTTP request. Media results are served owner-checked via `GET /v1/flai/tasks/{task_id}/content` with realpath containment under `UPLOAD_FOLDER`.
 - **Limits and errors.** `API_RATE_LIMIT` is enforced per key owner (OpenAI 429 before enqueue), `API_MAX_CONCURRENT_WAITS` caps synchronous waiters, `API_CORS_ORIGINS` allowlists exact browser origins, and every failure uses the localized OpenAI error envelope starting with `⚠️ `. Full contract: `docs/API.md`; tests: `tests/test_api_v1_*.py`, `tests/test_api_tasks.py`, `tests/test_api_documents.py`, `tests/test_api_rlm.py`, `tests/test_api_sessions.py`, `tests/test_api_inventory.py`.
-- **Interactive reference.** flasgger (`flasgger==0.9.7.1`, bundled Swagger UI assets, no CDN) serves the hand-written OpenAPI 3.0.3 spec `docs/openapi-v1.yaml` (24 paths / 29 operations) at `/v1/docs` (UI) and `/v1/openapi.json` (document); both are public — a spec is not data — and are registered in `create_app()` right after the `/v1` blueprint with `rule_filter` disabled so view docstrings are never scanned. `API_V1_SPEC_PATH` is absolute on purpose (a relative `template_file` resolves against `app.root_path`, not the project root), `app/templates/flasgger/head.html` overrides the upstream template that links Google Fonts, and `tests/test_api_docs.py` fails the build on any `/v1` route missing from the spec (and vice versa). The old `docs/openapi.yaml` (internal web/admin API, pre-`/v1`) stays as is and is not served.
+- **Interactive reference.** flasgger (`flasgger==0.9.7.1`, bundled Swagger UI assets, no CDN) serves the hand-written OpenAPI 3.0.3 spec `docs/openapi-v1.yaml` (26 paths / 32 operations) at `/v1/docs` (UI) and `/v1/openapi.json` (document); both are public — a spec is not data — and are registered in `create_app()` right after the `/v1` blueprint with `rule_filter` disabled so view docstrings are never scanned. `API_V1_SPEC_PATH` is absolute on purpose (a relative `template_file` resolves against `app.root_path`, not the project root), `app/templates/flasgger/head.html` overrides the upstream template that links Google Fonts, and `tests/test_api_docs.py` fails the build on any `/v1` route missing from the spec (and vice versa). The old `docs/openapi.yaml` (internal web/admin API, pre-`/v1`) stays as is and is not served.
 
 ## LLM Client
 
@@ -108,6 +108,7 @@ Document indexing is batched: `RagModule.index_document()` embeds and upserts 64
 - **Idle chat and request polling:** hidden tabs skip the SSE reconcile poll and session check; `/api/queue/status` carries `counts` so the header counter does not poll a second endpoint, and the reconcile interval is 15 s while SSE events refresh immediately (`tests/test_idle_resource_guards.py`).
 - **Caching and executor:** `branding_settings` is cached 60 s and invalidated by both writers; a deterministic empty MCP tool list (every configured server `user_scoped`) is cached while a failed enumeration is retried next turn; the task executor reads in-progress tasks once and asks for an unanswered `user_input` only when a task is `awaiting_user` (`tests/test_branding.py`, `tests/test_mcp_registry.py`, `tests/test_tasks_executor.py`).
 - **Idle sidecars and observability:** `app/sidecar_idle.py` stops `flai-svg-trace`, `flai-whisper` and `flai-crawler` after `SVG_TRACE_IDLE_TIMEOUT_S`, `WHISPER_IDLE_TIMEOUT_S` and `CRAWLER_IDLE_TIMEOUT_S` (1800 s each, `0` = never) and the next use wakes them; `/metrics` exposes `flai_open_fds`, the worker's open descriptor count (`tests/test_sidecar_idle.py`, `tests/test_open_fds_metric.py`).
+- **Installable PWA and notifications (v14.2):** `/manifest.webmanifest` and `/sw.js` (served from root with `Service-Worker-Allowed: /`) make the UI installable on HTTPS or localhost; the service worker never caches `/api/` or admin responses. The profile button requests browser notification permission and delivered reminders/finished tasks show notifications through the service worker (`window.flaiNotifications`); closed-browser delivery uses the signed scheduler webhook (for example a self-hosted `ntfy` topic) or an optional Web Push endpoint. `tests/test_pwa.py` covers the manifest, scope and wiring.
 
 ## Docker & Services
 
@@ -513,6 +514,26 @@ The classifier lives in `modules/base.py:process_message()` (`temperature=0.1`) 
 - Router lookups exclude the active session and current message. Broad history-overview requests use stored session summaries when available and otherwise sample first/last user messages from each prior session.
 - Search supports Russian and English lexical queries in either UI profile. It does not translate queries across languages.
 - `HISTORY_SEARCH_LIMIT`, `HISTORY_MAX_RESULTS_CHARS`, and `HISTORY_MAX_MESSAGE_CHARS` configure result and indexing limits.
+
+### Sessions panel: instant search, folders and pinning (v14.2)
+
+`GET /api/sessions?q=&folder_id=` serves the Sessions panel toolbar without a model call:
+`get_user_sessions()` filters the user's titles and message text with PostgreSQL full-text
+search plus a substring fallback, and accepts `folder_id="__unfiled__"` or a folder UUID.
+`session_folders` (unique per user and lower-case name) and `chat_sessions.folder_id`/`pinned`
+back owner-scoped folder CRUD, moving a session and pinning it; pinned sessions sort first.
+`tests/test_session_search.py` pins the route filters, validation and UI wiring.
+
+### Admin update check and deployment rollback (v14.2)
+
+`GET /admin/api/update-check` (admin-only, explicit button) reads GitHub's latest release/tag
+with a 6-hour in-process cache, compares semantic versions and returns banner data; failures
+are reported as data instead of raising, and there is no background polling or telemetry.
+`deploy.sh` / `deploy-ru.sh` write the previous image tag, compose file and profiles to the
+git-ignored `.flai-deploy-state` after a successful deployment. `--rollback` requires that
+file, takes a non-empty `pg_dump` backup first (aborting if PostgreSQL is not running), starts
+the previous tag and warns that the database schema is not rolled back. Tests:
+`tests/test_admin_update_check.py`, `tests/test_deploy_rollback.py`.
 
 ## Streaming Reasoning
 

@@ -802,6 +802,15 @@ def get_stats():
         return jsonify({"error": _("Internal server error")}), 500
 
 
+@bp.route("/api/update-check", methods=["GET"])
+@admin_required
+def api_update_check():
+    """Manual update check for the admin banner (no background polling)."""
+    from app.update_check import check_for_update
+
+    return jsonify(check_for_update(str(current_app.config.get("APP_VERSION", ""))))
+
+
 @bp.route("/api/hardware")
 def get_hardware():
     """Return hardware information for memory estimation.

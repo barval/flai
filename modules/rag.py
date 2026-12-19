@@ -30,8 +30,8 @@ from app.utils import (
     chunk_text_structured,
     estimate_tokens,
     extract_text_from_file,
-    format_chunk_entry,
     format_prompt,
+    format_rag_context,
     get_current_time_in_timezone,
     strip_nul,
 )
@@ -1200,14 +1200,7 @@ class RagModule:
             source_label = _("Source")
 
         # 2. Prepare context string WITH filename sources
-        context_parts = []
-        for chunk_data, _score in filtered:
-            # Extract filename and text from chunk metadata
-            filename = chunk_data.get("filename", "unknown") if isinstance(chunk_data, dict) else "unknown"
-            text = chunk_data.get("text", chunk_data) if isinstance(chunk_data, dict) else chunk_data
-            # One header per chunk: source file, no relevance score
-            context_parts.append(format_chunk_entry(source_label, filename, text))
-        context = "\n\n".join(context_parts)
+        context = format_rag_context([chunk for chunk, _score in filtered], source_label)
 
         # Logging the structure of the RAG context WITH RELEVANCE SCORES
         chunk_sizes = [len(c.get("text", c) if isinstance(c, dict) else c) for c, _ in filtered]
@@ -1288,12 +1281,7 @@ class RagModule:
                 # Rebuild context
                 with current_app.app_context(), force_locale(lang):
                     source_label = _("Source")
-                context_parts = []
-                for chunk_data, _score in filtered:
-                    filename = chunk_data.get("filename", "unknown") if isinstance(chunk_data, dict) else "unknown"
-                    text = chunk_data.get("text", chunk_data) if isinstance(chunk_data, dict) else chunk_data
-                    context_parts.append(format_chunk_entry(source_label, filename, text))
-                context = "\n\n".join(context_parts)
+                context = format_rag_context([chunk for chunk, _score in filtered], source_label)
                 context_tokens = self._estimate_tokens(context, lang)
             self.logger.info(
                 f"RAG: trimmed context from {original_count} to {len(filtered)} chunks "

@@ -3,6 +3,10 @@
 {% block content %}
 <div class="admin-container">
     <h2 class="admin-panel-title">{{ _('Admin Panel') }}</h2>
+    <div class="admin-update-bar">
+        <button type="button" id="check-updates-button" class="admin-update-check">{{ _('Check for updates') }}</button>
+        <div id="update-banner" class="update-banner" hidden></div>
+    </div>
 
     <div id="settings-conflicts" class="settings-conflicts" hidden></div>
     
@@ -1253,7 +1257,12 @@ window.CAMERA_ROOMS = {{ camera_rooms|tojson }};
     'Skill deleted': {{ _('Skill deleted')|tojson }},
     'Skill enabled': {{ _('Skill enabled')|tojson }},
     'Skill disabled': {{ _('Skill disabled')|tojson }},
-    'The same name is already taken': {{ _('The same name is already taken')|tojson }}
+    'The same name is already taken': {{ _('The same name is already taken')|tojson }},
+    'check_updates': {{ _('Check for updates')|tojson }},
+    'update_available': {{ _('Update available: v{version}')|tojson }},
+    'up_to_date': {{ _('You are running the latest version (v{version})')|tojson }},
+    'update_check_failed': {{ _('Could not check for updates')|tojson }},
+    'update_release_link': {{ _('Open release page')|tojson }}
 });
 {% if config.get('DEBUG_TRANSLATIONS') %}
 if (window.DEBUG_JS) console.log('Admin TRANSLATIONS merged:', window.TRANSLATIONS);
@@ -1261,6 +1270,7 @@ if (window.DEBUG_JS) console.log('Admin TRANSLATIONS merged:', window.TRANSLATIO
 </script>
 <script src="{{ url_for('static', filename='js/events.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/admin.js', v=config.STATIC_VERSION) }}"></script>
+<script src="{{ url_for('static', filename='js/admin-update.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/admin-models.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/admin-modelHub.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/admin-backups.js', v=config.STATIC_VERSION) }}"></script>

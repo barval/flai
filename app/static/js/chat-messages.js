@@ -1117,3 +1117,22 @@ function setupCopyButtonsObserver() {
     
     observer.observe(chatMessages, { childList: true, subtree: true });
 }
+
+// RAG citations link to /api/documents/<id>?chunk=<n>. Open the in-app
+// document preview instead of downloading the file.
+document.addEventListener('click', function(event) {
+    if (!event.target || typeof event.target.closest !== 'function') return;
+    const link = event.target.closest('a[href^="/api/documents/"]');
+    if (!link) return;
+    let url;
+    try {
+        url = new URL(link.getAttribute('href'), window.location.origin);
+    } catch (e) {
+        return;
+    }
+    const match = url.pathname.match(/^\/api\/documents\/([^/]+)$/);
+    if (!match || !url.searchParams.has('chunk')) return;
+    if (typeof openDocumentPreview !== 'function') return;
+    event.preventDefault();
+    openDocumentPreview(decodeURIComponent(match[1]), '');
+});

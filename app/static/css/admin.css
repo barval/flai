@@ -16,6 +16,39 @@
     flex-shrink: 0;
 }
 
+.admin-update-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 0.8rem;
+}
+.admin-update-check {
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 5px;
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
+    cursor: pointer;
+}
+.update-banner {
+    padding: 0.35rem 0.6rem;
+    border-radius: 5px;
+    font-size: 0.9rem;
+}
+.update-banner.update-available {
+    background-color: var(--flai-accent_soft);
+    border: 1px solid var(--flai-accent);
+}
+.update-banner.update-current {
+    background-color: var(--flai-surface_soft);
+    border: 1px solid var(--flai-border);
+}
+.update-banner.update-error {
+    background-color: var(--flai-surface_soft);
+    border: 1px solid var(--flai-logout_bg);
+}
+
 /* Database info row */
 .db-info {
     display: flex;

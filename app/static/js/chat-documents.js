@@ -1197,6 +1197,10 @@ function openDocumentPreview(docId, docName) {
         .then(res => res.json().catch(() => ({})))
         .then(data => {
             if (!previewDocId || previewDocId !== docId) return; // another doc opened meanwhile
+            if (!previewDocName && data.filename) {
+                previewDocName = data.filename;
+                setPreviewMode(true, data.filename);
+            }
             renderDocumentPreview(data);
         })
         .catch(err => {

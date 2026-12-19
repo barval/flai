@@ -85,7 +85,64 @@ def _delete_session_facts_from_slm(session_id: str, user_id: str) -> None:
 def api_get_sessions():
     if "login" not in session:
         return jsonify({"error": _("Not authorized")}), 401
-    return jsonify(db.get_user_sessions(session["login"]))
+    query = request.args.get("q", "").strip()
+    folder_id = request.args.get("folder_id", "").strip() or None
+    return jsonify(db.get_user_sessions(session["login"], query=query, folder_id=folder_id))
+
+
+@bp.route("/session-folders", methods=["GET"])
+def api_get_session_folders():
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    return jsonify(db.get_session_folders(session["login"]))
+
+
+@bp.route("/session-folders", methods=["POST"])
+def api_create_session_folder():
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name") or "").strip()
+    if not name:
+        return jsonify({"error": _("Folder name is required")}), 400
+    if len(name) > 80:
+        return jsonify({"error": _("Folder name is too long")}), 400
+    folder = db.create_session_folder(session["login"], name)
+    if not folder:
+        return jsonify({"error": _("A folder with this name already exists")}), 400
+    return jsonify(folder), 201
+
+
+@bp.route("/session-folders/<folder_id>", methods=["DELETE"])
+def api_delete_session_folder(folder_id):
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    if not db.delete_session_folder(session["login"], folder_id):
+        return jsonify({"error": _("Folder not found")}), 404
+    return jsonify({"status": "ok"})
+
+
+@bp.route("/sessions/<session_id>/folder", methods=["POST"])
+def api_set_session_folder(session_id):
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    data = request.get_json(silent=True) or {}
+    if "folder_id" not in data:
+        return jsonify({"error": _("Missing folder_id")}), 400
+    folder_id = data.get("folder_id") or None
+    if not db.set_session_folder(session_id, session["login"], folder_id):
+        return jsonify({"error": _("Session not found or access denied")}), 404
+    return jsonify({"status": "ok", "folder_id": folder_id})
+
+
+@bp.route("/sessions/<session_id>/pin", methods=["POST"])
+def api_set_session_pinned(session_id):
+    if "login" not in session:
+        return jsonify({"error": _("Not authorized")}), 401
+    data = request.get_json(silent=True) or {}
+    if not db.set_session_pinned(session_id, session["login"], bool(data.get("pinned"))):
+        return jsonify({"error": _("Session not found or access denied")}), 404
+    return jsonify({"status": "ok", "pinned": bool(data.get("pinned"))})
 
 
 @bp.route("/sessions/<session_id>/switch", methods=["POST"])

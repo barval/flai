@@ -1474,6 +1474,15 @@ function onTaskUpdate(data) {
         total_steps: data.total_steps,
         abort_reason: data.abort_reason,
     });
+    if (data.status && prev.status && prev.status !== data.status
+        && ['completed', 'failed', 'cancelled', 'expired'].includes(data.status)
+        && window.flaiNotifications) {
+        window.flaiNotifications.notify(
+            data.title || t('Task finished'),
+            data.status === 'completed' ? t('Task finished') : (data.abort_reason || data.status),
+            { tag: 'flai-task-' + data.task_id, url: '/chat' }
+        );
+    }
     renderTasksList();
     scheduleTasksListReload();
     if (window.currentTaskId === data.task_id) {

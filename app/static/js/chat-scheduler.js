@@ -9,6 +9,12 @@ let schedulerPopupShown = false;
 
 function onSchedulerPopup(data) {
     if (!data || !data.text) return;
+    if (window.flaiNotifications) {
+        window.flaiNotifications.notify(data.title || 'FLAI', data.text, {
+            tag: 'flai-reminder-' + (data.item_id || ''),
+            url: '/chat'
+        });
+    }
     schedulerPopupQueue.push(data);
     showNextSchedulerPopup();
 }

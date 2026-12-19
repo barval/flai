@@ -1037,6 +1037,23 @@ def create_app() -> FlaiApp:
 
         return "\n".join(metrics_output) + "\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
 
+    @app.route("/manifest.webmanifest")
+    def web_manifest():
+        """Serve the installable PWA manifest from the origin root."""
+        response = app.send_static_file("manifest.webmanifest")
+        response.mimetype = "application/manifest+json"
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    @app.route("/sw.js")
+    def service_worker():
+        """Serve the service worker at the root so its scope covers the chat."""
+        response = app.send_static_file("sw.js")
+        response.mimetype = "application/javascript"
+        response.headers["Service-Worker-Allowed"] = "/"
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
     return app
 
 

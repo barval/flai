@@ -110,17 +110,53 @@ def update_user_storage(user_id: str, delta_bytes: int) -> None:
         logging.getLogger(__name__).warning(f"Failed to update user storage: {e}")
 
 
-def get_user_sessions(user_id: str) -> list[dict[str, Any]]:
-    """Get all sessions for a user."""
+def get_user_sessions(
+    user_id: str,
+    query: str = "",
+    folder_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """Get all sessions for a user, optionally filtered by text and folder.
+
+    The text filter searches the title and the user-visible message text with
+    PostgreSQL full-text search plus a substring fallback; it never calls a
+    model. ``folder_id="__unfiled__"`` selects sessions outside every folder.
+    """
     with get_db() as conn:
         c = conn.cursor()
+        filter_sql = ""
+        params: list[Any] = [user_id, user_id]
+        query = (query or "").strip()
+        if query:
+            like = f"%{query}%"
+            filter_sql += """
+            AND (
+                cs.title ILIKE %s
+                OR EXISTS (
+                    SELECT 1 FROM messages m
+                    WHERE m.session_id = cs.id
+                      AND m.role IN ('user', 'assistant')
+                      AND (
+                          to_tsvector('simple', left(coalesce(m.content, ''), 20000))
+                              @@ plainto_tsquery('simple', %s)
+                          OR m.content ILIKE %s
+                      )
+                )
+            )"""
+            params.extend([like, query, like])
+        if folder_id == "__unfiled__":
+            filter_sql += " AND cs.folder_id IS NULL"
+        elif folder_id:
+            filter_sql += " AND cs.folder_id = %s"
+            params.append(folder_id)
         c.execute(
-            """
+            f"""
         SELECT
             cs.id,
             cs.title,
             cs.model_name,
             cs.scheduler_kind,
+            cs.folder_id,
+            cs.pinned,
             cs.created_at,
             cs.updated_at,
             COALESCE(MAX(sv.last_visit), '1970-01-01 00:00:00') as last_visit,
@@ -132,11 +168,11 @@ def get_user_sessions(user_id: str) -> list[dict[str, Any]]:
             (SELECT COALESCE(SUM(completion_tokens), 0) FROM messages WHERE session_id = cs.id) as total_completion_tokens
         FROM chat_sessions cs
         LEFT JOIN session_visits sv ON cs.id = sv.session_id AND sv.user_id = %s
-        WHERE cs.user_id = %s
-        GROUP BY cs.id, cs.title, cs.model_name, cs.scheduler_kind, cs.created_at, cs.updated_at
-        ORDER BY cs.updated_at DESC
+        WHERE cs.user_id = %s{filter_sql}
+        GROUP BY cs.id, cs.title, cs.model_name, cs.scheduler_kind, cs.folder_id, cs.pinned, cs.created_at, cs.updated_at
+        ORDER BY cs.pinned DESC, cs.updated_at DESC
         """,
-            (user_id, user_id),
+            tuple(params),
         )
 
         sessions = []
@@ -153,6 +189,70 @@ def get_user_sessions(user_id: str) -> list[dict[str, Any]]:
                         session_dict[key] = dt.isoformat()
             sessions.append(session_dict)
         return sessions
+
+
+def get_session_folders(user_id: str) -> list[dict[str, Any]]:
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            """
+            SELECT id, name, created_at FROM session_folders
+            WHERE user_id = %s ORDER BY lower(name) ASC
+            """,
+            (user_id,),
+        )
+        return [dict(row) for row in c.fetchall()]
+
+
+def create_session_folder(user_id: str, name: str) -> dict[str, Any] | None:
+    folder_id = str(uuid.uuid4())
+    try:
+        with get_db() as conn:
+            c = conn.cursor()
+            c.execute(
+                "INSERT INTO session_folders (id, user_id, name) VALUES (%s, %s, %s)",
+                (folder_id, user_id, name),
+            )
+            c.execute("SELECT id, name, created_at FROM session_folders WHERE id = %s", (folder_id,))
+            row = c.fetchone()
+            return dict(row) if row else None
+    except Exception:
+        return None
+
+
+def delete_session_folder(user_id: str, folder_id: str) -> bool:
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "UPDATE chat_sessions SET folder_id = NULL WHERE user_id = %s AND folder_id = %s",
+            (user_id, folder_id),
+        )
+        c.execute("DELETE FROM session_folders WHERE id = %s AND user_id = %s", (folder_id, user_id))
+        return bool(c.rowcount)
+
+
+def set_session_folder(session_id: str, user_id: str, folder_id: str | None) -> bool:
+    with get_db() as conn:
+        c = conn.cursor()
+        if folder_id:
+            c.execute("SELECT 1 FROM session_folders WHERE id = %s AND user_id = %s", (folder_id, user_id))
+            if not c.fetchone():
+                return False
+        c.execute(
+            "UPDATE chat_sessions SET folder_id = %s WHERE id = %s AND user_id = %s",
+            (folder_id, session_id, user_id),
+        )
+        return bool(c.rowcount)
+
+
+def set_session_pinned(session_id: str, user_id: str, pinned: bool) -> bool:
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "UPDATE chat_sessions SET pinned = %s WHERE id = %s AND user_id = %s",
+            (bool(pinned), session_id, user_id),
+        )
+        return bool(c.rowcount)
 
 
 def _strip_content_attachment_payload(content: str | None, row_file_path: str | None) -> str | None:
@@ -798,7 +898,7 @@ def unshare_document(document_id, shared_with):
             "DELETE FROM document_shares WHERE document_id = %s AND shared_with = %s",
             (document_id, shared_with),
         )
-        return c.rowcount > 0
+        return bool(c.rowcount)
 
 
 def get_document_shares(document_id):
@@ -1237,7 +1337,7 @@ def rename_folder(folder_id, user_id, name):
         """,
             (name, folder_id, user_id),
         )
-        return c.rowcount > 0
+        return bool(c.rowcount)
 
 
 def delete_folder(folder_id, user_id):
@@ -1251,7 +1351,7 @@ def delete_folder(folder_id, user_id):
         """,
             (folder_id, user_id),
         )
-        return c.rowcount > 0
+        return bool(c.rowcount)
 
 
 def get_folder_documents(user_id, folder_id):
@@ -1281,7 +1381,7 @@ def set_document_folder(doc_id, user_id, folder_id):
         """,
             (folder_id, doc_id, user_id),
         )
-        return c.rowcount > 0
+        return bool(c.rowcount)
 
 
 def delete_document(doc_id, user_id):

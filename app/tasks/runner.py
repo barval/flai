@@ -34,7 +34,7 @@ from typing import Any
 
 from app.app_types import FlaiApp
 from app.model_config import get_model_config
-from app.utils import begin_usage_account, finish_usage_account, format_chunk_entry
+from app.utils import begin_usage_account, finish_usage_account, format_rag_context
 
 logger = logging.getLogger(__name__)
 
@@ -603,17 +603,15 @@ def _run_rag_step(
         return template.format(query=query)
     with force_locale(lang):
         source_label: str = _("Source")
-    parts = []
+    selected: list[dict[str, Any]] = []
     semantic_seen = 0
     for chunk, _score in filtered:
         if not chunk.get("coverage"):
             if semantic_seen >= 15:
                 continue
             semantic_seen += 1
-        filename = chunk.get("filename", "?")
-        text = chunk.get("text", str(chunk))
-        parts.append(format_chunk_entry(source_label, filename, text))
-    return "\n\n".join(parts)
+        selected.append(chunk)
+    return format_rag_context(selected, source_label)
 
 
 def _run_search_step(app: FlaiApp, step: dict[str, Any], user_id: str, lang: str) -> str:

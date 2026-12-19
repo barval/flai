@@ -856,6 +856,30 @@ def _init_postgresql():
         $migrate$
     """)
     c.execute("""
+        CREATE TABLE IF NOT EXISTS session_folders (
+            id TEXT PRIMARY KEY,
+            user_id TEXT,
+            name TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    c.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_session_folders_user_name
+        ON session_folders (user_id, lower(name))
+    """)
+    c.execute("""
+        DO $migrate$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'folder_id') THEN
+                ALTER TABLE chat_sessions ADD COLUMN folder_id TEXT;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'pinned') THEN
+                ALTER TABLE chat_sessions ADD COLUMN pinned BOOLEAN NOT NULL DEFAULT FALSE;
+            END IF;
+        END
+        $migrate$
+    """)
+    c.execute("""
         CREATE TABLE IF NOT EXISTS session_visits (
             user_id TEXT,
             session_id TEXT,

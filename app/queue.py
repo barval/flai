@@ -67,8 +67,8 @@ from .utils import (
     current_usage_account_id,
     estimate_tokens,
     finish_usage_account,
-    format_chunk_entry,
     format_prompt,
+    format_rag_context,
     get_current_time_in_timezone,
     get_current_time_in_timezone_for_db,
     get_image_dimensions,
@@ -4003,12 +4003,7 @@ class RedisRequestQueue:
 
                         with force_locale(lang):
                             source_label = _("Source")
-                        context_parts = []
-                        for chunk in chunks:
-                            filename = chunk.get("filename", "?")
-                            text = chunk.get("text", str(chunk))
-                            context_parts.append(format_chunk_entry(source_label, filename, text))
-                        rag_context = "\n\n".join(context_parts)
+                        rag_context = format_rag_context(chunks, source_label)
                         rag_source = "rag"
                         self.app.logger.info(
                             f"RAG raw context: {len(chunks)} chunks, {len(rag_context)} chars passed to reasoning model"
@@ -6689,16 +6684,7 @@ class RedisRequestQueue:
 
                 with force_locale(lang):
                     source_label = _("Source")
-                context_parts = []
-                # Retrieval bounds the list (top_k + coverage) and the token
-                # budget trims the prompt, so no extra count cap: a 15-chunk
-                # cut dropped the tail of a document's own chunks — the
-                # current employer among them.
-                for chunk, _score in filtered:
-                    filename = chunk.get("filename", "?")
-                    text = chunk.get("text", str(chunk))
-                    context_parts.append(format_chunk_entry(source_label, filename, text))
-                rag_context = "\n\n".join(context_parts)
+                rag_context = format_rag_context([chunk for chunk, _score in filtered], source_label)
                 self.app.logger.info(
                     f"RAG _process_rag_task: {len(chunks)} raw, {len(filtered)} filtered (>={rag_threshold}), "
                     f"{len(rag_context)} chars — requeueing to slow worker"
@@ -7394,16 +7380,7 @@ class RedisRequestQueue:
 
                 with force_locale(lang):
                     source_label = _("Source")
-                context_parts = []
-                # Retrieval bounds the list (top_k + coverage) and the token
-                # budget trims the prompt, so no extra count cap: a 15-chunk
-                # cut dropped the tail of a document's own chunks — the
-                # current employer among them.
-                for chunk, _score in filtered:
-                    filename = chunk.get("filename", "?")
-                    text = chunk.get("text", str(chunk))
-                    context_parts.append(format_chunk_entry(source_label, filename, text))
-                rag_context = "\n\n".join(context_parts)
+                rag_context = format_rag_context([chunk for chunk, _score in filtered], source_label)
                 self.app.logger.info(
                     f"RAG _process_rag_task_stream: {len(chunks)} raw, {len(filtered)} filtered (>={rag_threshold}), "
                     f"{len(rag_context)} chars — requeueing to slow worker"

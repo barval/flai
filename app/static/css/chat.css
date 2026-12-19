@@ -94,6 +94,71 @@
     transform: scale(1.1);
 }
 
+.notifications-btn {
+    margin: 0.35rem 0 0.5rem;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 5px;
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+.notifications-btn:disabled { opacity: 0.7; cursor: default; }
+
+.session-toolbar {
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--flai-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    flex-shrink: 0;
+}
+.session-search-input,
+.session-folder-filter {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 5px;
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
+    font-size: 0.85rem;
+}
+.session-folder-filter-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.session-folder-filter-row .session-folder-filter {
+    flex: 1;
+    min-width: 0;
+}
+.session-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+.session-actions .session-folder-select {
+    max-width: 96px;
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+    border-radius: 4px;
+    font-size: 0.75rem;
+}
+.pin-session-button {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 0.1rem 0.2rem;
+    font-size: 0.85rem;
+}
+.session-pin-mark {
+    font-size: 0.8rem;
+}
+
 .sessions-list,
 .documents-list,
 .tasks-list {

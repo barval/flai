@@ -96,38 +96,22 @@ CHANGELOG as it lands.
   on an 8 GB card against 72.6 t/s for the incumbent there. What would unpark it: the architecture
   merged with a CUDA kernel path, plus one `llama-bench` run on this card.
 
-### Suggestions from the 2026-12-20 review
+### Follow-ups from the 2026-12-20 review
 
-- **Installable PWA and background delivery for reminders and tasks** — a manifest and
-  service worker make the interface installable, and reminders/scheduled actions can reach
-  the person while the tab is closed. The push transport stays optional and local-first: a
-  self-hosted `ntfy` sidecar (Apache-2.0) or another permissively licensed relay, with an
-  authenticated/signed payload and no cloud requirement for the rest of the app; browser
-  Web Push, if added, is documented as an opt-in external push service. Service workers
-  require a secure context (localhost or HTTPS). This closes the real gap that a reminder
-  currently pops up only in an open tab.
-- **Clickable source citations in RAG answers** — ask the model to cite the numbered
-  context fragments (`[1]`, `[2]`) and render each reference as a link to the
-  caller-readable document preview/first fragment. The mapping must come from the retrieved
-  chunks and never expose paths or another user's document. Cheap and directly raises trust
-  in answers; the prompt change must be measured in both languages before shipping.
-- **Instant session search and session organisation** — a PostgreSQL full-text search box
-  in the Sessions panel (without a model call), plus session folders/pinning for the
-  signed-in account. Message editing, answer regeneration and branching are the next,
-  larger design step: they need a message tree, context/history rebuild, memory and RAG
-  invalidation rules, and tests; keep them as a separate feature rather than a quick win.
-- **Observability pack: dashboard JSON and alert rules** — ship a ready Grafana dashboard
-  JSON and Prometheus alert rules on top of the existing `/metrics` data (queue depth,
-  GPU-lock wait, VRAM, open FDs, latency by stage) with documentation. Do not bundle the
-  Grafana container itself: Grafana is AGPL-3.0, which the project's dependency rule
-  forbids; the artefacts target an operator-managed Prometheus/Grafana and also work with
-  plain Prometheus.
-- **Admin update check and `deploy.sh --rollback`** — an opt-in, cached admin check for a
-  newer FLAI release with a localized banner (no telemetry; the network check can be
-  disabled) and a rollback command that remembers the previous image tag and restores it.
-  Rollback must always take a database backup first, warn when the newer schema is
-  incompatible with the previous code, and never silently downgrade the database; the
-  exact migration policy needs design.
+The five review suggestions were implemented in v14.2 (see CHANGELOG): RAG source
+citations, session search/folders/pinning, the observability pack, the installable PWA
+with local notifications, and the admin update check plus `deploy.sh --rollback`.
+Remaining larger follow-ups:
+
+- **Message editing, answer regeneration and branching** — needs a message tree,
+  context/history rebuild, memory and RAG invalidation rules, and tests; kept separate
+  from the search/folders work.
+- **Optional background Web Push or push relay** — the PWA shows local notifications
+  through the service worker and closed-browser delivery uses the signed scheduler
+  webhook (for example a self-hosted `ntfy` topic); a bundled relay or opt-in Web Push
+  transport remains a separate design.
+- **More `/metrics` detail** — the dashboard and alerts use existing series; per-stage
+  latency and GPU-lock wait Prometheus series can be added when needed.
 
 ### Candidates from the v13.8 review
 

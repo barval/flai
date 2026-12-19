@@ -85,6 +85,11 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 
 ## 🆕 What's New in v14.2
 
+- **RAG answers cite their sources** — numbered retrieved chunks become clickable links that open the document preview, never exposing paths or other users' files.
+- **Instant session search, folders and pinning** — search titles and messages without a model call, organise sessions in folders and pin important chats.
+- **Installable PWA with browser notifications** — the web UI installs on HTTPS/localhost; reminders and finished tasks notify through the service worker (closed-browser delivery via the signed scheduler webhook or optional Web Push).
+- **Monitoring pack** — import the bundled Grafana dashboard and load Prometheus alert rules for the existing `/metrics` series; Grafana itself stays out of the stack (AGPL-3.0).
+- **Admin update check and `deploy.sh --rollback`** — an explicit cached update button, previous image tag state and a rollback that always takes a PostgreSQL backup first.
 - **Expired sessions are noticed when the tab wakes and before a message is sent** — the liveness poll no longer extends the session, and the typed text is kept across the login redirect.
 - **Text selection stays readable on message bubbles** in both the light and dark themes.
 - **SVG requests stay SVG, and tools the model was not offered cannot run** — the `svg-graphics` skill wins over the raster image route, and an empty tool list no longer exposes background media generators.
@@ -113,7 +118,7 @@ You do not need to enable everything: the basic installation already gives you c
 - **Deep analysis (RLM)** — a reasoning model works through your selected documents and an attached image step by step, with a sandboxed Python executor, sub-model calls, live lookups and a collapsible trace. → [DEEP_ANALYSIS.md](docs/DEEP_ANALYSIS.md)
 - **Network diagnostics** — DNS, whois, ping, traceroute, open ports, HTTP/TLS and link speed, each a typed tool that runs one program without a shell. The sidecar is optional, access is granted per user, and every call leaves an audit line. → [NET_TOOLS.md](docs/NET_TOOLS.md)
 - **Response styles** — neutral, academic, professional, friendly or funny, switchable in the chat header.
-- **Sessions and export** — multiple auto-titled conversations, exportable as HTML with embedded media.
+- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, folders and pinned chats, exportable as HTML with embedded media.
 
 ### 🎨 Media
 - **Image generation** — stable-diffusion.cpp with automatic prompt optimization. → [IMAGE_GENERATION.md](docs/IMAGE_GENERATION.md)
@@ -136,7 +141,7 @@ You do not need to enable everything: the basic installation already gives you c
 
 ### 🔎 Search & knowledge
 - **Web search** — self-hosted SearXNG metasearch plus optional Tavily, with page-content extraction when snippets are too thin. → [SEARCH.md](docs/SEARCH.md)
-- **Document search (RAG)** — PDF, DOC, DOCX, MD, HTML, ODT, RTF, TXT, CSV, JSON, EPUB, XLSX, XLS, PPTX, FB2, XML, YAML, TOML, INI, LOG, EML and images, indexed in Qdrant; every indexed file is guaranteed a slot in the context. **Hybrid search** (vectors + full-text with reciprocal rank fusion, on by default) and an optional **CPU cross-encoder reranker** handle entity questions the vectors miss. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Document search (RAG)** — PDF, DOC, DOCX, MD, HTML, ODT, RTF, TXT, CSV, JSON, EPUB, XLSX, XLS, PPTX, FB2, XML, YAML, TOML, INI, LOG, EML and images, indexed in Qdrant; every indexed file is guaranteed a slot in the context. RAG answers cite their retrieved chunks with clickable source links that open the document preview. **Hybrid search** (vectors + full-text with reciprocal rank fusion, on by default) and an optional **CPU cross-encoder reranker** handle entity questions the vectors miss. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Document folders** — single-level folders in the Documents panel: create, rename and delete (deleting a folder also deletes the documents inside); move documents by button or drag-and-drop; select several at once to move or delete (the bar shows the total size); upload straight into a folder. The same checkboxes feed the Deep Analysis corpus when the 🔬 toggle is on, and the 🔍 search scope mirrors them live (folder, **Unfiled** root, upload dates) with no separate Apply step. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Document sharing** — give another account read-only access to a document (👥): it appears in their library and is searched by their questions, while rename, move, delete and re-sharing stay with the owner.
 - **Files the assistant writes** — a report, a table, a letter or a drawing (`.md`, `.csv`, `.json`, `.txt`, `.docx`, `.xlsx`, `.pdf`, `.svg`): an SVG diagram, chart or icon is validated before it is stored and previewed as an image; it can change what it wrote and roll the change back. The file is not indexed until you tick the switch on its card. → [DOCUMENTS.md](docs/DOCUMENTS.md)
@@ -187,6 +192,7 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 - **Camera snapshots (optional)** — request a frame from an IP camera and analyse it with the vision model, with per-user permissions. → [CAMERA.md](docs/CAMERA.md)
 - **Attachments** — up to 4 images, one document or up to 4 audio items (one voice message plus audio files: 1 voice + 3 files, or 4 files) per chat message. Images appear as thumbnails no taller than the Send button; documents, audio and voice appear as emoji chips. A document is indexed into RAG so the model can answer questions about it; several images are analysed together (compare/group questions); every audio item is transcribed in order and answered. Clipboard paste (Ctrl+V) adds to the queue. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Queue visibility** — live position and stage indicators, progress bars, task cancellation, unread markers.
+- **Installable PWA and notifications** — the web UI installs as a standalone app on HTTPS or localhost, and delivered reminders and finished tasks can show browser notifications (the profile popup has the permission button). → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **HTML blocks** — run generated HTML from a message in a sandboxed preview tab.
 
 ### 🔌 API & automation
@@ -200,7 +206,7 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 - **Model Hub** — search Hugging Face for GGUF models, see a VRAM/RAM fit estimate before downloading, download with progress and resume, delete what you no longer need.
 - **Backups** — full or per-user backup and restore from the admin panel.
 - **Personalization** — your own header logo and localized site names, included in full backups.
-- **Monitoring** — hardware and database overview plus a usage tab: storage, sessions, messages, tasks, tokens, files, documents and internet requests per user over 1 h – 30 d. → [MONITORING.md](docs/MONITORING.md)
+- **Monitoring** — hardware and database overview plus a usage tab: storage, sessions, messages, tasks, tokens, files, documents and internet requests per user over 1 h – 30 d; the repository also ships an optional Grafana dashboard JSON and Prometheus alert rules under `monitoring/` for the existing `/metrics` series. → [MONITORING.md](docs/MONITORING.md)
 - **CLI tools** — admin password, upload cleanup, message-format migration, memory migration and maintenance (PostgreSQL). → [DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
 ### 🔒 Privacy & security
@@ -521,6 +527,12 @@ update: it restarts the old images.
 An existing `.env` is never rewritten, and a run without the original flags no longer
 switches the optional services off — pass `--strict-stack` when turning services off
 is what you mean.
+
+Each successful update records the previous image tag. `./deploy.sh --rollback` starts
+that previous tag again after taking a mandatory pre-rollback PostgreSQL backup; it never
+rolls the database back silently, so if the newer schema is unreadable by the previous code,
+restore the printed backup explicitly. The admin panel has an explicit **Check for updates**
+button (no background polling).
 
 ### Option B — manual
 

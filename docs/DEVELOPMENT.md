@@ -58,6 +58,8 @@ its version tags.
 
 FLAI ships tests for every key component, plus load tests for the web interface.
 
+v14.2 release guards cover RAG citations (`test_rag_citations.py`), session search/folders/pinning (`test_session_search.py`), the installable PWA and notifications (`test_pwa.py`), the monitoring pack (`test_monitoring_pack.py`), the admin update check (`test_admin_update_check.py`) and deploy rollback (`test_deploy_rollback.py`).
+
 **Language:** test code is English only — test names, docstrings, comments and fixtures that are not language data. Russian input/expected strings are allowed only where a test exercises Russian-language behaviour (morphology, SLM extraction, date words, localization catalogs); everything else is written in English.
 
 ### Install

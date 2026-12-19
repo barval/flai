@@ -27,7 +27,7 @@ services:
     # real time; here a recording takes a fraction of its length, at the price
     # of evicting the chat model before the call (the web app takes _gpu_lock
     # and ensure_vram_for for a cuda sidecar).
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-voice-isolator:${FLAI_IMAGE_TAG:-14.1}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-voice-isolator:${FLAI_IMAGE_TAG:-14.2}-cuda
     build:
       context: ./services/voice-isolator
       args:
@@ -38,7 +38,7 @@ services:
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility
       - VOICE_ISOLATOR_DEVICE=cuda
   wemm:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-wemm:${FLAI_IMAGE_TAG:-14.1}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-wemm:${FLAI_IMAGE_TAG:-14.2}-cuda
     build:
       args:
         BACKEND: cuda

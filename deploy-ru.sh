@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v14.1 — Скрипт развёртывания на одном сервере
+# FLAI v14.2 — Скрипт развёртывания на одном сервере
 
 set -euo pipefail
 
@@ -1113,7 +1113,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "недоступен")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v14.1 запущен! Откройте http://localhost:5000 в браузере."
+        info "FLAI v14.2 запущен! Откройте http://localhost:5000 в браузере."
     else
         warn "Проверка здоровья: $STATUS — проверьте 'docker compose logs' для деталей."
     fi
@@ -1129,7 +1129,7 @@ run_tests() {
 # ── Справка ──
 usage() {
     cat <<'USAGE'
-FLAI v14.1 — Скрипт развёртывания
+FLAI v14.2 — Скрипт развёртывания
 
 Использование: ./deploy-ru.sh [ОПЦИИ]
 
@@ -1237,7 +1237,7 @@ FORCE_BUILD=false
 IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
 IMAGE_MIRROR="${FLAI_IMAGE_MIRROR:-docker.io/barval}"
 DEFAULT_IMAGE_VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' app/config.py 2>/dev/null | head -1 || true)
-IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.1}}"
+IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.2}}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -1318,7 +1318,7 @@ resolve_models_mode() {
 
 main() {
     echo "============================================"
-    echo "  FLAI v14.1 — Скрипт развёртывания"
+    echo "  FLAI v14.2 — Скрипт развёртывания"
     echo "============================================"
     echo ""
 

@@ -1,4 +1,4 @@
-# Smart Help and Diagnostics (v14.1)
+# Smart Help and Diagnostics (v14.2)
 
 ## Purpose
 

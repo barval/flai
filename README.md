@@ -29,7 +29,7 @@ FLAI is a self-hosted AI assistant that runs on your own computer or server. You
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v14.1](#-whats-new-in-v141)
+- [🆕 What's New in v14.2](#-whats-new-in-v142)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -83,13 +83,8 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v14.1
+## 🆕 What's New in v14.2
 
-- **Smart help and failure diagnosis.** Ask in chat how to set up web search, make a video or find your documents: the assistant loads the bundled `flai-help` skill, runs the read-only `flai_check` tool against this installation and answers with the current state and concrete steps in your language (topic `all` runs a self-diagnostic sweep over all 31 topics). When an ordinary web-chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background-task sessions are skipped. The chat has no administrator account, so help never shows secrets, hosts, ports or admin-panel paths. → [HELP.md](docs/HELP.md)
-- **Long-term memory moved to PostgreSQL.** Notes, the always-injected profile and typed facts now live beside the rest of the database instead of a separate SQLite daemon; the lightweight CPU embedding sidecar is enabled by default (`--without-slm` opts out) so recall survives a language change, while automatic extraction also runs on idle CPU hosts. An installation can migrate legacy memory with `flask memory-migrate-slm` and delete the old `flai-slm` container. → [MEMORY.md](docs/MEMORY.md)
-- **Raised upload, storage and API limits, with tuned media ceilings.** Images, audio and voice notes accept up to 15 MB, documents up to 1000 files / 1 GB per user, and the API allows 120 requests per minute and 5000 per hour. Photos are resized to 2048 px on the longest side (1024 px when several images are attached), uploaded clips are stored at 768 px, audio transcription is capped at 30 minutes (`MAX_AUDIO_DURATION_SECONDS`) with a 600 s client timeout, and all limits stay editable in the admin panel. The web chat allows 30 messages per minute and 600 per hour per account, and login allows 5 attempts per minute and 30 per hour (editable in Admin → Settings → API; `.env` defaults `WEB_SEND_RATE_LIMIT` / `LOGIN_RATE_LIMIT`). → [CONFIGURATION.md](docs/CONFIGURATION.md)
-- **New Cool Slate and Graphite themes.** The light interface uses a cool slate palette and the dark interface a refined graphite one, both built on one shared `--flai-*` token layer; the offline demo pages were rebuilt with the new looks.
-- **Revoked API keys can be deleted.** The account popup now offers Delete on an already revoked key, so old keys can be removed instead of staying in the list forever; active keys remain protected, and the key table fits a phone without horizontal scrolling.
 
 ## 🖼 Demo
 

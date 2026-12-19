@@ -1,4 +1,4 @@
-# Architecture — FLAI v14.1
+# Architecture — FLAI v14.2
 
 This document describes the internal architecture of FLAI in detail. Read it when modifying core logic, queue, modules, or data flow.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v14.1 — Single-Server Deployment Script
+# FLAI v14.2 — Single-Server Deployment Script
 
 set -euo pipefail
 
@@ -1104,7 +1104,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "unreachable")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v14.1 is running! Open http://localhost:5000 in your browser."
+        info "FLAI v14.2 is running! Open http://localhost:5000 in your browser."
     else
         warn "Health check returned: $STATUS — check 'docker compose logs' for details."
     fi
@@ -1120,7 +1120,7 @@ run_tests() {
 # ── Usage ──
 usage() {
     cat <<'USAGE'
-FLAI v14.1 — Deployment Script
+FLAI v14.2 — Deployment Script
 
 Usage: ./deploy.sh [OPTIONS]
 
@@ -1227,7 +1227,7 @@ FORCE_BUILD=false
 IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
 IMAGE_MIRROR="${FLAI_IMAGE_MIRROR:-docker.io/barval}"
 DEFAULT_IMAGE_VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' app/config.py 2>/dev/null | head -1 || true)
-IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.1}}"
+IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.2}}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -1308,7 +1308,7 @@ resolve_models_mode() {
 
 main() {
     echo "============================================"
-    echo "  FLAI v14.1 — Deployment Script"
+    echo "  FLAI v14.2 — Deployment Script"
     echo "============================================"
     echo ""
 

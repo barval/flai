@@ -282,7 +282,7 @@ gunicorn -c gunicorn_config.py wsgi:app   # production: 1 worker, 900s timeout
 `flai-piper`, `flai-memory-embed`, `flai-netdiag` и `flai-llamaswap` (`-vulkan`),
 все с тегом `APP_VERSION`. Compose-файлы задают образы через
 `FLAI_IMAGE_REGISTRY` (по умолчанию `ghcr.io/barval`) и `FLAI_IMAGE_TAG` (по
-умолчанию `14.1`), сохраняя `build:` для локальной сборки. `deploy.sh` по умолчанию
+умолчанию `14.2`), сохраняя `build:` для локальной сборки. `deploy.sh` по умолчанию
 загружает готовые образы (при неудаче — зеркало Docker Hub, затем локальная сборка);
 `--build` принудительно собирает все сервисы локально.
 

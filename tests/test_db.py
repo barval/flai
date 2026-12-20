@@ -266,11 +266,11 @@ def test_get_session_recent_history_is_newest_excluding_current(test_app):
     from app.db import get_session_recent_history
 
     sequence = [
-        {"id": 5, "role": "assistant", "content": "ok"},
-        {"id": 4, "role": "user", "content": "мы смотрели снимки с камер?"},
-        {"id": 3, "role": "assistant", "content": "Снимок с камеры: коридор"},
-        {"id": 2, "role": "user", "content": "покажи коридор"},
         {"id": 1, "role": "user", "content": "привет"},
+        {"id": 2, "role": "user", "content": "покажи коридор"},
+        {"id": 3, "role": "assistant", "content": "Снимок с камеры: коридор"},
+        {"id": 4, "role": "user", "content": "мы смотрели снимки с камер?"},
+        {"id": 5, "role": "assistant", "content": "ok"},
     ]
     with test_app.app_context():
         connection = Mock()
@@ -290,12 +290,12 @@ def test_get_session_recent_history_skips_generation_marker_pairs(test_app):
     from app.db import get_session_recent_history
 
     sequence = [
-        {"id": 6, "role": "user", "content": "что было дальше?"},
-        {"id": 5, "role": "assistant", "content": "[-VIDEO-] create a clip"},
-        {"id": 4, "role": "user", "content": "сделай видео"},
-        {"id": 3, "role": "assistant", "content": "Мы выбирали ламинат"},
-        {"id": 2, "role": "user", "content": "какой ламинат лучше?"},
         {"id": 1, "role": "user", "content": "привет"},
+        {"id": 2, "role": "user", "content": "какой ламинат лучше?"},
+        {"id": 3, "role": "assistant", "content": "Мы выбирали ламинат"},
+        {"id": 4, "role": "user", "content": "сделай видео"},
+        {"id": 5, "role": "assistant", "content": "[-VIDEO-] create a clip"},
+        {"id": 6, "role": "user", "content": "что было дальше?"},
     ]
     with test_app.app_context():
         connection = Mock()

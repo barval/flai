@@ -6,7 +6,15 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-**v14.2 is signed off on 2026-12-20.** The line carries clickable RAG source
+**v14.3 is open on 2026-12-21.** The line starts with automatic PostgreSQL
+major-version migration in `deploy.sh`/`deploy-ru.sh` (backup, old-volume
+archive, fresh volume, restore) and a three-row document card layout (name and
+delete icon, date/time/size/processing duration, embedding model and share,
+graph, versions, move and index controls). Remaining v14.3 plan items — Docling
+parsing for complex documents and a chat code interpreter — stay below under
+Next release plan.
+
+**v14.2 was signed off on 2026-12-20.** The line carries clickable RAG source
 citations, instant search with session groups and pinning, the installable PWA with
 browser notifications and optional background Web Push, the observability pack with
 stage-duration and GPU-lock wait metrics, the admin update check and
@@ -15,7 +23,7 @@ branches that keep the following tail visible, targeted document edits, and the
 answer text hygiene and private-context fixes. The delivered work is in
 [../CHANGELOG.md](../CHANGELOG.md); the research verdicts recorded during the line
 (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE table) stay in the planned list
-below. No next release line is open yet.
+below.
 
 ## 📅 Planned
 

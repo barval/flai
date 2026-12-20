@@ -7,6 +7,7 @@ chat fell through to the generic file chip (measured 2026-12-14).
 """
 
 import json
+import re
 from pathlib import Path
 
 from app.db import _fill_primary_attachment_meta
@@ -122,6 +123,7 @@ def test_only_a_recording_is_an_audio_container():
 
 def test_the_reduced_notice_is_saved_after_the_user_message():
     source = (ROOT / "app" / "routes" / "messages.py").read_text(encoding="utf-8")
-    user_save = source.index('db.save_message(session_id, "user"')
+    user_save = re.search(r'db\.save_message\(\s*session_id,\s*"user"', source)
+    assert user_save is not None
     notice_save = source.index('"assistant", pending_notice')
-    assert user_save < notice_save
+    assert user_save.start() < notice_save

@@ -144,13 +144,14 @@ def test_a_service_chat_has_no_composer():
 
 def test_every_sidebar_renderer_builds_the_row_the_same_way():
     """The queue-status refresh rebuilt the list without the kind, so the actions chat got
-    an envelope. One shape, three callers."""
+    an envelope. One row builder, every caller — including the session group controls."""
     sessions = _read("app/static/js/chat-sessions.js")
     queue = _read("app/static/js/chat-queue.js")
 
     assert "function sessionsForRender()" in sessions
     assert "scheduler_kind: sessionsData[id].scheduler_kind" in sessions
-    assert sessions.count("sessionsForRender()") == 3
+    assert sessions.count("sessionsForRender()") >= 3
+    assert sessions.count("updateSessionsList(sessionsForRender())") >= 4
     assert "sessionsForRender()" in queue
     # No other place may rebuild the row by hand.
     assert "Object.keys(sessionsData).map" not in queue

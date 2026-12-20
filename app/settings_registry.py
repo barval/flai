@@ -22,6 +22,8 @@ BOOTSTRAP_KEYS = {
     "UPLOAD_FOLDER",
     "DOCUMENTS_FOLDER",
     "BRANDING_FOLDER",
+    # Generated once on first use and stored beside the other data paths, not editable in the panel.
+    "WEB_PUSH_VAPID_FILE",
     "HTTPS_ENABLED",
     "FLAI_PLATFORM",
     "DEBUG_JS",

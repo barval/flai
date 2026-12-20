@@ -14,7 +14,7 @@ CHANGELOG as it lands.
 
 ## 📅 Planned
 
-- **llama.cpp, llama-swap and the Qwen4 MTP files** — the runtime pin moved in v14.1 to `llama-swap:v283-cuda13-b13360` (llama.cpp b13360), with deploy scripts and the Vulkan Dockerfile aligned to the same build. Remaining: the updated Qwen4 MTP model weights and a separate measurement of MTP acceptance remain open.
+- **llama.cpp, llama-swap and the Qwen4 MTP files** — the runtime pin moved in v14.2 to `llama-swap:v284-cuda13-b13499` (llama.cpp b13499), with deploy scripts and the Vulkan Dockerfile aligned to the same build. Remaining: the updated Qwen4 MTP model weights and a separate measurement of MTP acceptance remain open.
 
 - **A second serving engine: BigMoeOnEdge and the alternatives (research)** — one
   item for every engine that could serve FLAI beside llama.cpp + llama-swap, with

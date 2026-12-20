@@ -408,13 +408,13 @@ Measured throughput for the default stack and every candidate model: [BENCHMARKS
 
 | CUDA version (driver branch) | Images | Notes |
 |------------------------------|--------|-------|
-| ≥ 13.0 | CUDA 13.0.1 + `llama-swap:v283-cuda13-b13360` | Standard |
+| ≥ 13.0 | CUDA 13.0.1 + `llama-swap:v284-cuda13-b13499` | Standard |
 | 12.8 – 12.9 | CUDA 12.8.1 (Ubuntu 24.04) | Standard |
 | 12.6 – 12.7 | CUDA 12.6.3 (Ubuntu 24.04) | NVIDIA image requirements disabled (`NVIDIA_DISABLE_REQUIRE=1`) |
 | 12.4 – 12.5 | CUDA 12.4.1 (Ubuntu 22.04) | NVIDIA image requirements disabled (`NVIDIA_DISABLE_REQUIRE=1`) |
 | **12.2 – 12.3 (min)** | CUDA 12.2.2 (Ubuntu 22.04) | NVIDIA image requirements disabled for all GPU services (`NVIDIA_DISABLE_REQUIRE=1`) |
 
-llama-swap is pinned on purpose: it changed its config format in v243, and a floating tag then breaks fresh deployments. The pinned v283 images bundle llama.cpp b13360. Below 12.2 the script refuses GPU mode and falls back to CPU-only.
+llama-swap is pinned on purpose: it changed its config format in v243, and a floating tag then breaks fresh deployments. The pinned v284 images bundle llama.cpp b13499. Below 12.2 the script refuses GPU mode and falls back to CPU-only.
 
 Deployment problems: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · auto-fit details: [VRAM_MANAGEMENT.md](docs/VRAM_MANAGEMENT.md).
 

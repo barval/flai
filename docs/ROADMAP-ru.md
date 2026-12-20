@@ -14,7 +14,7 @@ CHANGELOG по мере готовности.
 
 ## 📅 Планируется
 
-- **llama.cpp, llama-swap и файлы MTP Qwen4** — в v14.1 рантайм переведён на `llama-swap:v283-cuda13-b13360` (llama.cpp b13360), deploy-скрипты и Vulkan Dockerfile выровнены по той же сборке. Остаётся обновление весов MTP Qwen4 и отдельный замер acceptance MTP.
+- **llama.cpp, llama-swap и файлы MTP Qwen4** — в v14.2 рантайм переведён на `llama-swap:v284-cuda13-b13499` (llama.cpp b13499), deploy-скрипты и Vulkan Dockerfile выровнены по той же сборке. Остаётся обновление весов MTP Qwen4 и отдельный замер acceptance MTP.
 
 - **Второй движок вывода: BigMoeOnEdge и альтернативы (исследование)** — один пункт
   на все движки, которые могли бы обслуживать FLAI рядом с llama.cpp + llama-swap, с

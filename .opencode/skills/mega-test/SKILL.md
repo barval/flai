@@ -132,7 +132,7 @@ this cheap baseline before the first case and again after cleanup:
 - Document indexing (the F cases as a group) ends `indexed` and the facts are retrievable
   through RAG; a re-upload of the same synthetic file also ends `indexed` with the same
   answers.
-- Runtime and pin baseline: `docker exec flai-web python --version` reports 3.13.x and its `pip freeze` matches `requirements.lock`; `flai-llamaswap` reports `v283` and its `/app/llama-server --version` reports build `b13360` (or the repository pin); `flai-kokoro` and `flai-wemm` are optional profiles, so absence from a standard stack is `N/A`, not `blocked`.
+- Runtime and pin baseline: `docker exec flai-web python --version` reports 3.13.x and its `pip freeze` matches `requirements.lock`; `flai-llamaswap` reports `v284` and its `/app/llama-server --version` reports build `b13499` (or the repository pin); `flai-kokoro` and `flai-wemm` are optional profiles, so absence from a standard stack is `N/A`, not `blocked`.
 - If the `flai-kokoro` profile is running: one RU phrase synthesizes from the baked `/app/hf-cache` cache (no runtime download of RUAccent into `/tmp`), one English phrase succeeds too; after
   `KOKORO_WORKER_IDLE_TIMEOUT` (set it short for the sweep, or skip and mark not run)
   `/health` reports `worker_alive: false` and the next phrase returns audio after the

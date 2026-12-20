@@ -1,6 +1,6 @@
 # Dependency and platform update audit
 
-Audit date: **2026-12-16** (first pass 2026-10-26; the rows below are refreshed). This document records what is out of date in the shipped stack, which
+Audit date: **2026-12-20** (first pass 2026-10-26; the rows below are refreshed after the v14.2 dependency pass). This document records what is out of date in the shipped stack, which
 updates carry security fixes, which upstream features are worth adopting, and how the upgrades
 should be sequenced. It is an input to the `features/v12.8-dependency-updates` branch, not a
 commitment to update everything at once.
@@ -32,19 +32,20 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 
 | Component | Shipped | Latest available | Note |
 |---|---|---|---|
-| Python in the image | 3.13.18 (`python:3.13-slim@sha256:168d3a5d…`, digest-pinned) | 3.13.18 | Moved from 3.11.16 to 3.13.18 on 2026-12-16; the full 97-package lock installs and imports on 3.13. 3.11 is in security-only support until 2027-10-31 |
-| Python in the dev virtualenv | 3.13.5 | 3.13.18 | 3.14.10 and 3.15.2 are also released |
-| PostgreSQL | 18.7 | 18.7 | Updated on 2026-12-16 from 18.6; users=26, sessions=465, messages=1602, memory_entries=0, memory_facts=11 unchanged |
-| Redis | 8.12.0 | 8.12.0 | Updated on 2026-12-16 from 8.10.3; the AOF loaded 61 keys and `flask doctor` + queue priority tests passed |
-| Qdrant | 1.20.4 | 1.20.4 | Updated on 2026-12-16; client is 1.20.1, collection point counts matched before/after |
-| llama-swap | v283 (`v283-cuda-b13360`, `v283-cuda13-b13360`, `v283-cpu-b13360`, `v283-vulkan-b13360`) | v283 | Moved on 2026-12-16 together with the deploy-script and Vulkan pins; v283 bundles llama.cpp **b13360**, which loads Qwen4 and carries the 1.2.0-line fixes. `deploy.sh`/`deploy-ru.sh` and `Dockerfile.vulkan` now match the compose pins |
-| llama.cpp | b13360 (in llama-swap v283) | v1.2.0 / b13370 (2026-12-16) | The v283 images bundle b13360; v1.2.0 exists upstream, while b13360 is the build carried by the published v283 images. **Qwen4:** b12407 rejects the GGUF with `unknown pre-tokenizer type: 'qwen4'`; b13360 loads it, so the pinned runtime has Qwen4 support |
-| Whisper ASR | v1.11.0 | v1.11.0 | Updated on 2026-12-16 with the healthcheck moved from the removed `curl` binary to `python`; a 12 s Russian clip took 3.2 s on v1.10.0 and 3.5 s on v1.11.0 with the same transcript. The v1.11.0 image has no `curl`, so all Whisper healthchecks use `urllib`. v2.0.1 is deferred because its `/asr` JSON and default-engine changes need a client migration |
-| Crawl4AI | 0.9.6 | 0.9.6 | Security release updated on 2026-12-16; closes eleven coordinated advisories (SSRF, shared browser context, ReDoS bypass, request-size checks, monitor leak). Live `/md` smoke passed |
-| Voice isolator | `inworld-voice-isolation` 1.0.0 (Apache-2.0) on the torch CPU or CUDA wheel | 1.0.0 | New in v13.7; 245 MB of weights from the Hub, cached in `data/voice-isolator` |
-| SearXNG | `2026.12.12-24d2ed53d` + digest `2c7656ab…` | 2026.12.12 | Updated on 2026-12-16 from `2026.11.6-ac11e14c5`; live search returned 200 with results |
-| stable-diffusion.cpp | `be48649` | — | Pinned on purpose; moves only with a measured reason |
-| LTX-Video base | CPU image on `python:3.12-slim@sha256:5b5fe805…`; CUDA base `pytorch/pytorch:2.5.0-cuda12.4` (Python 3.11, kept for the CUDA 12.2 driver floor), with PyTorch pinned to the exact nightly `2.12.0.dev20260408+cu128` (sm_120) | stable `2.11.0+cu128` | Reproducible now: the version is pinned instead of floated with `--pre`. Stable was measured on 2026-12-04 and is slower here — 166.5 s for a 768×512×240 clip against 105.4/120.1 s on two builds of the nightly, same harness — so the pin is the nightly, and the item reopens when a stable line matches. CUDA stays on Python 3.11 because the old PyTorch base keeps the driver floor; CPU moved to 3.12 |
+| Python in the image | 3.13.18 (`python:3.13-slim@sha256:608ead88…`, digest-pinned) | 3.13.18 | Base digest refreshed on 2026-12-20; the full 97-package lock installs and imports on 3.13. 3.11 is in security-only support until 2027-10-31 |
+| Python in the dev virtualenv | 3.13.5 | 3.13.18 | 3.14.10 and 3.15.2 are also released; evaluation not adopted |
+| PostgreSQL | 19.0 | 19.0 | Updated on 2026-12-20 from 18.7 with `pg_dump`/restore into a fresh volume; users=26, sessions=476, messages=1393, memory_entries=7, memory_facts=14 unchanged |
+| Redis | 8.12.2 | 8.12.2 | Updated on 2026-12-20 from 8.12.0; AOF loaded 74 keys, DBSIZE 70 unchanged, `flask doctor` passed |
+| Qdrant | 1.20.4 | 1.20.4 | Client is 1.20.1; collection point counts matched |
+| llama-swap | v284 (`v284-cuda-b13499`, `v284-cuda13-b13499`, `v284-cpu-b13499`, `v284-vulkan-b13499`) | v284 (v285 exists, not adopted in this pass) | Moved on 2026-12-20; v284 carries the client API-key forwarding fix and bundles llama.cpp **b13499**, which loads Qwen4. Compose, deploy scripts, Vulkan Dockerfile and `.env.example` match |
+| llama.cpp | b13499 (in llama-swap v284) | b13526 (2026-12-19) | v284 images bundle b13499; the v284 line has b13409/b13449/b13499. **Qwen4:** b12407 rejects the GGUF with `unknown pre-tokenizer type: 'qwen4'`; b13499 loads it. b13526 is absent from v284 images and deferred |
+| Whisper ASR | v2.0.1 | v2.0.1 | Updated on 2026-12-20 from v1.11.0; v2 keeps the `text` field in `/asr?output=json` (OpenAI verbose_json), defaults to faster_whisper and decodes with PyAV; a 3.75 s Russian clip took 3.76 s on cached CPU large-v3-turbo. Healthchecks use python/urllib |
+| Crawl4AI | 0.9.6 | 0.9.6 | Security release updated on 2026-12-16; live `/md` smoke passed |
+| Voice isolator | `inworld-voice-isolation` 1.0.0 (Apache-2.0) on the torch CPU or CUDA wheel; torch 2.16.0 | 1.0.0 | Weights cached in `data/voice-isolator`; CUDA sidecar rebuilt with torch 2.16.0 and healthy |
+| SearXNG | `2026.12.19-d32e8c0b9` + digest `fef6fc76…` | 2026.12.19 | Updated on 2026-12-20 from `2026.12.12-24d2ed53d`; live search returned 200 with results |
+| stable-diffusion.cpp | `da36a8e` (master-1266) | — | Commit `da36a8e152bca4e6fcf10a9c11af5445082b1067` pinned on 2026-12-20; wrapper uses `--backend te=cpu` and `--attn-type off,diffusion=flash` for the new CLI. 512×512/2-step smoke 79.4 s, peak ~9.6 GB |
+| Frontend vendor | DOMPurify 3.5.1, marked 18.4.2, 3d-force-graph 1.81.2, force-graph 1.52.1 | — | Updated on 2026-12-20; DOMPurify closes 24 advisories. Local assets only; demo pages rebuilt UI-only |
+| LTX-Video base | CPU image on `python:3.12-slim@sha256:d3483490…`; CUDA base `pytorch/pytorch:2.5.0-cuda12.4` (Python 3.11, kept for the CUDA 12.2 driver floor), with PyTorch pinned to the exact nightly `2.12.0.dev20260408+cu128` (sm_120) | stable `2.11.0+cu128` | LTX pip dependencies pinned on 2026-12-20 (Flask 3.1.3, gunicorn 27.0.1, PyYAML 6.0.2, ImageIO 2.38.2, imageio-ffmpeg 0.8.2, av 18.1.1, redis 8.2.1); commit 4b2d053 kept because 50f0aef is a legacy redirect. Stable PyTorch remains slower here, so the nightly pin stays |
 | Kubernetes-side services | — | — | Not applicable; the project is Compose-only |
 
 ## Security findings
@@ -59,15 +60,15 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 | Redis | 8.4.2 | 8.4.8 | Heap buffer overflow when a `PUBLISH`/`SPUBLISH` larger than 4 GB crosses the cluster bus | FLAI runs standalone, so it is not reachable; patch for hygiene |
 | PostgreSQL | 18.4 | 18.6 | Bug fixes, no advisory in the release notes | Routine |
 
-**Re-checked 2026-12-16:** the OSV batch query over all **97 packages** in `requirements.lock` returns **no advisories**. The rebuilt `flai-web` image runs Python 3.13.18 and its `pip freeze` matches `requirements.lock` exactly. Crawl4AI moved to 0.9.6 (security release), PostgreSQL to 18.7, Redis to 8.12.0, Qdrant server to 1.20.4 with client 1.20.1, SearXNG to 2026.12.12 and Whisper to v1.11.0. CI now installs `requirements.lock` before the test tooling.
+**Re-checked 2026-12-20:** the OSV batch query over all **97 packages** in `requirements.lock` returns **no advisories**. The rebuilt `flai-web` image runs Python 3.13.18 and its `pip freeze` matches `requirements.lock` exactly (gunicorn 27.0.1, tree-sitter 0.27.0). Crawl4AI is 0.9.6, PostgreSQL 19.0, Redis 8.12.2, Qdrant server 1.20.4 with client 1.20.1, SearXNG 2026.12.19, Whisper v2.0.1 and llama-swap v284 (llama.cpp b13499). CI now installs `requirements.lock` before the test tooling.
 
 ## Application dependencies
 
-`requirements.lock` was refreshed on 2026-12-16 on Python 3.13; the meaningful current pins are:
+`requirements.lock` was refreshed on 2026-12-20 on Python 3.13; the meaningful current pins are:
 
 | Package | Installed | Latest | Note |
 |---|---|---|---|
-| gunicorn | 26.2.0 | 27.0.1 | Major upgrade deferred for a separate pass |
+| gunicorn | 27.0.1 | 27.0.1 | Updated on 2026-12-20; worker/streaming smoke passed |
 | gevent | 26.9.0 | 26.9.0 | Up to date |
 | cryptography | 51.0.1 | 51.0.1 | Up to date |
 | qdrant-client | 1.20.1 | 1.20.1 | Matches Qdrant server 1.20.4 |
@@ -77,7 +78,9 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 | pypdfium2 | 5.15.2 | 5.15.2 | Up to date |
 | pytz / pendulum | 2026.6 / 3.3.0 | 2026.6 / 3.3.0 | Up to date |
 | numpy / pydantic | 2.5.5 / 2.14.4 | 2.5.5 / 2.14.4 | Up to date on Python 3.13 |
-| networkx | 3.7 | 3.7 | Now pinned to 3.7; requires Python >=3.12 |
+| networkx | 3.7 | 3.7 | Pinned to 3.7; requires Python >=3.12 |
+| protobuf / regex / xlsxwriter | 7.37.1 / 2026.12.19 / 3.3.7 | same | Patch bumps on 2026-12-20 |
+| tree-sitter | 0.27.0 | 0.27.0 | Updated on 2026-12-20; `<0.26` ceiling removed; JS grammar 0.25.0 |
 | ruff / mypy | 0.15.12 / 2.1.0 (dev venv) | 0.17.7 / 2.4.1 | Dev tools; local venv still older |
 
 ## Capabilities worth evaluating
@@ -480,6 +483,14 @@ with offloading and runs several times slower than Wan 5B. It is the option for 
 Both backends stay: LTX is the default (fast, up to 10 s), Wan is the quality option (5 s) behind
 `VIDEO_BACKEND`, with `--with-video` / `--with-video-wan` as mutually exclusive deploy flags.
 Details, parameters and the VRAM tables → `docs/VIDEO.md`.
+
+## v14.2 dependency update (2026-12-20)
+
+- **Web runtime and lock:** base Python/Debian digests refreshed; `requirements.lock` (97 packages) moved protobuf to 7.37.1, regex to 2026.12.19, xlsxwriter to 3.3.7, gunicorn to 27.0.1 and tree-sitter to 0.27.0 (the `<0.26` ceiling was removed; JS grammar stays 0.25.0). Rebuilt `flai-web` matches the lock, OSV reports no findings and `flask doctor` passes.
+- **Frontend vendor:** DOMPurify 3.2.4 → 3.5.1 (closes 24 advisories), marked 15.0.12 → 18.4.2, 3d-force-graph 1.79.0 → 1.81.2 and force-graph 1.45.0 → 1.52.1; demo pages were rebuilt UI-only and `demo.build --check` passes.
+- **Infrastructure:** Redis 8.12.0 → 8.12.2; SearXNG 2026.12.12 → 2026.12.19 with digest `fef6fc76…`; PostgreSQL 18.7 → 19.0 via `pg_dump`/restore into a fresh volume (counts and 93 indexes unchanged, old volume tar and dump preserved); Whisper v1.11.0 → v2.0.1 (the `/asr` JSON still carries `text`; 3.76 s for a 3.75 s Russian clip). `llama-swap` moved to v284 with build **b13499** (client API-key forwarding fix; live `/v1/models`, chat and MTP draft check passed; b13526 is not in the v284 images and stays deferred). `stable-diffusion.cpp` moved to `da36a8e` (master-1266) and the wrapper migrated to `--backend te=cpu`/`--attn-type off,diffusion=flash`; 512×512/2-step smoke took 79.4 s with ~9.6 GB peak.
+- **Sidecars:** soundfile 0.14.0, Demucs 4.1.0 (with explicit sphn/safetensors/huggingface-hub), torch 2.16.0 with torchaudio 2.11.1, Piper Flask 3.1.3, netdiag/wemm gunicorn 27.0.1, LTX dependencies pinned (Flask 3.1.3, gunicorn 27.0.1, PyYAML 6.0.2, ImageIO 2.38.2, imageio-ffmpeg 0.8.2, av 18.1.1, redis 8.2.1) with commit 4b2d053 kept (50f0aef is a legacy redirect), ACE-Step commit `2e59c9d00d62c86ddb3d3b779203a20663f001f7`. Stem separation measured 6.8 s post-update vs 7.24 s before. Pre-existing Kokoro Russian G2P 120 s timeout reproduced on the old 14.1 image and is not caused by this update.
+- **Deferred:** llama.cpp b13526 (no published v284 image), llama-swap v285 (exists 2026-12-20, not adopted), Python 3.14/3.15 adoption, LTX CPU torch/torchvision pins, Qdrant native BM25, llama-server metrics scraping, real-memory `memory-eval` calibration.
 
 ## v14.1 dependency update (2026-12-16)
 

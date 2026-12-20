@@ -451,7 +451,7 @@ def send_message():
             message_text = request.form.get("message", "")
 
     if not message_text and not file_data and doc_part is None and video_part is None:
-        return jsonify({"error": _("Empty message")}), 400
+        return jsonify({"error": "⚠️ " + _("Empty message")}), 400
 
     response_style = session.get("response_style", "neutral")
 

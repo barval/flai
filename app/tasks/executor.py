@@ -3644,6 +3644,10 @@ class TaskExecutor:
                     # nothing at all.
                     doc_ids=[str(d) for d in (task.get("doc_ids") or []) if d] or None,
                     verify=self._verify_mode(task, idx),
+                    task_id=task_id,
+                    task_images=[
+                        part for part in (task.get("images") or []) if isinstance(part, dict) and part.get("file_path")
+                    ],
                 )
             except StepAborted:
                 elapsed = round(time.monotonic() - start, 2)

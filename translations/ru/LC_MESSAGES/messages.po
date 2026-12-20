@@ -10088,3 +10088,18 @@ msgstr "Не указана группа"
 
 msgid "Only the latest answer can be regenerated"
 msgstr "Перегенерировать можно только последний ответ"
+
+msgid "State what to check in the image."
+msgstr "Укажите, что нужно проверить на изображении."
+
+msgid "There are no images in this conversation yet."
+msgstr "В этом разговоре пока нет изображений."
+
+msgid "Image not found in this conversation. Available: {images}"
+msgstr "Изображение не найдено в этом разговоре. Доступные: {images}"
+
+msgid "The image could not be read."
+msgstr "Не удалось прочитать изображение."
+
+msgid "The image could not be analysed. Try again."
+msgstr "Не удалось проанализировать изображение. Попробуйте ещё раз."

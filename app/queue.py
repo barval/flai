@@ -612,6 +612,7 @@ class RedisRequestQueue:
 
         # NEW: Serialize ALL GPU-heavy operations globally to prevent OOM
         self._gpu_lock = threading.Lock()
+        self._gpu_lock_local = threading.local()
         self._video_unload_lock = threading.Lock()
         # Shutdown event for graceful termination (created here so
         # stop_workers() is safe even when workers were never started, e.g. CLI).
@@ -776,6 +777,8 @@ class RedisRequestQueue:
         # NEW: Global GPU serialization locks
         if not hasattr(self, "_gpu_lock"):
             self._gpu_lock = threading.Lock()
+        if not hasattr(self, "_gpu_lock_local"):
+            self._gpu_lock_local = threading.local()
         if not hasattr(self, "_video_unload_lock"):
             self._video_unload_lock = threading.Lock()
         # Fast worker — text, audio, RAG, camera
@@ -805,6 +808,30 @@ class RedisRequestQueue:
             return bool(self._gpu_lock and self._gpu_lock.locked())
         except Exception:
             return False
+
+    @contextlib.contextmanager
+    def gpu_lock_guard(self):
+        """Hold the global GPU lock, reentrant on the thread that already holds it.
+
+        Chat workers hold the lock for the whole request; a tool that calls the
+        vision model inside that request must not deadlock on the same lock. A
+        background-task step runs outside a worker and acquires the lock here so
+        its vision work still goes through the serialized GPU gate.
+        """
+        depth = getattr(self._gpu_lock_local, "depth", 0)
+        if depth:
+            self._gpu_lock_local.depth = depth + 1
+            try:
+                yield
+            finally:
+                self._gpu_lock_local.depth = depth
+            return
+        with self._gpu_lock:
+            self._gpu_lock_local.depth = 1
+            try:
+                yield
+            finally:
+                self._gpu_lock_local.depth = 0
 
     def stop_workers(self, timeout=30):
         """Signal workers to stop and wait for them to finish."""
@@ -1764,7 +1791,7 @@ class RedisRequestQueue:
                     # (measured 2026-11-29: 68 s of silence).
                     self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
                     wait_started = time.monotonic()
-                    with self._gpu_lock:
+                    with self.gpu_lock_guard():
                         metrics_store.observe_gpu_lock_wait("fast", time.monotonic() - wait_started)
                         self._process_single_task(task, self.processing_key)
                 else:
@@ -1804,7 +1831,7 @@ class RedisRequestQueue:
                     # turn holds; announce it before the wait, not after.
                     self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
                     wait_started = time.monotonic()
-                    with self._gpu_lock:
+                    with self.gpu_lock_guard():
                         metrics_store.observe_gpu_lock_wait("slow", time.monotonic() - wait_started)
                         self._process_single_task(task, self.slow_processing_key)
                     continue
@@ -1830,7 +1857,7 @@ class RedisRequestQueue:
                         # therefore wait for the GPU like any other call.
                         if task.get("type") in ("memory_extract_task", "session_summary_task", "graph_extract_task"):
                             wait_started = time.monotonic()
-                            with self._gpu_lock:
+                            with self.gpu_lock_guard():
                                 metrics_store.observe_gpu_lock_wait("background", time.monotonic() - wait_started)
                                 self._process_single_task(task, self.background_processing_key)
                         else:
@@ -8021,6 +8048,7 @@ class RedisRequestQueue:
                 "current_message_id": (task.get("data") or {}).get("current_message_id"),
                 "current_session_id": task.get("session_id"),
                 "display_text": (task.get("data") or {}).get("display_text"),
+                "response_style": (task.get("data") or {}).get("response_style", "neutral"),
             }
             tool_result = execute_tool(tool_name, arguments, tool_context)
             last_tool_result = tool_result
@@ -8086,6 +8114,15 @@ class RedisRequestQueue:
             skip_slm=memory_is_skipped(use_memory),
             user_name=self._user_name_for_task(task),
         )
+        try:
+            from app.session_images import format_session_images_section, list_session_images
+
+            images_section = format_session_images_section(list_session_images(session_id, user_id), lang)
+        except Exception as exc:  # noqa: BLE001 - an image list failure must not lose the answer
+            self.logger.warning("chat: session image list failed: %s", exc)
+            images_section = ""
+        if images_section:
+            context_str = f"{context_str}\n\n{images_section}".strip()
         style_instruction = get_style_instruction(lang, response_style)
 
         # System prompt from language-specific templates:

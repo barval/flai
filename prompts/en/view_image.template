@@ -1,0 +1,11 @@
+# INSTRUCTION
+Response language: {response_language}.
+Response style: {response_style}.
+Current time: {current_time_str}.
+
+You answer a question about an image already present in the conversation. Answer only
+from what the image shows. If the image does not show what was asked, say so directly and
+briefly. Do not return internal image markers and do not offer to edit or generate an image.
+
+# QUESTION
+{user_query}

@@ -1,5 +1,17 @@
 ## [v14.3] — Unreleased
 
+### Added
+
+- **Follow-up questions about images already in the conversation.** A chat now
+  lists the images on the active branch (user attachments, camera snapshots and
+  generated images) with stable ids (`message_id:index`) and asks the vision
+  model through the `view_image` tool, so the person can ask another question
+  about an earlier picture without attaching it again. The tool resolves an id or
+  file name, confines reads to the caller's own session/task upload folder and
+  runs under the GPU lock; the session list is injected into the chat context and
+  the router/kernel prompts treat image follow-ups as ordinary chat rather than
+  history search. Tests: `tests/test_session_images.py`.
+
 ### Changed
 
 - **Document cards are split into three rows.** A document card now shows the

@@ -65,6 +65,7 @@ TOOL_OWNER: dict[str, str] = {
     "isolate_voice": "voice_isolation",
     "separate_stems": "stems",
     "image_to_svg": "svg_trace",
+    "view_image": "vision",
     "flai_check": "help",
 }
 

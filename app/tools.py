@@ -554,6 +554,38 @@ def scheduler_run_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
 SEPARATE_STEMS_TOOL = "separate_stems"
 
 IMAGE_TO_SVG_TOOL = "image_to_svg"
+VIEW_IMAGE_TOOL = "view_image"
+
+_VIEW_IMAGE_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": VIEW_IMAGE_TOOL,
+        "description": (
+            "Look at an image already present in this conversation and answer a question about "
+            "it: an image the user sent earlier, a camera snapshot or an image the assistant "
+            "generated. Use it when the person asks a follow-up about an earlier image without "
+            "attaching it again. Image ids and file names are listed in the conversation context; "
+            "pass the image id or file name, or omit it for the most recent image."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "image": {
+                    "type": "string",
+                    "description": (
+                        "Image id from the conversation image list (for example '42:0'), its file "
+                        "name, or a task image name; omit to use the most recent image"
+                    ),
+                },
+                "question": {
+                    "type": "string",
+                    "description": "What to find out from the image, in the user's language",
+                },
+            },
+            "required": ["question"],
+        },
+    },
+}
 
 _IMAGE_TO_SVG_DEFINITION: dict[str, Any] = {
     "type": "function",
@@ -1011,6 +1043,7 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
         _RESTORE_DOCUMENT_VERSION_DEFINITION,
         _LIST_DOCUMENTS_DEFINITION,
         _READ_DOCUMENT_DEFINITION,
+        _VIEW_IMAGE_DEFINITION,
     ]
     if _stems.available():
         # Without the sidecar the tool can do nothing but apologise, so it is
@@ -2381,6 +2414,9 @@ _EXECUTOR_MAP: dict[str, Any] = {
     WRITE_DOCUMENT_TOOL: lambda ctx, **kw: _exec_write_document(ctx, **kw),
     LIST_DOCUMENTS_TOOL: lambda ctx, **kw: _exec_list_documents(ctx, **kw),
     READ_DOCUMENT_TOOL: lambda ctx, **kw: _exec_read_document(ctx, **kw),
+    VIEW_IMAGE_TOOL: lambda ctx, **kw: _exec_view_image(
+        ctx, kw.get("question", ""), kw.get("image") or kw.get("image_id") or ""
+    ),
     EDIT_DOCUMENT_TOOL: lambda ctx, **kw: _exec_edit_document(ctx, **kw),
     RESTORE_DOCUMENT_VERSION_TOOL: lambda ctx, **kw: _exec_restore_document_version(ctx, **kw),
     "start_task": lambda ctx, **kw: _exec_start_task(ctx, **kw),
@@ -2401,6 +2437,110 @@ SKILL_LOADER_TOOL = "activate_skill"
 # A run gets the chat catalogue minus these: the skill loader has no turn to load into, and a
 # scheduler tool in a run would let a schedule create schedules.
 SCHEDULER_RUN_EXCLUDED_TOOLS = frozenset({SKILL_LOADER_TOOL, "schedule_reminder", "schedule_action"})
+
+
+def _exec_view_image(ctx: dict[str, Any], question: str = "", image: str = "") -> str:
+    """Answer a follow-up question about an image already in this conversation."""
+    language = str(ctx.get("lang") or "ru")
+    app = ctx.get("app") or current_flai_app()
+
+    def _refusal(text: Any) -> str:
+        with force_locale(language):
+            return "⚠️ " + str(text)
+
+    prompt_question = " ".join(str(question or "").split())
+    if not prompt_question:
+        prompt_question = " ".join(str(ctx.get("display_text") or ctx.get("message_text") or "").split())
+    if not prompt_question:
+        with force_locale(language):
+            return _refusal(_("State what to check in the image."))
+
+    from app.session_images import (
+        available_images_text,
+        image_data_url,
+        images_from_task,
+        list_session_images,
+        load_image_bytes,
+        select_image,
+    )
+
+    login = str(ctx.get("user_id") or "")
+    session_id = str(ctx.get("current_session_id") or "")
+    task_id = str(ctx.get("task_id") or "")
+    candidates: list[dict[str, Any]] = []
+    if login and session_id:
+        try:
+            candidates = list_session_images(session_id, login)
+        except Exception as exc:  # noqa: BLE001 - a failed lookup is a refusal, not a crash
+            logger.warning("view_image: session images lookup failed: %s", exc)
+            candidates = []
+    if not candidates and task_id:
+        candidates = images_from_task(task_id, ctx.get("task_images") or [])
+
+    if not candidates:
+        with force_locale(language):
+            return _refusal(_("There are no images in this conversation yet."))
+
+    selected = select_image(candidates, image)
+    if selected is None:
+        with force_locale(language):
+            listing = available_images_text(candidates, language)
+            return _refusal(
+                str(_("Image not found in this conversation. Available: {images}")).format(images=listing)
+            )
+
+    raw = load_image_bytes(app, selected)
+    if not raw:
+        with force_locale(language):
+            return _refusal(_("The image could not be read."))
+
+    multimodal = getattr(app, "modules", {}).get("multimodal")
+    if multimodal is None or not getattr(multimodal, "available", False):
+        with force_locale(language):
+            return _refusal(_("Multimodal model unavailable"))
+
+    from app.utils import get_current_time_in_timezone
+
+    current_time_str = get_current_time_in_timezone(app) or ""
+    data_url = image_data_url(selected, raw)
+    response_style = str(ctx.get("response_style") or "neutral")
+    queue = getattr(app, "request_queue", None)
+    guard = getattr(queue, "gpu_lock_guard", None)
+    try:
+        if callable(guard):
+            with guard():
+                reply, error = multimodal.process_image_with_text(
+                    data_url,
+                    prompt_question,
+                    current_time_str,
+                    lang=language,
+                    session_id=None,
+                    response_style=response_style,
+                    mode="view",
+                )
+        else:
+            reply, error = multimodal.process_image_with_text(
+                data_url,
+                prompt_question,
+                current_time_str,
+                lang=language,
+                session_id=None,
+                response_style=response_style,
+                mode="view",
+            )
+    except Exception as exc:  # noqa: BLE001 - a tool failure becomes a localized sentence
+        logger.warning("view_image: vision call failed: %s", exc)
+        reply, error = None, str(exc)
+    if error:
+        with force_locale(language):
+            if str(error).startswith("⚠️ "):
+                return str(error)
+            return _refusal(error)
+    text = str(reply or "").strip()
+    if not text:
+        with force_locale(language):
+            return _refusal(_("The image could not be analysed. Try again."))
+    return text
 
 
 def _exec_image_to_svg(ctx: dict[str, Any]) -> str:
@@ -2832,6 +2972,7 @@ NARROWING_EXEMPT_TOOLS: tuple[str, ...] = (
     READ_DOCUMENT_TOOL,
     ISOLATE_VOICE_TOOL,
     IMAGE_TO_SVG_TOOL,
+    VIEW_IMAGE_TOOL,
     *SCHEDULER_TOOLS,
 )
 

@@ -649,6 +649,29 @@ Progress stages stream via `task_progress`: `loading_reasoning_model`, then `rlm
 
 Server: `_process_transcribe_task()` continues with a `type: "image"` task whenever the message carries an image (`type: "doc_chat"` when it also carries a document, otherwise a plain `text` task). The pairing works in BOTH attachment layouts: the audio items are read from the `voice` field and the `file` parts first, then the image is taken from the legacy slot when that slot holds one, otherwise from the first queued image, and the full image list travels in `request_data["images"]` so the vision model receives every attached picture. Audio bytes are never handed to the multimodal call as an image. Tests: `tests/test_voice_image_pairing.py`.
 
+## Images Already in the Conversation (v14.3)
+
+A follow-up question about an earlier picture does not need the file attached again.
+`app/session_images.py:list_session_images()` walks the active branch of a session
+and collects every image stored in message rows — user attachments (including the
+extra images in the content JSON), camera snapshots and generated images — with a
+stable id `message_id:index`, origin, file name and short caption. The chat loop
+injects this catalogue into the system context (`format_session_images_section`);
+the router/kernel digest gets a compact version that tells the classifier a
+follow-up about an existing image is ordinary chat with `view_image`, never
+history search, camera, RAG or image generation.
+
+The `view_image` tool accepts an image id or file name (or the most recent image
+when omitted) and a question. It resolves the image inside the caller's own
+session — or the attached images of a background task step — reads the bytes only
+after a realpath containment check inside `<UPLOAD_FOLDER>/<session-or-task>/`,
+and calls the multimodal model in `mode="view"` (`prompts/{en,ru}/view_image.template`).
+The call is wrapped in `RedisRequestQueue.gpu_lock_guard()`: a chat worker already
+holds the global GPU lock and re-enters it, while a background-task step acquires
+the lock and the client's VRAM gate before loading the model. `view_image` is in
+`NARROWING_EXEMPT_TOOLS`, so the request kernel cannot remove it from the turn.
+Tests: `tests/test_session_images.py`.
+
 ## Multiple Audio Attachments
 
 A chat message or a task submission accepts up to `MAX_CHAT_AUDIO` (4) audio items in total — one microphone recording plus audio files, e.g. 1 voice + 3 files or 4 files (`app/config.py`, `.env`, `.env.example`). The chat route (`app/routes/messages.py`) collects every `file` part the audio module recognizes plus the separate `voice` recording (the recording first, then the files in attachment order), refuses the excess with the localized `max_audio_reached` message and stores every part on disk with its `file_path` in the content JSON. A document or an image attached to the same message rides along (`doc_file_*`, `image_data` / `images`) because the audio type wins the request type — the document used to win it and the audio was never transcribed.

@@ -28,7 +28,10 @@ Choose exactly one:
 
 # KEY RULES
 - Past tense about the conversation itself is history, not the action it mentions. Past tense about the world —
-  yesterday's news, last week's events — is search.
+  yesterday's news, last week's events — is search. EXCEPTION: a follow-up question about an image already in
+  this conversation (sent by the user earlier, a camera snapshot or a generated image) is none with the
+  view_image tool, never history, camera, rag or image — even when it uses past tense ("what was on the photo
+  I sent earlier?").
 - A request to extract facts that live in the user's documents is rag, even when it describes past events.
 - A question about a record in the user's own register, table or access list — who owns an address, what a row
   says — is rag, never none or search: whois answers about the public internet, not about the user's records.
@@ -113,6 +116,7 @@ Choose exactly one:
 The runtime tools currently available are listed below. Put at most 6 names in "tools"; use the exact names.
 List a tool whenever the message needs a fact the model cannot know by itself:
 - the current time or date -> get_current_time (never answer from memory)
+- a follow-up question about an image already in this conversation (user attachment, camera snapshot or generated image) -> view_image
 - arithmetic, or a calculation over dates -> calculator or time_calc
 - the content of one specific URL -> read_page
 - the owner of a domain or an address block -> net_whois

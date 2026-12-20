@@ -120,6 +120,7 @@ TOOL_TOPICS = {
     "list_documents": "document_management",
     "read_document": "document_management",
     "image_to_svg": "svg_trace",
+    "view_image": "images",
     "flai_check": "chat_interface",
     "net_dns": "net_tools",
     "net_whois": "net_tools",

@@ -9990,3 +9990,18 @@ msgstr "Missing group_id"
 
 msgid "Only the latest answer can be regenerated"
 msgstr "Only the latest answer can be regenerated"
+
+msgid "State what to check in the image."
+msgstr "State what to check in the image."
+
+msgid "There are no images in this conversation yet."
+msgstr "There are no images in this conversation yet."
+
+msgid "Image not found in this conversation. Available: {images}"
+msgstr "Image not found in this conversation. Available: {images}"
+
+msgid "The image could not be read."
+msgstr "The image could not be read."
+
+msgid "The image could not be analysed. Try again."
+msgstr "The image could not be analysed. Try again."

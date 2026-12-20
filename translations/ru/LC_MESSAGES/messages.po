@@ -10014,14 +10014,12 @@ msgstr "Задача не выполнена"
 msgid "Task expired"
 msgstr "Время задачи истекло"
 
-msgid "Editing and regeneration are available only for text messages and messages with attached images"
-msgstr "Редактирование и перегенерация доступны только для текстовых сообщений и сообщений с прикреплёнными изображениями"
+msgid "Regeneration is available only for messages with text or attached images"
+msgstr "Перегенерация доступна только для сообщений с текстом или прикреплёнными изображениями"
 
 msgid "The attachment of this message could not be read"
 msgstr "Не удалось прочитать вложение этого сообщения"
 
-msgid "The message text cannot be empty"
-msgstr "Текст сообщения не может быть пустым"
 
 msgid "This message cannot be regenerated"
 msgstr "Это сообщение нельзя перегенерировать"
@@ -10035,14 +10033,10 @@ msgstr "Запрос не удалось выполнить"
 msgid "Missing message_id"
 msgstr "Не указан message_id"
 
-msgid "Edit message"
-msgstr "Редактировать сообщение"
 
 msgid "Regenerate answer"
 msgstr "Сгенерировать ответ заново"
 
-msgid "Could not edit the message"
-msgstr "Не удалось отредактировать сообщение"
 
 msgid "Could not regenerate the answer"
 msgstr "Не удалось сгенерировать ответ заново"

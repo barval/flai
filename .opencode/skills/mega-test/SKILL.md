@@ -400,8 +400,8 @@ artifact, record the finding and delete the file through the normal delete path.
 ### 8.6 UI, PWA, observability and release surfaces (block O)
 
 Block O covers the v14.2 user surfaces that do not ride the chat pipeline: RAG citation
-links, the Sessions panel search/groups/pinning (`➕` new-group button), inline message
-editing/regeneration (last answer only), variant switching that keeps the follow-up tail
+links, the Sessions panel search/groups/pinning (`➕` new-group button), answer
+regeneration (last answer only), variant switching that keeps the follow-up tail
 visible, targeted document edits, the installable PWA with local and optional
 background Web Push notifications, the admin update check, the metrics/dashboard pack and
 deploy rollback preconditions.

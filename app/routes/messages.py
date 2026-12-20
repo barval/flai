@@ -1034,7 +1034,7 @@ def _message_parts_and_text(raw_content, row: dict) -> tuple[list[dict], str]:
 
 
 def _replayable_parts(raw_content, row: dict) -> tuple[list[dict], str]:
-    """Only text and image attachments can be replayed for edit/regeneration."""
+    """Only text and image attachments can be replayed for regeneration."""
     parts, text = _message_parts_and_text(raw_content, row)
     images = [part for part in parts if part.get("type") == "image"]
     for part in parts:
@@ -1111,10 +1111,9 @@ def _replay_request_from_parts(
 def _replay_error(code: str) -> tuple[dict, int]:
     messages = {
         "unsupported_message": _(
-            "Editing and regeneration are available only for text messages and messages with attached images"
+            "Regeneration is available only for messages with text or attached images"
         ),
         "attachment_unreadable": _("The attachment of this message could not be read"),
-        "empty_text": _("The message text cannot be empty"),
         "message_not_found": _("Message not found"),
         "not_regenerable": _("This message cannot be regenerated"),
         "not_latest": _("Only the latest answer can be regenerated"),
@@ -1122,82 +1121,6 @@ def _replay_error(code: str) -> tuple[dict, int]:
     }
     status = 404 if code == "message_not_found" else (404 if code == "original_not_found" else 400)
     return {"error": "⚠️ " + str(messages.get(code, _("The request could not be completed")))}, status
-
-
-@bp.route("/sessions/<session_id>/messages/<int:message_id>/edit", methods=["POST"])
-@limiter.limit(_web_send_rate_limit, key_func=lambda: session.get("login") or request.remote_addr)  # type: ignore[arg-type, return-value]
-def edit_message(session_id, message_id):
-    """Edit a user message: create a sibling on its branch and answer the new wording."""
-    if "login" not in session:
-        return jsonify({"error": _("Not authorized")}), 401
-    login = session["login"]
-    if not validate_session_ownership(session_id, login):
-        return jsonify({"error": _("Session not found")}), 404
-    data = request.get_json(silent=True) or {}
-    new_text = str(data.get("text") or "").strip()
-    if not new_text:
-        return jsonify(_replay_error("empty_text")[0]), 400
-    original = db.get_message_raw(session_id, message_id)
-    if not original or original.get("role") != "user":
-        return jsonify(_replay_error("message_not_found")[0]), 404
-    try:
-        original_parts, _old_text = _replayable_parts(original.get("content"), original)
-    except ValueError as exc:
-        return jsonify(_replay_error(str(exc))[0]), 400
-    new_parts: list[dict] = []
-    placed = False
-    for part in original_parts:
-        if part.get("type") == "text":
-            if not placed:
-                new_parts.append({**part, "text": new_text})
-                placed = True
-        else:
-            new_parts.append(part)
-    if not placed:
-        new_parts.insert(0, {"type": "text", "text": new_text})
-    new_content = json.dumps(new_parts, ensure_ascii=False)
-    try:
-        request_data = _replay_request_from_parts(
-            login,
-            new_parts,
-            new_text,
-            response_style=str(original.get("response_style") or "neutral"),
-            current_message_id=0,
-            answer_parent_id=None,
-        )
-    except ValueError as exc:
-        return jsonify(_replay_error(str(exc))[0]), 400
-    copied_file_path = original.get("file_path") if str(original.get("file_type") or "").startswith("image/") else None
-    new_user_id = db.save_message(
-        session_id,
-        "user",
-        new_content,
-        file_type=original.get("file_type") if copied_file_path else None,
-        file_name=original.get("file_name") if copied_file_path else None,
-        file_path=copied_file_path,
-        parent_id=original.get("parent_id"),
-        activate=True,
-    )
-    request_data["current_message_id"] = new_user_id
-    request_data["answer_parent_id"] = new_user_id
-    db.clear_session_summary(session_id)
-    request_id, position_info = current_app.request_queue.add_request(
-        login,
-        session_id,
-        request_data,
-        session.get("service_class", 2),
-        lang=session.get("language", "ru"),
-    )
-    return jsonify(
-        {
-            "status": "queued",
-            "request_id": request_id,
-            "position": position_info["position"],
-            "estimated_wait": position_info["estimated_seconds"],
-            "message": _("Request queued (position {pos})").format(pos=position_info["position"]),
-            "user_message_id": new_user_id,
-        }
-    )
 
 
 @bp.route("/sessions/<session_id>/messages/<int:message_id>/regenerate", methods=["POST"])

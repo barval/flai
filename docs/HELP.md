@@ -73,7 +73,7 @@ per section) and at least one check in `app/help_checks.py`.
 | 18 | `camera` | behaviour | Requesting a camera snapshot, listing rooms, per-user camera permissions and how the user-scoped MCP rule applies. |
 | 19 | `tasks` | behaviour | How background tasks run, depth and step limits, the GPU lock and why a task waits for the next slot. |
 | 20 | `scheduler` | behaviour | Creating reminders and scheduled actions, recurrence limits, delivery chats and per-account webhook configuration. |
-| 21 | `chat_interface` | behaviour | Model setup, interface language and theme, attachment limits, message actions (edit, regenerate the latest answer, switch variants), session search, groups and pinning, and export. |
+| 21 | `chat_interface` | behaviour | Model setup, interface language and theme, attachment limits, message actions (regenerate the latest answer, switch variants), session search, groups and pinning, and export. |
 | 22 | `api` | integrations | Creating API keys, active versus revoked keys, API rate limits and how the OpenAI-compatible `/v1` API is used. |
 | 23 | `skills` | integrations | Bundled and installed skills, enabling or disabling them, `allowed-tools` and the skill loader. |
 | 24 | `mcp` | integrations | Enabling MCP servers, configured server names, reachability and user-scoped servers that are not offered to chat. |

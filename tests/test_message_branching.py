@@ -1,4 +1,4 @@
-"""Message editing, answer regeneration and branch switching."""
+"""Answer regeneration and branch switching."""
 
 from __future__ import annotations
 
@@ -57,69 +57,10 @@ def test_branch_route_validates_ownership_and_message_id(client):
 
 
 @pytest.mark.unit
-def test_edit_message_creates_a_sibling_user_message_and_requeues_the_answer(client, test_app):
+def test_editing_sent_messages_is_not_available(client):
     _login(client)
-    raw = {"id": 5, "role": "user", "parent_id": 2, "content": json.dumps([{"type": "text", "text": "old"}])}
-    with (
-        patch("app.routes.messages.validate_session_ownership", return_value=True),
-        patch.object(db, "get_message_raw", return_value=raw),
-        patch.object(db, "save_message", return_value=42) as save,
-        patch.object(db, "clear_session_summary") as clear,
-        patch.object(test_app.request_queue, "add_request", return_value=_queue_result(test_app)) as add,
-    ):
-        response = client.post("/api/sessions/s1/messages/5/edit", json={"text": "new question"})
-    assert response.status_code == 200
-    data = response.get_json()
-    assert data["user_message_id"] == 42 and data["request_id"] == "req-1"
-    save.assert_called_once()
-    kwargs = save.call_args.kwargs
-    assert save.call_args.args[0:3] == ("s1", "user", json.dumps([{"type": "text", "text": "new question"}]))
-    assert kwargs["parent_id"] == 2 and kwargs["activate"] is True
-    clear.assert_called_once_with("s1")
-    request_data = add.call_args.args[2]
-    assert request_data["type"] == "text"
-    assert request_data["text"] == "new question"
-    assert request_data["current_message_id"] == 42
-    assert request_data["answer_parent_id"] == 42
-    assert request_data.get("skip_memory_extract") is not True
-
-
-@pytest.mark.unit
-def test_edit_root_message_passes_an_explicit_null_parent(client, test_app):
-    _login(client)
-    raw = {"id": 5, "role": "user", "parent_id": None, "content": json.dumps([{"type": "text", "text": "root"}])}
-    with (
-        patch("app.routes.messages.validate_session_ownership", return_value=True),
-        patch.object(db, "get_message_raw", return_value=raw),
-        patch.object(db, "save_message", return_value=43) as save,
-        patch.object(db, "clear_session_summary"),
-        patch.object(test_app.request_queue, "add_request", return_value=_queue_result(test_app)),
-    ):
-        response = client.post("/api/sessions/s1/messages/5/edit", json={"text": "edited root"})
-    assert response.status_code == 200
-    assert "parent_id" in save.call_args.kwargs and save.call_args.kwargs["parent_id"] is None
-    assert save.call_args.kwargs["activate"] is True
-
-
-@pytest.mark.unit
-def test_edit_message_refuses_empty_text_unsupported_attachment_and_foreign_message(client):
-    _login(client)
-    with patch("app.routes.messages.validate_session_ownership", return_value=True):
-        response = client.post("/api/sessions/s1/messages/5/edit", json={"text": "   "})
-        assert response.status_code == 400
-    audio = {"id": 5, "role": "user", "content": json.dumps([{"type": "text", "text": "x"}, {"type": "audio", "file_path": "a.webm"}])}
-    with (
-        patch("app.routes.messages.validate_session_ownership", return_value=True),
-        patch.object(db, "get_message_raw", return_value=audio),
-    ):
-        response = client.post("/api/sessions/s1/messages/5/edit", json={"text": "new"})
-        assert response.status_code == 400
-    with (
-        patch("app.routes.messages.validate_session_ownership", return_value=True),
-        patch.object(db, "get_message_raw", return_value=None),
-    ):
-        response = client.post("/api/sessions/s1/messages/5/edit", json={"text": "new"})
-        assert response.status_code == 404
+    response = client.post("/api/sessions/s1/messages/5/edit", json={"text": "new question"})
+    assert response.status_code == 404
 
 
 @pytest.mark.unit
@@ -257,31 +198,32 @@ def test_branching_ui_and_translations_are_wired():
     events_js = (ROOT / "app" / "static" / "js" / "events.js").read_text(encoding="utf-8")
     assert "js/chat-branches.js" in template
     assert "chat-branches.js" not in Path("x").name
-    for key in ("edit_message", "regenerate_answer", "regenerate_latest_only", "branch_previous", "branch_next", "branch_failed"):
+    for key in ("regenerate_answer", "regenerate_latest_only", "branch_previous", "branch_next", "branch_failed"):
         assert f"'{key}'" in template
-    for needle in ("startEditMessage", "regenerateMessage", "switchBranch", "applyBranchMetadata", "/branch", "/edit", "/regenerate"):
+    for needle in ("regenerateMessage", "switchBranch", "applyBranchMetadata", "/branch", "/regenerate"):
         assert needle in script
+    assert "startEditMessage" not in script
+    assert "edit-message-button" not in script
+    assert "message-edit-box" not in script
     assert "function refreshRegenerateButtons" in script
     assert "window.refreshRegenerateButtons = refreshRegenerateButtons" in script
     assert "msgEl === last" in script
     assert "refreshRegenerateButtons()" in messages_js
     assert "refreshRegenerateButtons()" in script
-    assert "edit-message-button" in messages_js and "regenerate-message-button" in messages_js
+    assert "edit-message-button" not in messages_js
+    assert "regenerate-message-button" in messages_js
     assert "applyBranchMetadata" in messages_js and "applyBranchMetadata" in events_js
     assert "ensureMessageActions" in events_js
     for catalog in ("en", "ru"):
         text = (ROOT / "translations" / catalog / "LC_MESSAGES" / "messages.po").read_text(encoding="utf-8")
         for msgid in (
-            "Edit message",
             "Regenerate answer",
             "Only the latest answer can be regenerated",
-            "The message text cannot be empty",
-            "Could not edit the message",
             "Could not regenerate the answer",
             "Could not switch the branch",
             "Previous variant",
             "Next variant",
-            "Editing and regeneration are available only for text messages and messages with attached images",
+            "Regeneration is available only for messages with text or attached images",
         ):
             assert f'msgid "{msgid}"' in text
 

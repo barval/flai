@@ -88,7 +88,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 - **RAG answers cite their sources** — numbered retrieved chunks become clickable links that open the in-app document preview, never exposing filesystem paths or other users' files. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Instant session search, groups and pinning** — find sessions by title or message text without a model call, organise them in single-level groups and pin important chats. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Installable PWA, notifications and optional background Web Push** — install the UI on HTTPS or localhost, receive service-worker notifications for reminders and finished tasks, and opt into background Web Push delivery while FLAI is closed (the signed scheduler webhook remains the fallback). → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **Message editing, answer regeneration and branching** — edit a sent message inline, regenerate only the latest answer (🔄), and switch between answer variants (◀/▶) while later messages stay visible and context follows the selected variant plus the shared tail. → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Answer regeneration and variants** — regenerate only the latest answer (🔄) and switch between answer variants (◀/▶) while later messages stay visible; context follows the selected variant plus the shared tail. Sent user messages are not edited in place. → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **Targeted edits inside a document** — change one unique snippet, markdown section, spreadsheet row or cell while keeping the rest of a generated document and recording the change in its versions. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Monitoring pack, update check and safe rollback** — import the bundled Grafana dashboard and Prometheus alerts for existing metrics plus stage-duration and GPU-lock wait histograms; an explicit cached admin update check and `deploy.sh --rollback` that takes a PostgreSQL backup before restoring the previous image tag. → [MONITORING.md](docs/MONITORING.md), [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md)
 
@@ -117,7 +117,7 @@ You do not need to enable everything: the basic installation already gives you c
 - **Deep analysis (RLM)** — a reasoning model works through your selected documents and an attached image step by step, with a sandboxed Python executor, sub-model calls, live lookups and a collapsible trace. → [DEEP_ANALYSIS.md](docs/DEEP_ANALYSIS.md)
 - **Network diagnostics** — DNS, whois, ping, traceroute, open ports, HTTP/TLS and link speed, each a typed tool that runs one program without a shell. The sidecar is optional, access is granted per user, and every call leaves an audit line. → [NET_TOOLS.md](docs/NET_TOOLS.md)
 - **Response styles** — neutral, academic, professional, friendly or funny, switchable in the chat header.
-- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, groups and pinned chats, inline message editing, answer regeneration and variant branches, exportable as HTML with embedded media.
+- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, groups and pinned chats, answer regeneration and variant branches, exportable as HTML with embedded media.
 
 ### 🎨 Media
 - **Image generation** — stable-diffusion.cpp with automatic prompt optimization. → [IMAGE_GENERATION.md](docs/IMAGE_GENERATION.md)

@@ -196,7 +196,7 @@ The chat screen has a sidebar on the left with three tabs: Sessions, Documents a
 1. Send a message in the input box and press Enter. Attach up to 4 images plus one document with 📎 or record up to 4 audio items with the microphone; images are resized automatically.
 2. The assistant chooses how to answer (chat, search, documents, image, video and so on) automatically; there are no commands to remember.
 3. Header buttons switch interface language, light/dark theme and voice gender. The name button opens the profile popup with Scheduled items, Tavily key, webhook and API keys.
-4. In the message header next to the date: 🗣️ read the message aloud, 📋 copy it; on user messages ✏️ edits the question (creates a branch), on the last assistant message 🔄 regenerates the answer (a new branch variant), and ◀ 1/2 ▶ switches variants. 💾 in the chat header saves the chat as HTML. Long sessions are summarised; start a new chat with ➕ in Sessions.
+4. In the message header next to the date: 🗣️ read the message aloud, 📋 copy it; on the last assistant message 🔄 regenerates the answer (a new branch variant), and ◀ 1/2 ▶ switches variants. 💾 in the chat header saves the chat as HTML. Long sessions are summarised; start a new chat with ➕ in Sessions.
 5. In Sessions, search titles and messages, create groups with ➕ next to All groups, assign a group in a session card, and pin with 📍 to keep sessions on top.
 
 Limits: request body up to 256 MB, image 15 MB, audio 15 MB, document 50 MB; a larger video is uploaded in pieces up to 2 GB. Current context window usage appears in the composer.

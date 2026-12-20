@@ -66,7 +66,7 @@ CAPABILITIES: dict[str, tuple[str, str]] = {
     "monitoring": ("monitoring", "мониторинг"),
     "universal_mode": ("one model or two", "одна модель или две"),
     "help": ("smart help", "умные подсказки"),
-    "message_branching": ("inline message editing", "редактирование сообщений прямо в чате"),
+    "message_regeneration": ("regenerate only the latest answer", "перегенерируйте только последний ответ"),
     "background_web_push": ("background web push", "фоновый web push"),
     "detailed_metrics": ("gpu-lock wait histograms", "ожидания gpu-блокировки"),
     "targeted_document_edits": ("targeted edits inside a document", "точечные правки внутри документа"),

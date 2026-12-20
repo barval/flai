@@ -1,4 +1,4 @@
-## [v14.2] — Unreleased
+## [v14.2] — 2026-12-20
 
 ### Added
 
@@ -75,6 +75,9 @@
   quoted, code and all-CJK content is left untouched; the answer prompts also state the
   response-language rule and forbid unrequested script switches. Tests:
   `tests/test_text_hygiene.py`.
+- **The empty-message refusal uses the standard warning prefix.**
+  `POST /api/send_message` now answers an empty message with the localized
+  `⚠️ Empty message` error instead of a bare sentence. Tests: `tests/test_routes.py`.
 - **Expired sessions are noticed when the tab wakes and before a message is sent.**
   `_FlaiSessionInterface.should_set_cookie()` keeps the `/api/session` liveness poll out
   of the eight-hour idle timeout, every 401 under `/api/` carries `session_expired`, and
@@ -95,11 +98,14 @@
 
 ### Migration
 
-- **Session folders become session groups.** `init_db()` renames `session_folders` to
-  `session_groups`, `chat_sessions.folder_id` to `group_id`, and their index and
-  constraints (`idx_session_folders_user_name` to `idx_session_groups_user_name`,
-  `session_folders_pkey` to `session_groups_pkey`, `session_folders_id_not_null` to
-  `session_groups_id_not_null`) on startup. Existing groups, names and session assignments are
+- **Session folders become session groups.** `init_db()` creates `session_groups` when
+  missing, then renames `session_folders` to `session_groups`, `chat_sessions.folder_id` to
+  `group_id`, and their index and constraints (`idx_session_folders_user_name` to
+  `idx_session_groups_user_name`, `session_folders_pkey` to `session_groups_pkey`,
+  `session_folders_id_not_null` to `session_groups_id_not_null`) on startup. On a legacy
+  database the freshly created empty `session_groups` table is dropped before the rename
+  (or, if both tables already hold rows, the legacy rows are copied by id before
+  `session_folders` is dropped). Existing groups, names and session assignments are
   preserved, the migration is idempotent, and the old `/api/session-folders` endpoint is
   gone (the new endpoint is `/api/session-groups`). Take the usual database backup before
   the first start of v14.2.
@@ -631,7 +637,7 @@
   19 MB `.mp4` cartoon with the MIME `audio/mp4`; the ffprobe answer was unavailable, the
   fallback trusted the MIME, and the clip was stored as audio — the turn queued
   `transcribe_audio`, Whisper could not read the 19 MB file, and the answer was
-  "⚠️ Не удалось распознать речь" with no frames (measured 2026-12-14). Video-first
+  the localized "Could not recognize speech" warning with no frames (measured 2026-12-14). Video-first
   extensions (`.mp4`, `.mov`, `.mkv`, …) now count as a clip when the probe is silent,
   and a lone video file is no longer demoted to a recording; with no text it takes the
   `video_frames`/`video_understand` path, which describes the stills and transcribes the
@@ -673,7 +679,7 @@
   `application/octet-stream` (curl's default) had its valid mp3 refused by the
   ASR, while the same bytes worked as wav (measured 2026-12-13). The route now
   derives the audio type from the filename when the MIME is generic. Whisper's
-  imperfective credit line («Субтитры создавал …») is filtered too.
+  imperfective credit line ("Subtitles created by …") is filtered too.
 - **The first answer after a restart keeps long-term memory.** The first SLM
   recall exceeded the 15 s request timeout, so that one answer ran without
   facts. The background warm-up now performs one recall with a 90 s budget.
@@ -685,7 +691,7 @@
   every language, and "explain a concept" is reasoning, not plain chat.
 
 - **A page pasted after a sentence no longer styles the chat.** A reply that began
-  "Документ: rubik (2).html" and then carried the whole page was parsed as markup:
+  "Document: rubik (2).html" and then carried the whole page was parsed as markup:
   `wrapBareHtmlDocument()` only looked at the start, so the page's `<style>`
   applied `#scene { position: fixed }` and `#ui { position: fixed; bottom: 0 }`
   to the interface, covering every click until a reload — and the message is
@@ -723,8 +729,8 @@
   server with `-m mmproj` and 156 GPU layers. Projectors are excluded and the
   shards sorted now, so the first shard is the model.
 
-- **A debug follow-up on a page stays in the chat, and its status clears.** "Пустой
-  экран и нет анимации" was classified as reasoning because the kernel saw the page
+- **A debug follow-up on a page stays in the chat, and its status clears.** "A blank
+  screen with no animation" was classified as reasoning because the kernel saw the page
   in the recent context; the reasoning path spent 60 915 characters of thinking and
   answered with an explanation instead of a fixed page, and the "Thinking..." element
   stayed on screen because a result delivered by the polling fallback was cleaned up
@@ -842,7 +848,7 @@
 - **A quoted skill description no longer shows its quotes.** `svg-graphics` carried
   `description: "…"`, and the three-line frontmatter reader is not a YAML parser: the
   pair stayed in the value, so the panel and the prompt catalogue both printed
-  `«svg-graphics»: "Создаю векторную графику…"`. One matching pair of quotes is now
+  `svg-graphics: "Creating vector graphics…"`. One matching pair of quotes is now
   stripped on read (which is what an uploaded Claude Code skill writes), with tests;
   the bundled skill itself is unquoted.
 
@@ -854,9 +860,9 @@
   addressed and legacy), with tests.
 
 - **The chat prompt asks for the file the person named.** Measured 2026-12-10:
-  «Сохрани настройки проекта в файл settings.json» answered with a
-  `list_documents` listing and wrote nothing, and «проверь пинг … и сохрани
-  отчёт» stopped at «сейчас проверю». Two rules now say that a named file is
+  "Save the project settings to settings.json" answered with a
+  `list_documents` listing and wrote nothing, and "check ping … and save
+  the report" stopped at "I will check now". Two rules now say that a named file is
   `write_document` even when similar names exist, and that a turn must not end
   with a promise of an action it did not take. Re-measured: the file request
   wrote in 2 of 3 runs, the ping-and-report case produced the file in 2 of 3.

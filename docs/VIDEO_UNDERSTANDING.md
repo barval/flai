@@ -8,9 +8,9 @@ answers in text: what happens on screen, what is said, what objects are present.
 
 Attach a clip to a chat message and ask a question:
 
-- «Что происходит в этом видео?»
-- «Перескажи, что говорит человек на записи.»
-- «Есть ли на видео кошка?»
+- "What happens in this video?"
+- "Summarize what the person on the recording says."
+- "Is there a cat in the video?"
 
 A clip with no text is analysed with a default question: describe the scene and
 summarize the speech. Since v14.1 WeMM's observation goes through a second pass

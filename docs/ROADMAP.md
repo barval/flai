@@ -6,11 +6,16 @@ This list is not a commitment. Items move when their priority changes, and an it
 
 ## 🔄 In Progress
 
-**v14.2 is open.** The previous release, v14.1, was signed off on 2026-12-19 and
-its record lives in [../CHANGELOG.md](../CHANGELOG.md). Research verdicts
-recorded during that line (Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE
-table) stay in the planned list below; current v14.2 work is recorded in the
-CHANGELOG as it lands.
+**v14.2 is signed off on 2026-12-20.** The line carries clickable RAG source
+citations, instant search with session groups and pinning, the installable PWA with
+browser notifications and optional background Web Push, the observability pack with
+stage-duration and GPU-lock wait metrics, the admin update check and
+`deploy.sh --rollback`, message editing, latest-answer regeneration and variant
+branches that keep the following tail visible, targeted document edits, and the
+answer text hygiene and private-context fixes. The delivered work is in
+[../CHANGELOG.md](../CHANGELOG.md); the research verdicts recorded during the line
+(Ming-Image, WeMM-Video, OmniEVIE, the Qwen4 PLE table) stay in the planned list
+below. No next release line is open yet.
 
 ## 📅 Planned
 
@@ -65,10 +70,6 @@ CHANGELOG as it lands.
   `/running` shim. What would change the verdict: a release built past b12973, one
   measured run of the default Qwen4 on this card, and evidence that the mmap'd PLE
   table is not the bottleneck.
-
-- **Targeted edits inside a document** — shipped in v14.2: `edit_document` accepts a targeted
-  `edits` list (unique text replacement, markdown heading section, spreadsheet row/cell) beside
-  whole-body replacement, stores the locators in the version note and keeps the versions diff.
 
 - **Long-term memory with facts in it** — v13.4 found and fixed the reason typed facts never
   appeared: the parser required a `confidence` field the rules never asked for, so a correct fact

@@ -60,7 +60,7 @@ services:
   whisper-gpu:
     # The -gpu tag is the CUDA build; the plain image has no CUDA libraries and
     # ASR_DEVICE=cuda would fail there.
-    image: onerahmet/openai-whisper-asr-webservice:v1.11.0-gpu
+    image: onerahmet/openai-whisper-asr-webservice:v2.0.1-gpu
     container_name: flai-whisper-gpu
     runtime: nvidia
     security_opt:

@@ -40,7 +40,7 @@ WORKDIR /sd.cpp
 
 # Pin the runtime: a floating clone made every rebuild a different engine (the
 # image we ran was master-908, upstream was master-1017 = 109 commits ahead).
-ARG SD_CPP_COMMIT=be486498eadc29dc3cd234d944c2180ed42b1415
+ARG SD_CPP_COMMIT=da36a8e152bca4e6fcf10a9c11af5445082b1067
 RUN git init -q . \
     && git remote add origin https://github.com/leejet/stable-diffusion.cpp.git \
     && git fetch -q --depth 1 origin "${SD_CPP_COMMIT}" \

@@ -79,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18.7-alpine
+        image: postgres:19.0-alpine
         env:
           POSTGRES_DB: flai_test
           POSTGRES_USER: postgres
@@ -92,7 +92,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:8.12.0-alpine
+        image: redis:8.12.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -165,8 +165,8 @@ jobs:
       fail-fast: false
       matrix:
         image:
-          - postgres:18.7-alpine
-          - redis:8.12.0-alpine
+          - postgres:19.0-alpine
+          - redis:8.12.2-alpine
           - unclecode/crawl4ai:0.9.6
           - qdrant/qdrant:v1.20.4
     steps:

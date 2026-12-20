@@ -3,7 +3,7 @@
 
 services:
   whisper:
-    image: onerahmet/openai-whisper-asr-webservice:v1.9.1
+    image: onerahmet/openai-whisper-asr-webservice:v2.0.1
     container_name: flai-whisper
     ports:
       - "${WHISPER_PORT:-9000}:9000"

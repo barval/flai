@@ -263,8 +263,8 @@ def _build_generate_cmd(
 
     offload_level:
         0 — all on GPU
-        1 — clip/text encoder on CPU (--clip-on-cpu)
-        2 — clip + vae on CPU (--clip-on-cpu --vae-on-cpu)
+        1 — clip/text encoder on CPU (--backend te=cpu)
+        2 — clip + vae on CPU (--backend te=cpu,vae=cpu)
         3 — everything on CPU (--offload-to-cpu)
     preview_path: path to write preview images (enables --preview tae)
     preview_interval: steps between preview updates (default 2)
@@ -297,16 +297,16 @@ def _build_generate_cmd(
     ]
 
     if cuda:
-        cmd.append("--diffusion-fa")
+        cmd.extend(["--attn-type", "off,diffusion=flash"])
 
     if preview_path:
         cmd.extend(["--preview", "tae", "--preview-path", preview_path, "--preview-interval", str(preview_interval)])
 
     if cuda:
         if offload_level == 1:
-            cmd.append("--clip-on-cpu")
+            cmd.extend(["--backend", "te=cpu"])
         elif offload_level == 2:
-            cmd.extend(["--clip-on-cpu", "--vae-on-cpu"])
+            cmd.extend(["--backend", "te=cpu,vae=cpu"])
         elif offload_level >= 3:
             cmd.append("--offload-to-cpu")
 
@@ -557,7 +557,7 @@ def _build_video_cmd(
         "--vae-tiling",
     ]
     if use_gpu:
-        cmd.append("--diffusion-fa")
+        cmd.extend(["--attn-type", "off,diffusion=flash"])
         total_vram = _vram_total_mb()
         if 0 < total_vram < WAN_OFFLOAD_BELOW_VRAM_MB:
             # Keep the weights in RAM and stream them per step: slower, but the
@@ -762,8 +762,8 @@ def _build_edit_cmd(edit_prompt, src_path, use_gpu, offload_level=0, strength=0.
 
     offload_level:
         0 — all on GPU
-        1 — clip/text encoder on CPU (--clip-on-cpu)
-        2 — clip + vae on CPU (--clip-on-cpu --vae-on-cpu)
+        1 — clip/text encoder on CPU (--backend te=cpu)
+        2 — clip + vae on CPU (--backend te=cpu,vae=cpu)
         3 — everything on CPU (--offload-to-cpu)
     """
     cmd = [
@@ -793,15 +793,15 @@ def _build_edit_cmd(edit_prompt, src_path, use_gpu, offload_level=0, strength=0.
     cuda = _check_cuda()
     cmd.extend(["--rng", "cuda" if cuda else "std_default"])
     if cuda:
-        cmd.append("--diffusion-fa")
+        cmd.extend(["--attn-type", "off,diffusion=flash"])
 
     if cuda:
         if offload_level == 1:
-            cmd.append("--clip-on-cpu")
+            cmd.extend(["--backend", "te=cpu"])
         elif offload_level == 2:
-            cmd.extend(["--clip-on-cpu", "--vae-on-cpu"])
+            cmd.extend(["--backend", "te=cpu,vae=cpu"])
         elif offload_level >= 3:
-            cmd.extend(["--offload-to-cpu", "--vae-on-cpu", "--clip-on-cpu"])
+            cmd.append("--offload-to-cpu")
 
     cmd.extend(["--cache-mode", "ucache"])
     return cmd

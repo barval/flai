@@ -3,7 +3,7 @@
 # Download T5 text encoder (PixArt T5) for LTX-Video offline use.
 #
 # Tries in order:
-#   1. Docker + huggingface_hub (python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016)
+#   1. Docker + huggingface_hub (python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14)
 #   2. git lfs clone
 #   3. Manual download with curl (prints instructions for each file)
 #
@@ -110,7 +110,7 @@ try_docker_download() {
 
     docker run --rm \
         -v "$TARGET_DIR:/app/models/t5_encoder" \
-        python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 \
+        python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 \
         bash -c "
 pip install -q --disable-pip-version-check --root-user-action=ignore huggingface_hub && python3 -c '
 from huggingface_hub import snapshot_download

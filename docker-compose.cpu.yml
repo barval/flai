@@ -83,7 +83,7 @@ services:
   # REDIS (Required - Request Queue)
   # ============================================================
   redis:
-    image: redis:8.12.0-alpine
+    image: redis:8.12.2-alpine
     container_name: flai-redis
     volumes:
       - redis_data:/data
@@ -115,7 +115,7 @@ services:
   # LLAMA-SWAP (Required - LLM Proxy, CPU mode)
   # ============================================================
   llama-swap:
-    image: ghcr.io/mostlygeek/llama-swap:v283-cpu-b13360
+    image: ghcr.io/mostlygeek/llama-swap:v284-cpu-b13499
     container_name: flai-llamaswap
     volumes:
       - ./services/llamacpp/models:/models:ro
@@ -201,7 +201,7 @@ services:
       dockerfile: Dockerfile.ltx_video
       args:
         LTX_BACKEND: cpu
-        LTX_BASE_IMAGE: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+        LTX_BASE_IMAGE: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
     container_name: flai-ltxvideo
     volumes:
       - ./services/ltx_video/models:/app/models:rw
@@ -369,7 +369,7 @@ services:
     profiles:
       - with-stems
   svg-trace:
-    image: ghcr.io/mostlygeek/llama-swap:v283-cpu-b13360
+    image: ghcr.io/mostlygeek/llama-swap:v284-cpu-b13499
     container_name: flai-svg-trace
     # Unlimited-SVG redraws a raster image as editable SVG. CPU-only: the vision
     # encoder wants ~1.2 GB of CUDA the chat model may hold, and the measured CPU
@@ -448,7 +448,7 @@ services:
     profiles:
       - with-video-understand
   whisper:
-    image: onerahmet/openai-whisper-asr-webservice:v1.11.0
+    image: onerahmet/openai-whisper-asr-webservice:v2.0.1
     container_name: flai-whisper
     # libctranslate2 in this image is built with an executable-stack
     # (PT_GNU_STACK) flag; hardened hosts (AppArmor on Ubuntu 23.10+/24.04)
@@ -582,7 +582,7 @@ services:
   # SEARXNG (Optional - Web Search)
   # ============================================================
   searxng:
-    image: searxng/searxng:2026.12.12-24d2ed53d@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
+    image: searxng/searxng:2026.12.19-d32e8c0b9@sha256:fef6fc765bbf465797b1aa22373b0f034ed2b92943f39ded6d91ab6a7704b84d
     container_name: flai-searxng
     volumes:
       - ./searxng:/etc/searxng
@@ -683,7 +683,7 @@ services:
   # POSTGRESQL (Required - Application DB)
   # ============================================================
   postgres:
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     container_name: flai-postgres
     volumes:
       - postgres_data:/var/lib/postgresql

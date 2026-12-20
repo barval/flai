@@ -12,7 +12,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        ACESTEP_COMMIT: ${ACESTEP_COMMIT:-main}
+        ACESTEP_COMMIT: ${ACESTEP_COMMIT:-2e59c9d00d62c86ddb3d3b779203a20663f001f7}
     image: flai-music:cuda
     container_name: flai-music
     volumes:

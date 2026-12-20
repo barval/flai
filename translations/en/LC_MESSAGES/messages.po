@@ -9916,14 +9916,12 @@ msgstr "Task failed"
 msgid "Task expired"
 msgstr "Task expired"
 
-msgid "Editing and regeneration are available only for text messages and messages with attached images"
-msgstr "Editing and regeneration are available only for text messages and messages with attached images"
+msgid "Regeneration is available only for messages with text or attached images"
+msgstr "Regeneration is available only for messages with text or attached images"
 
 msgid "The attachment of this message could not be read"
 msgstr "The attachment of this message could not be read"
 
-msgid "The message text cannot be empty"
-msgstr "The message text cannot be empty"
 
 msgid "This message cannot be regenerated"
 msgstr "This message cannot be regenerated"
@@ -9937,14 +9935,10 @@ msgstr "The request could not be completed"
 msgid "Missing message_id"
 msgstr "Missing message_id"
 
-msgid "Edit message"
-msgstr "Edit message"
 
 msgid "Regenerate answer"
 msgstr "Regenerate answer"
 
-msgid "Could not edit the message"
-msgstr "Could not edit the message"
 
 msgid "Could not regenerate the answer"
 msgstr "Could not regenerate the answer"

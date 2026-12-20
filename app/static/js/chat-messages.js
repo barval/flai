@@ -653,11 +653,6 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         userCopyButton.textContent = '📋';
         headerDiv.appendChild(userCopyButton);
 
-        const editButton = document.createElement('button');
-        editButton.className = 'edit-message-button';
-        editButton.title = t('edit_message');
-        editButton.textContent = '✏️';
-        headerDiv.appendChild(editButton);
     }
 
     let contentHTML = '<div class="message-content">';
@@ -947,14 +942,6 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                     copyButton.title = originalTitle;
                 }, 2000);
             }
-        });
-    }
-
-    const editButton = msgDiv.querySelector('.edit-message-button');
-    if (editButton) {
-        editButton.addEventListener('click', (e) => {
-            e.preventDefault();
-            if (typeof window.startEditMessage === 'function') window.startEditMessage(msgDiv);
         });
     }
     const regenerateButton = msgDiv.querySelector('.regenerate-message-button');

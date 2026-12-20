@@ -1,5 +1,5 @@
 // app/static/js/chat-branches.js
-// Message editing, answer regeneration and variant switching on the active branch.
+// Answer regeneration and variant switching on the active branch.
 
 function messageActionHeader(msgEl) {
     return msgEl ? msgEl.querySelector('.message-header') : null;
@@ -46,20 +46,6 @@ function refreshRegenerateButtons() {
 
 function ensureMessageActions(msgEl) {
     if (!msgEl) return;
-    const header = messageActionHeader(msgEl);
-    if (!header) return;
-    if (msgEl.classList.contains('user-message') && !header.querySelector('.edit-message-button')) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'edit-message-button';
-        button.title = t('edit_message');
-        button.textContent = '✏️';
-        button.addEventListener('click', function(e) {
-            e.preventDefault();
-            startEditMessage(msgEl);
-        });
-        header.appendChild(button);
-    }
     refreshRegenerateButtons();
 }
 
@@ -151,79 +137,6 @@ function trackBranchQueuedRequest(data) {
     if (typeof fetchQueueStatus === 'function') fetchQueueStatus();
 }
 
-function startEditMessage(msgEl) {
-    if (!msgEl || msgEl.querySelector('.message-edit-box')) return;
-    const messageId = msgEl.dataset.messageId;
-    if (!messageId || !currentSessionId) return;
-    const text = msgEl.dataset.cleanText !== undefined
-        ? msgEl.dataset.cleanText
-        : (msgEl.dataset.rawText || '');
-
-    const box = document.createElement('div');
-    box.className = 'message-edit-box';
-    const input = document.createElement('textarea');
-    input.className = 'message-edit-input';
-    input.value = text;
-    input.rows = Math.max(2, Math.min(8, String(text).split('\n').length + 1));
-    input.setAttribute('aria-label', t('edit_message'));
-
-    const actions = document.createElement('div');
-    actions.className = 'message-edit-actions';
-    const saveButton = document.createElement('button');
-    saveButton.type = 'button';
-    saveButton.className = 'message-edit-save';
-    saveButton.textContent = t('save');
-    const cancelButton = document.createElement('button');
-    cancelButton.type = 'button';
-    cancelButton.className = 'message-edit-cancel';
-    cancelButton.textContent = t('cancel');
-    const error = document.createElement('span');
-    error.className = 'message-edit-error';
-    error.hidden = true;
-    actions.append(saveButton, cancelButton, error);
-    box.append(input, actions);
-    msgEl.appendChild(box);
-    input.focus();
-
-    cancelButton.addEventListener('click', function() { box.remove(); });
-    saveButton.addEventListener('click', async function() {
-        const edited = input.value.trim();
-        if (!edited) {
-            error.hidden = false;
-            error.textContent = t('edit_message_empty');
-            return;
-        }
-        saveButton.disabled = true;
-        try {
-            const response = await fetchWithCSRF(
-                '/api/sessions/' + encodeURIComponent(currentSessionId) + '/messages/' + encodeURIComponent(messageId) + '/edit',
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ text: edited })
-                }
-            );
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok || data.error) {
-                error.hidden = false;
-                error.textContent = data.error || t('edit_message_failed');
-                saveButton.disabled = false;
-                return;
-            }
-            box.remove();
-            trackBranchQueuedRequest(data);
-            if (window.IS_RELOADING) return;
-            if (typeof window.loadMessages === 'function') {
-                Promise.resolve(window.loadMessages(currentSessionId)).catch(function() {});
-            }
-        } catch (e) {
-            error.hidden = false;
-            error.textContent = t('edit_message_failed');
-            saveButton.disabled = false;
-        }
-    });
-}
-
 async function regenerateMessage(msgEl) {
     if (!msgEl || msgEl.dataset.regenerating === 'true') return;
     const container = document.getElementById('chat-messages');
@@ -275,6 +188,5 @@ async function regenerateMessage(msgEl) {
 
 window.ensureMessageActions = ensureMessageActions;
 window.applyBranchMetadata = applyBranchMetadata;
-window.startEditMessage = startEditMessage;
 window.regenerateMessage = regenerateMessage;
 window.refreshRegenerateButtons = refreshRegenerateButtons;

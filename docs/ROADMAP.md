@@ -10,7 +10,7 @@ This list is not a commitment. Items move when their priority changes, and an it
 citations, instant search with session groups and pinning, the installable PWA with
 browser notifications and optional background Web Push, the observability pack with
 stage-duration and GPU-lock wait metrics, the admin update check and
-`deploy.sh --rollback`, message editing, latest-answer regeneration and variant
+`deploy.sh --rollback`, latest-answer regeneration and variant
 branches that keep the following tail visible, targeted document edits, and the
 answer text hygiene and private-context fixes. The delivered work is in
 [../CHANGELOG.md](../CHANGELOG.md); the research verdicts recorded during the line
@@ -110,8 +110,8 @@ below. No next release line is open yet.
 The review suggestions and their follow-ups were implemented in v14.2 (see CHANGELOG):
 RAG source citations, session search/groups/pinning, the observability pack with
 per-stage and GPU-lock metrics, the installable PWA with local and optional background
-Web Push notifications, the admin update check plus `deploy.sh --rollback`, message
-editing/regeneration/branching, and targeted edits inside a document. Remaining larger
+Web Push notifications, the admin update check plus `deploy.sh --rollback`, latest-answer
+regeneration and variant branching, and targeted edits inside a document. Remaining larger
 follow-ups:
 
 - **A bundled push relay for offline networks** — the optional Web Push sends through the

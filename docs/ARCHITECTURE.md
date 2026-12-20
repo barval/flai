@@ -525,7 +525,7 @@ search plus a substring fallback, and accepts `group_id="__ungrouped__"` or a gr
 back owner-scoped group CRUD, moving a session and pinning it; pinned sessions sort first.
 `tests/test_session_search.py` pins the route filters, validation and UI wiring.
 
-### Message editing, regeneration and branches (v14.2)
+### Answer regeneration and branches (v14.2)
 
 `messages.parent_id` links every message to the previous message on its branch and
 `chat_sessions.active_leaf_id` names the visible tip; startup backfills existing linear rows
@@ -541,13 +541,10 @@ Routes (owner-scoped): `GET /api/sessions/<id>/messages` returns the active path
 selects a variant and returns the active leaf. When the selected variant has no descendants of
 its own, the first message of the currently active tail is re-parented under it and the existing
 leaf stays active, so flipping through regeneration variants keeps every later message visible;
-a variant with its own descendants activates its newest descendant leaf. `POST /api/sessions/<id>/messages/<mid>/edit`
-creates a sibling user message with the new text (text and image attachments) and requeues the
-answer; `POST /api/sessions/<id>/messages/<mid>/regenerate` answers the original user message
+a variant with its own descendants activates its newest descendant leaf. `POST /api/sessions/<id>/messages/<mid>/regenerate` answers the original user message
 again as a new active sibling with `skip_memory_extract`; it refuses an answer that already
-has later messages (`db.message_has_children`) so the visible tail is never hidden. Branch mutations clear the rolling
-summary so it is rebuilt from the active path. The chat UI shows an inline editor (✏️), a
-regenerate action (🔄, last answer only) and a variant switcher (`◀ 1/N ▶`) on sibling user/assistant messages.
+has later messages (`db.message_has_children`) so the visible tail is never hidden. Sent user messages are not edited: the old edit route and button are gone. Branch mutations clear the rolling
+summary so it is rebuilt from the active path. The chat UI shows a regenerate action (🔄, last answer only) and a variant switcher (`◀ 1/N ▶`) on sibling assistant answers.
 Tests: `tests/test_message_branching.py`.
 
 ### Admin update check and deployment rollback (v14.2)

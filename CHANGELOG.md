@@ -40,18 +40,19 @@
   a mandatory pre-rollback PostgreSQL dump, restores the previous tag, and warns that
   database schema changes are not reversed. Tests: `tests/test_admin_update_check.py`,
   `tests/test_deploy_rollback.py`.
-- **Message editing, answer regeneration and branching.** `messages.parent_id` and
+- **Answer regeneration and variants.** `messages.parent_id` and
   `chat_sessions.active_leaf_id` form a message tree (existing linear rows are backfilled);
   history/context reads follow the active branch, branch mutations clear the rolling
-  summary, and regeneration skips memory extraction. New owner-scoped routes switch a
-  variant, edit a user message (creating a sibling and requeueing the answer), and
-  regenerate the latest answer as a new active sibling; earlier answers are refused by the
-  route and lose the button, with a localized notice. Switching to a variant that has no
+  summary, and regeneration skips memory extraction. `POST /api/sessions/<id>/messages/<mid>/regenerate`
+  answers the original user message again as a new active sibling; earlier answers are refused
+  by the route and lose the button, with a localized notice. Switching to a variant that has no
   descendants re-parents the active tail under it, so every later message stays visible and
-  the selected variant plus the shared tail feed the model context. The chat UI has an
-  inline editor (✏️), regenerate button (🔄, last answer only) and variant switcher
-  (`◀ 1/N ▶`); the assistant help explains the message controls and session groups. Tests:
-  `tests/test_message_branching.py`, `tests/test_help_topics.py`.
+  the selected variant plus the shared tail feed the model context. The chat UI shows a
+  regenerate button (🔄, last answer only) and variant switcher (`◀ 1/N ▶`); sent user
+  messages are not edited in place (the edit route and ✏️ button are removed, so audio and
+  voice messages have no edit affordance either). The assistant help explains the remaining
+  controls and session groups. Tests: `tests/test_message_branching.py`,
+  `tests/test_help_topics.py`.
 - **Targeted edits inside a document.** `edit_document` accepts an `edits` list with
   locators — unique `replace` snippet, markdown `heading` section, spreadsheet `row` or
   `cell` (optional sheet) — beside whole-body replacement, refusing ambiguous/missing

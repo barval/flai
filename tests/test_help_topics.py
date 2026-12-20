@@ -183,12 +183,14 @@ def test_both_languages_have_the_same_sections_in_same_order():
 def test_chat_interface_reference_explains_message_buttons():
     sections = {lang: parse_reference_file(path) for lang, path in REFERENCE_PATHS.items()}
     for lang, controls in (
-        ("en", ("🗣️", "📋", "✏️", "🔄", "💾")),
-        ("ru", ("🗣️", "📋", "✏️", "🔄", "💾")),
+        ("en", ("🗣️", "📋", "🔄", "💾")),
+        ("ru", ("🗣️", "📋", "🔄", "💾")),
     ):
         body = sections[lang]["chat_interface"]
         for control in controls:
             assert control in body, (lang, control)
+    assert "✏️" not in sections["en"]["chat_interface"]
+    assert "✏️" not in sections["ru"]["chat_interface"]
     assert "regenerate" in sections["en"]["chat_interface"].lower()
     assert "заново" in sections["ru"]["chat_interface"]
     for lang in ("en", "ru"):

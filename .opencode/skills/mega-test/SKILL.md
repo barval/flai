@@ -144,7 +144,8 @@ this cheap baseline before the first case and again after cleanup:
   `application/manifest+json` with `display: standalone` and 192/512 icons; `/sw.js`
   answers 200 with `Service-Worker-Allowed: /`; PostgreSQL has `session_groups`,
   `chat_sessions.group_id`/`pinned`, `chat_sessions.active_leaf_id`, `messages.parent_id`
-  and `push_subscriptions`; both files under `monitoring/` exist and every `flai_*` series
+  and `push_subscriptions` (legacy `session_folders`/`folder_id` are already migrated);
+  both files under `monitoring/` exist and every `flai_*` series
   they name is declared/served by `/metrics` (including `flai_stage_duration_seconds` and
   `flai_gpu_lock_wait_seconds` after a completed chat turn).
 - Gzip and logging: `curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip'
@@ -181,6 +182,8 @@ question, a calculation, a search, a document question, a generated file, an upl
 file and one refused request. Check:
 
 - the answer is in that language (not the other one, not mixed);
+- ordinary answers contain no CJK/Kana/Hangul runs glued directly to Cyrillic or Latin
+  letters outside code; requested or quoted foreign-script text stays intact (J08);
 - UI labels and status stages are localised;
 - an error message is localised and starts with the warning sign;
 - a Cyrillic PDF renders text, not boxes;
@@ -303,6 +306,10 @@ model's sentence.
 - **Migration/cleanup:** `memory-migrate-slm --dry-run` reports without writing;
   startup creates no automatic history import. Remove the synthetic memory rows during
   Phase 9 or delete the synthetic account (account deletion erases both tables).
+- **Private context on identity turns:** with a stored profile fact, a fresh "who are
+  you?" turn describes the assistant only — the kernel marks it as needing no memory
+  and the personal-fact block is not injected — while an explicit "what do you know
+  about me?" question still recalls the stored facts (M06).
 
 ### 7. API
 
@@ -367,7 +374,9 @@ self-diagnostic request returns problems and warnings with advice first and a
 `tasks`/`task_steps` row, no `scheduler_items` row, no action tool call other than
 `flai_check` and no extra queued action task may appear for a help request — including
 one phrased with an action verb (N02). A help turn that creates anything is a finding
-even when its explanation is good.
+even when its explanation is good. N06 checks the `chat_interface` answer for message
+buttons, latest-answer-only regeneration, variant switching that keeps later messages
+visible, session groups and the `➕` new-group button.
 
 **N04 needs a sidecar that is down at the time of the sweep.** With one down, a
 web-chat request whose failure is wired to a topic (for example a song/`music`, video,
@@ -391,8 +400,9 @@ artifact, record the finding and delete the file through the normal delete path.
 ### 8.6 UI, PWA, observability and release surfaces (block O)
 
 Block O covers the v14.2 user surfaces that do not ride the chat pipeline: RAG citation
-links, the Sessions panel search/folders/pinning, inline message editing/regeneration and
-variant branches, targeted document edits, the installable PWA with local and optional
+links, the Sessions panel search/groups/pinning (`➕` new-group button), inline message
+editing/regeneration (last answer only), variant switching that keeps the follow-up tail
+visible, targeted document edits, the installable PWA with local and optional
 background Web Push notifications, the admin update check, the metrics/dashboard pack and
 deploy rollback preconditions.
 Read evidence from the DOM/network log, the API response or the generated files — not

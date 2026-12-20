@@ -49,6 +49,8 @@ def test_skill_forbids_actions_and_admin_paths():
     assert "perform the action" in english.body.lower()
     assert "flai_check" in english.body
     assert "flai_check" in russian.body
+    assert "chat_interface" in english.body
+    assert "chat_interface" in russian.body
     for body in (english.body, russian.body):
         for forbidden in ADMIN_PATH_FORBIDDEN:
             assert forbidden not in body

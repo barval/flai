@@ -86,11 +86,12 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 ## 🆕 What's New in v14.2
 
 - **RAG answers cite their sources** — numbered retrieved chunks become clickable links that open the document preview, never exposing paths or other users' files.
-- **Instant session search, folders and pinning** — search titles and messages without a model call, organise sessions in folders and pin important chats.
+- **Instant session search, groups and pinning** — search titles and messages without a model call, organise sessions in groups and pin important chats.
 - **Installable PWA with browser notifications and optional background Web Push** — the web UI installs on HTTPS/localhost; reminders and finished tasks notify through the service worker, and an opt-in background Web Push can reach closed browsers through the browser push service (local scheduler webhook stays as fallback).
 - **Monitoring pack and detailed metrics** — import the bundled Grafana dashboard and load Prometheus alert rules for existing `/metrics` series plus per-stage duration and GPU-lock wait histograms; Grafana itself stays out of the stack (AGPL-3.0).
 - **Admin update check and `deploy.sh --rollback`** — an explicit cached update button, previous image tag state and a rollback that always takes a PostgreSQL backup first.
-- **Message editing, answer regeneration and branching** — edit a sent message inline, regenerate an answer, and switch between answer variants; history/context follow the active branch.
+- **Message editing, answer regeneration and branching** — edit a sent message inline, regenerate the latest answer (🔄), and switch between answer variants (◀/▶) while later messages stay visible; history and context follow the selected variant and the shared tail.
+- **Answer language hygiene and private context** — accidental glued foreign-script inserts are stripped from answers without touching meaningful quoted, code or translated text, and identity or small-talk questions no longer recite stored personal facts.
 - **Targeted edits inside a document** — change one unique snippet, markdown section, spreadsheet row or cell while keeping the rest of a generated document and recording the change in its versions.
 - **Expired sessions are noticed when the tab wakes and before a message is sent** — the liveness poll no longer extends the session, and the typed text is kept across the login redirect.
 - **Text selection stays readable on message bubbles** in both the light and dark themes.
@@ -121,7 +122,7 @@ You do not need to enable everything: the basic installation already gives you c
 - **Deep analysis (RLM)** — a reasoning model works through your selected documents and an attached image step by step, with a sandboxed Python executor, sub-model calls, live lookups and a collapsible trace. → [DEEP_ANALYSIS.md](docs/DEEP_ANALYSIS.md)
 - **Network diagnostics** — DNS, whois, ping, traceroute, open ports, HTTP/TLS and link speed, each a typed tool that runs one program without a shell. The sidecar is optional, access is granted per user, and every call leaves an audit line. → [NET_TOOLS.md](docs/NET_TOOLS.md)
 - **Response styles** — neutral, academic, professional, friendly or funny, switchable in the chat header.
-- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, folders and pinned chats, inline message editing, answer regeneration and variant branches, exportable as HTML with embedded media.
+- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, groups and pinned chats, inline message editing, answer regeneration and variant branches, exportable as HTML with embedded media.
 
 ### 🎨 Media
 - **Image generation** — stable-diffusion.cpp with automatic prompt optimization. → [IMAGE_GENERATION.md](docs/IMAGE_GENERATION.md)

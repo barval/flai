@@ -7,11 +7,12 @@
   link and the chat client opens the caller's document preview instead of downloading. The
   citation prompt is installed in both languages and only links to retrieved, readable
   documents. Tests: `tests/test_rag_citations.py`.
-- **Instant session search, folders and pinning.** `GET /api/sessions` accepts `q`
+- **Instant session search, groups and pinning.** `GET /api/sessions` accepts `q`
   (PostgreSQL full-text plus substring fallback over titles and messages, no model call) and
-  `folder_id`; `session_folders` plus `chat_sessions.folder_id`/`pinned` back the new
-  folder CRUD, per-session folder and pin endpoints, and the Sessions toolbar/filter UI.
-  Tests: `tests/test_session_search.py`.
+  `group_id`; `session_groups` plus `chat_sessions.group_id`/`pinned` back the new
+  group CRUD, per-session group and pin endpoints, and the Sessions toolbar/filter UI.
+  Existing `session_folders`/`folder_id` databases are migrated automatically at startup
+  (see Migration). Tests: `tests/test_session_search.py`.
 - **Installable PWA and browser notifications.** `/manifest.webmanifest` and root-scoped
   `/sw.js` make the web UI installable on HTTPS/localhost; the service worker never caches
   API/admin responses. The profile button requests notification permission, and reminders
@@ -44,8 +45,13 @@
   history/context reads follow the active branch, branch mutations clear the rolling
   summary, and regeneration skips memory extraction. New owner-scoped routes switch a
   variant, edit a user message (creating a sibling and requeueing the answer), and
-  regenerate an answer (creating a new active sibling); the chat UI has an inline editor,
-  regenerate button and variant switcher. Tests: `tests/test_message_branching.py`.
+  regenerate the latest answer as a new active sibling; earlier answers are refused by the
+  route and lose the button, with a localized notice. Switching to a variant that has no
+  descendants re-parents the active tail under it, so every later message stays visible and
+  the selected variant plus the shared tail feed the model context. The chat UI has an
+  inline editor (✏️), regenerate button (🔄, last answer only) and variant switcher
+  (`◀ 1/N ▶`); the assistant help explains the message controls and session groups. Tests:
+  `tests/test_message_branching.py`, `tests/test_help_topics.py`.
 - **Targeted edits inside a document.** `edit_document` accepts an `edits` list with
   locators — unique `replace` snippet, markdown `heading` section, spreadsheet `row` or
   `cell` (optional sheet) — beside whole-body replacement, refusing ambiguous/missing
@@ -58,6 +64,17 @@
 
 ### Fixed
 
+- **Personal facts stay out of unrelated answers.** `_active_facts_block()` is now called
+  only when `skip_slm` is false; the request kernel marks identity and small-talk requests
+  as needing no memory and the answer prompts forbid reciting the user's profile unless
+  asked. Stored facts are still recalled when the question actually needs them. Tests:
+  `tests/test_context_assembly.py`.
+- **Accidental glued foreign-script inserts are removed from answers.**
+  `app/text_hygiene.py:sanitize_foreign_script_insertions()` strips CJK/Kana/Hangul runs
+  glued directly to Cyrillic or Latin letters on both answer-save paths, while spaced,
+  quoted, code and all-CJK content is left untouched; the answer prompts also state the
+  response-language rule and forbid unrequested script switches. Tests:
+  `tests/test_text_hygiene.py`.
 - **Expired sessions are noticed when the tab wakes and before a message is sent.**
   `_FlaiSessionInterface.should_set_cookie()` keeps the `/api/session` liveness poll out
   of the eight-hour idle timeout, every 401 under `/api/` carries `session_expired`, and
@@ -75,6 +92,17 @@
   `generate_music` unless the person asks for music. Tests:
   `tests/test_kernel_route.py`, `tests/test_kernel_tool_selection.py`,
   `tests/test_tool_call_wiring.py`, `tests/test_chat_engine_wiring.py`.
+
+### Migration
+
+- **Session folders become session groups.** `init_db()` renames `session_folders` to
+  `session_groups`, `chat_sessions.folder_id` to `group_id`, and their index and
+  constraints (`idx_session_folders_user_name` to `idx_session_groups_user_name`,
+  `session_folders_pkey` to `session_groups_pkey`, `session_folders_id_not_null` to
+  `session_groups_id_not_null`) on startup. Existing groups, names and session assignments are
+  preserved, the migration is idempotent, and the old `/api/session-folders` endpoint is
+  gone (the new endpoint is `/api/session-groups`). Take the usual database backup before
+  the first start of v14.2.
 
 ## [v14.1] — 2026-12-19
 

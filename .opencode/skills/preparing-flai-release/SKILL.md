@@ -366,6 +366,17 @@ and a prompt line is the easiest change to ship without evidence. The rule:
   another" rule changed nothing across runs, and was removed rather than kept.
 - **A rule that fixes a routing or content class needs a case that fails without it.** Name
   the case in the commit message, the way a test is named.
+- **Answer language hygiene and memory gating (v14.2).** `app/text_hygiene.py` must be
+  called on both answer-save paths, and `tests/test_text_hygiene.py` must keep spaced,
+  quoted, code and all-CJK content intact while removing glued CJK/Kana/Hangul runs
+  (`prompts/{en,ru}/chat.template`, `chat_simple.template`, `reasoning.template` carry the
+  language-lock rule). `tests/test_context_assembly.py` must prove `_active_facts_block()`
+  is skipped when `skip_slm` is true and that prompts forbid reciting personal facts.
+  `tests/test_help_topics.py` must prove the `chat_interface` reference names message
+  controls, latest-answer-only regeneration, variant switching and session groups.
+  Release docs/README/help text must say **groups**, `session_groups` and `group_id` —
+  `session_folders`/`folder_id` remain only in migration code, migration tests and the
+  CHANGELOG Migration section; the new-group button is `➕` with title "New group".
 - **A model-dependent behaviour that no rule changes is a limitation, not a defect to keep
   patching.** Write it down (see the report's "Measured limitations") with the rep counts and
   what was tried, so the next release does not repeat the experiment.
@@ -964,6 +975,7 @@ Check and record evidence:
 | Performance and idle guards (v14.0) | `tests/test_db_pool.py`, `tests/test_rag_batch_indexing.py`, `tests/test_rag_lexical_stats.py`, `tests/test_kokoro_idle.py`, `tests/test_sidecar_idle.py`, `tests/test_idle_resource_guards.py`, `tests/test_gguf_meta.py`, `tests/test_open_fds_metric.py`, `tests/test_compression.py`, `tests/test_logging_config.py` — one file per command | PASS / NOT VERIFIED |
 | v14.2 surfaces: citations, sessions, PWA, monitoring, update/rollback | `tests/test_rag_citations.py`, `tests/test_session_search.py`, `tests/test_pwa.py`, `tests/test_monitoring_pack.py`, `tests/test_admin_update_check.py`, `tests/test_deploy_rollback.py` — one file per command | PASS / NOT VERIFIED |
 | v14.2 follow-ups: branching, Web Push, detailed metrics, targeted document edits | `tests/test_message_branching.py`, `tests/test_web_push.py`, `tests/test_metrics_detail.py`, `tests/test_document_targeted_edits.py`, `tests/test_document_formats.py` — one file per command | PASS / NOT VERIFIED |
+| v14.2 answer hygiene, memory gating, help controls, session groups | `tests/test_text_hygiene.py`, `tests/test_context_assembly.py`, `tests/test_help_topics.py`, `tests/test_session_search.py` — one file per command | PASS / NOT VERIFIED |
 | Legacy attachment backfill is safe and idempotent | `tests/test_cli.py` (scratch `*_test` DB) plus a dry-run on the target install: `WOULD CLEAR` only when the file exists, `WOULD RESTORE` when missing; a second run changes 0 rows; `SELECT COUNT(*) FROM messages WHERE file_data IS NOT NULL` = 0 | PASS / NOT VERIFIED |
 | Idle/resource baseline observed live | `/metrics` exposes `flai_open_fds` and it stays stable between requests; hidden-tab polling is paused (no `/api/queue/status` from a hidden tab); an idle-stopped optional sidecar wakes on its first real request | PASS / NOT VERIFIED |
 | API docs (paths) | `tests/test_api_docs.py` | PASS / FAIL |

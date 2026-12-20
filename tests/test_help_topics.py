@@ -191,6 +191,12 @@ def test_chat_interface_reference_explains_message_buttons():
             assert control in body, (lang, control)
     assert "regenerate" in sections["en"]["chat_interface"].lower()
     assert "заново" in sections["ru"]["chat_interface"]
+    for lang in ("en", "ru"):
+        body = sections[lang]["chat_interface"]
+        assert "➕" in body, lang
+        assert "📁" not in body, lang
+    assert "group" in sections["en"]["chat_interface"].lower()
+    assert "групп" in sections["ru"]["chat_interface"].lower()
 
 
 def test_every_section_is_non_empty_and_within_the_cap():

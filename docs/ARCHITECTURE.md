@@ -538,7 +538,10 @@ chains notices/transcripts/answers across requeues through `add_request()`.
 
 Routes (owner-scoped): `GET /api/sessions/<id>/messages` returns the active path plus
 `branch_index`/`branch_count`/`sibling_ids` and `active_leaf_id`; `POST /api/sessions/<id>/branch`
-selects a variant's newest descendant leaf; `POST /api/sessions/<id>/messages/<mid>/edit`
+selects a variant and returns the active leaf. When the selected variant has no descendants of
+its own, the first message of the currently active tail is re-parented under it and the existing
+leaf stays active, so flipping through regeneration variants keeps every later message visible;
+a variant with its own descendants activates its newest descendant leaf. `POST /api/sessions/<id>/messages/<mid>/edit`
 creates a sibling user message with the new text (text and image attachments) and requeues the
 answer; `POST /api/sessions/<id>/messages/<mid>/regenerate` answers the original user message
 again as a new active sibling with `skip_memory_extract`; it refuses an answer that already

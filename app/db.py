@@ -543,27 +543,31 @@ def message_has_children(session_id: str, message_id: int) -> bool:
         return c.fetchone() is not None
 
 
-def resolve_branch_leaf(session_id: str, message_id: int) -> int | None:
-    """Make *message_id*'s branch active; return its newest descendant leaf."""
-    with get_db() as conn:
-        c = conn.cursor()
-        c.execute(
-            "SELECT id, parent_id FROM messages WHERE session_id = %s ORDER BY timestamp ASC, id ASC",
-            (session_id,),
-        )
-        rows = [dict(row) for row in c.fetchall()]
-        if not rows:
-            return None
-        order = {int(row["id"]): index for index, row in enumerate(rows)}
-        if int(message_id) not in order:
-            return None
-        children: dict[int, list[int]] = {}
-        for row in rows:
-            parent = row.get("parent_id")
-            if parent is not None:
-                children.setdefault(int(parent), []).append(int(row["id"]))
+def _plan_branch_switch(
+    rows: list[dict[str, Any]], active_leaf: int | None, message_id: int
+) -> tuple[str, int, int] | None:
+    """Decide which tree change selects *message_id* as the visible variant.
+
+    Returns ``("reparent", tail_root, active_leaf)`` when the selected variant
+    has no descendants of its own and the active conversation continues after
+    a sibling variant: the first tail message is moved under the selected
+    variant so flipping through regeneration variants keeps the later messages
+    visible. Returns ``("activate", leaf, leaf)`` when the variant's own
+    descendant chain becomes active (the previous branch behavior).
+    """
+    by_id = {int(row["id"]): row for row in rows}
+    if message_id not in by_id:
+        return None
+    order = {int(row["id"]): index for index, row in enumerate(rows)}
+    children: dict[int, list[int]] = {}
+    for row in rows:
+        parent = row.get("parent_id")
+        if parent is not None:
+            children.setdefault(int(parent), []).append(int(row["id"]))
+
+    if children.get(message_id):
         subtree: set[int] = set()
-        stack = [int(message_id)]
+        stack = [message_id]
         while stack:
             node = stack.pop()
             if node in subtree:
@@ -572,7 +576,65 @@ def resolve_branch_leaf(session_id: str, message_id: int) -> int | None:
             stack.extend(children.get(node, []))
         leaves = [node for node in subtree if not children.get(node)]
         leaf = max(leaves, key=lambda node: order[node])
-        c.execute("UPDATE chat_sessions SET active_leaf_id = %s WHERE id = %s", (leaf, session_id))
+        return ("activate", leaf, leaf)
+
+    target = by_id[message_id]
+    if active_leaf is not None and active_leaf in by_id:
+        path: list[int] = []
+        seen: set[int] = set()
+        node: int | None = active_leaf
+        while node is not None and node in by_id and node not in seen:
+            seen.add(node)
+            path.append(node)
+            parent = by_id[node].get("parent_id")
+            node = int(parent) if parent is not None else None
+        path.reverse()
+        for index, node_id in enumerate(path[:-1]):
+            if node_id == message_id:
+                continue
+            sibling = by_id[node_id]
+            if (
+                sibling.get("parent_id") == target.get("parent_id")
+                and sibling.get("role") == target.get("role")
+                and _is_branchable(sibling)
+                and _is_branchable(target)
+            ):
+                tail_root = path[index + 1]
+                return ("reparent", tail_root, active_leaf)
+
+    return ("activate", message_id, message_id)
+
+
+def resolve_branch_leaf(session_id: str, message_id: int) -> int | None:
+    """Make *message_id*'s variant visible; return the resulting active leaf."""
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "SELECT id, parent_id, role, model_name, scheduler_kind"
+            " FROM messages WHERE session_id = %s ORDER BY timestamp ASC, id ASC",
+            (session_id,),
+        )
+        rows = [dict(row) for row in c.fetchall()]
+        if not rows:
+            return None
+        target_id = int(message_id)
+        if target_id not in {int(row["id"]) for row in rows}:
+            return None
+        c.execute("SELECT active_leaf_id FROM chat_sessions WHERE id = %s", (session_id,))
+        session_row = c.fetchone()
+        raw_leaf = session_row["active_leaf_id"] if session_row else None
+        active_leaf = int(raw_leaf) if raw_leaf is not None else None
+        plan = _plan_branch_switch(rows, active_leaf, target_id)
+        if plan is None:
+            return None
+        action, value, leaf = plan
+        if action == "reparent":
+            c.execute(
+                "UPDATE messages SET parent_id = %s WHERE id = %s AND session_id = %s",
+                (target_id, value, session_id),
+            )
+            return leaf
+        c.execute("UPDATE chat_sessions SET active_leaf_id = %s WHERE id = %s", (value, session_id))
         return leaf
 
 

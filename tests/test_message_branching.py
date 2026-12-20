@@ -284,3 +284,72 @@ def test_branching_ui_and_translations_are_wired():
             "Editing and regeneration are available only for text messages and messages with attached images",
         ):
             assert f'msgid "{msgid}"' in text
+
+
+def _branch_rows():
+    """A conversation whose second answer has a regeneration variant and a tail."""
+    return [
+        {"id": 1, "parent_id": None, "role": "user", "model_name": None, "scheduler_kind": None},
+        {"id": 2, "parent_id": 1, "role": "assistant", "model_name": "reasoning", "scheduler_kind": None},
+        {"id": 3, "parent_id": 1, "role": "assistant", "model_name": "reasoning", "scheduler_kind": None},
+        {"id": 4, "parent_id": 3, "role": "user", "model_name": None, "scheduler_kind": None},
+        {"id": 5, "parent_id": 4, "role": "assistant", "model_name": "reasoning", "scheduler_kind": None},
+    ]
+
+
+@pytest.mark.unit
+def test_switching_to_a_variant_without_children_keeps_the_following_tail():
+    rows = _branch_rows()
+    plan = db._plan_branch_switch(rows, 5, 2)
+    assert plan == ("reparent", 4, 5)
+    assert db._plan_branch_switch(rows, 5, 3) == ("activate", 5, 5)
+
+
+@pytest.mark.unit
+def test_switching_back_moves_the_tail_again():
+    rows = _branch_rows()
+    rows[3]["parent_id"] = 2
+    assert db._plan_branch_switch(rows, 5, 3) == ("reparent", 4, 5)
+    assert db._plan_branch_switch(rows, 5, 2) == ("activate", 5, 5)
+
+
+@pytest.mark.unit
+def test_resolve_branch_leaf_reparents_the_tail_and_keeps_the_leaf():
+    rows = _branch_rows()
+    executed = []
+
+    class FakeCursor:
+        def __init__(self):
+            self.result = []
+
+        def execute(self, sql, params=None):
+            normalized = " ".join(sql.split())
+            executed.append((normalized, params))
+            if "FROM messages" in normalized:
+                self.result = rows
+            elif "SELECT active_leaf_id" in normalized:
+                self.result = [{"active_leaf_id": 5}]
+
+        def fetchall(self):
+            return list(self.result)
+
+        def fetchone(self):
+            return self.result[0] if self.result else None
+
+    class FakeConn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def cursor(self):
+            return FakeCursor()
+
+    with patch.object(db, "get_db", return_value=FakeConn()):
+        leaf = db.resolve_branch_leaf("s1", 2)
+    assert leaf == 5
+    updates = [entry for entry in executed if entry[0].startswith("UPDATE")]
+    assert updates == [
+        ("UPDATE messages SET parent_id = %s WHERE id = %s AND session_id = %s", (2, 4, "s1"))
+    ]

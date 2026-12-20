@@ -52,6 +52,10 @@
   locators before writing; the version note records what changed and the versions dialog
   keeps its diff. Tests: `tests/test_document_targeted_edits.py`.
 
+### Changed
+
+- **Dependency refresh for v14.2.** `requirements.lock` moved to gunicorn 27.0.1, tree-sitter 0.27.0, protobuf 7.37.1, regex 2026.12.19 and xlsxwriter 3.3.7; the Python/Debian base digests, DOMPurify 3.5.1 (closes 24 advisories), marked 18.4.2, 3d-force-graph 1.81.2 and force-graph 1.52.1 were refreshed. Runtime images moved to PostgreSQL 19.0 (dump/restore into a fresh volume, counts preserved), Redis 8.12.2, SearXNG 2026.12.19, Whisper 2.0.1, llama-swap v284 with llama.cpp b13499 and stable-diffusion.cpp commit `da36a8e`. Sidecars moved to soundfile 0.14.0, Demucs 4.1.0, torch 2.16.0/torchaudio 2.11.1 (plus LTX CPU torch 2.16.0/torchvision 0.29.1), Piper Flask 3.1.3 and gunicorn 27.0.1; LTX/ACE-Step commits and dependencies are pinned. The sd.cpp wrapper now uses `--backend te=cpu` and `--attn-type off,diffusion=flash`. Heavy live gates (image, Wan/LTX video, music, WeMM, voice isolation) passed sequentially with host-memory guarding; docs: `docs/UPGRADES*.md`; tests: `tests/test_runtime_pins.py`, `tests/test_video_backends.py`.
+
 ### Fixed
 
 - **Expired sessions are noticed when the tab wakes and before a message is sent.**

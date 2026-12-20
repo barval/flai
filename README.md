@@ -95,6 +95,7 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 - **Expired sessions are noticed when the tab wakes and before a message is sent** — the liveness poll no longer extends the session, and the typed text is kept across the login redirect.
 - **Text selection stays readable on message bubbles** in both the light and dark themes.
 - **SVG requests stay SVG, and tools the model was not offered cannot run** — the `svg-graphics` skill wins over the raster image route, and an empty tool list no longer exposes background media generators.
+- **Dependency refresh** — PostgreSQL 19.0, Redis 8.12.2, SearXNG 2026.12.19, Whisper 2.0.1, llama-swap v284/llama.cpp b13499, stable-diffusion.cpp `da36a8e`, DOMPurify 3.5.1, marked 18.4.2, Demucs 4.1.0 and torch 2.16.0 are in the stack; heavy media paths were re-verified live.
 
 ## 🖼 Demo
 

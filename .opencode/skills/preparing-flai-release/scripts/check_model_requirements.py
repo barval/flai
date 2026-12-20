@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The pinned inference build and the default model's requirements are one claim.
 
-A release moved llama-swap to v283 / llama.cpp b13360 and, since v13.9, made
+A release moved llama-swap to v284 / llama.cpp b13499 and, since v13.9, made
 Qwen4 GSQ-RCO IQ3_XXS the default on 16 and 24+ GB cards. Qwen4 keeps its
 10.7 GiB n-gram table in system RAM, so those tiers bring 32 GB. Both facts are
 invisible to ruff and mypy: the code is right, the prose is stale.

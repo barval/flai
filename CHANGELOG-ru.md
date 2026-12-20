@@ -53,6 +53,10 @@
   неоднозначные/отсутствующие локаторы до записи; заметка версии фиксирует изменения, а
   диалог версий сохраняет diff. Тесты: `tests/test_document_targeted_edits.py`.
 
+### Изменено
+
+- **Обновление зависимостей v14.2.** `requirements.lock` обновлён до gunicorn 27.0.1, tree-sitter 0.27.0, protobuf 7.37.1, regex 2026.12.19 и xlsxwriter 3.3.7; обновлены digest базовых Python/Debian-образов, DOMPurify 3.5.1 (закрывает 24 advisory), marked 18.4.2, 3d-force-graph 1.81.2 и force-graph 1.52.1. Образы рантайма переведены на PostgreSQL 19.0 (dump/restore в новый volume, счётчики сохранены), Redis 8.12.2, SearXNG 2026.12.19, Whisper 2.0.1, llama-swap v284 с llama.cpp b13499 и stable-diffusion.cpp коммит `da36a8e`. Сайдкары обновлены до soundfile 0.14.0, Demucs 4.1.0, torch 2.16.0/torchaudio 2.11.1 (плюс LTX CPU torch 2.16.0/torchvision 0.29.1), Piper Flask 3.1.3 и gunicorn 27.0.1; зависимости и коммиты LTX/ACE-Step закреплены. Обёртка sd.cpp теперь использует `--backend te=cpu` и `--attn-type off,diffusion=flash`. Тяжёлые живые гейты (изображение, видео Wan/LTX, музыка, WeMM, изоляция голоса) пройдены последовательно с контролем памяти хоста; документация: `docs/UPGRADES*.md`; тесты: `tests/test_runtime_pins.py`, `tests/test_video_backends.py`.
+
 ### Исправлено
 
 - **Истёкшие сессии замечаются при пробуждении вкладки и перед отправкой сообщения.**

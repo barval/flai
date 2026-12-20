@@ -64,7 +64,7 @@ The authoritative procedure is the superpowers skills (`writing-plans`, `subagen
 - No branch and no worktree without explicit approval. The development stack is bind-mounted to this checkout, so a worktree has no services.
 - Plan approval authorizes only the files named in the plan. Anything else stops and asks.
 - Subagents never run pytest, docker commands or database commands. The lead runs one narrow test file (or a `::`/`-k` selection) per task and records the exact command and its result in the ledger.
-- Handoff: release -> `preparing-flai-release`; server -> `deploying-flai`.
+- Handoff: release -> `preparing-flai-release`; release publication -> `releasing-flai`; server -> `deploying-flai`.
 
 ## Knowledge Graph (graphify)
 

@@ -1016,6 +1016,8 @@ reverted. v13.7 example: "answer language follows the message, not the profile â
 rule and a regeneration, 4 runs, no change, both removed". Without this section the next
 release re-runs the same experiment and reaches a different conclusion from a smaller sample.
 
+The gate ends here; publication (commit/push, `master` merge, GitHub mirror, CI loop, tag and images) belongs to `releasing-flai`.
+
 Commit and push only with approval. Commit messages are English. Push to `origin` (gitea), then verify the upstream SHA. Do not create a release tag unless the user asks for one.
 
 ## Red flags

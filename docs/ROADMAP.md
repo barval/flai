@@ -146,6 +146,17 @@ not commitments.
   - **GraphRAG with community summaries or PPR** — the graph retrieval stage already exists behind
     `GRAPH_RAG_ENABLED=false` and measured neutral on answer quality. Evaluate community summaries
     and Personalized PageRank on a set of cross-document questions before integrating either one.
+  - **TalkingHead 3D avatar (MIT, browser JavaScript class)** — study whether a real-time
+    lip-syncing 3D avatar fits the voice dialog UI and the optional 3D profile. TalkingHead renders
+    through Three.js/WebGL, plays a GLB avatar with a Mixamo-compatible rig and ARKit/Oculus viseme
+    blend shapes, and supports moods, gestures and animated emojis; the class repository is MIT,
+    but the example avatars and some animations are non-commercial and cannot be redistributed, so
+    the prototype needs a project-owned or CC0 rigged avatar. The built-in lip-sync languages do
+    not include Russian, and existing Piper/Kokoro MP3 output has no word timestamps, so the study
+    must check either a Russian viseme module or audio-driven viseme detection (`HeadAudio`), local
+    vendoring of the modules without a CDN, and whether a voice-chat avatar is worth the browser
+    WebGL cost. A generated TripoSR mesh is not a rigged humanoid and does not replace a rigged
+    avatar asset. Research spike only: a throwaway web prototype on a synthetic reply, then decide.
 
 ### Follow-ups from the 2026-12-20 review
 

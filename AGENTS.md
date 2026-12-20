@@ -333,6 +333,7 @@ FLAI is a self-hosted multimodal AI assistant running on a **single consumer NVI
   - Every user-facing string MUST be wrapped in `_()` / `self._()` / `gettext()`.
   - Always keep `translations/{en,ru}/LC_MESSAGES/messages.po` up-to-date.
   - When adding/modifying error messages, verify keys exist in BOTH `.po` files.
+  - **Check status translations too:** whenever a tool, business step, or progress stage is added or renamed, update `events.js` (`TOOL_META`, `STAGE_LABEL_KEYS`), `chat.html` `TRANSLATIONS`, and both `messages.po`/`.mo` catalogs; verify the Russian profile shows a Russian label (not a raw tool name or English fallback) and run `tests/test_tool_stages.py`.
 
 **Full localization rules** → `docs/LOCALIZATION.md`
 

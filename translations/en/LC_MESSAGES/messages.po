@@ -10005,3 +10005,9 @@ msgstr "The image could not be read."
 
 msgid "The image could not be analysed. Try again."
 msgstr "The image could not be analysed. Try again."
+
+msgid "tool_view_image"
+msgstr "Looking at the image..."
+
+msgid "👁️ Looking at the image..."
+msgstr "👁️ Looking at the image..."

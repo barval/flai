@@ -10103,3 +10103,9 @@ msgstr "Не удалось прочитать изображение."
 
 msgid "The image could not be analysed. Try again."
 msgstr "Не удалось проанализировать изображение. Попробуйте ещё раз."
+
+msgid "tool_view_image"
+msgstr "Смотрю изображение..."
+
+msgid "👁️ Looking at the image..."
+msgstr "👁️ Смотрю изображение..."

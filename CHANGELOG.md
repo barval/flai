@@ -12,6 +12,25 @@
   the router/kernel prompts treat image follow-ups as ordinary chat rather than
   history search. Tests: `tests/test_session_images.py`.
 
+### Fixed
+
+- **Web turns keep the kernel's tool selection.** The dictated-voice fallback
+  rebuilt the whole tool catalogue whenever `display_text` was absent — which is
+  every ordinary web or API turn — so `generate_music` (and other generators)
+  stayed exposed on questions about an image and a song was created in the
+  background. `_chat_tools_for_turn()` now rebuilds the catalogue only when
+  `display_text` is explicitly present and empty; normal chat keeps the kernel's
+  narrowed tools. Image-follow-up rules in the router/kernel prompts and the
+  image hint now route a question about an existing image to ordinary chat with
+  `view_image`, never RAG, search, reasoning, history, camera or generation, even
+  for a short follow-up. Tests: `tests/test_session_images.py`,
+  `tests/test_voice_isolation.py`.
+- **Image follow-up status labels are localized.** `view_image` has its own
+  `tool_view_image` label and `viewing_image` progress stage in `events.js` and
+  `chat.html`, with English and Russian catalog entries, so the Russian profile
+  never shows the raw tool name. `tests/test_tool_stages.py` now verifies every
+  tool label and stage translation in both catalogs.
+
 ### Changed
 
 - **Document cards are split into three rows.** A document card now shows the

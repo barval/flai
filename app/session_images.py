@@ -239,7 +239,7 @@ def format_session_images_section(
         for image in shown:
             line = f"- {_image_descriptor(image, lang)}"
             if image.get("caption"):
-                line += f"; context=\"{image['caption']}\""
+                line += f"; earlier message text=\"{image['caption']}\""
             lines.append(line)
         if len(images) > len(shown):
             lines.append(f"- … ещё более старых изображений: {len(images) - len(shown)} (в список не попали).")
@@ -255,7 +255,7 @@ def format_session_images_section(
     for image in shown:
         line = f"- {_image_descriptor(image, lang)}"
         if image.get("caption"):
-            line += f"; context=\"{image['caption']}\""
+            line += f"; earlier message text=\"{image['caption']}\""
         lines.append(line)
     if len(images) > len(shown):
         lines.append(f"- … {len(images) - len(shown)} older image(s) are not listed.")
@@ -277,14 +277,18 @@ def format_router_images_hint(
     )
     if lang == "ru":
         return (
-            f"Изображения в этом разговоре: {items}. Уточняющий вопрос об уже имеющемся "
-            "изображении — обычный чат с инструментом view_image, а не поиск по истории, "
-            "камера, поиск по документам или генерация изображения."
+            f"Изображения в этом разговоре: {items}. Если текущий вопрос — о том, что видно на уже "
+            "имеющемся изображении (включая количество, надпись или факт с картинки, а также короткий "
+            "уточняющий вопрос без упоминания изображения), это обычный чат с инструментом view_image, "
+            "а НЕ поиск по истории, камера, поиск по документам, поиск в интернете, рассуждение или "
+            "генерация изображения — даже если в документах есть похожие слова."
         )
     return (
-        f"Images already in this conversation: {items}. A follow-up question about an existing "
-        "image is ordinary chat with the view_image tool — never history search, camera, "
-        "document search or image generation."
+        f"Images already in this conversation: {items}. If the current question asks about what is "
+        "visible in an existing image (including a count, text or fact from the picture, or a short "
+        "follow-up that does not name the image), it is ordinary chat with the view_image tool — NEVER "
+        "history search, camera, document search, web search, reasoning or image generation, even when "
+        "documents contain similar words."
     )
 
 

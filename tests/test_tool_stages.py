@@ -34,6 +34,62 @@ def test_editing_and_restoring_have_their_own_stages():
     assert tool_stage("restore_document_version") == "restoring_document"
 
 
+def test_view_image_has_its_own_stage():
+    from app.queue import tool_stage_from_prefix
+
+    assert tool_stage("view_image", {}) == "viewing_image"
+    assert tool_stage_from_prefix("view_image", "") == "viewing_image"
+
+
+def _po_messages(path: Path) -> dict[str, str]:
+    messages: dict[str, str] = {}
+    current: str | None = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("msgid "):
+            current = line[len('msgid "') : -1]
+        elif line.startswith("msgstr ") and current is not None:
+            messages[current] = line[len('msgstr "') : -1]
+            current = None
+    return messages
+
+
+def test_every_stage_and_tool_label_is_translated_in_both_catalogs():
+    js = Path("app/static/js/events.js").read_text(encoding="utf-8")
+    html = Path("app/templates/chat.html").read_text(encoding="utf-8")
+    en = _po_messages(Path("translations/en/LC_MESSAGES/messages.po"))
+    ru = _po_messages(Path("translations/ru/LC_MESSAGES/messages.po"))
+
+    # Progress stages: the key in chat.html and a non-empty Russian translation.
+    for key in set(re.findall(r"'stage_[a-z_]+'", html)):
+        name = key.strip("'")
+        match = re.search(rf"'{name}': \{{\{{ _\('([^']+)'\)\|tojson \}}\}}", html)
+        assert match, f"{name} has no gettext msgid in chat.html"
+        msgid = match.group(1)
+        assert msgid in en, f"{msgid!r} is missing from the English catalog"
+        assert msgid in ru, f"{msgid!r} is missing from the Russian catalog"
+        assert ru[msgid], f"{msgid!r} has an empty Russian translation"
+        if msgid.isascii() and not msgid.startswith("tool_"):
+            assert ru[msgid] != msgid, f"{msgid!r} was not translated in Russian"
+
+    # Tool labels: every TOOL_META label resolves to a key present in the UI and catalogs.
+    for name, key in re.findall(r"^\s+([a-z_]+): \['[^']+', '([a-z_]+)'\],", js, re.M):
+        if not key.startswith("tool_"):
+            continue
+        match = re.search(rf"'{key}': \{{\{{ _\('([^']+)'\)\|tojson \}}\}}", html)
+        assert match, f"{name}: {key} is missing from chat.html"
+        msgid = match.group(1)
+        assert msgid in en and msgid in ru, f"{name}: {msgid!r} is missing from a .po catalog"
+        assert en[msgid] and ru[msgid], f"{name}: {msgid!r} has an empty translation"
+        assert ru[msgid] != en[msgid], f"{name}: {msgid!r} is not translated in Russian"
+
+    # The newly added tool must show a Russian label, not the raw tool name.
+    assert "view_image: ['👁️', 'tool_view_image']" in js
+    assert "viewing_image: 'stage_viewing_image'" in js
+    assert "'tool_view_image': {{ _('tool_view_image')|tojson }}" in html
+    assert ru["tool_view_image"] == "Смотрю изображение..."
+    assert ru["👁️ Looking at the image..."] == "👁️ Смотрю изображение..."
+
+
 def test_a_tool_without_a_stage_announces_nothing():
     assert tool_stage("activate_skill") is None
 

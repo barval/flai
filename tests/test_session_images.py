@@ -117,9 +117,11 @@ def test_session_and_router_sections_name_the_tool_and_the_ids():
     assert "view_image" in section
     assert "history search" in section
     hint = session_images.format_router_images_hint(images, "en")
-    assert "42:0" in hint and "view_image" in hint and "never history" in hint
+    assert "42:0" in hint and "view_image" in hint and "never history" in hint.lower()
+    assert "document search" in hint.lower()
     ru_hint = session_images.format_router_images_hint(images, "ru")
-    assert "view_image" in ru_hint and "не поиск по истории" in ru_hint
+    assert "view_image" in ru_hint and "не поиск по истории" in ru_hint.lower()
+    assert "поиск по документам" in ru_hint.lower()
 
 
 @pytest.mark.unit
@@ -293,6 +295,33 @@ def test_the_gpu_lock_guard_is_reentrant_on_the_same_thread():
     assert not queue._gpu_lock.locked()
 
 
+def test_a_web_turn_keeps_the_kernel_narrowed_tools(monkeypatch):
+    """A web turn has no display_text key; it must not get the full catalogue.
+
+    Measured: the dictated-voice fallback treated every web message as dictated,
+    exposing generate_music — and a question about an image generated a song.
+    """
+    from app.queue import _chat_tools_for_turn
+
+    fake = [
+        {"function": {"name": "view_image"}},
+        {"function": {"name": "generate_music"}},
+        {"function": {"name": "isolate_voice"}},
+    ]
+
+    def fake_select(selected, lang="ru"):
+        if selected is None:
+            return list(fake)
+        return [item for item in fake if item["function"]["name"] in selected]
+
+    monkeypatch.setattr("app.queue.select_tool_definitions", fake_select)
+    web_tools = _chat_tools_for_turn({"data": {"text": "look at the image"}}, ("view_image",), "en")
+    assert [item["function"]["name"] for item in web_tools] == ["view_image"]
+    dictated = _chat_tools_for_turn({"data": {"display_text": ""}}, ("view_image",), "en")
+    assert "isolate_voice" not in {item["function"]["name"] for item in dictated}
+    assert "generate_music" in {item["function"]["name"] for item in dictated}
+
+
 @pytest.mark.unit
 def test_prompt_templates_route_image_follow_ups_through_view_image():
     root = Path(__file__).resolve().parents[1]
@@ -301,6 +330,11 @@ def test_prompt_templates_route_image_follow_ups_through_view_image():
         assert "view_image" in text
     kernel = (root / "prompts/en/kernel.template").read_text(encoding="utf-8")
     assert "view_image" in kernel
+    assert "never rag" in kernel.lower()
+    for name in ("prompts/en/base_text.template", "prompts/ru/base_text.template"):
+        assert "NOT category 5" in (root / name).read_text(encoding="utf-8") or "НЕ категория 5" in (
+            root / name
+        ).read_text(encoding="utf-8")
     for name in ("prompts/en/chat.template", "prompts/ru/chat.template"):
         assert "view_image" in (root / name).read_text(encoding="utf-8")
     for name in ("prompts/en/view_image.template", "prompts/ru/view_image.template"):

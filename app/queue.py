@@ -547,6 +547,7 @@ TOOL_STAGES: dict[str, str] = {
     "edit_document": "editing_document",
     "restore_document_version": "restoring_document",
     "separate_stems": "separating_stems",
+    "view_image": "viewing_image",
 }
 
 
@@ -579,6 +580,31 @@ def tool_stage(tool_name: str, arguments: dict[str, Any] | None = None) -> str |
     if tool_name == "write_document" and (arguments or {}).get("format") == "svg":
         return "creating_svg"
     return TOOL_STAGES.get(tool_name)
+
+
+def _chat_tools_for_turn(
+    task: dict[str, Any] | None,
+    tool_selection: tuple[str, ...] | None,
+    lang: str = "ru",
+    *,
+    expose_tools: bool = True,
+) -> list[dict[str, Any]] | None:
+    """Tools offered to the chat loop for one turn.
+
+    A dictated audio message carries no typed text (``display_text`` is present
+    and empty), so its kernel selection is replaced with the full catalogue minus
+    ``isolate_voice``. A normal web/API turn has no ``display_text`` key at all —
+    it must keep the kernel's narrowed selection; rebuilding the full catalogue
+    there exposed ``generate_music`` on every web message.
+    """
+    if not expose_tools:
+        return None
+    tools: list[dict[str, Any]] | None = select_tool_definitions(tool_selection, lang)
+    data = (task or {}).get("data") or {}
+    if "display_text" in data and not str(data.get("display_text") or "").strip():
+        full = select_tool_definitions(None, lang) or []
+        tools = [item for item in full if item["function"]["name"] != "isolate_voice"] or None
+    return tools
 
 
 class RedisRequestQueue:
@@ -8153,19 +8179,16 @@ class RedisRequestQueue:
             {"role": "system", "content": system_content},
             {"role": "user", "content": query},
         ]
-        tools = (
-            select_tool_definitions(tool_selection, lang)
-            if (expose_tools if expose_tools is not None else include_tools)
-            else None
+        # A dictated message has no typed request (``display_text`` is present
+        # and empty), and the kernel still names the cleaning tool for it —
+        # offered alone, the model calls it. Hide it there, but leave a normal
+        # web/API turn's kernel selection intact.
+        tools = _chat_tools_for_turn(
+            task,
+            tool_selection,
+            lang,
+            expose_tools=expose_tools if expose_tools is not None else include_tools,
         )
-        # A dictated message has no typed request, and the kernel still names the
-        # cleaning tool for it — offered alone, the model calls it. Hide it there.
-        if not str((task.get("data") or {}).get("display_text") or "").strip():
-            # Rebuild from the whole catalogue instead of filtering: narrowing to
-            # the cleaning tool and then removing it left only the always-kept
-            # document tools, and the model saved the transcript as a file.
-            full = select_tool_definitions(None, lang) or []
-            tools = [item for item in full if item["function"]["name"] != "isolate_voice"] or None
         # A skill the request kernel selected is loaded before the first round:
         # the body arrives as a tool result, exactly as if the model had called
         # `activate_skill` itself, so the instructions are in the transcript and

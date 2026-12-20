@@ -22,6 +22,8 @@ IMPORTANT NAME RULE: If the query contains a PERSON'S FIRST + LAST NAME — this
 
 SPECIAL CONVERSION RULE: Any request to convert an amount at the current rate or price (currency, crypto, units, stocks) is ALWAYS category 6 ([-SEARCH-]), even when it involves arithmetic or looks like reasoning. NOT category 1 and NOT category 8. The query after the marker is the RATE/PRICE lookup without the amount (e.g. "GBP to RUB exchange rate").
 
+IMAGE FOLLOW-UP RULE: if the recent context lists an image already in this conversation and the question is about what is visible in it — including a short follow-up that does not name the image ("and how many hours does he have?", "what is written on the sign?") — this is ordinary chat (category 1, no marker; the view_image tool reads it). It is NOT category 5 (RAG), NOT category 6 (search), NOT category 7 (history), NOT category 8 (reasoning), NOT camera and NOT image generation, even when documents contain similar words.
+
 ## 1. SIMPLE QUERY — output query unchanged
 Any QUESTION: greeting, about yourself, skills, time, calculations. No marker.
 

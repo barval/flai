@@ -29,7 +29,7 @@ RUN apt-get update \
 
 # Pinned upstream commit: the weights and code move fast, and the licence file
 # lives in the same tree. Update deliberately and re-measure after a bump.
-ARG ACESTEP_COMMIT=main
+ARG ACESTEP_COMMIT=2e59c9d00d62c86ddb3d3b779203a20663f001f7
 RUN --mount=type=cache,target=/root/.cache/uv \
     pip install --no-cache-dir --break-system-packages uv \
     && git clone https://github.com/ace-step/ACE-Step-1.5.git /app \

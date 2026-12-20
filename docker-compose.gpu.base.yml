@@ -14,7 +14,7 @@ services:
   # WEB APPLICATION (Required)
   # ============================================================
   web:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-web:${FLAI_IMAGE_TAG:-14.1}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-web:${FLAI_IMAGE_TAG:-14.2}
     build: .
     container_name: flai-web
     ports:
@@ -87,7 +87,7 @@ services:
   # REDIS (Required - Request Queue)
   # ============================================================
   redis:
-    image: redis:8.12.0-alpine
+    image: redis:8.12.2-alpine
     container_name: flai-redis
     volumes:
       - redis_data:/data
@@ -119,7 +119,7 @@ services:
   # LLAMA-SWAP (Required - LLM Proxy, router mode)
   # ============================================================
   llama-swap:
-    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360}
+    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v284-cuda-b13499}
     container_name: flai-llamaswap
     volumes:
       - ./services/llamacpp/models:/models:ro
@@ -147,7 +147,7 @@ services:
   # `--profile with-video-wan` starts it without image generation.
   # ============================================================
   sd_cpp:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.1}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.2}-cuda
     build:
       context: ./services/sd_cpp
       dockerfile: Dockerfile.sd_cpp
@@ -201,7 +201,7 @@ services:
   # LTX-VIDEO (Optional - Video Generation)
   # ============================================================
   stem-separator:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-stem-separator:${FLAI_IMAGE_TAG:-14.1}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-stem-separator:${FLAI_IMAGE_TAG:-14.2}
     build: ./services/stem-separator
     container_name: flai-stem-separator
     environment:
@@ -234,7 +234,7 @@ services:
     profiles:
       - with-stems
   svg-trace:
-    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360}
+    image: ${LLAMA_SWAP_IMAGE:-ghcr.io/mostlygeek/llama-swap:v284-cuda-b13499}
     container_name: flai-svg-trace
     # Unlimited-SVG redraws a raster image as editable SVG. CPU-only: the vision
     # encoder wants ~1.2 GB of CUDA the chat model may hold, and the measured CPU
@@ -313,7 +313,7 @@ services:
     profiles:
       - with-video-understand
   ltxvideo:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.1}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.2}-cuda
     build:
       context: ./services/ltx_video
       dockerfile: Dockerfile.ltx_video
@@ -359,7 +359,7 @@ services:
   # ACE-STEP 1.5 (Optional - Music Generation)
   # ============================================================
   music:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-music:${FLAI_IMAGE_TAG:-14.1}-cuda
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-music:${FLAI_IMAGE_TAG:-14.2}-cuda
     build:
       context: ./services/music
       dockerfile: Dockerfile
@@ -453,7 +453,7 @@ services:
       - with-whisper-gpu
 
   whisper:
-    image: onerahmet/openai-whisper-asr-webservice:v1.11.0
+    image: onerahmet/openai-whisper-asr-webservice:v2.0.1
     container_name: flai-whisper
     # libctranslate2 in this image is built with an executable-stack
     # (PT_GNU_STACK) flag; hardened hosts (AppArmor on Ubuntu 23.10+/24.04)
@@ -512,7 +512,7 @@ services:
   # names on purpose: profiles are additive, so both would run if both profile
   # families were selected, and only one may answer on a port.
   kokoro:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-kokoro:${FLAI_IMAGE_TAG:-14.1}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-kokoro:${FLAI_IMAGE_TAG:-14.2}
     build:
       context: ./services/kokoro
       dockerfile: Dockerfile.kokoro
@@ -558,7 +558,7 @@ services:
   # PIPER TTS (Optional - Speech Synthesis, selectable backend)
   # ============================================================
   piper:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-piper:${FLAI_IMAGE_TAG:-14.1}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-piper:${FLAI_IMAGE_TAG:-14.2}
     build:
       context: ./services/piper
       dockerfile: Dockerfile.piper
@@ -598,7 +598,7 @@ services:
   # SEARXNG (Optional - Web Search)
   # ============================================================
   searxng:
-    image: searxng/searxng:2026.12.12-24d2ed53d@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
+    image: searxng/searxng:2026.12.19-d32e8c0b9@sha256:fef6fc765bbf465797b1aa22373b0f034ed2b92943f39ded6d91ab6a7704b84d
     container_name: flai-searxng
     volumes:
       - ./searxng:/etc/searxng
@@ -631,7 +631,7 @@ services:
   # MEMORY EMBEDDINGS (Optional - semantic long-term memory)
   # ============================================================
   memory-embed:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-memory-embed:${FLAI_IMAGE_TAG:-14.1}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-memory-embed:${FLAI_IMAGE_TAG:-14.2}
     build:
       context: ./services/memory-embed
       dockerfile: Dockerfile
@@ -699,7 +699,7 @@ services:
   # POSTGRESQL (Required - Application DB)
   # ============================================================
   postgres:
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     container_name: flai-postgres
     volumes:
       - postgres_data:/var/lib/postgresql
@@ -758,7 +758,7 @@ services:
   netdiag:
     build:
       context: ./services/netdiag
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-netdiag:${FLAI_IMAGE_TAG:-14.1}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-netdiag:${FLAI_IMAGE_TAG:-14.2}
     container_name: flai-netdiag
     profiles: ["with-net-tools"]
     networks: [netdiag_network]

@@ -163,9 +163,16 @@ def main() -> int:
             print(f"GPU MISSING   {name}  defined in docker-compose.cpu.yml, absent from the GPU stack")
         print(f"\n{len(undocumented)} undocumented, {len(missing)} missing profile(s)")
         print(f"{len(missing_in_cpu)} service(s) missing on CPU, {len(missing_in_gpu)} missing on GPU")
-        print("Validate the files themselves before shipping:")
-        for path in sorted(root.glob("docker-compose*.yml")):
-            print(f"  docker compose -f {path.name} config >/dev/null")
+        print("Validate the compose entry files before shipping:")
+        for name in (
+            "docker-compose.gpu.yml",
+            "docker-compose.cpu.yml",
+            "docker-compose.gpu-amd.yml",
+            "docker-compose.gpu-intel.yml",
+        ):
+            path = root / name
+            if path.exists():
+                print(f"  docker compose -f {name} config >/dev/null")
 
     return 1 if undocumented or missing or missing_in_cpu or missing_in_gpu else 0
 

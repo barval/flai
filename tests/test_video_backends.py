@@ -413,3 +413,52 @@ class TestRuntimeBackendSwitch:
         demonstrably runs. LTX keeps 1 GB."""
         assert _module().vram_margin_mb == 100
         assert _module(VIDEO_BACKEND="ltx").vram_margin_mb == 1000
+
+
+@pytest.mark.unit
+class TestSdWrapperOffloadFlags:
+    """The current sd.cpp build uses --backend and --attn-type; deprecated aliases are ignored."""
+
+    @staticmethod
+    def _load():
+        import importlib.util
+        import os
+        import tempfile
+
+        os.environ.setdefault("SD_LOG_DIR", tempfile.mkdtemp(prefix="sd-test-logs-"))
+        spec = importlib.util.spec_from_file_location(
+            "sd_wrapper_offload_test", ROOT / "services" / "sd_cpp" / "sd_wrapper.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_generate_offload_levels_use_backend_assignment(self, monkeypatch):
+        wrapper = self._load()
+        monkeypatch.setattr(wrapper, "_gpu_backend", lambda: "cuda")
+        level1 = wrapper._build_generate_cmd("apple", 1, 512, 512, 1.0, 1, 2.0, None, True, offload_level=1)
+        assert "--clip-on-cpu" not in level1
+        assert level1[level1.index("--backend") + 1] == "te=cpu"
+        level2 = wrapper._build_generate_cmd("apple", 1, 512, 512, 1.0, 1, 2.0, None, True, offload_level=2)
+        assert level2[level2.index("--backend") + 1] == "te=cpu,vae=cpu"
+        assert "--clip-on-cpu" not in level2 and "--vae-on-cpu" not in level2
+
+    def test_cuda_commands_use_current_flash_attention_flag(self, monkeypatch):
+        wrapper = self._load()
+        monkeypatch.setattr(wrapper, "_gpu_backend", lambda: "cuda")
+        generate = wrapper._build_generate_cmd("apple", 1, 512, 512, 1.0, 1, 2.0, None, True)
+        assert "--diffusion-fa" not in generate
+        assert "off,diffusion=flash" in generate
+        monkeypatch.setattr(wrapper, "_check_cuda", lambda: True)
+        edit = wrapper._build_edit_cmd("edit", "/tmp/x.png", True, offload_level=1)
+        assert "--clip-on-cpu" not in edit
+        assert edit[edit.index("--backend") + 1] == "te=cpu"
+        assert "off,diffusion=flash" in edit
+
+    def test_video_cuda_command_uses_current_flash_attention_flag(self, monkeypatch):
+        wrapper = self._load()
+        monkeypatch.setattr(wrapper, "_vram_total_mb", lambda: 16000)
+        cmd = wrapper._build_video_cmd("fox", "blurry", 512, 288, 49, 24, 4, 1.0, 3.0, 42, use_gpu=True)
+        assert "--diffusion-fa" not in cmd
+        assert "off,diffusion=flash" in cmd
+

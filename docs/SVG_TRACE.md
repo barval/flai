@@ -1,4 +1,4 @@
-# Image to SVG (Unlimited-SVG) — FLAI v14.1
+# Image to SVG (Unlimited-SVG) — FLAI v14.2
 
 FLAI can redraw an attached picture as an editable SVG: a diagram, a chart, a
 screenshot or a photo becomes vector markup with the text kept as `<text>` elements.

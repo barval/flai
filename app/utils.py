@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 import pytz
 from flask import current_app
@@ -1536,13 +1537,51 @@ def estimate_tokens(
     return int(estimated)
 
 
-def format_chunk_entry(source_label: str, filename: str, text: str) -> str:
+def format_chunk_entry(
+    source_label: str,
+    filename: str,
+    text: str,
+    index: int = 0,
+    citation_url: str = "",
+) -> str:
     """One retrieved chunk as the model sees it.
 
     The cosine score used to be printed here. It costs a few tokens per chunk
     and invites the model to reason about a number it cannot interpret.
     """
-    return f"[{source_label}: {filename}]\n{text}"
+    header = f"[{source_label}: {filename}]"
+    if index:
+        reference = f"[{index}]({citation_url})" if citation_url else f"[{index}]"
+        header = f"{reference} {header}"
+    return f"{header}\n{text}"
+
+
+def format_rag_context(chunks: list[Any], source_label: str = "Source") -> str:
+    """Number retrieved chunks and give each a safe in-app preview link.
+
+    The URL carries only ids that were already returned by the caller's scoped
+    retrieval; the client intercepts it and opens the user's document preview.
+    """
+    parts: list[str] = []
+    for index, chunk in enumerate(chunks, 1):
+        if isinstance(chunk, dict):
+            filename = str(chunk.get("filename") or "?")
+            text = str(chunk.get("text", chunk))
+            doc_id = str(chunk.get("doc_id") or "")
+            chunk_index = chunk.get("chunk_index")
+        else:
+            filename = "?"
+            text = str(chunk)
+            doc_id = ""
+            chunk_index = None
+        url = ""
+        if doc_id and chunk_index is not None:
+            url = (
+                f"/api/documents/{quote(doc_id, safe='')}"
+                f"?chunk={quote(str(chunk_index), safe='')}"
+            )
+        parts.append(format_chunk_entry(source_label, filename, text, index=index, citation_url=url))
+    return "\n\n".join(parts)
 
 
 def build_context_prompt(history: list[dict[str, str]], lang: str = "ru") -> str:

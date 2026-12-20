@@ -414,9 +414,20 @@ def deliver_message(app, item: dict, text: str) -> int:
             )
     # The chat message is written; an external receiver is a second, best-effort
     # copy for somebody who is not looking at FLAI (webhook, no credentials of ours).
-    from app import scheduler_webhook
+    from app import scheduler_webhook, web_push
 
     scheduler_webhook.notify(app, item, text, message_id)
+    try:
+        web_push.notify(
+            app,
+            user_id,
+            str(item.get("title") or "FLAI"),
+            text,
+            url="/chat",
+            tag=f"flai-reminder-{item.get('id') or ''}",
+        )
+    except Exception as exc:  # noqa: BLE001 - push is optional and best effort
+        logger.warning("scheduler web push skipped: %s", exc)
     return message_id
 
 

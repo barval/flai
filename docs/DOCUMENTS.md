@@ -166,6 +166,14 @@ the diff says there is no text to compare instead of pretending.
 An edit marks an indexed document `stale`: search must not keep serving the old body until
 the person ticks the index switch again.
 
+Besides whole-body replacement, `edit_document` accepts a targeted `edits` list with locators:
+`replace` (one exact unique snippet in text-based formats), `heading` (a markdown section body;
+the heading line stays, the content is replaced until the next same-or-higher-level heading),
+`row` (1-based row in csv/xlsx, optional sheet) and `cell` (A1-style cell in csv/xlsx). An
+ambiguous or missing locator refuses the whole call before anything is written; the stored
+version note records the touched locators (`edited: …`), the tool result names them, and the
+versions dialog still shows the unified diff of the stored body.
+
 The library is also reachable by name without the panel: `list_documents` returns the exact
 display names (newest first, with an optional filter), `read_document` returns the text — of a
 generated document from its newest version, of an upload from its indexed chunks or by extracting
@@ -209,6 +217,8 @@ Once documents are indexed, asking about them is automatic:
 1. Make sure the documents are in the **Documents** panel with status **✅ Indexed**.
 2. Ask any question in the chat. When the answer needs your documents, the assistant calls the 📚 `rag_search` tool and streams **«📚 Searching documents...»** live, then works the retrieved fragments into the answer (RAG retrieval runs on the fast worker; the grounded answer is produced by the reasoning model). Retrieval is **coverage-safe**: if one of your indexed documents is missing from the semantic top matches, its best fragment is still forwarded to the reasoning model — the answer won't silently lose whole contracts that simply scored low on the query. A document that matches best and is small (up to `WHOLE_DOCUMENT_MAX_TOKENS`, 2 000 tokens) is passed to the model **whole**, because the answer may need two of its fragments — the rule in one and the hours it applies to in another.
 3. RAG is **per-user and per-query**: the search covers only the current user's documents, and the LLM router decides when a question actually needs them.
+4. **RAG answers cite their sources.** Every retrieved chunk is numbered and carries a Markdown link such as `[1](/api/documents/<id>?chunk=<n>)`. The model is told to repeat the exact link of each source it uses; the chat client intercepts the link and opens that document's preview (never a raw path or another user's file). Links are generated only from the caller's retrieved chunks, so an invented or foreign document link cannot be rendered from context.
+5. **Instant session search and organisation.** The Sessions panel has a search box that queries titles and messages with PostgreSQL full-text search plus a substring fallback (no model call), and it supports single-level session groups, a group filter, and pinning important chats. Search and group filters run through `/api/sessions?q=&group_id=`, while group CRUD and per-session group/pin actions are owner-scoped.
 
 The same panel also shows a **knowledge graph** of the library. Entities and the relations between them are extracted from every indexed document while the instance is idle — one chunk per background task, on the model that is already resident — and the result is a 3D cloud: open it with 🕸️ on a document card (focused on that document) or in the panel header (the whole graph). The view is independent of retrieval and always available once a graph is built. **Retrieval use is opt-in** (`GRAPH_RAG_ENABLED`, off by default): measured on the instance, the graph adds 11 % of context without moving MRR or nDCG and costs about 65 ms per query, so it ships as an instrument for reading relations rather than as a retriever. When it is enabled, a question that names an entity pulls in the documents connected to it, bounded by `GRAPH_SHARE` (15 % of the evidence budget by default). Existing documents are backfilled with `flask graph-build --user <login>`; the whole feature is documented in [GRAPH.md](GRAPH.md).
 

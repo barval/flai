@@ -94,6 +94,71 @@
     transform: scale(1.1);
 }
 
+.notifications-btn {
+    margin: 0.35rem 0 0.5rem;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 5px;
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+.notifications-btn:disabled { opacity: 0.7; cursor: default; }
+
+.session-toolbar {
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--flai-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    flex-shrink: 0;
+}
+.session-search-input,
+.session-group-filter {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 5px;
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
+    font-size: 0.85rem;
+}
+.session-group-filter-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.session-group-filter-row .session-group-filter {
+    flex: 1;
+    min-width: 0;
+}
+.session-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    width: 100%;
+}
+.session-actions .session-group-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    background-color: var(--flai-surface);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+    border-radius: 4px;
+    font-size: 0.75rem;
+}
+.pin-session-button {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 0.1rem 0.2rem;
+    font-size: 0.85rem;
+}
+
 .sessions-list,
 .documents-list,
 .tasks-list {
@@ -166,6 +231,11 @@
     min-width: 0;
     gap: 8px;
 }
+.session-item .session-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+}
 
 .session-info,
 .document-info {
@@ -187,6 +257,22 @@
 
 .task-item .session-title {
     overflow: hidden;
+}
+
+.session-title-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.session-title .delete-session-button {
+    margin-left: auto;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 0.9rem;
 }
 
 .task-title-text {
@@ -2008,6 +2094,27 @@ body.service-chat .message-input {
         font-size: 0.9rem;
     }
 
+    /* Keep the session toolbar inside the open Sessions panel: on a phone the
+       sidebar is collapsed to the tab bar and the toolbar must not take chat space. */
+    .sessions-sidebar:not(.panel-open) .session-toolbar {
+        display: none;
+    }
+
+    .session-toolbar {
+        flex-direction: row;
+        align-items: center;
+        padding: 0.35rem 0.5rem;
+    }
+    .session-search-input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+    .session-group-filter-row {
+        flex: 0 1 46%;
+        min-width: 0;
+    }
+
     /* Full-screen panel: while open the active list takes the whole area
        below the tabs and the chat column is hidden. Closed (default) the
        lists are hidden entirely — the chat fills everything below the tabs
@@ -3038,3 +3145,68 @@ body.dark-theme .context-usage-high {
 .dark-theme .doc-version-diff {
     border-color: var(--flai-border);
 }
+
+/* Message branching: edit/regenerate buttons, variant switcher and inline editor */
+.edit-message-button,
+.regenerate-message-button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 0 0.15rem;
+    line-height: 1;
+}
+.edit-message-button:hover,
+.regenerate-message-button:hover { transform: scale(1.1); }
+.branch-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.45rem;
+    font-size: 0.8rem;
+    color: var(--text-muted, #888);
+}
+.branch-switcher button {
+    background: none;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.7rem;
+    line-height: 1;
+    padding: 0.1rem 0.25rem;
+}
+.branch-switcher button:disabled { opacity: 0.35; cursor: default; }
+.message-edit-box {
+    margin-top: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+.message-edit-input {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    min-height: 3.2rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 6px;
+    font: inherit;
+    color: inherit;
+    background: var(--input-bg, transparent);
+}
+.message-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+.message-edit-actions button {
+    padding: 0.25rem 0.6rem;
+    border-radius: 5px;
+    border: 1px solid var(--border-color, #ccc);
+    background: var(--button-bg, transparent);
+    color: inherit;
+    cursor: pointer;
+}
+.message-edit-actions button:disabled { opacity: 0.5; cursor: default; }
+.message-edit-error { color: #c0392b; font-size: 0.85rem; }

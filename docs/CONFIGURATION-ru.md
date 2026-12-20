@@ -369,7 +369,7 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
 
 На свежей установке базы ещё нет, поэтому флаги работают ровно как прежде.
 Bootstrap-ключи (`SECRET_KEY`, `DATABASE_URL`, `UPLOAD_FOLDER`, `DOCUMENTS_FOLDER`,
-`BRANDING_FOLDER`, `HTTPS_ENABLED`, `FLAI_PLATFORM`, `DEBUG_JS`, `DEBUG_TRANSLATIONS`) в базе не
+`BRANDING_FOLDER`, `WEB_PUSH_VAPID_FILE`, `HTTPS_ENABLED`, `FLAI_PLATFORM`, `DEBUG_JS`, `DEBUG_TRANSLATIONS`) в базе не
 хранятся, а `REDIS_URL` передаёт Docker Compose.
 
 Чтобы вернуть ключ в `.env`, нажмите ↺ рядом с его полем.

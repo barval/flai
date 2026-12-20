@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 import redis
 from flask_babel import force_locale
 
-from app import db
+from app import db, metrics_store
 from modules.audio import AudioTooLongError
 
 from .code_check import check_answer
@@ -47,6 +47,7 @@ from .llamacpp_client import (
 from .model_config import get_model_config
 from .model_status import answer_model_type
 from .svg_answer import SvgBlockFilter
+from .text_hygiene import sanitize_foreign_script_insertions
 from .tools import (
     MAX_TOOL_ITERATIONS,
     ToolCallLoopGuard,
@@ -58,6 +59,7 @@ from .tools import (
     repeated_call_message,
     select_tool_definitions,
     transcript_safe_calls,
+    unavailable_tool_message,
 )
 from .utils import (
     N_,
@@ -66,8 +68,8 @@ from .utils import (
     current_usage_account_id,
     estimate_tokens,
     finish_usage_account,
-    format_chunk_entry,
     format_prompt,
+    format_rag_context,
     get_current_time_in_timezone,
     get_current_time_in_timezone_for_db,
     get_image_dimensions,
@@ -1180,6 +1182,14 @@ class RedisRequestQueue:
         task_type: str | None = None,
     ) -> tuple[str, dict[str, Any]]:
         """Add a request to the appropriate queue (fast or slow)."""
+        branch = db.current_message_branch_context()
+        if branch is not None:
+            if request_data.get("answer_parent_id") is None and branch.get("parent_id") is not None:
+                request_data["answer_parent_id"] = branch["parent_id"]
+            if branch.get("activate"):
+                request_data.setdefault("activate_branch", True)
+            if branch.get("skip_memory_extract"):
+                request_data.setdefault("skip_memory_extract", True)
         task_id = str(uuid.uuid4())
         task = {
             "id": task_id,
@@ -1594,6 +1604,7 @@ class RedisRequestQueue:
         if not task_id:
             return
         if self._drop_cancelled_task(task):
+            metrics_store.stage_done(str(task_id))
             return
         publish_result = task.get("data", {}).get("type") not in ("api_embedding", "api_transcribe")
 
@@ -1643,10 +1654,23 @@ class RedisRequestQueue:
             self._finalize_dropped_service_run(task, "queue_timeout")
             if publish_result:
                 self._publish_result_event(task, "error", {"error": error_text, "session_id": task.get("session_id")})
+            metrics_store.stage_done(str(task_id))
             return
 
         final_result = None
         started_at: float | None = None
+        branch_data = task.get("data") or {}
+        branch_parent = branch_data.get("answer_parent_id", branch_data.get("current_message_id"))
+        try:
+            branch_parent_id = int(branch_parent) if branch_parent is not None else None
+        except (TypeError, ValueError):
+            branch_parent_id = None
+        branch_token = db.set_message_branch_context(
+            branch_parent_id,
+            activate=bool(branch_data.get("activate_branch")),
+            session_id=task.get("session_id"),
+            skip_memory_extract=bool(branch_data.get("skip_memory_extract")),
+        )
         try:
             with self.app.app_context():
                 started_at = time.time()
@@ -1686,6 +1710,8 @@ class RedisRequestQueue:
             # Drop any leftover usage account (early error return, requeue that
             # did not consume it). The thread-local must not leak into the next
             # task processed by this worker thread.
+            db.reset_message_branch_context(branch_token)
+            metrics_store.stage_done(str(task_id))
             finish_usage_account()
             pipe = self.redis.pipeline()
             pipe.hdel(processing_key, task_id)
@@ -1737,7 +1763,9 @@ class RedisRequestQueue:
                     # event the chat shows nothing until the work actually starts
                     # (measured 2026-11-29: 68 s of silence).
                     self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
+                    wait_started = time.monotonic()
                     with self._gpu_lock:
+                        metrics_store.observe_gpu_lock_wait("fast", time.monotonic() - wait_started)
                         self._process_single_task(task, self.processing_key)
                 else:
                     self._process_single_task(task, self.processing_key)
@@ -1775,7 +1803,9 @@ class RedisRequestQueue:
                     # The user-facing slow queue waits on the same lock a chat
                     # turn holds; announce it before the wait, not after.
                     self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
+                    wait_started = time.monotonic()
                     with self._gpu_lock:
+                        metrics_store.observe_gpu_lock_wait("slow", time.monotonic() - wait_started)
                         self._process_single_task(task, self.slow_processing_key)
                     continue
 
@@ -1799,7 +1829,9 @@ class RedisRequestQueue:
                         # extraction, which needs the resident model and must
                         # therefore wait for the GPU like any other call.
                         if task.get("type") in ("memory_extract_task", "session_summary_task", "graph_extract_task"):
+                            wait_started = time.monotonic()
                             with self._gpu_lock:
+                                metrics_store.observe_gpu_lock_wait("background", time.monotonic() - wait_started)
                                 self._process_single_task(task, self.background_processing_key)
                         else:
                             self._process_single_task(task, self.background_processing_key)
@@ -2401,6 +2433,10 @@ class RedisRequestQueue:
         later messages of the same task (camera: snapshot + description pair);
         the last message consumes the totals.
         """
+        cleaned_text = sanitize_foreign_script_insertions(text)
+        if cleaned_text != text:
+            self.app.logger.warning("answer cleanup: removed glued foreign-script fragment(s)")
+            text = cleaned_text
         # Consume the per-request usage account (real token counters wired by
         # the chat/reasoning/RLM processors). When it carries the submission
         # time, the reported duration is the FULL request time (queue wait +
@@ -2439,6 +2475,12 @@ class RedisRequestQueue:
         result = self._build_success_response(
             session_id, text, model_name, process_time, message_id=msg_id, extra=extra
         )
+        try:
+            branch_info = db.get_branch_info_for_message(session_id, msg_id)
+            if branch_info:
+                result["branch"] = branch_info
+        except Exception:  # noqa: BLE001 - branch metadata is cosmetic
+            pass
         if is_error:
             # Strip style/tokens/response_time so the client header shows only
             # the model name (e.g. "system") — no ⏱️/🚀/🤖 decorations.
@@ -4002,12 +4044,7 @@ class RedisRequestQueue:
 
                         with force_locale(lang):
                             source_label = _("Source")
-                        context_parts = []
-                        for chunk in chunks:
-                            filename = chunk.get("filename", "?")
-                            text = chunk.get("text", str(chunk))
-                            context_parts.append(format_chunk_entry(source_label, filename, text))
-                        rag_context = "\n\n".join(context_parts)
+                        rag_context = format_rag_context(chunks, source_label)
                         rag_source = "rag"
                         self.app.logger.info(
                             f"RAG raw context: {len(chunks)} chunks, {len(rag_context)} chars passed to reasoning model"
@@ -4134,7 +4171,7 @@ class RedisRequestQueue:
 
         # Memory extraction runs on the background queue, idle only: the resident
         # model does the reasoning, so the old regex thread is retired.
-        if full_response.strip() and len(full_response) > 20:
+        if full_response.strip() and len(full_response) > 20 and not (task.get("data") or {}).get("skip_memory_extract"):
             self.add_memory_extract_task(user_id, session_id, query, full_response[:3000], lang)
 
         # The multimodal model is restored by _cleanup_vram_after_task() once the
@@ -6688,16 +6725,7 @@ class RedisRequestQueue:
 
                 with force_locale(lang):
                     source_label = _("Source")
-                context_parts = []
-                # Retrieval bounds the list (top_k + coverage) and the token
-                # budget trims the prompt, so no extra count cap: a 15-chunk
-                # cut dropped the tail of a document's own chunks — the
-                # current employer among them.
-                for chunk, _score in filtered:
-                    filename = chunk.get("filename", "?")
-                    text = chunk.get("text", str(chunk))
-                    context_parts.append(format_chunk_entry(source_label, filename, text))
-                rag_context = "\n\n".join(context_parts)
+                rag_context = format_rag_context([chunk for chunk, _score in filtered], source_label)
                 self.app.logger.info(
                     f"RAG _process_rag_task: {len(chunks)} raw, {len(filtered)} filtered (>={rag_threshold}), "
                     f"{len(rag_context)} chars — requeueing to slow worker"
@@ -7393,16 +7421,7 @@ class RedisRequestQueue:
 
                 with force_locale(lang):
                     source_label = _("Source")
-                context_parts = []
-                # Retrieval bounds the list (top_k + coverage) and the token
-                # budget trims the prompt, so no extra count cap: a 15-chunk
-                # cut dropped the tail of a document's own chunks — the
-                # current employer among them.
-                for chunk, _score in filtered:
-                    filename = chunk.get("filename", "?")
-                    text = chunk.get("text", str(chunk))
-                    context_parts.append(format_chunk_entry(source_label, filename, text))
-                rag_context = "\n\n".join(context_parts)
+                rag_context = format_rag_context([chunk for chunk, _score in filtered], source_label)
                 self.app.logger.info(
                     f"RAG _process_rag_task_stream: {len(chunks)} raw, {len(filtered)} filtered (>={rag_threshold}), "
                     f"{len(rag_context)} chars — requeueing to slow worker"
@@ -7918,6 +7937,7 @@ class RedisRequestQueue:
         session: ChatSession | None = None,
         outcomes: list[tuple[str, str]] | None = None,
         truncated: bool = False,
+        allowed_tools: set[str] | frozenset[str] | None = None,
     ) -> str:
         """Execute tool calls and append assistant/tool messages to history.
 
@@ -7959,6 +7979,15 @@ class RedisRequestQueue:
                 # query, which teaches the model nothing about what went wrong.
                 self.logger.warning(f"{log_label}: {tool_name} arguments are not valid JSON, rejecting the call")
                 rejection = invalid_arguments_message(lang, tool_name, truncated)
+                session.append_tool(tc_id, rejection)
+                session.report_tool_result(tool_name, rejection)
+                continue
+            if allowed_tools is not None and tool_name not in allowed_tools:
+                # A model can name a tool that was not in this turn's catalogue
+                # (measured 2026-12-19: generate_music for "can you draw me?").
+                # Only what was advertised may run, regardless of the catalogue.
+                self.logger.warning(f"{log_label}: {tool_name} was not offered for this turn, refusing the call")
+                rejection = unavailable_tool_message(lang, tool_name)
                 session.append_tool(tc_id, rejection)
                 session.report_tool_result(tool_name, rejection)
                 continue
@@ -8269,6 +8298,14 @@ class RedisRequestQueue:
         # limit — the call's JSON is cut, and repeating it cannot succeed.
         round_meta: dict[str, bool] = {"truncated": False}
 
+        # What the model may actually call this turn. ``tools`` is None when the
+        # tool definitions were not exposed at all: then no call is offered.
+        allowed_tool_names = frozenset(
+            str(item.get("function", {}).get("name") or "")
+            for item in (tools or [])
+            if item.get("function", {}).get("name")
+        )
+
         def execute(tool_calls: list[dict[str, Any]], assistant_content: str) -> str:
             label = current_label["value"]
             current_label["value"] = "Tool call"
@@ -8284,6 +8321,7 @@ class RedisRequestQueue:
                 session=session,
                 outcomes=executed_calls,
                 truncated=round_meta["truncated"],
+                allowed_tools=allowed_tool_names,
             )
             page = _refused_html_page(tool_calls, result)
             if page and not recovered_page["content"]:
@@ -8609,7 +8647,7 @@ class RedisRequestQueue:
                             "chat: the repair still fails the check: %s", "; ".join(remaining)[:200]
                         )
 
-        full_response = self._sanitize_tool_service_text(full_response)
+        full_response = sanitize_foreign_script_insertions(self._sanitize_tool_service_text(full_response))
 
         process_time = round(time.time() - stream_start, 1)
         result = self._save_and_respond(
@@ -8624,7 +8662,7 @@ class RedisRequestQueue:
 
         # Memory extraction runs on the background queue, idle only: the resident
         # model does the reasoning, so the old regex thread is retired.
-        if full_response.strip() and len(full_response) > 20:
+        if full_response.strip() and len(full_response) > 20 and not (task.get("data") or {}).get("skip_memory_extract"):
             self.add_memory_extract_task(user_id, session_id, query, full_response[:3000], lang)
 
         return result
@@ -11189,6 +11227,8 @@ class RedisRequestQueue:
         """Publish a streaming lifecycle event (e.g. stream_cancelled)."""
         if task is None:
             raise AttributeError(f"{type(task).__name__!r} object has no attribute 'get'")
+        if event_type == "task_progress" and extra and extra.get("stage"):
+            metrics_store.stage_transition(str(task.get("id") or ""), str(extra.get("stage")))
         user_id = task.get("user_id")
         if not user_id:
             return

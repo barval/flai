@@ -12,6 +12,7 @@ from typing import Any, cast
 
 from flasgger import Swagger
 from flask import Flask, abort, g, jsonify, redirect, request, send_file, session, url_for
+from flask.sessions import SecureCookieSessionInterface, SessionMixin
 from flask_babel import Babel, gettext
 from flask_babel import get_locale as current_locale
 from flask_limiter import Limiter
@@ -29,6 +30,21 @@ from .userdb import get_user_by_login, init_user_db
 babel = Babel()
 csrf = CSRFProtect()
 limiter = Limiter(key_func=get_remote_address)
+
+
+class _FlaiSessionInterface(SecureCookieSessionInterface):
+    """Secure-cookie sessions whose liveness poll does not slide the expiry.
+
+    Flask refreshes a permanent session on every request when
+    SESSION_REFRESH_EACH_REQUEST is true. The chat polls /api/session every
+    minute to detect expiry; counting that poll as activity kept an open tab
+    alive forever and hid the eight-hour idle timeout.
+    """
+
+    def should_set_cookie(self, app: Flask, session: SessionMixin) -> bool:
+        if request.endpoint == "messages.session_state" and not session.modified:
+            return False
+        return super().should_set_cookie(app, session)
 
 # Absolute on purpose: flasgger resolves a relative template_file against
 # app.root_path (the `app/` package), not the project root.
@@ -75,6 +91,7 @@ def _is_cli_process() -> bool:
 
 def create_app() -> FlaiApp:
     app: FlaiApp = cast(FlaiApp, Flask(__name__))
+    app.session_interface = _FlaiSessionInterface()
     # Load configuration (.env is the default; the database may override it later)
     load_config(app)
     from app.settings_registry import remember_defaults
@@ -146,6 +163,22 @@ def create_app() -> FlaiApp:
         response.headers["Content-Encoding"] = "gzip"
         response.headers["Content-Length"] = str(len(compressed))
         response.headers.add("Vary", "Accept-Encoding")
+        return response
+
+    @app.after_request
+    def mark_api_session_expired(response):
+        """Give every 401 under /api/ the expiry flag the chat client reads.
+
+        Routes answer 401 with their own JSON; the chat should treat all of
+        them as an expired session (one redirect, one saved draft) instead of
+        showing a plain error message and leaving the user on a dead page.
+        """
+        if response.status_code == 401 and request.path.startswith("/api/") and response.is_json:
+            data = response.get_json(silent=True)
+            if isinstance(data, dict) and "session_expired" not in data:
+                data["session_expired"] = True
+                response.set_data(app.json.dumps(data))
+                response.mimetype = "application/json"
         return response
 
     # Explicit Babel configuration with absolute path
@@ -1002,7 +1035,29 @@ def create_app() -> FlaiApp:
         metrics_output.append("# TYPE flai_uptime_seconds counter")
         metrics_output.append(f"flai_uptime_seconds {uptime:.0f}")
 
+        from app import metrics_store
+
+        metrics_output.append("")
+        metrics_output.extend(metrics_store.render_prometheus())
+
         return "\n".join(metrics_output) + "\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+    @app.route("/manifest.webmanifest")
+    def web_manifest():
+        """Serve the installable PWA manifest from the origin root."""
+        response = app.send_static_file("manifest.webmanifest")
+        response.mimetype = "application/manifest+json"
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    @app.route("/sw.js")
+    def service_worker():
+        """Serve the service worker at the root so its scope covers the chat."""
+        response = app.send_static_file("sw.js")
+        response.mimetype = "application/javascript"
+        response.headers["Service-Worker-Allowed"] = "/"
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
     return app
 

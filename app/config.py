@@ -11,7 +11,7 @@ from pytz.exceptions import UnknownTimeZoneError
 
 load_dotenv()
 
-APP_VERSION = "14.1"
+APP_VERSION = "14.2"
 
 
 def setting(name: str, default: Any = None) -> Any:
@@ -616,6 +616,8 @@ def load_config(app):
     # Admin branding assets (custom logo, Personalization tab)
     app.config["BRANDING_FOLDER"] = os.getenv("BRANDING_FOLDER", "data/branding")
     os.makedirs(app.config["BRANDING_FOLDER"], exist_ok=True)
+    # Optional per-installation Web Push VAPID keys (generated on first use)
+    app.config["WEB_PUSH_VAPID_FILE"] = os.getenv("WEB_PUSH_VAPID_FILE", "data/web_push_vapid.json")
 
     # Timezone setup
     if app.config["TIMEZONE_STR"]:

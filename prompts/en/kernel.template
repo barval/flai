@@ -41,6 +41,8 @@ Choose exactly one:
 - In "query" keep proper names exactly as the user wrote them: never change their case or their gender form.
   A name rewritten into another form sends the next stage after a different person.
 - A question about the current time or date is none, never search.
+- A question about the assistant itself — who you are, what you can do, a greeting — is none with
+  sources.memory false: it needs no facts about the user.
 - Simple arithmetic is none: the calculator tool is enough, and it is never reasoning.
 - Converting an amount at a current rate or price is search.
 - One link plus a question about that page's content is none, never search. The page itself is the source:
@@ -88,6 +90,10 @@ Choose exactly one:
   "как файл") is none with write_document, never image or video — even when it describes a
   picture, a character or a scene. image means a raster picture; a drawing made of shapes and
   text that is asked for as a file is a document.
+- A request to draw something "as SVG", "in SVG", "как SVG" or "в SVG" is none with the
+  svg-graphics skill and write_document, never image — even when the verb is "draw" or
+  "нарисуй". The requested result is vector markup, not a raster picture, and image would
+  produce a PNG instead of SVG.
 - A question about FLAI's own features, setup or controls, a broken feature, slow answers,
   or a request to check the assistant's own health is help — never search and never reasoning:
   "how do I set up web search here", "how do I make a video", "how do I search in documents",

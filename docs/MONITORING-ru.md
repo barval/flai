@@ -32,7 +32,22 @@ curl http://localhost:5000/metrics
 
 `flai_open_fds` — число открытых файловых дескрипторов рабочего процесса
 (gauge из `/proc/self/fd`); рост значения между запросами показывает утечку
-дескрипторов до достижения лимита процесса.
+дескрипторов до достижения лимита процесса. Две гистограммы в том же процессе добавляют
+детализацию запросов: `flai_stage_duration_seconds{stage}` (время на каждой стадии
+`task_progress`, закрывается при завершении задачи) и `flai_gpu_lock_wait_seconds{worker}`
+(ожидание захвата GPU-блокировки с меткой `fast`, `slow` или `background`).
+
+В репозитории есть необязательный пакет наблюдаемости: `monitoring/grafana/flai-dashboard.json`
+(импортируется в управляемую оператором Grafana) и `monitoring/prometheus/flai-alerts.yml`
+(подключается через `rule_files` в управляемом оператором Prometheus, который скрейпит
+`job="flai"`). Он читает существующие серии `/metrics` (`flai_web_info`,
+`flai_uptime_seconds`, `flai_requests_total`, `flai_queue_length`, `flai_queue_processing`,
+`flai_open_fds`, `flai_database_size_bytes`, `flai_stage_duration_seconds`,
+`flai_gpu_lock_wait_seconds` и Prometheus `up`), включая панели p95 длительности стадий и
+ожидания GPU-блокировки и алерт `FlaiGpuLockWaitHigh`. **Grafana не поставляется и не
+запускается** compose, потому что её лицензия — AGPL-3.0, что запрещено правилом зависимостей
+проекта; используйте JSON со своими Prometheus и Grafana или обычные алерты Prometheus без
+Grafana.
 
 ## Вкладка «Мониторинг» в админ-панели
 

@@ -5,6 +5,15 @@ function siteTitleFallback() {
     return document.querySelector('header h1')?.textContent?.trim() || 'FLAI';
 }
 
+function exportMessageHeaderHtml(headerEl, fallbackTimestamp) {
+    if (!headerEl) return formatFullDateTime(fallbackTimestamp);
+    const clone = headerEl.cloneNode(true);
+    // Saved chats are static HTML: interactive controls (TTS, copy, edit,
+    // regenerate, branch switcher) have no handlers there and must not leak in.
+    clone.querySelectorAll('button, .branch-switcher').forEach((el) => el.remove());
+    return clone.innerHTML;
+}
+
 async function saveChatAsHTML() {
     // The Tasks view is a second mode of the same #chat-messages container, so
     // one export walks the DOM either way. A task has no chat session: its
@@ -29,7 +38,8 @@ async function saveChatAsHTML() {
             alert(t('no_active_session_save'));
             return;
         }
-        rawTitle = activeSession.querySelector('.session-title')?.textContent || t('chat');
+        const titleEl = activeSession.querySelector('.session-title-text') || activeSession.querySelector('.session-title');
+        rawTitle = (titleEl?.textContent || t('chat')).trim();
         displayTitle = rawTitle;
         const filenameDateRegex = /(voice_)?(\d{8})_(\d{6})(\.webm)?$/;
         const match = rawTitle.match(filenameDateRegex);
@@ -103,7 +113,7 @@ async function saveChatAsHTML() {
         const role = msgEl.classList.contains('user-message') ? 'user' : 'assistant';
         const msgTimestamp = msgEl.dataset.timestamp;
         const headerEl = msgEl.querySelector('.message-header');
-        const timeHtml = headerEl ? headerEl.innerHTML : formatFullDateTime(msgTimestamp);
+        const timeHtml = exportMessageHeaderHtml(headerEl, msgTimestamp);
         const contentEl = msgEl.querySelector('.message-content');
         let contentHtml = contentEl ? contentEl.innerHTML : '';
         if (taskMode) {

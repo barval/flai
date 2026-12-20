@@ -708,7 +708,7 @@ class BaseModule(TranslationMixin):
         # Step 3: Build the memory string and measure its real token cost.
         # Typed facts go first: they are the ones that cannot contradict each
         # other, and a recalled free-text note may still be stale.
-        slm_facts_str = self._active_facts_block(user_id, lang, current_query)
+        slm_facts_str = self._active_facts_block(user_id, lang, current_query) if not skip_slm else ""
         if all_facts:
             header = (
                 "Дополнительная информация из долговременной памяти:"
@@ -1191,7 +1191,12 @@ class BaseModule(TranslationMixin):
         route = decision_to_route(decision, message_text, cam)
         tool_count = "no-opinion" if decision.tools is None else len(decision.tools)
         if decision.skills:
-            self.logger.info(f"Request kernel: skills={list(decision.skills)} -> chat loop")
+            if route.get("skills"):
+                self.logger.info(f"Request kernel: skills={list(decision.skills)} -> chat loop")
+            else:
+                self.logger.info(
+                    f"Request kernel: skills={list(decision.skills)} dropped for intent={decision.intent}"
+                )
         prompt_tokens = estimate_tokens(prompt, "multimodal", lang)
         self.logger.info(
             f"Request kernel: intent={decision.intent} confidence={decision.confidence:.2f} "

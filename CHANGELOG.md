@@ -1,4 +1,116 @@
-## [v14.1] — 2026-12-18
+## [v14.2] — 2026-12-20
+
+### Added
+
+- **Clickable RAG citations.** Numbered retrieved chunks carry a safe
+  `/api/documents/<id>?chunk=<index>` link in the prompt; answers repeat that exact Markdown
+  link and the chat client opens the caller's document preview instead of downloading. The
+  citation prompt is installed in both languages and only links to retrieved, readable
+  documents. Tests: `tests/test_rag_citations.py`.
+- **Instant session search, groups and pinning.** `GET /api/sessions` accepts `q`
+  (PostgreSQL full-text plus substring fallback over titles and messages, no model call) and
+  `group_id`; `session_groups` plus `chat_sessions.group_id`/`pinned` back the new
+  group CRUD, per-session group and pin endpoints, and the Sessions toolbar/filter UI.
+  Existing `session_folders`/`folder_id` databases are migrated automatically at startup
+  (see Migration). Tests: `tests/test_session_search.py`.
+- **Installable PWA and browser notifications.** `/manifest.webmanifest` and root-scoped
+  `/sw.js` make the web UI installable on HTTPS/localhost; the service worker never caches
+  API/admin responses. The profile button requests notification permission, and reminders
+  and finished tasks post notifications through it; optional background Web Push sends to
+  subscribed browsers through the browser's push service while FLAI is closed (see below).
+  Tests: `tests/test_pwa.py`.
+- **Optional background Web Push.** `app/web_push.py` implements VAPID ES256 and RFC 8291
+  `aes128gcm` delivery without a bundled relay; each account opts in from the profile
+  popup, subscriptions live in `push_subscriptions`, keys are generated once in
+  `WEB_PUSH_VAPID_FILE` (mode 0600), and `cryptography` is declared explicitly. Scheduler
+  deliveries and one deduplicated terminal task update trigger it best-effort; expired
+  endpoints (404/410) are dropped. Requires HTTPS/localhost and outbound internet to the
+  browser push service. Tests: `tests/test_web_push.py`.
+- **Observability pack and detailed metrics.** `monitoring/grafana/flai-dashboard.json` and
+  `monitoring/prometheus/flai-alerts.yml` cover existing `/metrics` series plus p95 panels
+  and the `FlaiGpuLockWaitHigh` alert for the new histograms; Grafana is not bundled
+  (AGPL-3.0) and remains operator-managed. `/metrics` now exposes
+  `flai_stage_duration_seconds{stage}` and `flai_gpu_lock_wait_seconds{worker}` recorded by
+  the queue. Docs: `docs/MONITORING*.md`; tests: `tests/test_monitoring_pack.py`,
+  `tests/test_metrics_detail.py`.
+- **Admin update check and `deploy.sh --rollback`.** An explicit admin button calls a
+  cached, read-only GitHub release check (no background polling or telemetry) and shows a
+  localized banner/link. Deploy scripts record the previous image tag and stack state in
+  git-ignored `.flai-deploy-state` and update `FLAI_IMAGE_TAG` in `.env`; `--rollback` takes
+  a mandatory pre-rollback PostgreSQL dump, restores the previous tag, and warns that
+  database schema changes are not reversed. Tests: `tests/test_admin_update_check.py`,
+  `tests/test_deploy_rollback.py`.
+- **Message editing, answer regeneration and branching.** `messages.parent_id` and
+  `chat_sessions.active_leaf_id` form a message tree (existing linear rows are backfilled);
+  history/context reads follow the active branch, branch mutations clear the rolling
+  summary, and regeneration skips memory extraction. New owner-scoped routes switch a
+  variant, edit a user message (creating a sibling and requeueing the answer), and
+  regenerate the latest answer as a new active sibling; earlier answers are refused by the
+  route and lose the button, with a localized notice. Switching to a variant that has no
+  descendants re-parents the active tail under it, so every later message stays visible and
+  the selected variant plus the shared tail feed the model context. The chat UI has an
+  inline editor (✏️), regenerate button (🔄, last answer only) and variant switcher
+  (`◀ 1/N ▶`); the assistant help explains the message controls and session groups. Tests:
+  `tests/test_message_branching.py`, `tests/test_help_topics.py`.
+- **Targeted edits inside a document.** `edit_document` accepts an `edits` list with
+  locators — unique `replace` snippet, markdown `heading` section, spreadsheet `row` or
+  `cell` (optional sheet) — beside whole-body replacement, refusing ambiguous/missing
+  locators before writing; the version note records what changed and the versions dialog
+  keeps its diff. Tests: `tests/test_document_targeted_edits.py`.
+
+### Changed
+
+- **Dependency refresh for v14.2.** `requirements.lock` moved to gunicorn 27.0.1, tree-sitter 0.27.0, protobuf 7.37.1, regex 2026.12.19 and xlsxwriter 3.3.7; the Python/Debian base digests, DOMPurify 3.5.1 (closes 24 advisories), marked 18.4.2, 3d-force-graph 1.81.2 and force-graph 1.52.1 were refreshed. Runtime images moved to PostgreSQL 19.0 (dump/restore into a fresh volume, counts preserved), Redis 8.12.2, SearXNG 2026.12.19, Whisper 2.0.1, llama-swap v284 with llama.cpp b13499 and stable-diffusion.cpp commit `da36a8e`. Sidecars moved to soundfile 0.14.0, Demucs 4.1.0, torch 2.16.0/torchaudio 2.11.1 (plus LTX CPU torch 2.16.0/torchvision 0.29.1), Piper Flask 3.1.3 and gunicorn 27.0.1; LTX/ACE-Step commits and dependencies are pinned. The sd.cpp wrapper now uses `--backend te=cpu` and `--attn-type off,diffusion=flash`. Heavy live gates (image, Wan/LTX video, music, WeMM, voice isolation) passed sequentially with host-memory guarding; docs: `docs/UPGRADES*.md`; tests: `tests/test_runtime_pins.py`, `tests/test_video_backends.py`.
+
+### Fixed
+
+- **Personal facts stay out of unrelated answers.** `_active_facts_block()` is now called
+  only when `skip_slm` is false; the request kernel marks identity and small-talk requests
+  as needing no memory and the answer prompts forbid reciting the user's profile unless
+  asked. Stored facts are still recalled when the question actually needs them. Tests:
+  `tests/test_context_assembly.py`.
+- **Accidental glued foreign-script inserts are removed from answers.**
+  `app/text_hygiene.py:sanitize_foreign_script_insertions()` strips CJK/Kana/Hangul runs
+  glued directly to Cyrillic or Latin letters on both answer-save paths, while spaced,
+  quoted, code and all-CJK content is left untouched; the answer prompts also state the
+  response-language rule and forbid unrequested script switches. Tests:
+  `tests/test_text_hygiene.py`.
+- **The empty-message refusal uses the standard warning prefix.**
+  `POST /api/send_message` now answers an empty message with the localized
+  `⚠️ Empty message` error instead of a bare sentence. Tests: `tests/test_routes.py`.
+- **Expired sessions are noticed when the tab wakes and before a message is sent.**
+  `_FlaiSessionInterface.should_set_cookie()` keeps the `/api/session` liveness poll out
+  of the eight-hour idle timeout, every 401 under `/api/` carries `session_expired`, and
+  the chat checks the session on focus, `pageshow`, `online`, input focus and before
+  send, redirecting once to the login page with the draft preserved. Tests:
+  `tests/test_session_state.py`.
+- **Text selection is visible on message bubbles in both themes.** Separate
+  `--flai-selection_bg` / `--flai-selection_text` tokens replace the pale accent-soft
+  selection colour in `app/static/css/theme.css`.
+- **SVG requests and unadvertised tool calls are handled correctly.** The request kernel's
+  `svg-graphics` skill now takes over an `image` intent so the request reaches the chat
+  loop and produces SVG instead of a raster image; an explicit empty kernel tool list
+  no longer offers `generate_music` and `isolate_voice`; a tool call that was not offered
+  in the current turn is refused instead of executed, and the chat prompts forbid
+  `generate_music` unless the person asks for music. Tests:
+  `tests/test_kernel_route.py`, `tests/test_kernel_tool_selection.py`,
+  `tests/test_tool_call_wiring.py`, `tests/test_chat_engine_wiring.py`.
+
+### Migration
+
+- **Session folders become session groups.** `init_db()` creates `session_groups` when
+  missing, then renames `session_folders` to `session_groups`, `chat_sessions.folder_id` to
+  `group_id`, and their index and constraints (`idx_session_folders_user_name` to
+  `idx_session_groups_user_name`, `session_folders_pkey` to `session_groups_pkey`,
+  `session_folders_id_not_null` to `session_groups_id_not_null`) on startup. On a legacy
+  database the freshly created empty `session_groups` table is dropped before the rename
+  (or, if both tables already hold rows, the legacy rows are copied by id before
+  `session_folders` is dropped). Existing groups, names and session assignments are
+  preserved, the migration is idempotent, and the old `/api/session-folders` endpoint is
+  gone (the new endpoint is `/api/session-groups`). Take the usual database backup before
+  the first start of v14.2.
+
+## [v14.1] — 2026-12-19
 
 ### Added
 
@@ -525,7 +637,7 @@
   19 MB `.mp4` cartoon with the MIME `audio/mp4`; the ffprobe answer was unavailable, the
   fallback trusted the MIME, and the clip was stored as audio — the turn queued
   `transcribe_audio`, Whisper could not read the 19 MB file, and the answer was
-  "⚠️ Не удалось распознать речь" with no frames (measured 2026-12-14). Video-first
+  the localized "Could not recognize speech" warning with no frames (measured 2026-12-14). Video-first
   extensions (`.mp4`, `.mov`, `.mkv`, …) now count as a clip when the probe is silent,
   and a lone video file is no longer demoted to a recording; with no text it takes the
   `video_frames`/`video_understand` path, which describes the stills and transcribes the
@@ -567,7 +679,7 @@
   `application/octet-stream` (curl's default) had its valid mp3 refused by the
   ASR, while the same bytes worked as wav (measured 2026-12-13). The route now
   derives the audio type from the filename when the MIME is generic. Whisper's
-  imperfective credit line («Субтитры создавал …») is filtered too.
+  imperfective credit line ("Subtitles created by …") is filtered too.
 - **The first answer after a restart keeps long-term memory.** The first SLM
   recall exceeded the 15 s request timeout, so that one answer ran without
   facts. The background warm-up now performs one recall with a 90 s budget.
@@ -579,7 +691,7 @@
   every language, and "explain a concept" is reasoning, not plain chat.
 
 - **A page pasted after a sentence no longer styles the chat.** A reply that began
-  "Документ: rubik (2).html" and then carried the whole page was parsed as markup:
+  "Document: rubik (2).html" and then carried the whole page was parsed as markup:
   `wrapBareHtmlDocument()` only looked at the start, so the page's `<style>`
   applied `#scene { position: fixed }` and `#ui { position: fixed; bottom: 0 }`
   to the interface, covering every click until a reload — and the message is
@@ -617,8 +729,8 @@
   server with `-m mmproj` and 156 GPU layers. Projectors are excluded and the
   shards sorted now, so the first shard is the model.
 
-- **A debug follow-up on a page stays in the chat, and its status clears.** "Пустой
-  экран и нет анимации" was classified as reasoning because the kernel saw the page
+- **A debug follow-up on a page stays in the chat, and its status clears.** "A blank
+  screen with no animation" was classified as reasoning because the kernel saw the page
   in the recent context; the reasoning path spent 60 915 characters of thinking and
   answered with an explanation instead of a fixed page, and the "Thinking..." element
   stayed on screen because a result delivered by the polling fallback was cleaned up
@@ -736,7 +848,7 @@
 - **A quoted skill description no longer shows its quotes.** `svg-graphics` carried
   `description: "…"`, and the three-line frontmatter reader is not a YAML parser: the
   pair stayed in the value, so the panel and the prompt catalogue both printed
-  `«svg-graphics»: "Создаю векторную графику…"`. One matching pair of quotes is now
+  `svg-graphics: "Creating vector graphics…"`. One matching pair of quotes is now
   stripped on read (which is what an uploaded Claude Code skill writes), with tests;
   the bundled skill itself is unquoted.
 
@@ -748,9 +860,9 @@
   addressed and legacy), with tests.
 
 - **The chat prompt asks for the file the person named.** Measured 2026-12-10:
-  «Сохрани настройки проекта в файл settings.json» answered with a
-  `list_documents` listing and wrote nothing, and «проверь пинг … и сохрани
-  отчёт» stopped at «сейчас проверю». Two rules now say that a named file is
+  "Save the project settings to settings.json" answered with a
+  `list_documents` listing and wrote nothing, and "check ping … and save
+  the report" stopped at "I will check now". Two rules now say that a named file is
   `write_document` even when similar names exist, and that a turn must not end
   with a promise of an action it did not take. Re-measured: the file request
   wrote in 2 of 3 runs, the ping-and-report case produced the file in 2 of 3.

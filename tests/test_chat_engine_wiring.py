@@ -55,7 +55,13 @@ TASK = {"id": "t1", "user_id": "u1", "session_id": "s1"}
 def _run(queue, **kwargs):
     with (
         patch("app.queue.format_prompt", return_value="system"),
-        patch("app.queue.get_tool_definitions", return_value=[{"function": {"name": "calculator", "parameters": {}}}]),
+        patch(
+            "app.queue.get_tool_definitions",
+            return_value=[
+                {"function": {"name": "calculator", "parameters": {}}},
+                {"function": {"name": "rag_search", "parameters": {}}},
+            ],
+        ),
         patch("modules.base.get_style_instruction", return_value=""),
         patch("modules.base.response_language_name", return_value="Russian"),
     ):

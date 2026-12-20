@@ -29,13 +29,19 @@ def test_none_returns_everything():
 
 
 @pytest.mark.unit
-def test_empty_tuple_advertises_everything():
-    # Measured on Qwen3VL-8B: asked for the tools a message needs, it answers
-    # "[]" for "what time is it?" even when the prompt names get_current_time
-    # explicitly. An empty list is therefore the one answer that is confidently
-    # wrong, and it is also the one that removes every capability at once, so it
-    # is read as "no opinion" while a non-empty selection is obeyed.
-    assert select_tool_definitions(()) == get_tool_definitions()
+def test_empty_tuple_hides_background_media_generators_but_keeps_general_tools():
+    # The kernel prompt says an empty list means no tool is needed, but the
+    # runtime still keeps general tools for the small model's occasional empty
+    # answer. Background media generators are not general: exposed on an empty
+    # list, the chat model once called generate_music for "can you draw me?".
+    names = {item["function"]["name"] for item in select_tool_definitions(())}
+    assert "generate_music" not in names
+    assert "isolate_voice" not in names
+    assert "calculator" in names
+    assert "get_current_time" in names
+    assert "generate_music" in {
+        item["function"]["name"] for item in select_tool_definitions(None)
+    }
 
 
 @pytest.mark.unit

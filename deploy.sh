@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v14.1 — Single-Server Deployment Script
+# FLAI v14.2 — Single-Server Deployment Script
 
 set -euo pipefail
 
@@ -767,10 +767,10 @@ except Exception as e:
 detect_cuda() {
     CUDA_VERSION_SD=""
     UBUNTU_VERSION_SD=""
-    # Pinned llama-swap version (v283): the :cuda/:cuda13 floating tags move
+    # Pinned llama-swap version (v284): the :cuda/:cuda13 floating tags move
     # with every upstream release, and major format changes (e.g. v243 macro
     # engine) then break deployments silently. Upgrade deliberately.
-    LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360"
+    LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v284-cuda-b13499"
     LLAMA_SWAP_DISABLE_REQUIRE=0
     LTX_DISABLE_REQUIRE=0
     SD_DISABLE_REQUIRE=0
@@ -791,7 +791,7 @@ detect_cuda() {
 
     if [[ "$cuda_major" -ge 13 ]]; then
         CUDA_VERSION_SD="13.0.1"; UBUNTU_VERSION_SD="24.04"
-        LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v283-cuda13-b13360"
+        LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v284-cuda13-b13499"
         info "CUDA driver ${cuda_full}: using CUDA 13 images (standard deployment)."
     elif [[ "$cuda_major" -eq 12 && "$cuda_minor" -ge 8 ]]; then
         CUDA_VERSION_SD="12.8.1"; UBUNTU_VERSION_SD="24.04"
@@ -1006,11 +1006,11 @@ build_and_launch() {
     if [[ "$COMPOSE_FILE" == "docker-compose.gpu.yml" ]] && command -v nvidia-smi &>/dev/null; then
         VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
         if [[ "$VRAM_MB" -ge 16000 ]]; then
-            info "GPU VRAM: ${VRAM_MB}MB (tier: 16GB+) — full performance (Qwen3.6-35B-A3B reasoning)"
+            info "GPU VRAM: ${VRAM_MB}MB (tier: 16GB+) — full performance; the default model is chosen by VRAM and RAM"
         elif [[ "$VRAM_MB" -ge 12000 ]]; then
-            info "GPU VRAM: ${VRAM_MB}MB (tier: 12GB) — good fit (Qwen3.6-35B-A3B reasoning)"
+            info "GPU VRAM: ${VRAM_MB}MB (tier: 12GB) — good fit; the default model is chosen by VRAM and RAM"
         elif [[ "$VRAM_MB" -ge 8000 ]]; then
-            info "GPU VRAM: ${VRAM_MB}MB (tier: 8GB) — tight fit (Qwen3.6-35B-A3B reasoning, partial CPU offload)"
+            info "GPU VRAM: ${VRAM_MB}MB (tier: 8GB) — tight fit; the default pair runs with partial CPU offload"
         else
             warn "GPU VRAM: ${VRAM_MB}MB — below 8GB minimum. Performance will be severely limited."
         fi
@@ -1104,7 +1104,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "unreachable")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v14.1 is running! Open http://localhost:5000 in your browser."
+        info "FLAI v14.2 is running! Open http://localhost:5000 in your browser."
     else
         warn "Health check returned: $STATUS — check 'docker compose logs' for details."
     fi
@@ -1120,7 +1120,7 @@ run_tests() {
 # ── Usage ──
 usage() {
     cat <<'USAGE'
-FLAI v14.1 — Deployment Script
+FLAI v14.2 — Deployment Script
 
 Usage: ./deploy.sh [OPTIONS]
 
@@ -1166,6 +1166,8 @@ Simply re-run ./deploy.sh (GPU) or ./deploy.sh --cpu (CPU) to switch.
   --run-tests         Run unit tests after deployment
   --down              Stop the stack and exit (the main compose project and the
                       camera sidecar); reports any flai-* container it did not start
+  --rollback          Restore the previous image tag after a pre-rollback
+                      database backup; never downgrades the database silently
   --two-models        Keep the two-model stack (multimodal + reasoning) instead
                       of the single universal model, even where one would fit
   --strict-stack      On an existing .env, switch off the optional services this
@@ -1179,12 +1181,14 @@ Simply re-run ./deploy.sh (GPU) or ./deploy.sh --cpu (CPU) to switch.
 
 Model Download Sizes (approximate):
   llama.cpp (auto mode downloads ONE default set):
-    24+ GB VRAM  Qwen3.6-35B UD-Q4_K_M + mmproj           ~21 GB + 0.9 GB
-    16 GB VRAM   Qwen3.6-35B UD-IQ3_XXS + mmproj          ~13 GB + 0.9 GB
-    12 GB VRAM   Qwen3.6-35B UD-Q2_K_XL + mmproj          ~12 GB + 0.9 GB
-    8 GB VRAM    Qwen3VL-4B + Qwen3.6 Q2 + projectors     ~2.5 + 12 + 1.5 GB
-    CPU >=15 GB RAM  Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 GB + 0.9 GB
-    CPU <15 GB RAM   Qwen3VL-4B + gpt-oss-20b             ~2.5 + 12 GB
+    24+ GB VRAM, 32+ GB RAM  Qwen4-35B GSQ-RCO IQ3_XXS + mmproj  ~15 GB + ~11 GB table + ~1 GB
+    16 GB VRAM, 32+ GB RAM   Qwen4-35B GSQ-RCO IQ3_XXS + mmproj  ~15 GB + ~11 GB table + ~1 GB
+    24+ GB VRAM, <32 GB RAM  Qwen3.6-35B UD-Q4_K_M + mmproj       ~21 GB + 0.9 GB
+    16 GB VRAM, <32 GB RAM   Qwen3.6-35B UD-IQ3_XXS + mmproj      ~13 GB + 0.9 GB
+    12 GB VRAM               Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 GB + 0.9 GB
+    8 GB VRAM                Qwen3VL-4B + Qwen3.6 Q2 + projectors ~2.5 + 12 + 1.5 GB
+    CPU >=15 GB RAM          Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 GB + 0.9 GB
+    CPU <15 GB RAM           Qwen3VL-4B + gpt-oss-20b             ~2.5 + 12 GB
     bge-m3 Q8_0 (embeddings)                               ~1.5 GB
     bge-reranker-v2-m3 Q4_K_M                              ~0.4 GB
   Image generation (Z-Image Turbo)   ~6.5 GB
@@ -1217,6 +1221,7 @@ DOWNLOAD_MODELS=false
 MODELS_MODE="ask"
 RUN_TESTS=false
 DOWN=false
+ROLLBACK=false
 TWO_MODELS=false
 STRICT_STACK=false
 SKIP_DISK_CHECK=false
@@ -1227,7 +1232,7 @@ FORCE_BUILD=false
 IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
 IMAGE_MIRROR="${FLAI_IMAGE_MIRROR:-docker.io/barval}"
 DEFAULT_IMAGE_VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' app/config.py 2>/dev/null | head -1 || true)
-IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.1}}"
+IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.2}}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -1256,6 +1261,7 @@ for arg in "$@"; do
         --models=none|--no-models)       MODELS_MODE=none ;;
         --run-tests)                     RUN_TESTS=true ;;
         --down)                          DOWN=true ;;
+        --rollback)                      ROLLBACK=true ;;
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
         --skip-disk-check)               SKIP_DISK_CHECK=true ;;
@@ -1282,6 +1288,98 @@ VOICE_BACKEND=""
 [[ "$VOICE_KOKORO" == "true" ]] && VOICE_BACKEND="kokoro"
 
 # ── Main ──
+DEPLOY_STATE_FILE=".flai-deploy-state"
+
+state_value() {
+    local key="$1" file="${2:-$DEPLOY_STATE_FILE}"
+    [[ -f "$file" ]] || return 1
+    sed -n "s/^${key}=//p" "$file" | head -1
+}
+
+capture_previous_image_tag() {
+    local running_image running_tag=""
+    running_image=$(docker inspect --format '{{.Config.Image}}' flai-web 2>/dev/null || true)
+    if [[ -n "$running_image" ]]; then
+        running_tag="${running_image##*:}"
+    fi
+    if [[ -z "$running_tag" ]]; then
+        running_tag=$(state_value IMAGE_TAG || true)
+    fi
+    if [[ -n "$running_tag" && "$running_tag" == "$IMAGE_TAG" ]]; then
+        running_tag=""
+    fi
+    PREVIOUS_IMAGE_TAG="$running_tag"
+}
+
+save_deploy_state() {
+    {
+        printf 'PREVIOUS_IMAGE_TAG=%s\n' "${PREVIOUS_IMAGE_TAG:-}"
+        printf 'IMAGE_TAG=%s\n' "$IMAGE_TAG"
+        printf 'COMPOSE_FILE=%s\n' "$COMPOSE_FILE"
+        printf 'PROFILES=%s\n' "$PROFILES"
+    } > "$DEPLOY_STATE_FILE"
+    if [[ -f .env ]]; then
+        set_env_key_value FLAI_IMAGE_TAG "$IMAGE_TAG"
+    fi
+}
+
+run_rollback() {
+    local prev compose_file profiles current_tag pg_user pg_db dump
+    if [[ ! -f "$DEPLOY_STATE_FILE" ]]; then
+        error "No $DEPLOY_STATE_FILE found — run a deployment first."
+        exit 1
+    fi
+    prev=$(state_value PREVIOUS_IMAGE_TAG || true)
+    compose_file=$(state_value COMPOSE_FILE || true)
+    profiles=$(state_value PROFILES || true)
+    current_tag=$(state_value IMAGE_TAG || true)
+    if [[ -z "$prev" || "$prev" == "$current_tag" ]]; then
+        error "No previous image tag is recorded in $DEPLOY_STATE_FILE."
+        exit 1
+    fi
+    if [[ -z "$compose_file" || ! -f "$compose_file" ]]; then
+        error "Cannot roll back: the recorded compose file '$compose_file' is missing."
+        exit 1
+    fi
+    mkdir -p backups
+    pg_user=$(sed -n 's/^POSTGRES_USER=//p' .env 2>/dev/null | head -1)
+    pg_db=$(sed -n 's/^POSTGRES_DB=//p' .env 2>/dev/null | head -1)
+    pg_user="${pg_user:-flai}"
+    pg_db="${pg_db:-flai}"
+    if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'flai-postgres'; then
+        error "Cannot roll back safely: flai-postgres is not running, so the required database backup cannot be taken."
+        exit 1
+    fi
+    dump="backups/pre-rollback_$(date +%Y-%m-%d_%H-%M-%S).sql"
+    info "Backing up the database before rollback: $dump"
+    if ! docker exec flai-postgres pg_dump -U "$pg_user" -d "$pg_db" > "$dump"; then
+        rm -f "$dump"
+        error "Pre-rollback database backup failed — aborting rollback."
+        exit 1
+    fi
+    if [[ ! -s "$dump" ]]; then
+        error "Pre-rollback database backup is empty — aborting rollback."
+        exit 1
+    fi
+    warn "Rolling back images ${current_tag:-unknown} -> $prev. The database is NOT rolled back; if the new schema is unreadable by the old code, restore the backup above explicitly."
+    export FLAI_IMAGE_TAG="$prev"
+    export FLAI_IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
+    if ! docker compose -f "$compose_file" $profiles up -d; then
+        error "Rollback failed starting the previous image tag — the pre-rollback backup is at $dump."
+        exit 1
+    fi
+    if [[ -f .env ]]; then
+        set_env_key_value FLAI_IMAGE_TAG "$prev"
+    fi
+    {
+        printf 'PREVIOUS_IMAGE_TAG=%s\n' "$current_tag"
+        printf 'IMAGE_TAG=%s\n' "$prev"
+        printf 'COMPOSE_FILE=%s\n' "$compose_file"
+        printf 'PROFILES=%s\n' "$profiles"
+    } > "$DEPLOY_STATE_FILE"
+    info "Rollback complete: FLAI now runs image tag $prev (backup: $dump)."
+}
+
 resolve_models_mode() {
     if [[ "$MODELS_MODE" == "ask" ]]; then
         if [[ -t 0 ]]; then
@@ -1308,7 +1406,7 @@ resolve_models_mode() {
 
 main() {
     echo "============================================"
-    echo "  FLAI v14.1 — Deployment Script"
+    echo "  FLAI v14.2 — Deployment Script"
     echo "============================================"
     echo ""
 
@@ -1320,11 +1418,17 @@ main() {
         exit 0
     fi
 
+    if [[ "$ROLLBACK" == "true" ]]; then
+        run_rollback
+        exit 0
+    fi
+
     setup_dirs
     setup_env
     validate_env
     enable_env_features
     resolve_stack
+    capture_previous_image_tag
     resolve_models_mode
     check_resources
     generate_llama_swap_config
@@ -1349,7 +1453,7 @@ main() {
     fi
 
     if build_and_launch; then
-        :
+        save_deploy_state
     else
         warn "Build/launch interrupted. Check the output above and the hints."
     fi

@@ -18,6 +18,9 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css', v=config.STATIC_VERSION) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=config.STATIC_VERSION) }}">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#2b6cb0">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
     <script>
         window.DEBUG_JS = {% if config.get('DEBUG_JS') %}true{% else %}false{% endif %};
         window.FLAI_VERSION = {{ config.APP_VERSION|tojson }};
@@ -86,6 +89,10 @@
                          data-confirm-template="{{ _('Delete the schedule "{title}"?') }}">
                         <div class="api-keys-header"><span>{{ _('Scheduled') }}</span></div>
                         <p class="api-keys-hint">{{ _('Created from chat. Deleting one stops it.') }}</p>
+                        <button type="button" id="enable-notifications-button" class="notifications-btn"
+                                data-enabled-label="{{ _('Notifications enabled') }}"
+                                data-blocked-label="{{ _('Notifications are blocked in this browser') }}"
+                                data-success-label="{{ _('Notifications enabled') }}">{{ _('Enable notifications') }}</button>
                         <div class="scheduler-items" id="scheduler-items"></div>
                     </div>
                     <div class="tavily-section" id="tavily-section"
@@ -129,6 +136,21 @@
                             <button id="webhook-save-btn">{{ _('Save') }}</button>
                         </div>
                         <span class="tavily-status" id="webhook-status" hidden></span>
+                    </div>
+                    <div class="tavily-section" id="push-section"
+                         data-enable-label="{{ _('Enable background notifications') }}"
+                         data-disable-label="{{ _('Disable background notifications') }}"
+                         data-enabled-label="{{ _('Background notifications are enabled') }}"
+                         data-disabled-label="{{ _('Background notifications are off') }}"
+                         data-blocked-label="{{ _('Notifications are blocked in this browser') }}"
+                         data-unsupported-label="{{ _('Background notifications are not supported in this browser') }}"
+                         data-error-label="{{ _('Could not enable background notifications') }}">
+                        <div class="tavily-title">{{ _('Background notifications') }}</div>
+                        <p class="tavily-hint">{{ _('Receive reminders and finished-task notifications through the browser push service, even when FLAI is closed. Requires HTTPS or localhost and internet access to the browser push service.') }}</p>
+                        <div class="tavily-create">
+                            <button type="button" id="enable-push-button" class="notifications-btn">{{ _('Enable background notifications') }}</button>
+                        </div>
+                        <span class="tavily-status" id="push-status" hidden></span>
                     </div>
                     <div class="gpu-budget-section" id="gpu-budget-section" hidden
                          data-remaining-template="{{ _('{remaining} of {limit} minutes left today') }}">
@@ -220,6 +242,8 @@
 
     <!-- Base translations and settings module -->
     <script src="{{ url_for('static', filename='js/base-translations.js', v=config.STATIC_VERSION) }}"></script>
+    <!-- Installable PWA service worker and local notifications -->
+    <script src="{{ url_for('static', filename='js/pwa.js', v=config.STATIC_VERSION) }}"></script>
     <!-- Header JavaScript module -->
     <script src="{{ url_for('static', filename='js/header.js', v=config.STATIC_VERSION) }}"></script>
     {% if 'login' in session %}

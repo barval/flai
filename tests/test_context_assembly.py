@@ -71,6 +71,51 @@ def test_context_places_history_before_long_term_facts(base_module):
 
 
 @pytest.mark.unit
+def test_skipped_memory_drops_the_active_profile_facts(base_module):
+    """A request that needs no long-term memory must receive no personal facts.
+
+    The kernel's sources.memory=False reached only the semantic recall; the
+    always-injected active-fact block still put the user's profile into the
+    prompt, and "Who are you?" was answered with the user's employer and city.
+    """
+    block = "\nWhat is known about the user (facts that hold now):\n- lives in Nizhny Novgorod"
+    empty_history = ([], {"dropped_count": 0, "oldest_kept_id": None})
+    with (
+        patch("modules.base.get_session_text_history", return_value=empty_history),
+        patch.object(base_module, "_active_facts_block", return_value=block),
+    ):
+        skipped = base_module._get_context_for_model(
+            "s1", "multimodal", "Who are you?", lang="en", user_id="u1", skip_slm=True
+        )
+        kept = base_module._get_context_for_model(
+            "s1", "multimodal", "Where do I live?", lang="en", user_id="u1", skip_slm=False
+        )
+
+    assert "What is known about the user" not in skipped
+    assert "What is known about the user" in kept
+
+
+@pytest.mark.unit
+def test_chat_prompts_do_not_volunteer_personal_facts():
+    """Identity questions describe the assistant, not the user's profile."""
+    from app.utils import format_prompt
+
+    values = {
+        "response_language": "English",
+        "style_instruction": "",
+        "current_time_str": "now",
+        "context_str": "",
+        "skills_section": "",
+    }
+    en = format_prompt("chat.template", values, lang="en")
+    ru = format_prompt("chat.template", values, lang="ru")
+    assert "unless the user asks about themselves" in en
+    assert "пока пользователь не спросит о себе" in ru
+    assert "Never insert words or characters from another language" in en
+    assert "Никогда не вставляй в ответ слова или символы другого языка" in ru
+
+
+@pytest.mark.unit
 def test_context_places_summary_before_history(base_module):
     """The summary describes the trimmed prefix, so it must precede the rest."""
     history = [{"role": "user", "content": "продолжаем про ремонт"}]

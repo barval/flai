@@ -57,6 +57,7 @@ async function uploadClipInChunks(file, onProgress) {
 // text comes back after signing in. Before this, the expiry was discovered only
 // when Send was pressed, and the composed message was lost with it.
 const SESSION_CHECK_MS = 60000;
+const SESSION_FOCUS_CHECK_MIN_MS = 10000;
 const EXPIRED_DRAFT_KEY = 'flai:expired-draft';
 
 function saveDraftForLogin() {
@@ -70,7 +71,11 @@ function saveDraftForLogin() {
     }
 }
 
+let leavingForLogin = false;
+
 function leaveForLogin() {
+    if (leavingForLogin) return;
+    leavingForLogin = true;
     saveDraftForLogin();
     window.location.href = '/login?expired=1';
 }
@@ -95,14 +100,27 @@ function restoreDraftAfterLogin() {
     }
 }
 
+let lastSessionCheckAt = 0;
+
 function checkSessionAlive() {
+    lastSessionCheckAt = Date.now();
     return fetch('/api/session', { credentials: 'same-origin', cache: 'no-store' })
         .then(function (response) {
-            if (response.status === 401) leaveForLogin();
+            if (response.status === 401) {
+                leaveForLogin();
+                return false;
+            }
+            return true;
         })
         .catch(function () {
             // Offline or a transient failure is not an expiry; the next tick retries.
+            return true;
         });
+}
+
+function checkSessionOnReturn() {
+    if (Date.now() - lastSessionCheckAt < SESSION_FOCUS_CHECK_MIN_MS) return;
+    checkSessionAlive();
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -112,6 +130,18 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') checkSessionAlive();
     });
+    // Timers are frozen while the device sleeps and a bfcache restore does not
+    // fire DOMContentLoaded. Check as soon as the page becomes active again so
+    // the user does not type into a dead chat.
+    window.addEventListener('focus', checkSessionOnReturn);
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) checkSessionAlive();
+    });
+    window.addEventListener('online', function () {
+        checkSessionAlive();
+    });
+    const messageInput = document.getElementById('message-input');
+    if (messageInput) messageInput.addEventListener('focus', checkSessionOnReturn);
 });
 
 function isImageFile(f) {
@@ -476,6 +506,10 @@ async function sendMessage() {
         dlog('Send already in progress, ignoring duplicate');
         return;
     }
+    // The wake-up checks can lose the race against a fast click on Send; verify
+    // before the optimistic bubble is painted or the draft is cleared. On
+    // expiry leaveForLogin() keeps the typed text and opens the login page.
+    if (!(await checkSessionAlive())) return;
     // Tasks tab owns the main window: a task conversation routes the input
     // to the task flow; the empty state has no input at all (read-only).
     if (typeof window.isTaskViewActive === 'function' && window.isTaskViewActive()) {

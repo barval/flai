@@ -93,6 +93,13 @@ class TestAttachmentChips:
 
 
 class TestExportAllAttachments:
+    def test_exported_chat_header_has_no_ui_buttons(self):
+        export_src = pathlib.Path("app/static/js/chat-export.js").read_text(encoding="utf-8")
+        assert "querySelector('.session-title-text')" in export_src
+        assert "function exportMessageHeaderHtml" in export_src
+        assert "clone.querySelectorAll('button, .branch-switcher').forEach((el) => el.remove())" in export_src
+        assert "const timeHtml = exportMessageHeaderHtml(headerEl, msgTimestamp);" in export_src
+
     def test_export_collects_every_media_element(self):
         # Save-as-HTML used querySelector (first match only), so images 2..N
         # of a multi-attachment message were silently dropped from the export.

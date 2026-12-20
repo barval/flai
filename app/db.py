@@ -6,10 +6,39 @@ import logging
 import os
 import re
 import uuid
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+_BRANCH_CONTEXT: ContextVar[dict[str, Any] | None] = ContextVar("flai_message_branch", default=None)
+
+
+def set_message_branch_context(
+    parent_id: int | None,
+    *,
+    activate: bool = False,
+    session_id: str | None = None,
+    skip_memory_extract: bool = False,
+) -> Any:
+    """Start a request-scoped chain: saved messages become children of the active leaf."""
+    return _BRANCH_CONTEXT.set(
+        {
+            "parent_id": parent_id,
+            "activate": activate,
+            "session_id": session_id,
+            "skip_memory_extract": skip_memory_extract,
+        }
+    )
+
+
+def reset_message_branch_context(token: Any) -> None:
+    _BRANCH_CONTEXT.reset(token)
+
+
+def current_message_branch_context() -> dict[str, Any] | None:
+    return _BRANCH_CONTEXT.get()
 
 from flask import current_app
 from flask_babel import gettext as _
@@ -110,17 +139,53 @@ def update_user_storage(user_id: str, delta_bytes: int) -> None:
         logging.getLogger(__name__).warning(f"Failed to update user storage: {e}")
 
 
-def get_user_sessions(user_id: str) -> list[dict[str, Any]]:
-    """Get all sessions for a user."""
+def get_user_sessions(
+    user_id: str,
+    query: str = "",
+    group_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """Get all sessions for a user, optionally filtered by text and group.
+
+    The text filter searches the title and the user-visible message text with
+    PostgreSQL full-text search plus a substring fallback; it never calls a
+    model. ``group_id="__ungrouped__"`` selects sessions outside every group.
+    """
     with get_db() as conn:
         c = conn.cursor()
+        filter_sql = ""
+        params: list[Any] = [user_id, user_id]
+        query = (query or "").strip()
+        if query:
+            like = f"%{query}%"
+            filter_sql += """
+            AND (
+                cs.title ILIKE %s
+                OR EXISTS (
+                    SELECT 1 FROM messages m
+                    WHERE m.session_id = cs.id
+                      AND m.role IN ('user', 'assistant')
+                      AND (
+                          to_tsvector('simple', left(coalesce(m.content, ''), 20000))
+                              @@ plainto_tsquery('simple', %s)
+                          OR m.content ILIKE %s
+                      )
+                )
+            )"""
+            params.extend([like, query, like])
+        if group_id == "__ungrouped__":
+            filter_sql += " AND cs.group_id IS NULL"
+        elif group_id:
+            filter_sql += " AND cs.group_id = %s"
+            params.append(group_id)
         c.execute(
-            """
+            f"""
         SELECT
             cs.id,
             cs.title,
             cs.model_name,
             cs.scheduler_kind,
+            cs.group_id,
+            cs.pinned,
             cs.created_at,
             cs.updated_at,
             COALESCE(MAX(sv.last_visit), '1970-01-01 00:00:00') as last_visit,
@@ -132,11 +197,11 @@ def get_user_sessions(user_id: str) -> list[dict[str, Any]]:
             (SELECT COALESCE(SUM(completion_tokens), 0) FROM messages WHERE session_id = cs.id) as total_completion_tokens
         FROM chat_sessions cs
         LEFT JOIN session_visits sv ON cs.id = sv.session_id AND sv.user_id = %s
-        WHERE cs.user_id = %s
-        GROUP BY cs.id, cs.title, cs.model_name, cs.scheduler_kind, cs.created_at, cs.updated_at
-        ORDER BY cs.updated_at DESC
+        WHERE cs.user_id = %s{filter_sql}
+        GROUP BY cs.id, cs.title, cs.model_name, cs.scheduler_kind, cs.group_id, cs.pinned, cs.created_at, cs.updated_at
+        ORDER BY cs.pinned DESC, cs.updated_at DESC
         """,
-            (user_id, user_id),
+            tuple(params),
         )
 
         sessions = []
@@ -153,6 +218,70 @@ def get_user_sessions(user_id: str) -> list[dict[str, Any]]:
                         session_dict[key] = dt.isoformat()
             sessions.append(session_dict)
         return sessions
+
+
+def get_session_groups(user_id: str) -> list[dict[str, Any]]:
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            """
+            SELECT id, name, created_at FROM session_groups
+            WHERE user_id = %s ORDER BY lower(name) ASC
+            """,
+            (user_id,),
+        )
+        return [dict(row) for row in c.fetchall()]
+
+
+def create_session_group(user_id: str, name: str) -> dict[str, Any] | None:
+    group_id = str(uuid.uuid4())
+    try:
+        with get_db() as conn:
+            c = conn.cursor()
+            c.execute(
+                "INSERT INTO session_groups (id, user_id, name) VALUES (%s, %s, %s)",
+                (group_id, user_id, name),
+            )
+            c.execute("SELECT id, name, created_at FROM session_groups WHERE id = %s", (group_id,))
+            row = c.fetchone()
+            return dict(row) if row else None
+    except Exception:
+        return None
+
+
+def delete_session_group(user_id: str, group_id: str) -> bool:
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "UPDATE chat_sessions SET group_id = NULL WHERE user_id = %s AND group_id = %s",
+            (user_id, group_id),
+        )
+        c.execute("DELETE FROM session_groups WHERE id = %s AND user_id = %s", (group_id, user_id))
+        return bool(c.rowcount)
+
+
+def set_session_group(session_id: str, user_id: str, group_id: str | None) -> bool:
+    with get_db() as conn:
+        c = conn.cursor()
+        if group_id:
+            c.execute("SELECT 1 FROM session_groups WHERE id = %s AND user_id = %s", (group_id, user_id))
+            if not c.fetchone():
+                return False
+        c.execute(
+            "UPDATE chat_sessions SET group_id = %s WHERE id = %s AND user_id = %s",
+            (group_id, session_id, user_id),
+        )
+        return bool(c.rowcount)
+
+
+def set_session_pinned(session_id: str, user_id: str, pinned: bool) -> bool:
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "UPDATE chat_sessions SET pinned = %s WHERE id = %s AND user_id = %s",
+            (bool(pinned), session_id, user_id),
+        )
+        return bool(c.rowcount)
 
 
 def _strip_content_attachment_payload(content: str | None, row_file_path: str | None) -> str | None:
@@ -216,44 +345,77 @@ def _fill_primary_attachment_meta(msg: dict[str, Any]) -> dict[str, Any]:
     return msg
 
 
+def _session_path_ids(cursor: Any, session_id: str) -> tuple[list[int], int | None]:
+    """The visible path of a session (root → active leaf) and its leaf id."""
+    cursor.execute(
+        "SELECT id, parent_id FROM messages WHERE session_id = %s ORDER BY timestamp ASC, id ASC",
+        (session_id,),
+    )
+    rows = [dict(row) for row in cursor.fetchall()]
+    if not rows:
+        return [], None
+    by_id: dict[int, dict[str, Any]] = {int(row["id"]): row for row in rows}
+    if len(rows) > 1 and all(row.get("parent_id") is None for row in rows):
+        # Legacy database without a parent chain: keep the historical linear order.
+        ids = [int(row["id"]) for row in rows]
+        return ids, ids[-1]
+    cursor.execute("SELECT active_leaf_id FROM chat_sessions WHERE id = %s", (session_id,))
+    session_row = cursor.fetchone()
+    leaf_value = session_row["active_leaf_id"] if session_row else None
+    leaf = int(leaf_value) if leaf_value is not None else None
+    if leaf is None or leaf not in by_id:
+        leaf = int(rows[-1]["id"])
+    path: list[int] = []
+    seen: set[int] = set()
+    current: int | None = leaf
+    while current is not None and current in by_id and current not in seen:
+        seen.add(current)
+        path.append(current)
+        parent = by_id[current].get("parent_id")
+        current = int(parent) if parent is not None else None
+    path.reverse()
+    return path, leaf
+
+
+def _is_branchable(row: dict[str, Any]) -> bool:
+    if row.get("role") != "assistant":
+        return True
+    if str(row.get("model_name") or "") in ("system", "whisper"):
+        return False
+    return not bool(row.get("scheduler_kind"))
+
+
 def get_session_messages(
     session_id: str, since: str | None = None, limit: int = 100, offset: int = 0
 ) -> list[dict[str, Any]]:
-    """Get messages for a session with pagination."""
+    """Get the active-branch messages of a session with pagination."""
     with get_db() as conn:
         c = conn.cursor()
+        path_ids, _leaf = _session_path_ids(c, session_id)
+        if not path_ids:
+            return []
+        params: list[Any] = [session_id, path_ids]
+        since_sql = ""
         if since:
             if "T" in since:
                 since = since.replace("T", " ")[:19]
-            c.execute(
-                """
-            SELECT id, role, content, file_type, file_name, file_path,
+            since_sql = " AND timestamp > %s"
+            params.append(since)
+        params.extend([limit, offset])
+        c.execute(
+            f"""
+            SELECT id, parent_id, role, content, file_type, file_name, file_path,
                    CASE WHEN file_path IS NOT NULL THEN NULL ELSE file_data END AS file_data,
                    timestamp, model_name, response_time, mm_time, gen_time,
                    mm_model, gen_model, response_style, completion_tokens, model_type, prompt_tokens,
                    context_tokens, scheduler_item_id, scheduler_kind
             FROM messages
-            WHERE session_id = %s AND timestamp > %s
+            WHERE session_id = %s AND id = ANY(%s::int[]){since_sql}
             ORDER BY timestamp ASC, id ASC
             LIMIT %s OFFSET %s
             """,
-                (session_id, since, limit, offset),
-            )
-        else:
-            c.execute(
-                """
-            SELECT id, role, content, file_type, file_name, file_path,
-                   CASE WHEN file_path IS NOT NULL THEN NULL ELSE file_data END AS file_data,
-                   timestamp, model_name, response_time, mm_time, gen_time,
-                   mm_model, gen_model, response_style, completion_tokens, model_type, prompt_tokens,
-                   context_tokens, scheduler_item_id, scheduler_kind
-            FROM messages
-            WHERE session_id = %s
-            ORDER BY timestamp ASC, id ASC
-            LIMIT %s OFFSET %s
-            """,
-                (session_id, limit, offset),
-            )
+            tuple(params),
+        )
         messages = []
         for row in c.fetchall():
             msg_dict = dict(row)
@@ -291,6 +453,198 @@ def get_session_messages(
                 msg["file_size"] = 0
 
         return messages
+
+
+def get_session_branch_view(
+    session_id: str, since: str | None = None, limit: int = 100, offset: int = 0
+) -> dict[str, Any]:
+    """Active-branch messages enriched with sibling metadata for the variant switcher."""
+    with get_db() as conn:
+        c = conn.cursor()
+        path_ids, active_leaf = _session_path_ids(c, session_id)
+        if not path_ids:
+            return {"messages": [], "active_leaf_id": None}
+        c.execute(
+            "SELECT id, parent_id, role, model_name, scheduler_kind"
+            " FROM messages WHERE session_id = %s ORDER BY id ASC",
+            (session_id,),
+        )
+        meta_rows = [dict(row) for row in c.fetchall()]
+    messages = get_session_messages(session_id, since=since, limit=limit, offset=offset)
+    groups: dict[tuple[Any, Any], list[int]] = {}
+    meta_by_id: dict[int, dict[str, Any]] = {}
+    for row in meta_rows:
+        meta_by_id[int(row["id"])] = row
+        if _is_branchable(row):
+            key = (row.get("parent_id"), row.get("role"))
+            groups.setdefault(key, []).append(int(row["id"]))
+    for msg in messages:
+        meta = meta_by_id.get(int(msg["id"]))
+        if meta is None or not _is_branchable(meta):
+            continue
+        key = (meta.get("parent_id"), meta.get("role"))
+        siblings = groups.get(key) or [int(msg["id"])]
+        msg["branch_index"] = siblings.index(int(msg["id"])) + 1
+        msg["branch_count"] = len(siblings)
+        msg["sibling_ids"] = siblings
+    return {"messages": messages, "active_leaf_id": active_leaf}
+
+
+def get_branch_info_for_message(session_id: str, message_id: int) -> dict[str, Any] | None:
+    """Sibling metadata for one saved message (used by the live result header)."""
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "SELECT id, parent_id, role, model_name, scheduler_kind"
+            " FROM messages WHERE session_id = %s ORDER BY id ASC",
+            (session_id,),
+        )
+        rows = [dict(row) for row in c.fetchall()]
+    target = next((row for row in rows if int(row["id"]) == int(message_id)), None)
+    if target is None:
+        return None
+    if not _is_branchable(target):
+        return None
+    siblings = [
+        int(row["id"])
+        for row in rows
+        if _is_branchable(row)
+        and row.get("parent_id") == target.get("parent_id")
+        and row.get("role") == target.get("role")
+    ]
+    return {
+        "parent_id": target.get("parent_id"),
+        "branch_index": siblings.index(int(message_id)) + 1,
+        "branch_count": len(siblings),
+        "sibling_ids": siblings,
+    }
+
+
+def get_message_raw(session_id: str, message_id: int) -> dict[str, Any] | None:
+    """One raw stored message (no base64 stripping, no JSON decoding)."""
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "SELECT * FROM messages WHERE id = %s AND session_id = %s",
+            (message_id, session_id),
+        )
+        row = c.fetchone()
+        return dict(row) if row else None
+
+
+def message_has_children(session_id: str, message_id: int) -> bool:
+    """True when a later message continues from this one on its session branch."""
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "SELECT 1 FROM messages WHERE session_id = %s AND parent_id = %s LIMIT 1",
+            (session_id, message_id),
+        )
+        return c.fetchone() is not None
+
+
+def _plan_branch_switch(
+    rows: list[dict[str, Any]], active_leaf: int | None, message_id: int
+) -> tuple[str, int, int] | None:
+    """Decide which tree change selects *message_id* as the visible variant.
+
+    Returns ``("reparent", tail_root, active_leaf)`` when the selected variant
+    has no descendants of its own and the active conversation continues after
+    a sibling variant: the first tail message is moved under the selected
+    variant so flipping through regeneration variants keeps the later messages
+    visible. Returns ``("activate", leaf, leaf)`` when the variant's own
+    descendant chain becomes active (the previous branch behavior).
+    """
+    by_id = {int(row["id"]): row for row in rows}
+    if message_id not in by_id:
+        return None
+    order = {int(row["id"]): index for index, row in enumerate(rows)}
+    children: dict[int, list[int]] = {}
+    for row in rows:
+        parent = row.get("parent_id")
+        if parent is not None:
+            children.setdefault(int(parent), []).append(int(row["id"]))
+
+    if children.get(message_id):
+        subtree: set[int] = set()
+        stack = [message_id]
+        while stack:
+            node = stack.pop()
+            if node in subtree:
+                continue
+            subtree.add(node)
+            stack.extend(children.get(node, []))
+        leaves = [node for node in subtree if not children.get(node)]
+        leaf = max(leaves, key=lambda node: order[node])
+        return ("activate", leaf, leaf)
+
+    target = by_id[message_id]
+    if active_leaf is not None and active_leaf in by_id:
+        path: list[int] = []
+        seen: set[int] = set()
+        current: int | None = active_leaf
+        while current is not None and current in by_id and current not in seen:
+            seen.add(current)
+            path.append(current)
+            parent = by_id[current].get("parent_id")
+            current = int(parent) if parent is not None else None
+        path.reverse()
+        for index, node_id in enumerate(path[:-1]):
+            if node_id == message_id:
+                continue
+            sibling = by_id[node_id]
+            if (
+                sibling.get("parent_id") == target.get("parent_id")
+                and sibling.get("role") == target.get("role")
+                and _is_branchable(sibling)
+                and _is_branchable(target)
+            ):
+                tail_root = path[index + 1]
+                return ("reparent", tail_root, active_leaf)
+
+    return ("activate", message_id, message_id)
+
+
+def resolve_branch_leaf(session_id: str, message_id: int) -> int | None:
+    """Make *message_id*'s variant visible; return the resulting active leaf."""
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "SELECT id, parent_id, role, model_name, scheduler_kind"
+            " FROM messages WHERE session_id = %s ORDER BY timestamp ASC, id ASC",
+            (session_id,),
+        )
+        rows = [dict(row) for row in c.fetchall()]
+        if not rows:
+            return None
+        target_id = int(message_id)
+        if target_id not in {int(row["id"]) for row in rows}:
+            return None
+        c.execute("SELECT active_leaf_id FROM chat_sessions WHERE id = %s", (session_id,))
+        session_row = c.fetchone()
+        raw_leaf = session_row["active_leaf_id"] if session_row else None
+        active_leaf = int(raw_leaf) if raw_leaf is not None else None
+        plan = _plan_branch_switch(rows, active_leaf, target_id)
+        if plan is None:
+            return None
+        action, value, leaf = plan
+        if action == "reparent":
+            c.execute(
+                "UPDATE messages SET parent_id = %s WHERE id = %s AND session_id = %s",
+                (target_id, value, session_id),
+            )
+            return leaf
+        c.execute("UPDATE chat_sessions SET active_leaf_id = %s WHERE id = %s", (value, session_id))
+        return leaf
+
+
+def clear_session_summary(session_id: str) -> None:
+    """Invalidate the rolling summary after a branch edit/regeneration/switch."""
+    with get_db() as conn:
+        conn.cursor().execute(
+            "UPDATE chat_sessions SET summary = NULL, summary_upto_id = NULL WHERE id = %s",
+            (session_id,),
+        )
 
 
 def create_session(user_id, title=None, lang="ru"):
@@ -372,7 +726,7 @@ def _publish_message_event(session_id, message_id, role, user_id=None):
                 c = conn.cursor()
                 c.execute(
                     """
-                    SELECT id, role, content, file_type, file_name, file_path,
+                    SELECT id, parent_id, role, content, file_type, file_name, file_path,
                            CASE WHEN file_path IS NOT NULL THEN NULL ELSE file_data END AS file_data,
                            timestamp, model_name, response_time, mm_time, gen_time,
                            mm_model, gen_model, response_style, completion_tokens, model_type, prompt_tokens,
@@ -420,6 +774,9 @@ def _publish_message_event(session_id, message_id, role, user_id=None):
         pass
 
 
+_UNSET_BRANCH_PARENT = object()
+
+
 def save_message(
     session_id,
     role,
@@ -442,16 +799,48 @@ def save_message(
     context_tokens=None,
     scheduler_item_id=None,
     scheduler_kind=None,
+    parent_id: Any = _UNSET_BRANCH_PARENT,
+    activate=None,
 ):
     """Save a message to the database.
 
-    If *user_id* is provided, publishes a ``message_new`` SSE event.
+    If *user_id* is provided, publishes a ``message_new`` SSE event. A message
+    is placed under its branch parent (explicit, request-scoped, or the session's
+    active leaf) and advances ``chat_sessions.active_leaf_id`` when it is a child
+    of the current leaf or the caller explicitly activates the branch. Passing an
+    explicit ``parent_id=None`` makes a root message (a sibling of the first
+    message in the session).
     """
     if response_style is None:
         response_style = "neutral"
+    branch_ctx = current_message_branch_context()
+    if parent_id is _UNSET_BRANCH_PARENT:
+        if branch_ctx is not None and branch_ctx.get("parent_id") is not None:
+            parent_id = int(branch_ctx["parent_id"])
+        if activate is None and branch_ctx is not None and branch_ctx.get("activate"):
+            activate = True
     with get_db() as conn:
         c = conn.cursor()
         current_time = get_current_time_for_db()
+        if parent_id is _UNSET_BRANCH_PARENT:
+            c.execute("SELECT active_leaf_id FROM chat_sessions WHERE id = %s", (session_id,))
+            session_row = c.fetchone()
+            active_leaf = session_row["active_leaf_id"] if session_row else None
+            if active_leaf is not None:
+                c.execute(
+                    "SELECT 1 FROM messages WHERE id = %s AND session_id = %s",
+                    (active_leaf, session_id),
+                )
+                if not c.fetchone():
+                    active_leaf = None
+            if active_leaf is None:
+                c.execute(
+                    "SELECT id FROM messages WHERE session_id = %s ORDER BY timestamp DESC, id DESC LIMIT 1",
+                    (session_id,),
+                )
+                latest = c.fetchone()
+                active_leaf = latest["id"] if latest else None
+            parent_id = active_leaf
         if file_data and not file_path:
             from .utils import save_uploaded_file
 
@@ -468,15 +857,16 @@ def save_message(
         c.execute(
             """
         INSERT INTO messages (
-            session_id, role, content, file_data, file_type, file_name, file_path,
+            session_id, parent_id, role, content, file_data, file_type, file_name, file_path,
             model_name, timestamp, response_time, mm_time, gen_time,
             mm_model, gen_model, response_style, completion_tokens, model_type, prompt_tokens,
             context_tokens, scheduler_item_id, scheduler_kind
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id
         """,
             (
                 session_id,
+                parent_id,
                 role,
                 content,
                 file_data,
@@ -501,14 +891,32 @@ def save_message(
         )
         # PostgreSQL: lastrowid is always 0 — the real id comes from RETURNING.
         message_id = c.fetchone()["id"]
-        c.execute(
-            """
-        UPDATE chat_sessions
-        SET updated_at = %s
-        WHERE id = %s
-        """,
-            (current_time, session_id),
+        c.execute("SELECT active_leaf_id FROM chat_sessions WHERE id = %s", (session_id,))
+        session_row = c.fetchone()
+        current_active = session_row["active_leaf_id"] if session_row else None
+        should_activate = activate is True or (
+            activate is None and (current_active is None or current_active == parent_id)
         )
+        if should_activate:
+            c.execute(
+                """
+            UPDATE chat_sessions
+            SET updated_at = %s, active_leaf_id = %s
+            WHERE id = %s
+            """,
+                (current_time, message_id, session_id),
+            )
+        else:
+            c.execute(
+                """
+            UPDATE chat_sessions
+            SET updated_at = %s
+            WHERE id = %s
+            """,
+                (current_time, session_id),
+            )
+    if branch_ctx is not None and branch_ctx.get("session_id") in (None, "", session_id):
+        branch_ctx["parent_id"] = message_id
     _publish_message_event(session_id, message_id, role, user_id)
     return message_id
 
@@ -798,7 +1206,7 @@ def unshare_document(document_id, shared_with):
             "DELETE FROM document_shares WHERE document_id = %s AND shared_with = %s",
             (document_id, shared_with),
         )
-        return c.rowcount > 0
+        return bool(c.rowcount)
 
 
 def get_document_shares(document_id):
@@ -1237,7 +1645,7 @@ def rename_folder(folder_id, user_id, name):
         """,
             (name, folder_id, user_id),
         )
-        return c.rowcount > 0
+        return bool(c.rowcount)
 
 
 def delete_folder(folder_id, user_id):
@@ -1251,7 +1659,7 @@ def delete_folder(folder_id, user_id):
         """,
             (folder_id, user_id),
         )
-        return c.rowcount > 0
+        return bool(c.rowcount)
 
 
 def get_folder_documents(user_id, folder_id):
@@ -1281,7 +1689,7 @@ def set_document_folder(doc_id, user_id, folder_id):
         """,
             (folder_id, doc_id, user_id),
         )
-        return c.rowcount > 0
+        return bool(c.rowcount)
 
 
 def delete_document(doc_id, user_id):
@@ -1352,15 +1760,20 @@ def get_session_recent_history(session_id, limit=6, exclude_message_id=None):
     if not session_id:
         return []
     with get_db() as conn:
-        c = conn.cursor()
-        # model_type lets the caller tell a real answer from a system notice
-        # (a failed search is not an answer to the question).
-        c.execute(
-            "SELECT id, role, content, model_type FROM messages WHERE session_id = %s ORDER BY id DESC LIMIT %s",
-            (session_id, 200),
-        )
-        rows = [dict(r) for r in c.fetchall()]
-    rows.reverse()
+        path_ids, _leaf = _session_path_ids(conn.cursor(), session_id)
+    if not path_ids:
+        return []
+    offset = max(0, len(path_ids) - 200)
+    messages = get_session_messages(session_id, limit=200, offset=offset)
+    rows = [
+        {
+            "id": row.get("id"),
+            "role": row.get("role"),
+            "content": row.get("content"),
+            "model_type": row.get("model_type"),
+        }
+        for row in messages
+    ]
     if exclude_message_id is not None:
         rows = [m for m in rows if m.get("id") != exclude_message_id]
     filtered = []
@@ -2549,3 +2962,51 @@ def get_kg_document_graph(user_id, limit=400, doc_ids=None):
             for row in c.fetchall()
         ]
     return {"nodes": nodes, "edges": edges}
+
+
+def save_push_subscription(user_id: str, endpoint: str, p256dh: str, auth: str) -> None:
+    """Store or refresh one browser push subscription for an account."""
+    with get_db() as conn:
+        conn.cursor().execute(
+            """
+            INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (endpoint) DO UPDATE SET
+                user_id = EXCLUDED.user_id,
+                p256dh = EXCLUDED.p256dh,
+                auth = EXCLUDED.auth,
+                created_at = now()
+            """,
+            (str(uuid.uuid4()), user_id, endpoint, p256dh, auth),
+        )
+
+
+def delete_push_subscription(user_id: str, endpoint: str) -> bool:
+    """Remove a subscription only when it belongs to the calling account."""
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "DELETE FROM push_subscriptions WHERE user_id = %s AND endpoint = %s",
+            (user_id, endpoint),
+        )
+        return bool(c.rowcount)
+
+
+def delete_push_subscription_by_endpoint(endpoint: str) -> bool:
+    """Drop an expired endpoint reported by the push service."""
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute("DELETE FROM push_subscriptions WHERE endpoint = %s", (endpoint,))
+        return bool(c.rowcount)
+
+
+def list_push_subscriptions(user_id: str) -> list[dict[str, Any]]:
+    """All push subscriptions of an account, oldest first."""
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "SELECT id, user_id, endpoint, p256dh, auth, created_at"
+            " FROM push_subscriptions WHERE user_id = %s ORDER BY created_at ASC",
+            (user_id,),
+        )
+        return [dict(row) for row in c.fetchall()]

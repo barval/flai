@@ -103,8 +103,11 @@ register, domain, cities, image) and then the cases:
 | H | API surface | — |
 | I | negative and boundary cases | — |
 | J | router parity and languages | — |
+| K | media handover and visible progress | — |
+| L | notifications, audio quality and measurement | — |
 | M | long-term memory — PostgreSQL store, typed facts, adaptive recall, optional embedding sidecar | — |
 | N | smart help and diagnostics — help route, no actions, self-check, failure `🩺` block | 0 actions |
+| O | UI, PWA, observability and release surfaces (v14.2) | — |
 
 Keep the counts: a chat request may spend at most **3** tool actions, a task at most
 **5** plan steps. A case that needs a sixth step is split into two tasks — that is the
@@ -129,7 +132,7 @@ this cheap baseline before the first case and again after cleanup:
 - Document indexing (the F cases as a group) ends `indexed` and the facts are retrievable
   through RAG; a re-upload of the same synthetic file also ends `indexed` with the same
   answers.
-- Runtime and pin baseline: `docker exec flai-web python --version` reports 3.13.x and its `pip freeze` matches `requirements.lock`; `flai-llamaswap` reports `v283` and its `/app/llama-server --version` reports build `13360` (or the repository pin); `flai-kokoro` and `flai-wemm` are optional profiles, so absence from a standard stack is `N/A`, not `blocked`.
+- Runtime and pin baseline: `docker exec flai-web python --version` reports 3.13.x and its `pip freeze` matches `requirements.lock`; `flai-llamaswap` reports `v284` and its `/app/llama-server --version` reports build `b13499` (or the repository pin); `docker inspect --format '{{.Config.Image}}'` for `flai-postgres`, `flai-redis`, `flai-searxng` and `flai-whisper` reports `postgres:19.0-alpine`, `redis:8.12.2-alpine`, `searxng/searxng:2026.12.19-d32e8c0b9@…` and `onerahmet/openai-whisper-asr-webservice:v2.0.1`; `flai-sd` `sd-cli --version` reports commit `da36a8e`; the served static assets carry DOMPurify `3.5.1`, marked `v18.4.2`, 3d-force-graph `1.81.2` and force-graph `1.52.1`. `flai-kokoro` and `flai-wemm` are optional profiles, so absence from a standard stack is `N/A`, not `blocked`.
 - If the `flai-kokoro` profile is running: one RU phrase synthesizes from the baked `/app/hf-cache` cache (no runtime download of RUAccent into `/tmp`), one English phrase succeeds too; after
   `KOKORO_WORKER_IDLE_TIMEOUT` (set it short for the sweep, or skip and mark not run)
   `/health` reports `worker_alive: false` and the next phrase returns audio after the
@@ -137,6 +140,14 @@ this cheap baseline before the first case and again after cleanup:
 - `/metrics` exposes `flai_open_fds`; record it with the baseline and after cleanup —
   a value that climbs between requests is a finding. `/metrics` also carries
   `flai_web_info{version="..."}`.
+- v14.2 surfaces baseline: `/manifest.webmanifest` answers 200 as
+  `application/manifest+json` with `display: standalone` and 192/512 icons; `/sw.js`
+  answers 200 with `Service-Worker-Allowed: /`; PostgreSQL has `session_groups`,
+  `chat_sessions.group_id`/`pinned`, `chat_sessions.active_leaf_id`, `messages.parent_id`
+  and `push_subscriptions` (legacy `session_folders`/`folder_id` are already migrated);
+  both files under `monitoring/` exist and every `flai_*` series
+  they name is declared/served by `/metrics` (including `flai_stage_duration_seconds` and
+  `flai_gpu_lock_wait_seconds` after a completed chat turn).
 - Gzip and logging: `curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip'
   http://127.0.0.1:5000/static/js/events.js` answers `Content-Encoding: gzip` and
   `Vary: Accept-Encoding`, while the same request without the header is plain;
@@ -171,6 +182,8 @@ question, a calculation, a search, a document question, a generated file, an upl
 file and one refused request. Check:
 
 - the answer is in that language (not the other one, not mixed);
+- ordinary answers contain no CJK/Kana/Hangul runs glued directly to Cyrillic or Latin
+  letters outside code; requested or quoted foreign-script text stays intact (J08);
 - UI labels and status stages are localised;
 - an error message is localised and starts with the warning sign;
 - a Cyrillic PDF renders text, not boxes;
@@ -293,6 +306,10 @@ model's sentence.
 - **Migration/cleanup:** `memory-migrate-slm --dry-run` reports without writing;
   startup creates no automatic history import. Remove the synthetic memory rows during
   Phase 9 or delete the synthetic account (account deletion erases both tables).
+- **Private context on identity turns:** with a stored profile fact, a fresh "who are
+  you?" turn describes the assistant only — the kernel marks it as needing no memory
+  and the personal-fact block is not injected — while an explicit "what do you know
+  about me?" question still recalls the stored facts (M06).
 
 ### 7. API
 
@@ -357,7 +374,9 @@ self-diagnostic request returns problems and warnings with advice first and a
 `tasks`/`task_steps` row, no `scheduler_items` row, no action tool call other than
 `flai_check` and no extra queued action task may appear for a help request — including
 one phrased with an action verb (N02). A help turn that creates anything is a finding
-even when its explanation is good.
+even when its explanation is good. N06 checks the `chat_interface` answer for message
+buttons, latest-answer-only regeneration, variant switching that keeps later messages
+visible, session groups and the `➕` new-group button.
 
 **N04 needs a sidecar that is down at the time of the sweep.** With one down, a
 web-chat request whose failure is wired to a topic (for example a song/`music`, video,
@@ -378,11 +397,29 @@ mark the healthy control `N/A` too when no healthy-path failure can be reproduce
 documents, tasks and media files did not change during the block. If N02 produced an
 artifact, record the finding and delete the file through the normal delete path.
 
+### 8.6 UI, PWA, observability and release surfaces (block O)
+
+Block O covers the v14.2 user surfaces that do not ride the chat pipeline: RAG citation
+links, the Sessions panel search/groups/pinning (`➕` new-group button), inline message
+editing/regeneration (last answer only), variant switching that keeps the follow-up tail
+visible, targeted document edits, the installable PWA with local and optional
+background Web Push notifications, the admin update check, the metrics/dashboard pack and
+deploy rollback preconditions.
+Read evidence from the DOM/network log, the API response or the generated files — not
+from a visual impression. Notifications and Web Push require permission and a secure context
+(HTTPS or localhost); mark the permission branch `blocked` when the browser refuses it
+and record the popup fallback instead. Never run a destructive `--rollback` against the
+user's live installation: O08 only verifies the help text, the recorded state file and
+the backup-first safety path unless a disposable host is explicitly provided. For O12 clean up
+the synthetic push subscription/unsubscription and the generated branch/edited documents too.
+
 ### 9. Cleanup and report
 
 Delete every generated document through the application's own delete path, remove the
 uploaded files **by the exact paths this sweep created**, rebuild the lexical statistics
-once, revoke the test API key, restore the language. Then produce the report.
+once, revoke the test API key, restore the language. Delete the synthetic session groups
+and unpin any synthetic sessions created by block O; delete synthetic sessions through the
+normal session delete route. Then produce the report.
 
 **Before deleting anything: back up.** `docker exec flai-postgres pg_dump -U flai -d flai >
 backups/pre-work_<ts>.sql` and `tar czf backups/uploads_<ts>.tar.gz -C data uploads`. Never run
@@ -446,7 +483,7 @@ Two lists, in this order, plus the reason for anything that was not run:
 |------|------|-------|-------|----------|----------|
 
 `Evidence` is the log line, the file listing or the response id. Close the table with a
-one-line summary per block (`A`–`N`): "A — 6/6 routes correct in both languages", "E —
+one-line summary per block (`A`–`O`): "A — 6/6 routes correct in both languages", "E —
 9/9 formats open in a real reader", and so on. A block with a failure is summarised as
 the count that actually passed — never rounded up.
 

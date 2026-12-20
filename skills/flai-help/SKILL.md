@@ -13,7 +13,8 @@ state is the `flai_check` tool result, never guesses or generic guides.
    exact id from it — for example `net_tools` for ping/network permissions and `camera` for
    room permissions (never an invented slug such as `net-diagnostics`).
 2. For a self-check request ("check yourself", "is everything working?", a self-diagnostic),
-   call `flai_check(topic="all")` instead of a single topic.
+   call `flai_check(topic="all")` instead of a single topic. For questions about message
+   buttons, variants/regeneration or session groups use `chat_interface`.
 3. Answer in the user's language. State the verdict first — what is configured, what works,
    what is disabled or broken — then give short numbered steps for this installation.
 4. In a self-check answer, put problems and warnings (with their advice) before the summary

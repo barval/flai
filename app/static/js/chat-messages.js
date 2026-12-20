@@ -180,7 +180,7 @@ function loadMessages(sessionId) {
                         dlog('loadMessages: Displaying user message:', msg.id);
                         dlog('loadMessages: msg.fields=', 'file_name=', msg.file_name, 'file_path=', msg.file_path, 'file_size=', msg.file_size, 'file_data=', msg.file_data ? 'present' : 'null');
                         lastUserMessage = msg;
-                        displayMessage(
+                        const rendered = displayMessage(
                             msg.role,
                             msg.content,
                             msg.file_data,
@@ -191,6 +191,9 @@ function loadMessages(sessionId) {
                             null, null, null, null, null, null,
                             msg.id, null, null, msg.file_size
                         );
+                        if (rendered && typeof window.applyBranchMetadata === 'function') {
+                            window.applyBranchMetadata(rendered, msg);
+                        }
                         return;
                     }
 
@@ -251,7 +254,7 @@ function loadMessages(sessionId) {
                             };
                         }
 
-                        displayMessage(
+                        const renderedAssistant = displayMessage(
                             msg.role,
                             msg.content,
                             msg.file_data,
@@ -273,6 +276,9 @@ function loadMessages(sessionId) {
                             msg.prompt_tokens,
                             msg.scheduler_kind
                         );
+                        if (renderedAssistant && typeof window.applyBranchMetadata === 'function') {
+                            window.applyBranchMetadata(renderedAssistant, msg);
+                        }
                         lastUserMessage = null;
                         }
                     }
@@ -459,6 +465,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     
     if (role === 'assistant') {
         if (modelName) msgDiv.dataset.modelName = modelName;
+        if (schedulerKind) msgDiv.dataset.schedulerKind = schedulerKind;
         if (responseTime && typeof responseTime === 'object') {
             if (responseTime.mm_time) msgDiv.dataset.mmTime = responseTime.mm_time;
             if (responseTime.gen_time) msgDiv.dataset.genTime = responseTime.gen_time;
@@ -620,6 +627,14 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         copyButton.title = t('copy_text');
         copyButton.textContent = '📋';
         headerDiv.appendChild(copyButton);
+
+        if (!isSystemErrorRow && modelName !== 'whisper' && !schedulerKind) {
+            const regenerateButton = document.createElement('button');
+            regenerateButton.className = 'regenerate-message-button';
+            regenerateButton.title = t('regenerate_answer');
+            regenerateButton.textContent = '🔄';
+            headerDiv.appendChild(regenerateButton);
+        }
     }
 
     // …and on user messages too (user request: TTS and copy in the headers of
@@ -637,6 +652,12 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
         userCopyButton.title = t('copy_text');
         userCopyButton.textContent = '📋';
         headerDiv.appendChild(userCopyButton);
+
+        const editButton = document.createElement('button');
+        editButton.className = 'edit-message-button';
+        editButton.title = t('edit_message');
+        editButton.textContent = '✏️';
+        headerDiv.appendChild(editButton);
     }
 
     let contentHTML = '<div class="message-content">';
@@ -883,6 +904,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     }
     if (isNearBottom(container)) scrollToBottom(container);
     updateMessageCount();
+    if (typeof window.refreshRegenerateButtons === 'function') window.refreshRegenerateButtons();
     
     // TTS button handler
     const ttsButton = msgDiv.querySelector('.tts-button');
@@ -925,6 +947,21 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
                     copyButton.title = originalTitle;
                 }, 2000);
             }
+        });
+    }
+
+    const editButton = msgDiv.querySelector('.edit-message-button');
+    if (editButton) {
+        editButton.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (typeof window.startEditMessage === 'function') window.startEditMessage(msgDiv);
+        });
+    }
+    const regenerateButton = msgDiv.querySelector('.regenerate-message-button');
+    if (regenerateButton) {
+        regenerateButton.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (typeof window.regenerateMessage === 'function') window.regenerateMessage(msgDiv);
         });
     }
     
@@ -1117,3 +1154,22 @@ function setupCopyButtonsObserver() {
     
     observer.observe(chatMessages, { childList: true, subtree: true });
 }
+
+// RAG citations link to /api/documents/<id>?chunk=<n>. Open the in-app
+// document preview instead of downloading the file.
+document.addEventListener('click', function(event) {
+    if (!event.target || typeof event.target.closest !== 'function') return;
+    const link = event.target.closest('a[href^="/api/documents/"]');
+    if (!link) return;
+    let url;
+    try {
+        url = new URL(link.getAttribute('href'), window.location.origin);
+    } catch (e) {
+        return;
+    }
+    const match = url.pathname.match(/^\/api\/documents\/([^/]+)$/);
+    if (!match || !url.searchParams.has('chunk')) return;
+    if (typeof openDocumentPreview !== 'function') return;
+    event.preventDefault();
+    openDocumentPreview(decodeURIComponent(match[1]), '');
+});

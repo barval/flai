@@ -856,6 +856,97 @@ def _init_postgresql():
         $migrate$
     """)
     c.execute("""
+        CREATE TABLE IF NOT EXISTS session_groups (
+            id TEXT PRIMARY KEY,
+            user_id TEXT,
+            name TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    c.execute("""
+        DO $migrate$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM information_schema.tables
+                WHERE table_schema = current_schema() AND table_name = 'session_folders'
+            ) THEN
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.tables
+                    WHERE table_schema = current_schema() AND table_name = 'session_groups'
+                ) THEN
+                    IF NOT EXISTS (SELECT 1 FROM session_groups LIMIT 1) THEN
+                        DROP TABLE session_groups;
+                        ALTER TABLE session_folders RENAME TO session_groups;
+                    ELSE
+                        INSERT INTO session_groups (id, user_id, name, created_at)
+                        SELECT id, user_id, name, created_at FROM session_folders
+                        ON CONFLICT (id) DO NOTHING;
+                        DROP TABLE session_folders;
+                    END IF;
+                ELSE
+                    ALTER TABLE session_folders RENAME TO session_groups;
+                END IF;
+            END IF;
+            IF EXISTS (SELECT 1 FROM pg_class WHERE relkind = 'i' AND relname = 'idx_session_folders_user_name')
+               AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relkind = 'i' AND relname = 'idx_session_groups_user_name') THEN
+                ALTER INDEX idx_session_folders_user_name RENAME TO idx_session_groups_user_name;
+            END IF;
+            IF EXISTS (
+                SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+                WHERE t.relname = 'session_groups' AND c.conname = 'session_folders_pkey'
+            ) AND NOT EXISTS (
+                SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+                WHERE t.relname = 'session_groups' AND c.conname = 'session_groups_pkey'
+            ) THEN
+                ALTER TABLE session_groups RENAME CONSTRAINT session_folders_pkey TO session_groups_pkey;
+            END IF;
+            IF EXISTS (
+                SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+                WHERE t.relname = 'session_groups' AND c.conname = 'session_folders_id_not_null'
+            ) AND NOT EXISTS (
+                SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+                WHERE t.relname = 'session_groups' AND c.conname = 'session_groups_id_not_null'
+            ) THEN
+                ALTER TABLE session_groups RENAME CONSTRAINT session_folders_id_not_null TO session_groups_id_not_null;
+            END IF;
+        END
+        $migrate$
+    """)
+    c.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_session_groups_user_name
+        ON session_groups (user_id, lower(name))
+    """)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+            id UUID PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            endpoint TEXT NOT NULL UNIQUE,
+            p256dh TEXT NOT NULL,
+            auth TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+    """)
+    c.execute("""
+        CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user
+        ON push_subscriptions (user_id)
+    """)
+    c.execute("""
+        DO $migrate$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'folder_id')
+               AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'group_id') THEN
+                ALTER TABLE chat_sessions RENAME COLUMN folder_id TO group_id;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'group_id') THEN
+                ALTER TABLE chat_sessions ADD COLUMN group_id TEXT;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'pinned') THEN
+                ALTER TABLE chat_sessions ADD COLUMN pinned BOOLEAN NOT NULL DEFAULT FALSE;
+            END IF;
+        END
+        $migrate$
+    """)
+    c.execute("""
         CREATE TABLE IF NOT EXISTS session_visits (
             user_id TEXT,
             session_id TEXT,
@@ -1334,6 +1425,47 @@ def _init_postgresql():
             END IF;
         END
         $migrate$
+    """)
+
+    # v14.2 message branching: each message is a child of the previous message on its
+    # branch; chat_sessions.active_leaf_id names the visible tip. Existing linear rows
+    # are folded into a parent chain and the newest row becomes the active leaf.
+    c.execute("""
+        DO $migrate$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                          WHERE table_name = 'messages' AND column_name = 'parent_id') THEN
+                ALTER TABLE messages ADD COLUMN parent_id INTEGER;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                          WHERE table_name = 'chat_sessions' AND column_name = 'active_leaf_id') THEN
+                ALTER TABLE chat_sessions ADD COLUMN active_leaf_id INTEGER;
+            END IF;
+        END
+        $migrate$
+    """)
+    c.execute("CREATE INDEX IF NOT EXISTS idx_messages_parent ON messages (parent_id)")
+    c.execute("""
+        WITH ordered AS (
+            SELECT id,
+                   LAG(id) OVER (PARTITION BY session_id ORDER BY timestamp ASC, id ASC) AS prev_id
+            FROM messages
+        )
+        UPDATE messages m
+        SET parent_id = o.prev_id
+        FROM ordered o
+        WHERE m.id = o.id AND m.parent_id IS NULL AND o.prev_id IS NOT NULL
+    """)
+    c.execute("""
+        WITH leaf AS (
+            SELECT DISTINCT ON (session_id) session_id, id
+            FROM messages
+            ORDER BY session_id, timestamp DESC, id DESC
+        )
+        UPDATE chat_sessions cs
+        SET active_leaf_id = leaf.id
+        FROM leaf
+        WHERE cs.id = leaf.session_id AND cs.active_leaf_id IS NULL
     """)
 
     # camera_rooms — configurable camera/room definitions (single source of truth)

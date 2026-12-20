@@ -9,9 +9,50 @@ publish failure never breaks an HTTP request or an executor cycle.
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from app.events import get_events_publisher
+
+_TERMINAL_TASK_STATUSES = {"completed", "failed", "cancelled", "expired"}
+_notified_terminal: set[tuple[str, str]] = set()
+_notified_lock = threading.Lock()
+
+
+def _notify_task_finished(app: Any, task: dict) -> None:
+    """Send at most one optional Web Push per terminal task status."""
+    task_id = str(task.get("id") or "")
+    status = str(task.get("status") or "")
+    login = str(task.get("user_id") or "")
+    if not task_id or not login or status not in _TERMINAL_TASK_STATUSES:
+        return
+    key = (task_id, status)
+    with _notified_lock:
+        if key in _notified_terminal:
+            return
+        if len(_notified_terminal) > 2000:
+            _notified_terminal.clear()
+        _notified_terminal.add(key)
+    lang = "ru" if str(task.get("lang") or "ru") == "ru" else "en"
+    try:
+        from flask_babel import force_locale
+        from flask_babel import gettext as _
+
+        with app.app_context(), force_locale(lang):
+            if status == "completed":
+                label = str(_("Task finished"))
+            elif status == "failed":
+                label = str(_("Task failed"))
+            elif status == "cancelled":
+                label = str(_("Task cancelled"))
+            else:
+                label = str(_("Task expired"))
+        title = str(task.get("title") or label)
+        from app import web_push
+
+        web_push.notify(app, login, title, label, url="/chat", tag=f"flai-task-{task_id}")
+    except Exception:  # noqa: BLE001 - push is optional and best effort
+        return
 
 
 def _task_event_payload(task: dict) -> dict:
@@ -51,6 +92,8 @@ def publish_task_update(app: Any, task: dict | None) -> None:
     user_id = task.get("user_id")
     if not user_id:
         return
+    if str(task.get("status") or "") in _TERMINAL_TASK_STATUSES:
+        _notify_task_finished(app, task)
     try:
         publisher = get_events_publisher(app)
         if publisher is None:

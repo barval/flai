@@ -58,6 +58,8 @@ its version tags.
 
 FLAI ships tests for every key component, plus load tests for the web interface.
 
+v14.2 release guards cover RAG citations (`test_rag_citations.py`), session search/groups/pinning (`test_session_search.py`), the installable PWA and notifications (`test_pwa.py`), the monitoring pack and detailed metrics (`test_monitoring_pack.py`, `test_metrics_detail.py`), the admin update check (`test_admin_update_check.py`), deploy rollback (`test_deploy_rollback.py`), optional background Web Push (`test_web_push.py`), message editing/regeneration/branching (`test_message_branching.py`), answer text hygiene (`test_text_hygiene.py`), smart-help message controls (`test_help_topics.py`), memory context gating (`test_context_assembly.py`) and targeted document edits (`test_document_targeted_edits.py`).
+
 **Language:** test code is English only — test names, docstrings, comments and fixtures that are not language data. Russian input/expected strings are allowed only where a test exercises Russian-language behaviour (morphology, SLM extraction, date words, localization catalogs); everything else is written in English.
 
 ### Install
@@ -199,7 +201,7 @@ Fixed in v9.0:
 
 `tests/test_api_inventory.py` **(NEW in v12.3)**
 
-Contract guard enumerating all 23 expected `/v1` endpoints with their method sets; fails the build on a missing or unexpected route (documentation routes `/v1/docs`, `/v1/docs/oauth2-redirect.html`, `/v1/openapi.json` are allowlisted separately).
+Contract guard enumerating all 26 expected `/v1` paths with their method sets; fails the build on a missing or unexpected route (documentation routes `/v1/docs`, `/v1/docs/oauth2-redirect.html`, `/v1/openapi.json` are allowlisted separately).
 
 Public `/v1` API test files (all added in v12.3): `test_api_v1_auth.py` (Bearer auth, 8 tests), `test_api_v1_chat.py` (chat sync/SSE/session continuity, 28 tests), `test_api_v1_embeddings.py` (12 tests), `test_api_v1_media.py` (image/video/audio generation, 77 tests), `test_api_v1_ratelimit.py` (9 tests), `test_api_chat_async.py` (async chat + poll, 16 tests), `test_api_tasks.py` (owner-scoped task list/status/cancel/content, 27 tests), `test_api_documents.py` (12 tests), `test_api_rlm.py` (8 tests), `test_api_sessions.py` (8 tests), `test_api_limits.py` (19 tests: wait-slot cap, CORS), `test_api_bridge.py` (68 tests: session resolution, enqueue, wait, stream, requeue ownership), `test_api_tokens.py` (API key management, 11 tests).
 
@@ -217,9 +219,7 @@ Public `/v1` API test files (all added in v12.3): `test_api_v1_auth.py` (Bearer 
 
 ## Configuration for contributors
 
-When adding or changing environment variables in `app/config.py`, both `.env` and `.env.example` MUST be updated. `.env` contains real values; `.env.example` has placeholders and comments. Section order must match.
-
-When adding or changing environment variables in `app/config.py`, both `.env` and `.env.example` MUST be updated. `.env` contains real values, `.env.example` has placeholders and comments. Section order must match, and secrets from `.env` must never reach `.env.example`. The full variable reference lives in [CONFIGURATION.md](CONFIGURATION.md).
+When adding or changing environment variables in `app/config.py`, both `.env` and `.env.example` MUST be updated. `.env` contains real values; `.env.example` has placeholders and comments. Section order must match, and secrets from `.env` must never reach `.env.example`. The full variable reference lives in [CONFIGURATION.md](CONFIGURATION.md).
 
 ## CLI tools
 
@@ -282,7 +282,7 @@ Hub; secrets are never stored in the repository. The image repos are `flai-web`,
 `flai-memory-embed`, `flai-netdiag` and `flai-llamaswap` (`-vulkan`), all tagged
 with `APP_VERSION`. The compose files name the images through
 `FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default
-`14.1`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
+`14.2`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
 default (Docker Hub mirror as fallback, then a local build); `--build` forces a local
 build of every service.
 

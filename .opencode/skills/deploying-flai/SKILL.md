@@ -115,6 +115,7 @@ The sidecar runs on CPU on CPU/AMD/Intel hosts and on CUDA on NVIDIA hosts; its 
 | `--strict-stack` | switch off the services the flags do not name (without it an existing `.env` is additive) |
 | `--skip-disk-check` | continue past the disk estimate; it counts a whole installation, so an update that already holds most of it can fit — both numbers are still printed |
 | `--down` | stop the stack and exit: the main compose project (all profiles) and the camera sidecar, then list any `flai-*` container it did not start |
+| `--rollback` | restore the previous image tag recorded by the last deployment after a mandatory pre-rollback database backup; it never downgrades the database and warns when the new schema may be incompatible |
 | `--help` | the authoritative list, always read it first |
 
 `--with-video` and `--with-video-wan` are mutually exclusive; the voice backends
@@ -178,6 +179,7 @@ docker exec flai-web flask admin-password '<password>'
 | `/health` | `status: ok`, and `services.database`, `redis`, `llamacpp` are `ok` |
 | Memory | `services.slm` is `ok` (PostgreSQL memory store, always enabled); `services.memory_embed` is `ok` when the default `--with-slm` sidecar is deployed, `unreachable` is expected with `--without-slm`; if the sidecar is down memory still recalls lexically, so check both values |
 | Login page | `GET /` answers `200` |
+| PWA and metrics | `GET /manifest.webmanifest` answers `200` as `application/manifest+json`, `/sw.js` answers `200` with `Service-Worker-Allowed: /`, and `/metrics` carries `flai_open_fds`, `flai_web_info`, `flai_stage_duration_seconds` and `flai_gpu_lock_wait_seconds`; `WEB_PUSH_VAPID_FILE` (default `data/web_push_vapid.json`) is writable under the bind-mounted data directory |
 | Admin | the password command returns success; it is set, not printed |
 | Operating mode | `curl -s -b <admin-cookie> /admin/api/models/universal` lists the mode the hardware should have; a model entry means single-model mode |
 | First answer | one real message through the UI or `/v1/chat/completions` returns text |
@@ -199,7 +201,10 @@ It keeps the existing `.env`, pulls the prebuilt images for the new release tag
 (GHCR, then the Docker Hub mirror, then a local build as the last fallback) and runs
 `up -d`; `--build` builds every service locally instead. `docker compose up -d` alone
 restarts the old images and is not an update. The script prints the compose command it
-used; take the file and profiles from that output, never from memory.
+used; take the file and profiles from that output, never from memory. After a successful
+deployment the script writes `.flai-deploy-state` (previous image tag, current tag, compose
+file and profiles; git-ignored) and updates `FLAI_IMAGE_TAG` in `.env` so
+`./deploy.sh --rollback` can return to the previous tag after a fresh PostgreSQL backup.
 
 Without the script, the equivalent sequence — note `pull` before `up -d`:
 
@@ -235,10 +240,15 @@ A service missing from that list means `.env` advertises a feature that is not r
 
 ## Phase 6 — Rollback
 
-Stop, then return the checkout to the previous tag or branch, pull the previous
-images (or rebuild the same services with `--build`) and `up -d`. Restore the database
-only on an explicit instruction, and only from a dump whose size was checked. Report
-what was lost between the backup and the rollback.
+Preferred on a deployed host: run `./deploy.sh --rollback` (or `./deploy-ru.sh --rollback`).
+It reads `.flai-deploy-state`, takes a mandatory `pg_dump` backup under
+`backups/pre-rollback_*.sql` (and refuses if `flai-postgres` is not running), starts the
+previous image tag with the recorded compose file and profiles, and warns that the database
+schema is not rolled back. If the state file is missing or the rollback command is
+unavailable, stop the stack, return the checkout to the previous tag or branch, pull the
+previous images (or rebuild the same services with `--build`) and `up -d`. Restore the
+database only on an explicit instruction, and only from a dump whose size was checked.
+Report what was lost between the backup and the rollback.
 
 ## Phase 7 — When something fails
 
@@ -267,7 +277,7 @@ FLAI deployment — <host>
 
 Mode:        GPU (NVIDIA, 16 GB) / CPU
 Profiles:    image gen, RAG, search
-Version:     v13.3
+Version:     vX.Y
 URL:         http://<host>:5000
 Models:      downloaded (N GB) / deferred
 Health:      status ok · database ok · redis ok · llamacpp ok · slm ok

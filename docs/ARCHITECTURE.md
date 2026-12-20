@@ -1,4 +1,4 @@
-# Architecture — FLAI v14.1
+# Architecture — FLAI v14.2
 
 This document describes the internal architecture of FLAI in detail. Read it when modifying core logic, queue, modules, or data flow.
 
@@ -32,7 +32,7 @@ For critical rules and commands, see the root `AGENTS.md`.
 - **`app/api_bridge.py`** owns session resolution (`api_conv:<login>:<sha1(user)>` pointers, `metadata.session_id` pinning), enqueue, synchronous/SSE waiting, and the Redis task-owner registry (`api:task:<id>` hash + capped 500-ID per-owner sorted set, `REDIS_RESULT_TTL`); requeued children are followed only with an exact ownership metadata match.
 - **Everything heavy goes through the existing queue.** Embeddings/transcriptions run as dedicated `api_*` task types on the fast worker; images, videos, edits and RLM enqueue on the slow worker with the standard GPU lock — no model generation ever runs inside an HTTP request. Media results are served owner-checked via `GET /v1/flai/tasks/{task_id}/content` with realpath containment under `UPLOAD_FOLDER`.
 - **Limits and errors.** `API_RATE_LIMIT` is enforced per key owner (OpenAI 429 before enqueue), `API_MAX_CONCURRENT_WAITS` caps synchronous waiters, `API_CORS_ORIGINS` allowlists exact browser origins, and every failure uses the localized OpenAI error envelope starting with `⚠️ `. Full contract: `docs/API.md`; tests: `tests/test_api_v1_*.py`, `tests/test_api_tasks.py`, `tests/test_api_documents.py`, `tests/test_api_rlm.py`, `tests/test_api_sessions.py`, `tests/test_api_inventory.py`.
-- **Interactive reference.** flasgger (`flasgger==0.9.7.1`, bundled Swagger UI assets, no CDN) serves the hand-written OpenAPI 3.0.3 spec `docs/openapi-v1.yaml` (24 paths / 29 operations) at `/v1/docs` (UI) and `/v1/openapi.json` (document); both are public — a spec is not data — and are registered in `create_app()` right after the `/v1` blueprint with `rule_filter` disabled so view docstrings are never scanned. `API_V1_SPEC_PATH` is absolute on purpose (a relative `template_file` resolves against `app.root_path`, not the project root), `app/templates/flasgger/head.html` overrides the upstream template that links Google Fonts, and `tests/test_api_docs.py` fails the build on any `/v1` route missing from the spec (and vice versa). The old `docs/openapi.yaml` (internal web/admin API, pre-`/v1`) stays as is and is not served.
+- **Interactive reference.** flasgger (`flasgger==0.9.7.1`, bundled Swagger UI assets, no CDN) serves the hand-written OpenAPI 3.0.3 spec `docs/openapi-v1.yaml` (26 paths / 32 operations) at `/v1/docs` (UI) and `/v1/openapi.json` (document); both are public — a spec is not data — and are registered in `create_app()` right after the `/v1` blueprint with `rule_filter` disabled so view docstrings are never scanned. `API_V1_SPEC_PATH` is absolute on purpose (a relative `template_file` resolves against `app.root_path`, not the project root), `app/templates/flasgger/head.html` overrides the upstream template that links Google Fonts, and `tests/test_api_docs.py` fails the build on any `/v1` route missing from the spec (and vice versa). The old `docs/openapi.yaml` (internal web/admin API, pre-`/v1`) stays as is and is not served.
 
 ## LLM Client
 
@@ -98,7 +98,7 @@ PostgreSQL only via `app/database.py:get_db()`, a pooled context manager (up to 
 
 Document indexing is batched: `RagModule.index_document()` embeds and upserts 64 chunks at a time with the same point ids, payloads, vectors and centroid, and deletes partially written points when a batch fails. The lexical BM25 cache (`rag_stats`, `rag_term_df`) updates by the per-document term delta and refreshes exact totals on every chunk store, re-index or delete; the first document and a missing cache row still rebuild fully, and ranking is unchanged.
 
-**Tables**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
+**Tables**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_groups`, `push_subscriptions`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
 
 ## Performance and idle behaviour (v14.0)
 
@@ -108,6 +108,8 @@ Document indexing is batched: `RagModule.index_document()` embeds and upserts 64
 - **Idle chat and request polling:** hidden tabs skip the SSE reconcile poll and session check; `/api/queue/status` carries `counts` so the header counter does not poll a second endpoint, and the reconcile interval is 15 s while SSE events refresh immediately (`tests/test_idle_resource_guards.py`).
 - **Caching and executor:** `branding_settings` is cached 60 s and invalidated by both writers; a deterministic empty MCP tool list (every configured server `user_scoped`) is cached while a failed enumeration is retried next turn; the task executor reads in-progress tasks once and asks for an unanswered `user_input` only when a task is `awaiting_user` (`tests/test_branding.py`, `tests/test_mcp_registry.py`, `tests/test_tasks_executor.py`).
 - **Idle sidecars and observability:** `app/sidecar_idle.py` stops `flai-svg-trace`, `flai-whisper` and `flai-crawler` after `SVG_TRACE_IDLE_TIMEOUT_S`, `WHISPER_IDLE_TIMEOUT_S` and `CRAWLER_IDLE_TIMEOUT_S` (1800 s each, `0` = never) and the next use wakes them; `/metrics` exposes `flai_open_fds`, the worker's open descriptor count (`tests/test_sidecar_idle.py`, `tests/test_open_fds_metric.py`).
+- **Installable PWA and notifications (v14.2):** `/manifest.webmanifest` and `/sw.js` (served from root with `Service-Worker-Allowed: /`) make the UI installable on HTTPS or localhost; the service worker never caches `/api/` or admin responses. The profile button requests browser notification permission and delivered reminders/finished tasks show notifications through the service worker (`window.flaiNotifications`). Optional background Web Push (`app/web_push.py`) stores browser subscriptions in `push_subscriptions`, signs VAPID ES256 requests with keys in `WEB_PUSH_VAPID_FILE` (generated once, mode 0600) and encrypts small `aes128gcm` payloads with `cryptography`; scheduler deliveries and one deduplicated terminal task update trigger it best-effort, and expired endpoints (404/410) are removed. Push works while FLAI is closed but requires outbound access to the browser's push service; the signed scheduler webhook (for example a self-hosted `ntfy` topic) remains the independent fallback. `tests/test_pwa.py` and `tests/test_web_push.py` cover the manifest, scope, encryption and wiring.
+- **Stage and GPU-lock metrics (v14.2):** `app/metrics_store.py` keeps in-process histograms exposed on `/metrics`: `flai_stage_duration_seconds{stage}` (progress stages recorded by `_publish_stream_event`, closed at task end) and `flai_gpu_lock_wait_seconds{worker}` (wait before the fast, slow and background GPU-lock acquisitions). The observability pack adds p95 panels and a `FlaiGpuLockWaitHigh` alert for these families (`tests/test_metrics_detail.py`).
 
 ## Docker & Services
 
@@ -124,7 +126,7 @@ Document indexing is batched: `RagModule.index_document()` embeds and upserts 64
 - `services/kokoro/` — text-to-speech (higher-quality alternative, selected at deploy time; cold-start warmup thread, RUAccent G2P worker unloaded after `KOKORO_G2P_IDLE_TIMEOUT`, torch synthesis worker unloaded after `KOKORO_WORKER_IDLE_TIMEOUT` default 600 s and restarted on the next phrase)
 - `services/memory-embed/` — optional CPU embedding sidecar for long-term memory (PostgreSQL store)
 - `services/llamacpp/` — llama.cpp servers
-- `llama-swap` — Docker image `ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360` (pinned; upstream changed the config format in v243 and the floating `:cuda` tag then broke fresh deployments — see README CUDA table)
+- `llama-swap` — Docker image `ghcr.io/mostlygeek/llama-swap:v284-cuda-b13499` (pinned; upstream changed the config format in v243 and the floating `:cuda` tag then broke fresh deployments — see README CUDA table)
 
 FLAI's own service images are built by `.github/workflows/images.yml` on release tags `v*` (and manual `workflow_dispatch`) and pushed to `ghcr.io/barval/flai-*` with the Docker Hub mirror `docker.io/barval/flai-*`. The compose files name them through `FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default `APP_VERSION`) and keep `build:` for the local fallback; `deploy.sh` pulls by default and `--build` builds locally (`docs/DEVELOPMENT.md`).
 
@@ -189,7 +191,7 @@ Free-text memories live in PostgreSQL (`memory_entries`: notes, the always-injec
 - `app/memory_store.py` implements tokenization, keyword scoring, recency/temporal windows, cosine similarity and `hybrid_rank()` (profile block first, then lexical + semantic matches).
 - **Recall threshold** — `select_recalled_facts()` keeps the profile block unconditionally and injects non-profile facts above the fixed `SLM_MIN_RECALL_SCORE` (0.5). The experimental adaptive cutoff (`SLM_ADAPTIVE_RECALL`, off by default) instead requires the best candidate to clear `SLM_ADAPTIVE_FLOOR` (0.40), beat the candidate background median by `SLM_ADAPTIVE_CONTRAST` (0.05), and keeps facts within `SLM_ADAPTIVE_RATIO` (0.75), capped at `SLM_ADAPTIVE_MAX_FACTS` (3); it is opt-in because those four thresholds were tuned on too few questions.
 - `services/memory-embed/` is the lightweight CPU embedding sidecar (`POST /embed`, FastEmbed/ONNX `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`), configured by `MEMORY_EMBED_URL`. It is enabled by default since v14.1 (`--without-slm` opts out; 591 MiB RAM) because lexical recall cannot match a Russian question to an English fact. When it is absent or down, `app/memory_embed.py` opens a 60-second circuit breaker and recall falls back to lexical scoring.
-- **Facts injection** — `_get_context_for_model()` in `modules/base.py` calls `slm.recall(...)` with a doubled limit, measures the real token cost, then fills the remaining budget with conversation history (budget order: query → RAG context → memory facts → history; when the budget is exceeded, RAG+memory is returned without history).
+- **Facts injection** — `_get_context_for_model()` in `modules/base.py` calls `slm.recall(...)` with a doubled limit, measures the real token cost, then fills the remaining budget with conversation history (budget order: query → RAG context → memory facts → history; when the budget is exceeded, RAG+memory is returned without history). `BaseModule._active_facts_block()` is included only when `skip_slm` is false (`app/kernel.py` sets it for identity and small-talk requests whose `sources.memory` is false), and the answer prompts forbid reciting the user's profile unless the user asks about themselves.
 - **Extraction** — the background queue calls the resident multimodal model under `_gpu_lock` (`memory_extract_task`, idle only) with the strict schema in `prompts/{ru,en}/memory_triples.template`; typed triples go to `memory_facts`, notes go to `memory_entries`. The explicit "remember" request uses `SLM` config and `_process_remember_task()`.
 - **Rule-based fallback and merge** — `app/slm_rules.py`, `app/slm_extract.py` and `app/slm_merge.py` remain CPU-only helpers; merge uses `check_similarity()` (embeddings when available, lexical otherwise), edit distance, fragment detection and temporal decay. The merge watcher queues `fact_merge_task` during idle time.
 - **Per-user isolation and GDPR erasure** — every query filters by `user_id`; `userdb.delete_user()` deletes `memory_entries` and `memory_facts` rows with the account (and removes legacy `data/slm/<login>/` if present).
@@ -235,14 +237,20 @@ Free-text memories live in PostgreSQL (`memory_entries`: notes, the always-injec
 
 `app/tools.py` — native OpenAI-compatible tool calling with `--jinja` in llama-server.
 
-**7 tools**:
+**11 built-in tools** in `TOOL_DEFINITIONS` (optional tools are appended in `get_tool_definitions()`):
 1. `get_current_time`
 2. `calculator` (safe AST eval)
-3. `web_search` (SearXNG)
-4. `rag_search` (Qdrant)
-5. `history_search` (PostgreSQL lexical search across prior sessions)
-6. `camera_snapshot`
-7. `time_calc` (9 date/time operations via Pendulum)
+3. `isolate_voice`
+4. `generate_music`
+5. `web_search` (SearXNG)
+6. `read_page` (Crawl4AI)
+7. `rag_search` (Qdrant)
+8. `history_search` (PostgreSQL lexical search across prior sessions)
+9. `camera_snapshot`
+10. `list_rooms`
+11. `time_calc` (9 date/time operations via Pendulum)
+
+Optional tools — scheduler (`schedule_reminder`, `schedule_action`), network diagnostics (`net_*`), document tools (`write_document`, `edit_document`, `restore_document_version`, `list_documents`, `read_document`), `flai_check`, `separate_stems`, `image_to_svg`, `activate_skill` and configured MCP tools — are appended by `get_tool_definitions()` when their module, sidecar or configuration is available.
 
 - `MAX_TOOL_ITERATIONS = 5`.
 - Tools passed to `chat()`/`chat_stream()` via `tools` parameter.
@@ -508,6 +516,51 @@ The classifier lives in `modules/base.py:process_message()` (`temperature=0.1`) 
 - Search supports Russian and English lexical queries in either UI profile. It does not translate queries across languages.
 - `HISTORY_SEARCH_LIMIT`, `HISTORY_MAX_RESULTS_CHARS`, and `HISTORY_MAX_MESSAGE_CHARS` configure result and indexing limits.
 
+### Sessions panel: instant search, groups and pinning (v14.2)
+
+`GET /api/sessions?q=&group_id=` serves the Sessions panel toolbar without a model call:
+`get_user_sessions()` filters the user's titles and message text with PostgreSQL full-text
+search plus a substring fallback, and accepts `group_id="__ungrouped__"` or a group UUID.
+`session_groups` (unique per user and lower-case name) and `chat_sessions.group_id`/`pinned`
+back owner-scoped group CRUD, moving a session and pinning it; pinned sessions sort first.
+`tests/test_session_search.py` pins the route filters, validation and UI wiring.
+
+### Message editing, regeneration and branches (v14.2)
+
+`messages.parent_id` links every message to the previous message on its branch and
+`chat_sessions.active_leaf_id` names the visible tip; startup backfills existing linear rows
+into a parent chain (ordered by timestamp, id) and sets the newest row as the leaf. History and
+context readers (`get_session_messages`, `get_session_recent_history`, summaries) walk only the
+active path; other variants remain stored and are excluded from the model context.
+`save_message()` resolves a missing parent from the active leaf and advances it for a child of
+the current leaf (or explicitly activated branch); a request-scoped branch context in the queue
+chains notices/transcripts/answers across requeues through `add_request()`.
+
+Routes (owner-scoped): `GET /api/sessions/<id>/messages` returns the active path plus
+`branch_index`/`branch_count`/`sibling_ids` and `active_leaf_id`; `POST /api/sessions/<id>/branch`
+selects a variant and returns the active leaf. When the selected variant has no descendants of
+its own, the first message of the currently active tail is re-parented under it and the existing
+leaf stays active, so flipping through regeneration variants keeps every later message visible;
+a variant with its own descendants activates its newest descendant leaf. `POST /api/sessions/<id>/messages/<mid>/edit`
+creates a sibling user message with the new text (text and image attachments) and requeues the
+answer; `POST /api/sessions/<id>/messages/<mid>/regenerate` answers the original user message
+again as a new active sibling with `skip_memory_extract`; it refuses an answer that already
+has later messages (`db.message_has_children`) so the visible tail is never hidden. Branch mutations clear the rolling
+summary so it is rebuilt from the active path. The chat UI shows an inline editor (✏️), a
+regenerate action (🔄, last answer only) and a variant switcher (`◀ 1/N ▶`) on sibling user/assistant messages.
+Tests: `tests/test_message_branching.py`.
+
+### Admin update check and deployment rollback (v14.2)
+
+`GET /admin/api/update-check` (admin-only, explicit button) reads GitHub's latest release/tag
+with a 6-hour in-process cache, compares semantic versions and returns banner data; failures
+are reported as data instead of raising, and there is no background polling or telemetry.
+`deploy.sh` / `deploy-ru.sh` write the previous image tag, compose file and profiles to the
+git-ignored `.flai-deploy-state` after a successful deployment. `--rollback` requires that
+file, takes a non-empty `pg_dump` backup first (aborting if PostgreSQL is not running), starts
+the previous tag and warns that the database schema is not rolled back. Tests:
+`tests/test_admin_update_check.py`, `tests/test_deploy_rollback.py`.
+
 ## Streaming Reasoning
 
 `modules/base.py:generate_reasoning_response_stream()` yields tokens one-by-one via `_stream_chat()`.
@@ -517,6 +570,7 @@ The classifier lives in `modules/base.py:process_message()` (`temperature=0.1`) 
 - **Server-side** `_strip_thinking_tags()` in `app/queue.py` handles three patterns: (1) ` thinking... response` blocks are removed entirely; (2) `<|channel|>analysis<|message|>...<|end|>?` (reasoning) is stripped entirely — `<|end|>` is optional to avoid deleting the entire response when gpt-oss-20b omits it; (3) `<|channel|>commentary<|message|>...<|end|>` (actual answer) is **unwrapped** — tags removed, inner content kept. Malformed `<|channel|>...` without `<|message|>` is stripped. **`app/llamacpp_client.py:_process_stream_chunk()`** performs an unconditional buffer flush on `_thinking_active` transition to prevent token loss between `analysis` and `commentary` blocks. `_strip_generic_reasoning()` removes plain-text chain-of-thought (e.g. "Analyze Persona:", "Final Answer Generation:"); it lives in `queue.py` (a wrapper over `llamacpp_client._strip_generic_reasoning()`) and is applied in `_process_reasoning_request()`. **Structured replies are exempt:** a reply whose first non-space character is `{`, `[` or a code fence is returned untouched — a task plan and a checkpoint verdict legitimately contain marker-like phrases («Analyze attached images…», «Identify commonalities…»), and stripping them garbled the payload (2026-10-16: tasks failed with «the planner returned an unreadable plan»). The streaming twin `_ReasoningStreamFilter` is lossless in the same sense: it only ever strips the not-yet-emitted head, so a marker appearing later inside the answer can no longer splice out text already buffered for emission.
 - **Client-side** `_stripThinkingTags()` in `events.js` mirrors server logic and is applied during streaming (`<|channel|>...` tags and generic reasoning), with `_stripGenericReasoning()` stripping generic reasoning patterns in real time.
 - **Repetition-loop detection** — `app/llamacpp_client.py` routes all streamed content through a `_LoopGuard` (`_repetition_cutoff`: scan window 4096 chars, block = last 200 chars, cycle = ≥3 equal-gap repetitions). The guard holds back the last 1500 chars so a detected loop is cut before reaching the user (`⚠️ … interrupted by a repetition loop`). **Adaptive hold (slow streams):** the hold is sized in chars, so on a CPU box (~1.6 tok/s) a typical 600–1400 char answer never exceeds it and would arrive as one block after generation finished. Both `_LoopGuard` and `_ReasoningStreamFilter` therefore shrink their hold adaptively: after 40 `feed()` calls (many small feeds = slow stream) the hold linearly shrinks by 30 chars per extra feed, flooring at 300 chars. Fast GPU streams (few large chunks) keep the full hold-back; loop detection is unaffected (it needs 600+ chars of history, and the post-stream safety net cuts anything the smaller hold let through). On clean stream end both backends flush in a fixed order — `_stream_buffer` remainder (through `_loop_guard.feed()`), `_reasoning_stream.flush()`, `_loop_guard.flush()` — so short answers (< hold-back) are never dropped or reordered. A server-side safety net, `strip_repetition_loop()` in `_process_reasoning_request()`, cuts loops missed in streaming and retries once.
+- **Answer text hygiene (v14.2)** — `app/text_hygiene.py:sanitize_foreign_script_insertions()` runs in `_save_and_respond()` and the chat-tool finalization: it removes CJK/Kana/Hangul runs glued directly to Cyrillic/Latin letters (for example, a Russian word followed immediately by the Chinese word for "remind", or the Chinese word for "little person" attached to a Russian adjective) while preserving spaced, quoted, code-block and all-CJK content; chat/reasoning prompts require the response language and forbid unrequested script switches. Tests: `tests/test_text_hygiene.py`.
 - **Thinking-phase status** — the reasoning model streams no content tokens during `reasoning_content` (thinking), so between "model loaded" and "first content token" the queue would otherwise show nothing. Both backends accept a `status_callback` and fire it with `"generating"` right after the completion POST returns (model loaded, SSE headers back); `_process_reasoning_request()` turns it into the `reasoning_thinking` stage («Thinking...»), which the frontend ticks with a per-second counter until the first content token removes the indicator.
 
 **Web search context**: `_get_context_for_model()` prepends web search results with a prominent heading ("Web search results — use this data as your primary source.") so the reasoning model treats them as authoritative; `reasoning.template` (ru + en) contains the same softened rule ("use them as primary source"). (Historically the instruction was the stricter "USE ONLY THIS DATA".)

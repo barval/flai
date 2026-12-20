@@ -1,6 +1,9 @@
 # tests/test_chat_scope.py
 """The chat search-scope control is wired end to end (static checks)."""
 
+import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -173,6 +176,82 @@ def test_backend_reads_the_corpus_and_keeps_the_legacy_filter():
     queue = Path("app/queue.py").read_text(encoding="utf-8")
     assert "_rag_scope" in queue
     assert queue.count("doc_ids=self._rag_scope") == 3
+
+
+def test_scope_popover_scroll_listener_ignores_its_own_scrolling():
+    """The popover has its own scrollable folder list and body.
+
+    A wheel scroll inside the popover fires a scroll event too; the window
+    capture listener must not close the popover for it, while scrolling the
+    page behind still closes it to keep the fixed layer anchored.
+    """
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not available; behavioural JS check skipped")
+    src = Path("app/static/js/chat-scope.js").read_text(encoding="utf-8")
+    prelude = r"""
+const elements = {};
+const windowListeners = {};
+function makeEl(id) {
+    const el = {
+        id,
+        nodeType: 1,
+        hidden: id === 'scope-popover',
+        style: {},
+        offsetHeight: 120,
+        textContent: '',
+        innerHTML: '',
+        value: '',
+        children: [],
+        listeners: {},
+        classList: { toggle() {} },
+        addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+        appendChild(child) { this.children.push(child); return child; },
+        contains() { return false; },
+        getBoundingClientRect() { return { left: 100, right: 400, top: 500, bottom: 530 }; },
+    };
+    elements[id] = el;
+    return el;
+}
+['scope-toggle', 'scope-popover', 'scope-label', 'scope-folders', 'scope-from', 'scope-to', 'scope-clear']
+    .forEach(makeEl);
+elements['scope-popover'].contains = (node) => node === elements['scope-popover']
+    || node === elements['scope-folders'] || node === elements['scope-from']
+    || node === elements['scope-to'] || node === elements['scope-clear'];
+global.window = {
+    innerWidth: 1024,
+    TRANSLATIONS: {},
+    addEventListener(type, fn) { (windowListeners[type] ||= []).push(fn); },
+};
+global.document = {
+    getElementById(id) { return elements[id] || null; },
+    addEventListener() {},
+    createElement(tag) { return makeEl('new-' + tag); },
+    createTextNode(text) { return { textContent: text }; },
+};
+global.sessionStorage = { getItem() { return null; }, setItem() {} };
+global.fetch = () => { const chain = { then() { return chain; }, catch() { return chain; } }; return chain; };
+"""
+    postlude = r"""
+const toggle = elements['scope-toggle'];
+const popover = elements['scope-popover'];
+toggle.listeners.click[0]({ stopPropagation() {} });
+if (popover.hidden) throw new Error('popover did not open after toggle click');
+const scroll = windowListeners.scroll[0];
+scroll({ target: elements['scope-folders'] });
+const folderScrollKeptOpen = !popover.hidden;
+scroll({ target: popover });
+const popoverScrollKeptOpen = !popover.hidden;
+scroll({ target: { nodeType: 9 } });
+const pageScrollClosed = popover.hidden;
+process.stdout.write(JSON.stringify({ folderScrollKeptOpen, popoverScrollKeptOpen, pageScrollClosed }));
+"""
+    proc = subprocess.run([node, "-e", prelude + src + postlude], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, f"node harness failed: {proc.stderr}"
+    result = json.loads(proc.stdout)
+    assert result["folderScrollKeptOpen"], "scrolling the folder list inside the popover must not close it"
+    assert result["popoverScrollKeptOpen"], "scrolling the popover itself must not close it"
+    assert result["pageScrollClosed"], "scrolling the page behind the popover still closes it"
 
 
 def test_scope_strings_are_translated():

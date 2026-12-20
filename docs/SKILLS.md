@@ -1,4 +1,4 @@
-# Skills — FLAI v14.1
+# Skills — FLAI v14.2
 
 A skill is a folder of instructions the model can load **on demand**. The catalogue
 line — name and one description — sits in every system prompt; the body is read only
@@ -125,7 +125,10 @@ against 1.000 and 1.000 for the universal model, so the mode that activates skil
 that selects tools less accurately.
 
 A skill never overrides a pipeline intent: crawl, document search, history, memory and
-media actions are decided before any skill is considered.
+media actions are decided before any skill is considered. The one exception is an SVG
+request: when the kernel names the `svg-graphics` skill alongside an `image` intent, the
+skill takes over and the chat loop writes the SVG instead of running the raster image
+pipeline.
 
 ## When a skill is offered
 

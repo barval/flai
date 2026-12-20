@@ -2,6 +2,12 @@
 // Session management functions
 
 let sessionsReloadPending = false;
+let sessionGroups = [];
+let sessionSearchQuery = '';
+let sessionGroupFilter = '';
+let sessionSearchTimer = null;
+let sessionSearchResults = null;
+const NEW_GROUP_VALUE = '__new_group__';
 
 // A scheduler chat is created on the server the first time it delivers something, so the
 // sidebar has no row for it: the reminder arrived, the popup closed, and the chat stayed
@@ -92,6 +98,8 @@ function loadSessionsFromServer() {
                     sessionsData[s.id] = {
                         title: s.title,
                         scheduler_kind: s.scheduler_kind,
+                        group_id: s.group_id || null,
+                        pinned: Boolean(s.pinned),
                         updated_at: s.updated_at,
                         message_count: s.message_count,
                         total_prompt_tokens: s.total_prompt_tokens,
@@ -106,6 +114,12 @@ function loadSessionsFromServer() {
                         sessionsData[s.id].message_count = s.message_count;
                         sessionsData[s.id].total_prompt_tokens = s.total_prompt_tokens;
                         sessionsData[s.id].total_completion_tokens = s.total_completion_tokens;
+                        titleChanged = true;
+                    }
+                    if (sessionsData[s.id].group_id !== (s.group_id || null)
+                        || Boolean(sessionsData[s.id].pinned) !== Boolean(s.pinned)) {
+                        sessionsData[s.id].group_id = s.group_id || null;
+                        sessionsData[s.id].pinned = Boolean(s.pinned);
                         titleChanged = true;
                     }
                     // Only update message_count if it actually differs — don't use
@@ -145,10 +159,14 @@ function loadSessionsFromServer() {
             // Only rebuild sessions list HTML if something VISIBLE changed
             // (title or count — not just updated_at which changes constantly during processing)
             if (titleChanged || countChanged) {
-                const sessionsList = sessionsForRender();
-                updateSessionsList(sessionsList);
-                // Update dedup cache so updateUIFromQueueStatus doesn't rebuild again
-                window._lastSessionsJson = JSON.stringify(sessionsList);
+                if (sessionSearchQuery || sessionGroupFilter) {
+                    runSessionSearch();
+                } else {
+                    const sessionsList = sessionsForRender();
+                    updateSessionsList(sessionsList);
+                    // Update dedup cache so updateUIFromQueueStatus doesn't rebuild again
+                    window._lastSessionsJson = JSON.stringify(sessionsList);
+                }
             }
 
             // Don't call loadMessages here — syncMessagesForCurrentSession already
@@ -175,6 +193,8 @@ function sessionsForRender() {
         id: id,
         title: sessionsData[id].title,
         scheduler_kind: sessionsData[id].scheduler_kind,
+        group_id: sessionsData[id].group_id || null,
+        pinned: Boolean(sessionsData[id].pinned),
         updated_at: sessionsData[id].updated_at,
         message_count: sessionsData[id].message_count,
         total_prompt_tokens: sessionsData[id].total_prompt_tokens,
@@ -188,6 +208,10 @@ function sessionsForRender() {
 function updateSessionsListFromData() {
     if (sessionsUpdateTimeout) {
         clearTimeout(sessionsUpdateTimeout);
+    }
+    if (sessionSearchQuery || sessionGroupFilter) {
+        sessionsUpdateTimeout = null;
+        return;
     }
     // Restore pending requests from sessionStorage before rebuilding UI
     restorePendingRequests();
@@ -208,12 +232,120 @@ function updateSessionsListFromData() {
     }, 300);
 }
 
+function sessionGroupOptions(selectedId) {
+    let html = '<option value="">' + escapeHtml(t('No group')) + '</option>';
+    sessionGroups.forEach(group => {
+        const selected = group.id === selectedId ? ' selected' : '';
+        html += '<option value="' + escapeHtml(group.id) + '"' + selected + '>' + escapeHtml(group.name) + '</option>';
+    });
+    html += '<option value="' + NEW_GROUP_VALUE + '">➕ ' + escapeHtml(t('group_new')) + '</option>';
+    return html;
+}
+
+function createSessionGroupFromPrompt() {
+    const name = prompt(t('group_name_label'));
+    if (!name || !name.trim()) return Promise.resolve(null);
+    return fetchWithCSRF('/api/session-groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim() })
+    }).then(res => res.json().then(data => {
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        return loadSessionGroups().then(() => data);
+    }));
+}
+
+function moveSessionToGroup(sessionId, groupId) {
+    return fetchWithCSRF('/api/sessions/' + sessionId + '/group', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group_id: groupId })
+    }).then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (sessionsData[sessionId]) sessionsData[sessionId].group_id = groupId;
+        if (sessionSearchQuery || sessionGroupFilter) runSessionSearch();
+        else updateSessionsList(sessionsForRender());
+    });
+}
+
+function updateSessionGroupDeleteButton() {
+    const button = document.getElementById('delete-session-group-button');
+    if (!button) return;
+    button.classList.toggle(
+        'hidden',
+        !sessionGroupFilter || sessionGroupFilter === '__ungrouped__' || sessionGroupFilter === NEW_GROUP_VALUE
+    );
+}
+
+function runSessionSearch() {
+    if (!sessionSearchQuery && !sessionGroupFilter) {
+        sessionSearchResults = null;
+        updateSessionsList(sessionsForRender());
+        return Promise.resolve([]);
+    }
+    const params = new URLSearchParams();
+    if (sessionSearchQuery) params.set('q', sessionSearchQuery);
+    if (sessionGroupFilter) params.set('group_id', sessionGroupFilter);
+    return fetch('/api/sessions?' + params.toString())
+        .then(res => res.json())
+        .then(list => {
+            const rows = Array.isArray(list) ? list.map(s => ({
+                id: s.id,
+                title: s.title,
+                scheduler_kind: s.scheduler_kind,
+                group_id: s.group_id || null,
+                pinned: Boolean(s.pinned),
+                updated_at: s.updated_at,
+                message_count: s.message_count,
+                total_prompt_tokens: s.total_prompt_tokens,
+                total_completion_tokens: s.total_completion_tokens,
+                has_unread: (s.has_unread || newMessageIndicators[s.id]) ? true : false,
+                queue_info: sessionQueueInfo[s.id] || null,
+                ttsPlaying: currentPlayingSessionId === s.id
+            })) : [];
+            sessionSearchResults = rows;
+            updateSessionsList(rows);
+            return rows;
+        })
+        .catch(() => []);
+}
+
+function loadSessionGroups() {
+    return fetch('/api/session-groups')
+        .then(res => res.json())
+        .then(groups => {
+            sessionGroups = Array.isArray(groups) ? groups : [];
+            const filter = document.getElementById('session-group-filter');
+            if (filter) {
+                const previous = filter.value || sessionGroupFilter;
+                let html = '<option value="">' + escapeHtml(t('all_groups')) + '</option>';
+                html += '<option value="__ungrouped__">' + escapeHtml(t('No group')) + '</option>';
+                sessionGroups.forEach(group => {
+                    html += '<option value="' + escapeHtml(group.id) + '">' + escapeHtml(group.name) + '</option>';
+                });
+                html += '<option value="' + NEW_GROUP_VALUE + '">➕ ' + escapeHtml(t('group_new')) + '</option>';
+                filter.innerHTML = html;
+                filter.value = previous;
+                if (filter.value !== previous) {
+                    filter.value = '';
+                    sessionGroupFilter = '';
+                }
+            }
+            updateSessionGroupDeleteButton();
+        })
+        .catch(() => {});
+}
+
 function updateSessionsList(sessions) {
     const sessionsList = document.getElementById('sessions-list');
     if (!sessionsList) return;
     
     const currentActiveId = currentSessionId;
-    sessions.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+    sessions.sort((a, b) => {
+        const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+        if (pinDiff !== 0) return pinDiff;
+        return new Date(b.updated_at) - new Date(a.updated_at);
+    });
     
     let html = '';
     sessions.forEach(s => {
@@ -260,17 +392,26 @@ function updateSessionsList(sessions) {
             ttsIcon = '<span class="session-status-icon tts playing" title="' + t('speak') + '">🗣️</span>';
         }
         
+        const pinned = Boolean(s.pinned);
+        const pinTitle = pinned ? t('unpin_session') : t('pin_session');
         html += `
-<div class="session-item ${isActive}" data-session-id="${s.id}" data-session-title="${escapeHtml(s.title)}">
+<div class="session-item ${isActive}" data-session-id="${s.id}" data-session-title="${escapeHtml(s.title)}" data-pinned="${pinned ? 'true' : 'false'}">
     <div class="session-content">
         <div class="session-info">
             <div class="session-title">
                 ${ttsIcon}${statusIcons}
-                <span class="session-title-mark${unreadMark ? ' unread' : ''}"${unreadMark ? ' title="' + t('new_response') + '"' : ''}>${escapeHtml(splitTitleMark(s.title).mark)}</span> ${escapeHtml(splitTitleMark(s.title).rest)}
+                <span class="session-title-mark${unreadMark ? ' unread' : ''}"${unreadMark ? ' title="' + t('new_response') + '"' : ''}>${escapeHtml(splitTitleMark(s.title).mark)}</span>
+                <span class="session-title-text">${escapeHtml(splitTitleMark(s.title).rest)}</span>
+                <button class="delete-session-button" title="${escapeHtml(t('delete_session'))}">🗑️</button>
             </div>
             <div class="session-date">📅 ${dateStr} [${s.message_count}]${sessionTokenStatsHTML(s.total_prompt_tokens, s.total_completion_tokens)}</div>
         </div>
-        <button class="delete-session-button" title="${t('delete_session')}">🗑️</button>
+        <div class="session-actions">
+            <button class="pin-session-button" type="button" title="${escapeHtml(pinTitle)}">${pinned ? '📌' : '📍'}</button>
+            <select class="session-group-select" title="${escapeHtml(t('Group'))}">
+                ${sessionGroupOptions(s.group_id)}
+            </select>
+        </div>
     </div>
 </div>
 `;
@@ -298,7 +439,7 @@ function closeMobilePanel() {
 function attachSessionEventHandlers() {
     document.querySelectorAll('.session-item').forEach(el => {
         el.addEventListener('click', function(e) {
-            if (e.target.closest('.delete-session-button')) return;
+            if (e.target.closest('.delete-session-button, .pin-session-button, .session-group-select')) return;
             const sessionId = this.dataset.sessionId;
             if (sessionId === currentSessionId) {
                 dlog('Session already active, reloading messages');
@@ -324,6 +465,49 @@ function attachSessionEventHandlers() {
             deleteSession(sessionId, sessionTitle, sessionDate);
         });
     });
+
+    document.querySelectorAll('.pin-session-button').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const sessionItem = this.closest('.session-item');
+            const sessionId = sessionItem.dataset.sessionId;
+            const pinned = sessionItem.dataset.pinned !== 'true';
+            fetchWithCSRF('/api/sessions/' + sessionId + '/pin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pinned: pinned })
+            }).then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                if (sessionsData[sessionId]) sessionsData[sessionId].pinned = pinned;
+                if (sessionSearchQuery || sessionGroupFilter) runSessionSearch();
+                else updateSessionsList(sessionsForRender());
+            }).catch(err => alert(t('error') + ': ' + err.message));
+        });
+    });
+
+    document.querySelectorAll('.session-group-select').forEach(select => {
+        select.addEventListener('change', function(e) {
+            e.stopPropagation();
+            const selectEl = this;
+            const sessionId = selectEl.closest('.session-item').dataset.sessionId;
+            if (selectEl.value === NEW_GROUP_VALUE) {
+                const previous = (sessionsData[sessionId] && sessionsData[sessionId].group_id) || '';
+                createSessionGroupFromPrompt().then(group => {
+                    if (!group) {
+                        selectEl.value = previous;
+                        return;
+                    }
+                    return moveSessionToGroup(sessionId, group.id);
+                }).catch(err => {
+                    selectEl.value = previous;
+                    alert(t('error') + ': ' + err.message);
+                });
+                return;
+            }
+            moveSessionToGroup(sessionId, selectEl.value || null)
+                .catch(err => alert(t('error') + ': ' + err.message));
+        });
+    });
 }
 
 function createNewSession() {
@@ -343,6 +527,8 @@ function createNewSession() {
             
             sessionsData[data.id] = {
                 title: data.title,
+                group_id: null,
+                pinned: false,
                 updated_at: new Date().toISOString(),
                 message_count: 0,
                 total_prompt_tokens: 0,
@@ -428,6 +614,7 @@ function deleteSession(sessionId, sessionTitle, sessionDate) {
                         setTimeout(() => createNewSession(), 50);
                     }
                 }
+                if (sessionSearchQuery || sessionGroupFilter) runSessionSearch();
             }
         })
         .catch(err => alert(t('error') + ': ' + err.message));
@@ -532,3 +719,82 @@ window.loadSessionsFromServer = loadSessionsFromServer;
 window.switchSession = switchSession;
 window.closeMobilePanel = closeMobilePanel;
 window.isMobileViewport = isMobileViewport;
+window.runSessionSearch = runSessionSearch;
+window.loadSessionGroups = loadSessionGroups;
+
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('session-search-input');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            if (sessionSearchTimer) clearTimeout(sessionSearchTimer);
+            sessionSearchTimer = setTimeout(() => {
+                sessionSearchQuery = this.value.trim();
+                runSessionSearch();
+                sessionSearchTimer = null;
+            }, 200);
+        });
+    }
+
+    const groupFilter = document.getElementById('session-group-filter');
+    if (groupFilter) {
+        groupFilter.addEventListener('change', function() {
+            const filterEl = this;
+            if (filterEl.value === NEW_GROUP_VALUE) {
+                createSessionGroupFromPrompt().then(group => {
+                    if (!group) {
+                        filterEl.value = sessionGroupFilter || '';
+                        updateSessionGroupDeleteButton();
+                        return;
+                    }
+                    sessionGroupFilter = group.id;
+                    filterEl.value = group.id;
+                    updateSessionGroupDeleteButton();
+                    runSessionSearch();
+                }).catch(err => {
+                    filterEl.value = sessionGroupFilter || '';
+                    updateSessionGroupDeleteButton();
+                    alert(t('error') + ': ' + err.message);
+                });
+                return;
+            }
+            sessionGroupFilter = filterEl.value;
+            updateSessionGroupDeleteButton();
+            runSessionSearch();
+        });
+    }
+
+    const newGroupButton = document.getElementById('new-session-group-button');
+    if (newGroupButton) {
+        newGroupButton.addEventListener('click', function() {
+            createSessionGroupFromPrompt().then(group => {
+                if (!group) return;
+                if (sessionSearchQuery || sessionGroupFilter) runSessionSearch();
+                else updateSessionsList(sessionsForRender());
+            }).catch(err => alert(t('error') + ': ' + err.message));
+        });
+    }
+
+    const deleteGroupButton = document.getElementById('delete-session-group-button');
+    if (deleteGroupButton) {
+        deleteGroupButton.addEventListener('click', function() {
+            if (!sessionGroupFilter || sessionGroupFilter === '__ungrouped__') return;
+            const group = sessionGroups.find(item => item.id === sessionGroupFilter);
+            if (!group) return;
+            if (!confirm(formatString(t('group_delete_confirm'), { name: group.name }))) return;
+            fetchWithCSRF('/api/session-groups/' + encodeURIComponent(group.id), {
+                method: 'DELETE'
+            }).then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                sessionGroupFilter = '';
+                return loadSessionGroups();
+            }).then(() => {
+                const filter = document.getElementById('session-group-filter');
+                if (filter) filter.value = '';
+                updateSessionGroupDeleteButton();
+                runSessionSearch();
+            }).catch(err => alert(t('error') + ': ' + err.message));
+        });
+    }
+
+    loadSessionGroups();
+});

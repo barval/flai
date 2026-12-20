@@ -257,6 +257,10 @@ def parse_kernel_decision(text: str | None, known_skills: set[str] | None = None
 # their own procedure: dropping a skill onto them would move the request to a
 # loop where that pipeline does not exist.
 SKILL_TAKEOVER_ACTIONS = frozenset({"none", "search", "reasoning", "reasoning_web"})
+# The one exception among media intents: when the kernel names svg-graphics and
+# still labels the request image ("draw me as SVG"), an SVG drawing is
+# what the user asked for and the chat loop is the only path that can write it.
+SVG_GRAPHICS_SKILL = "svg-graphics"
 
 
 def decision_to_route(decision: KernelDecision, original_query: str, cam: Any = None) -> dict[str, Any]:
@@ -289,7 +293,8 @@ def decision_to_route(decision: KernelDecision, original_query: str, cam: Any = 
         processed = original_query
 
     skills = decision.skills
-    if skills and action in SKILL_TAKEOVER_ACTIONS:
+    svg_image_conflict = action == "image" and SVG_GRAPHICS_SKILL in skills
+    if skills and (action in SKILL_TAKEOVER_ACTIONS or svg_image_conflict):
         # A skill is a procedure for the chat loop, where the tools it names are
         # available: a request that matches one is answered by that loop even if
         # the intent was search or reasoning. The skill bodies are loaded before

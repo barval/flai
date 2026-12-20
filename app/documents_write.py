@@ -12,6 +12,7 @@ language, because this module has no request context of its own.
 from __future__ import annotations
 
 import contextlib
+import copy
 import csv
 import io
 import json
@@ -787,6 +788,262 @@ def _replace_document(user_id: str, doc: dict, data: bytes, fmt: str, content, r
         absolute_path=absolute,
         version=version,
     )
+
+
+_MARKDOWN_HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
+_CELL_RE = re.compile(r"^([A-Za-z]+)([1-9][0-9]*)$")
+_EDIT_KINDS = ("replace", "heading", "row", "cell")
+
+
+def _edit_text_value(value: Any, field: str) -> str:
+    if isinstance(value, (list, dict)) or value is None:
+        raise DocumentWriteError("edit_bad", field)
+    return str(value)
+
+
+def _apply_replace_edit(content: str, op: dict[str, Any]) -> tuple[str, str]:
+    find = op.get("find")
+    replacement = op.get("replace")
+    if not isinstance(find, str) or not find or not isinstance(replacement, str):
+        raise DocumentWriteError("edit_bad", "replace")
+    count = content.count(find)
+    snippet = find.strip().replace("\n", " ")[:60]
+    if count == 0:
+        raise DocumentWriteError("edit_no_match", snippet)
+    if count > 1:
+        raise DocumentWriteError("edit_ambiguous", f'{count}: "{snippet}"')
+    return content.replace(find, replacement, 1), f'replace "{snippet}"'
+
+
+def _apply_heading_edit(fmt: str, content: str, op: dict[str, Any]) -> tuple[str, str]:
+    if fmt != "md":
+        raise DocumentWriteError("edit_kind", f"heading only for md, not {fmt}")
+    heading = op.get("heading")
+    body = op.get("content", "")
+    if not isinstance(heading, str) or not heading.strip() or not isinstance(body, str):
+        raise DocumentWriteError("edit_bad", "heading")
+    lines = content.splitlines()
+    wanted = heading.strip().casefold()
+    matches: list[tuple[int, int]] = []
+    for index, line in enumerate(lines):
+        match = _MARKDOWN_HEADING_RE.match(line)
+        if match and match.group(2).strip().casefold() == wanted:
+            matches.append((index, len(match.group(1))))
+    if not matches:
+        raise DocumentWriteError("edit_no_heading", heading.strip()[:80])
+    if len(matches) > 1:
+        raise DocumentWriteError("edit_ambiguous", f'{len(matches)}: heading "{heading.strip()[:60]}"')
+    start, level = matches[0]
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        match = _MARKDOWN_HEADING_RE.match(lines[index])
+        if match and len(match.group(1)) <= level:
+            end = index
+            break
+    new_lines = lines[: start + 1]
+    if body.strip():
+        new_lines.extend(body.splitlines())
+    if end < len(lines):
+        if new_lines and new_lines[-1].strip():
+            new_lines.append("")
+        new_lines.extend(lines[end:])
+    result = "\n".join(new_lines)
+    if content.endswith("\n") and not result.endswith("\n"):
+        result += "\n"
+    return result, f'heading "{heading.strip()[:60]}"'
+
+
+def _table_sheets_view(fmt: str, rows: Any, sheets: Any, content: str) -> tuple[list[dict[str, Any]], bool]:
+    """Working sheet list plus whether the version stored ``sheets`` explicitly."""
+    if fmt == "csv":
+        if isinstance(rows, list) and rows:
+            return [{"name": "Sheet1", "rows": copy.deepcopy(rows)}], False
+        if str(content or "").strip():
+            parsed = list(csv.reader(io.StringIO(content)))
+            if parsed:
+                return [{"name": "Sheet1", "rows": parsed}], False
+        raise DocumentWriteError("edit_kind", "csv has no rows to edit")
+    if isinstance(sheets, list) and sheets:
+        work = []
+        for index, sheet in enumerate(sheets, 1):
+            if not isinstance(sheet, dict) or not isinstance(sheet.get("rows"), list):
+                raise DocumentWriteError("bad_sheets")
+            work.append({"name": str(sheet.get("name") or f"Sheet{index}"), "rows": copy.deepcopy(sheet["rows"])})
+        return work, True
+    if isinstance(rows, list) and rows:
+        return [{"name": "Sheet1", "rows": copy.deepcopy(rows)}], False
+    raise DocumentWriteError("edit_kind", f"{fmt} has no rows to edit")
+
+
+def _pick_sheet(work: list[dict[str, Any]], op: dict[str, Any], fmt: str) -> dict[str, Any]:
+    requested = op.get("sheet")
+    if requested is not None and not isinstance(requested, str):
+        raise DocumentWriteError("edit_bad", "sheet")
+    if fmt == "csv" and requested:
+        raise DocumentWriteError("edit_bad", "sheet only for xlsx")
+    wanted = str(requested or "").strip()
+    if not wanted:
+        return work[0]
+    for sheet in work:
+        if sheet["name"] == wanted:
+            return sheet
+    folded = wanted.casefold()
+    matches = [sheet for sheet in work if sheet["name"].casefold() == folded]
+    if len(matches) == 1:
+        return matches[0]
+    raise DocumentWriteError("edit_no_sheet", wanted[:80])
+
+
+def _sheet_label(sheet: dict[str, Any], fmt: str, use_sheets: bool) -> str:
+    if fmt == "xlsx" and (use_sheets or sheet["name"] != "Sheet1"):
+        return f'sheet "{sheet["name"]}", '
+    return ""
+
+
+def _apply_row_edit(
+    fmt: str,
+    work: list[dict[str, Any]],
+    use_sheets: bool,
+    op: dict[str, Any],
+) -> str:
+    sheet = _pick_sheet(work, op, fmt)
+    row_number = op.get("row")
+    values = op.get("values")
+    if isinstance(row_number, bool) or not isinstance(row_number, int):
+        raise DocumentWriteError("edit_bad", "row")
+    if not isinstance(values, list) or any(isinstance(v, (list, dict)) for v in values):
+        raise DocumentWriteError("edit_bad", "row values")
+    rows = sheet["rows"]
+    if row_number < 1 or row_number > len(rows):
+        raise DocumentWriteError("edit_row_range", f"{row_number} (1..{len(rows)})")
+    rows[row_number - 1] = [_edit_text_value(v, "row values") for v in values]
+    return f"{_sheet_label(sheet, fmt, use_sheets)}row {row_number}"
+
+
+def _apply_cell_edit(
+    fmt: str,
+    work: list[dict[str, Any]],
+    use_sheets: bool,
+    op: dict[str, Any],
+) -> str:
+    sheet = _pick_sheet(work, op, fmt)
+    cell = op.get("cell")
+    if not isinstance(cell, str):
+        raise DocumentWriteError("edit_bad", "cell")
+    match = _CELL_RE.match(cell.strip())
+    if not match:
+        raise DocumentWriteError("edit_bad", "cell")
+    letters, row_text = match.group(1).upper(), match.group(2)
+    column = 0
+    for char in letters:
+        column = column * 26 + (ord(char) - ord("A") + 1)
+    row_number = int(row_text)
+    rows = sheet["rows"]
+    if row_number < 1 or row_number > len(rows):
+        raise DocumentWriteError("edit_row_range", f"{row_number} (1..{len(rows)})")
+    value = _edit_text_value(op.get("value"), "value")
+    target = rows[row_number - 1]
+    if not isinstance(target, list):
+        target = [target]
+        rows[row_number - 1] = target
+    if column > len(target):
+        target.extend([""] * (column - len(target)))
+    target[column - 1] = value
+    return f"{_sheet_label(sheet, fmt, use_sheets)}cell {letters}{row_number}"
+
+
+def apply_targeted_edits(
+    fmt: str,
+    content: str,
+    rows: list | None,
+    sheets: list | None,
+    edits: list,
+) -> tuple[str, list | None, list | None, list[str]]:
+    """Apply locator edits to a document state; pure apart from format validation.
+
+    Returns the new content/rows/sheets plus a short description per edit. Raises
+    :class:`DocumentWriteError` when a locator is missing, ambiguous or wrong for the format.
+    """
+    if not isinstance(edits, list) or not edits:
+        raise DocumentWriteError("edit_bad", "edits")
+    content_text = str(content or "")
+    work_rows = rows
+    work_sheets = sheets
+    table_loaded = False
+    table_view: list[dict[str, Any]] = []
+    use_sheets = False
+    targeted_table = fmt in ("csv", "xlsx")
+    descriptors: list[str] = []
+
+    for op in edits:
+        if not isinstance(op, dict):
+            raise DocumentWriteError("edit_bad", "edit must be an object")
+        kind = op.get("kind")
+        if kind not in _EDIT_KINDS:
+            raise DocumentWriteError("edit_bad", f"unknown kind {kind!r}")
+        if kind == "replace":
+            if targeted_table:
+                raise DocumentWriteError("edit_kind", f"replace not for {fmt}; use row or cell")
+            content_text, label = _apply_replace_edit(content_text, op)
+            descriptors.append(label)
+        elif kind == "heading":
+            content_text, label = _apply_heading_edit(fmt, content_text, op)
+            descriptors.append(label)
+        elif kind in ("row", "cell"):
+            if not targeted_table:
+                raise DocumentWriteError("edit_kind", f"{kind} only for csv or xlsx, not {fmt}")
+            if not table_loaded:
+                table_view, use_sheets = _table_sheets_view(fmt, work_rows, work_sheets, content_text)
+                table_loaded = True
+            if kind == "row":
+                descriptors.append(_apply_row_edit(fmt, table_view, use_sheets, op))
+            else:
+                descriptors.append(_apply_cell_edit(fmt, table_view, use_sheets, op))
+        else:  # pragma: no cover — guarded by _EDIT_KINDS
+            raise DocumentWriteError("edit_bad", str(kind))
+
+    if targeted_table and table_loaded:
+        content_text = ""
+        if fmt == "csv":
+            work_rows = table_view[0]["rows"]
+            work_sheets = None
+        elif use_sheets:
+            work_rows = None
+            work_sheets = table_view
+        else:
+            work_rows = table_view[0]["rows"]
+            work_sheets = None
+    return content_text, work_rows, work_sheets, descriptors
+
+
+def _latest_generated_state(doc: dict) -> tuple[str, list | None, list | None]:
+    versions = db.get_document_versions(doc["id"])
+    if versions:
+        row = db.get_document_version(doc["id"], int(versions[0]["version"]))
+        if row is not None:
+            return str(row.get("content") or ""), row.get("rows"), row.get("sheets")
+    if _format_of(doc) in BINARY_FORMATS:
+        raise DocumentWriteError("read_unavailable", str(doc.get("filename") or ""))
+    return _text_from_stored_file(doc, MAX_CONTENT_BYTES), None, None
+
+
+def apply_document_edits(
+    user_id: str,
+    target: str,
+    edits: list,
+) -> tuple[WrittenDocument, list[str]]:
+    """Apply targeted locator edits to a generated document and keep the old state as a version."""
+    with _write_lock:
+        doc = _generated_target(user_id, target)
+        fmt = _format_of(doc)
+        content, rows, sheets = _latest_generated_state(doc)
+        new_content, new_rows, new_sheets, descriptors = apply_targeted_edits(
+            fmt, content, rows, sheets, edits
+        )
+        data = _render(fmt, new_content, new_rows, new_sheets)
+        note = "edited: " + "; ".join(descriptors)
+        written = _replace_document(user_id, doc, data, fmt, new_content, new_rows, new_sheets, note)
+        return written, descriptors
 
 
 def edit_document_file(

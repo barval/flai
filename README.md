@@ -29,7 +29,7 @@ FLAI is a self-hosted AI assistant that runs on your own computer or server. You
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v14.1](#-whats-new-in-v141)
+- [🆕 What's New in v14.2](#-whats-new-in-v142)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -83,13 +83,14 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v14.1
+## 🆕 What's New in v14.2
 
-- **Smart help and failure diagnosis.** Ask in chat how to set up web search, make a video or find your documents: the assistant loads the bundled `flai-help` skill, runs the read-only `flai_check` tool against this installation and answers with the current state and concrete steps in your language (topic `all` runs a self-diagnostic sweep over all 31 topics). When an ordinary web-chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background-task sessions are skipped. The chat has no administrator account, so help never shows secrets, hosts, ports or admin-panel paths. → [HELP.md](docs/HELP.md)
-- **Long-term memory moved to PostgreSQL.** Notes, the always-injected profile and typed facts now live beside the rest of the database instead of a separate SQLite daemon; the lightweight CPU embedding sidecar is enabled by default (`--without-slm` opts out) so recall survives a language change, while automatic extraction also runs on idle CPU hosts. An installation can migrate legacy memory with `flask memory-migrate-slm` and delete the old `flai-slm` container. → [MEMORY.md](docs/MEMORY.md)
-- **Raised upload, storage and API limits, with tuned media ceilings.** Images, audio and voice notes accept up to 15 MB, documents up to 1000 files / 1 GB per user, and the API allows 120 requests per minute and 5000 per hour. Photos are resized to 2048 px on the longest side (1024 px when several images are attached), uploaded clips are stored at 768 px, audio transcription is capped at 30 minutes (`MAX_AUDIO_DURATION_SECONDS`) with a 600 s client timeout, and all limits stay editable in the admin panel. The web chat allows 30 messages per minute and 600 per hour per account, and login allows 5 attempts per minute and 30 per hour (editable in Admin → Settings → API; `.env` defaults `WEB_SEND_RATE_LIMIT` / `LOGIN_RATE_LIMIT`). → [CONFIGURATION.md](docs/CONFIGURATION.md)
-- **New Cool Slate and Graphite themes.** The light interface uses a cool slate palette and the dark interface a refined graphite one, both built on one shared `--flai-*` token layer; the offline demo pages were rebuilt with the new looks.
-- **Revoked API keys can be deleted.** The account popup now offers Delete on an already revoked key, so old keys can be removed instead of staying in the list forever; active keys remain protected, and the key table fits a phone without horizontal scrolling.
+- **RAG answers cite their sources** — numbered retrieved chunks become clickable links that open the in-app document preview, never exposing filesystem paths or other users' files. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Instant session search, groups and pinning** — find sessions by title or message text without a model call, organise them in single-level groups and pin important chats. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Installable PWA, notifications and optional background Web Push** — install the UI on HTTPS or localhost, receive service-worker notifications for reminders and finished tasks, and opt into background Web Push delivery while FLAI is closed (the signed scheduler webhook remains the fallback). → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Message editing, answer regeneration and branching** — edit a sent message inline, regenerate only the latest answer (🔄), and switch between answer variants (◀/▶) while later messages stay visible and context follows the selected variant plus the shared tail. → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Targeted edits inside a document** — change one unique snippet, markdown section, spreadsheet row or cell while keeping the rest of a generated document and recording the change in its versions. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Monitoring pack, update check and safe rollback** — import the bundled Grafana dashboard and Prometheus alerts for existing metrics plus stage-duration and GPU-lock wait histograms; an explicit cached admin update check and `deploy.sh --rollback` that takes a PostgreSQL backup before restoring the previous image tag. → [MONITORING.md](docs/MONITORING.md), [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md)
 
 ## 🖼 Demo
 
@@ -111,11 +112,12 @@ You do not need to enable everything: the basic installation already gives you c
 - **Native tool calling** — calculator, current time, date arithmetic, web search, document search, history search, page reading and camera snapshots, with live progress; every tool result is bounded and a repeated call is refused.
 - **Skills** — instruction sets in the portable `SKILL.md` format (Claude Code, opencode, pi). The catalog of names and descriptions enters the prompt, the body loads only when the model asks, and **Admin → Skills** installs, edits, disables and deletes them without touching git; a bundled skill wins a name collision. → [SKILLS.md](docs/SKILLS.md)
 - **Smart help and diagnostics** — ask how to set up a feature or why something is slow, or request a self-diagnostic: the bundled `flai-help` skill narrows the turn to the read-only `flai_check` tool alongside the always-kept narrowing-exempt tools (skill loader, document tools, voice isolation, image-to-SVG and scheduler; the skill body forbids using them to perform actions), which reports the live state of this installation and user-safe steps across 31 topics, in both languages. When a normal chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background tasks are skipped. → [HELP.md](docs/HELP.md)
+- **Answer language hygiene and private context** — accidental glued foreign-script inserts are stripped from answers while quoted, code and translated text stay intact; identity or small-talk questions do not recite stored personal facts, which remain available when the question actually needs them.
 - **MCP servers** — connect external Model Context Protocol servers in the admin panel and their tools become callable, namespaced per server; a server that is down costs nothing.
 - **Deep analysis (RLM)** — a reasoning model works through your selected documents and an attached image step by step, with a sandboxed Python executor, sub-model calls, live lookups and a collapsible trace. → [DEEP_ANALYSIS.md](docs/DEEP_ANALYSIS.md)
 - **Network diagnostics** — DNS, whois, ping, traceroute, open ports, HTTP/TLS and link speed, each a typed tool that runs one program without a shell. The sidecar is optional, access is granted per user, and every call leaves an audit line. → [NET_TOOLS.md](docs/NET_TOOLS.md)
 - **Response styles** — neutral, academic, professional, friendly or funny, switchable in the chat header.
-- **Sessions and export** — multiple auto-titled conversations, exportable as HTML with embedded media.
+- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, groups and pinned chats, inline message editing, answer regeneration and variant branches, exportable as HTML with embedded media.
 
 ### 🎨 Media
 - **Image generation** — stable-diffusion.cpp with automatic prompt optimization. → [IMAGE_GENERATION.md](docs/IMAGE_GENERATION.md)
@@ -138,10 +140,10 @@ You do not need to enable everything: the basic installation already gives you c
 
 ### 🔎 Search & knowledge
 - **Web search** — self-hosted SearXNG metasearch plus optional Tavily, with page-content extraction when snippets are too thin. → [SEARCH.md](docs/SEARCH.md)
-- **Document search (RAG)** — PDF, DOC, DOCX, MD, HTML, ODT, RTF, TXT, CSV, JSON, EPUB, XLSX, XLS, PPTX, FB2, XML, YAML, TOML, INI, LOG, EML and images, indexed in Qdrant; every indexed file is guaranteed a slot in the context. **Hybrid search** (vectors + full-text with reciprocal rank fusion, on by default) and an optional **CPU cross-encoder reranker** handle entity questions the vectors miss. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Document search (RAG)** — PDF, DOC, DOCX, MD, HTML, ODT, RTF, TXT, CSV, JSON, EPUB, XLSX, XLS, PPTX, FB2, XML, YAML, TOML, INI, LOG, EML and images, indexed in Qdrant; every indexed file is guaranteed a slot in the context. RAG answers cite their retrieved chunks with clickable source links that open the document preview. **Hybrid search** (vectors + full-text with reciprocal rank fusion, on by default) and an optional **CPU cross-encoder reranker** handle entity questions the vectors miss. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Document folders** — single-level folders in the Documents panel: create, rename and delete (deleting a folder also deletes the documents inside); move documents by button or drag-and-drop; select several at once to move or delete (the bar shows the total size); upload straight into a folder. The same checkboxes feed the Deep Analysis corpus when the 🔬 toggle is on, and the 🔍 search scope mirrors them live (folder, **Unfiled** root, upload dates) with no separate Apply step. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Document sharing** — give another account read-only access to a document (👥): it appears in their library and is searched by their questions, while rename, move, delete and re-sharing stay with the owner.
-- **Files the assistant writes** — a report, a table, a letter or a drawing (`.md`, `.csv`, `.json`, `.txt`, `.docx`, `.xlsx`, `.pdf`, `.svg`): an SVG diagram, chart or icon is validated before it is stored and previewed as an image; it can change what it wrote and roll the change back. The file is not indexed until you tick the switch on its card. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Files the assistant writes** — a report, a table, a letter or a drawing (`.md`, `.csv`, `.json`, `.txt`, `.docx`, `.xlsx`, `.pdf`, `.svg`): an SVG diagram, chart or icon is validated before it is stored and previewed as an image; it can change what it wrote (including targeted edits of a section, row or cell) and roll the change back. The file is not indexed until you tick the switch on its card. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Scanned PDF OCR** — pages with no extractable text are rendered and transcribed by the vision model before indexing.
 - **Site reading and deep study** — open one URL or crawl a whole site into a searchable document.
 - **Knowledge graph** — every indexed document is mined for entities and typed relations and drawn as a 3D cloud (2D without WebGL): a document's neighbourhood, the whole corpus, paths between entities, and the source document behind each relation. It is a reading instrument, not a retriever: retrieval use is opt-in because measurements show no gain. → [GRAPH.md](docs/GRAPH.md)
@@ -189,6 +191,7 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 - **Camera snapshots (optional)** — request a frame from an IP camera and analyse it with the vision model, with per-user permissions. → [CAMERA.md](docs/CAMERA.md)
 - **Attachments** — up to 4 images, one document or up to 4 audio items (one voice message plus audio files: 1 voice + 3 files, or 4 files) per chat message. Images appear as thumbnails no taller than the Send button; documents, audio and voice appear as emoji chips. A document is indexed into RAG so the model can answer questions about it; several images are analysed together (compare/group questions); every audio item is transcribed in order and answered. Clipboard paste (Ctrl+V) adds to the queue. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Queue visibility** — live position and stage indicators, progress bars, task cancellation, unread markers.
+- **Installable PWA and notifications** — the web UI installs as a standalone app on HTTPS or localhost; delivered reminders and finished tasks can show browser notifications (the profile popup has the permission button and an opt-in background Web Push toggle for closed-browser delivery through the browser push service). → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **HTML blocks** — run generated HTML from a message in a sandboxed preview tab.
 
 ### 🔌 API & automation
@@ -202,7 +205,7 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 - **Model Hub** — search Hugging Face for GGUF models, see a VRAM/RAM fit estimate before downloading, download with progress and resume, delete what you no longer need.
 - **Backups** — full or per-user backup and restore from the admin panel.
 - **Personalization** — your own header logo and localized site names, included in full backups.
-- **Monitoring** — hardware and database overview plus a usage tab: storage, sessions, messages, tasks, tokens, files, documents and internet requests per user over 1 h – 30 d. → [MONITORING.md](docs/MONITORING.md)
+- **Monitoring** — hardware and database overview plus a usage tab: storage, sessions, messages, tasks, tokens, files, documents and internet requests per user over 1 h – 30 d; the repository also ships an optional Grafana dashboard JSON and Prometheus alert rules under `monitoring/` for existing `/metrics` series plus stage-duration and GPU-lock wait histograms. → [MONITORING.md](docs/MONITORING.md)
 - **CLI tools** — admin password, upload cleanup, message-format migration, memory migration and maintenance (PostgreSQL). → [DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
 ### 🔒 Privacy & security
@@ -402,13 +405,13 @@ Measured throughput for the default stack and every candidate model: [BENCHMARKS
 
 | CUDA version (driver branch) | Images | Notes |
 |------------------------------|--------|-------|
-| ≥ 13.0 | CUDA 13.0.1 + `llama-swap:v283-cuda13-b13360` | Standard |
+| ≥ 13.0 | CUDA 13.0.1 + `llama-swap:v284-cuda13-b13499` | Standard |
 | 12.8 – 12.9 | CUDA 12.8.1 (Ubuntu 24.04) | Standard |
 | 12.6 – 12.7 | CUDA 12.6.3 (Ubuntu 24.04) | NVIDIA image requirements disabled (`NVIDIA_DISABLE_REQUIRE=1`) |
 | 12.4 – 12.5 | CUDA 12.4.1 (Ubuntu 22.04) | NVIDIA image requirements disabled (`NVIDIA_DISABLE_REQUIRE=1`) |
 | **12.2 – 12.3 (min)** | CUDA 12.2.2 (Ubuntu 22.04) | NVIDIA image requirements disabled for all GPU services (`NVIDIA_DISABLE_REQUIRE=1`) |
 
-llama-swap is pinned on purpose: it changed its config format in v243, and a floating tag then breaks fresh deployments. The pinned v283 images bundle llama.cpp b13360. Below 12.2 the script refuses GPU mode and falls back to CPU-only.
+llama-swap is pinned on purpose: it changed its config format in v243, and a floating tag then breaks fresh deployments. The pinned v284 images bundle llama.cpp b13499. Below 12.2 the script refuses GPU mode and falls back to CPU-only.
 
 Deployment problems: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · auto-fit details: [VRAM_MANAGEMENT.md](docs/VRAM_MANAGEMENT.md).
 
@@ -523,6 +526,12 @@ update: it restarts the old images.
 An existing `.env` is never rewritten, and a run without the original flags no longer
 switches the optional services off — pass `--strict-stack` when turning services off
 is what you mean.
+
+Each successful update records the previous image tag. `./deploy.sh --rollback` starts
+that previous tag again after taking a mandatory pre-rollback PostgreSQL backup; it never
+rolls the database back silently, so if the newer schema is unreadable by the previous code,
+restore the printed backup explicitly. The admin panel has an explicit **Check for updates**
+button (no background polling).
 
 ### Option B — manual
 

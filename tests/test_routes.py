@@ -73,6 +73,22 @@ class TestChatRoutes:
         response = client.get("/chat")
         assert response.status_code == 200
 
+    def test_send_message_empty_error_has_warning_prefix(self, client, test_app):
+        """An empty chat message is refused with a localized warning-prefixed error."""
+        with test_app.app_context():
+            from app.userdb import create_user, get_user_by_login
+
+            if not get_user_by_login("emptymsgtest"):
+                create_user("emptymsgtest", "pass123", "Empty Message Test")
+
+        client.post("/login", data={"login": "emptymsgtest", "password": "pass123"})
+        client.post("/api/sessions/new")
+        response = client.post("/api/send_message", json={"message": ""})
+        assert response.status_code == 400
+        error = response.get_json()["error"]
+        assert error.startswith("⚠️ ")
+        assert "Empty message" in error or "Пустое сообщение" in error
+
     def test_send_message_queued(self, client, test_app, mock_llamacpp_client):
         """Test that send_message queues the request."""
         with test_app.app_context():

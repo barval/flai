@@ -3,20 +3,20 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CUDA_IMAGE = "ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360"
-CUDA13_IMAGE = "ghcr.io/mostlygeek/llama-swap:v283-cuda13-b13360"
-CPU_IMAGE = "ghcr.io/mostlygeek/llama-swap:v283-cpu-b13360"
+CUDA_IMAGE = "ghcr.io/mostlygeek/llama-swap:v284-cuda-b13499"
+CUDA13_IMAGE = "ghcr.io/mostlygeek/llama-swap:v284-cuda13-b13499"
+CPU_IMAGE = "ghcr.io/mostlygeek/llama-swap:v284-cpu-b13499"
 
 
 def _read(name: str) -> str:
     return (ROOT / name).read_text(encoding="utf-8")
 
 
-def test_gpu_and_cpu_compose_use_the_same_v283_build():
+def test_gpu_and_cpu_compose_use_the_same_v284_build():
     gpu = _read("docker-compose.gpu.base.yml")
     cpu = _read("docker-compose.cpu.yml")
-    assert "llama-swap:v283-cuda-b13360" in gpu
-    assert "llama-swap:v283-cpu-b13360" in cpu
+    assert "llama-swap:v284-cuda-b13499" in gpu
+    assert "llama-swap:v284-cpu-b13499" in cpu
     assert "llama-swap:v279" not in gpu
     assert "llama-swap:v279" not in cpu
 
@@ -32,8 +32,8 @@ def test_deploy_scripts_match_the_compose_pins():
 
 def test_vulkan_image_uses_the_same_build():
     text = _read("services/llamacpp/Dockerfile.vulkan")
-    assert "ARG LLAMA_SWAP_VERSION=v283" in text
-    assert "ghcr.io/ggml-org/llama.cpp:server-vulkan-b13360" in text
+    assert "ARG LLAMA_SWAP_VERSION=v284" in text
+    assert "ghcr.io/ggml-org/llama.cpp:server-vulkan-b13499" in text
     assert "b12407" not in text
 
 

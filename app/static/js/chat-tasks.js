@@ -141,6 +141,8 @@ function renderTasksList() {
         const dateStr = task.created_at ? formatFullDateTime(task.created_at) : '';
         const steps = task.total_steps ? ' [' + task.total_steps + ']' : '';
         const title = task.title || t('task_status_draft');
+        const statusText = taskStatusLine(task);
+        const hideDraftStatus = task.status === 'draft' && !task.title;
         // Token totals (▲outgoing requests ▼incoming answers) like session
         // cards, from summed step usage.
         const totals = task.token_totals || {};
@@ -153,7 +155,7 @@ function renderTasksList() {
         <div class="session-info">
             <div class="session-title">${taskStatusIcon(task)}📝 <span class="task-title-text">${escapeHtml(title)}</span></div>
             <div class="session-date">📅 ${dateStr}${steps}${tokensHTML}</div>
-            <div class="task-status-line">${escapeHtml(taskStatusLine(task))}${execHTML}</div>
+            ${hideDraftStatus ? '' : `<div class="task-status-line">${escapeHtml(statusText)}${execHTML}</div>`}
         </div>
         <button class="delete-session-button task-delete-button" title="${t('delete_task')}">🗑️</button>
     </div>
@@ -1474,6 +1476,15 @@ function onTaskUpdate(data) {
         total_steps: data.total_steps,
         abort_reason: data.abort_reason,
     });
+    if (data.status && prev.status && prev.status !== data.status
+        && ['completed', 'failed', 'cancelled', 'expired'].includes(data.status)
+        && window.flaiNotifications) {
+        window.flaiNotifications.notify(
+            data.title || t('Task finished'),
+            data.status === 'completed' ? t('Task finished') : (data.abort_reason || data.status),
+            { tag: 'flai-task-' + data.task_id, url: '/chat' }
+        );
+    }
     renderTasksList();
     scheduleTasksListReload();
     if (window.currentTaskId === data.task_id) {

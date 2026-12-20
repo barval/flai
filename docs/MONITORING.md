@@ -31,7 +31,21 @@ curl http://localhost:5000/metrics
 
 `flai_open_fds` is the serving worker's open file-descriptor count (a gauge read
 from `/proc/self/fd`); a growing value between requests exposes a descriptor leak
-before it reaches the process limit.
+before it reaches the process limit. Two histograms add request-level detail in the same
+process: `flai_stage_duration_seconds{stage}` (time spent in each `task_progress` stage,
+closed when the task finishes) and `flai_gpu_lock_wait_seconds{worker}` (wait before acquiring
+the GPU lock, labelled `fast`, `slow` or `background`).
+
+The repository ships an optional observability pack: `monitoring/grafana/flai-dashboard.json`
+(import into an operator-managed Grafana) and `monitoring/prometheus/flai-alerts.yml` (load
+through `rule_files` in an operator-managed Prometheus scraping `job="flai"`). It reads the
+existing `/metrics` series (`flai_web_info`, `flai_uptime_seconds`, `flai_requests_total`,
+`flai_queue_length`, `flai_queue_processing`, `flai_open_fds`, `flai_database_size_bytes`,
+`flai_stage_duration_seconds`, `flai_gpu_lock_wait_seconds` and Prometheus `up`), including
+p95 panels for stage duration and GPU-lock wait and the `FlaiGpuLockWaitHigh` alert. **Grafana is
+not bundled or started** by compose because its upstream license is AGPL-3.0, which the project
+dependency rule forbids; use the JSON with your own Prometheus and Grafana, or plain Prometheus
+alerts without Grafana.
 
 ---
 

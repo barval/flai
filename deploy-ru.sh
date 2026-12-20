@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v14.1 — Скрипт развёртывания на одном сервере
+# FLAI v14.2 — Скрипт развёртывания на одном сервере
 
 set -euo pipefail
 
@@ -767,10 +767,10 @@ except Exception as e:
 detect_cuda() {
     CUDA_VERSION_SD=""
     UBUNTU_VERSION_SD=""
-    # Зафиксированная версия llama-swap (v283): плавающие теги :cuda/:cuda13
+    # Зафиксированная версия llama-swap (v284): плавающие теги :cuda/:cuda13
     # переезжают с каждым релизом апстрима, и крупные изменения формата
     # (например, макро-движок v243) ломают развёртывание. Обновляем осознанно.
-    LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v283-cuda-b13360"
+    LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v284-cuda-b13499"
     LLAMA_SWAP_DISABLE_REQUIRE=0
     LTX_DISABLE_REQUIRE=0
     SD_DISABLE_REQUIRE=0
@@ -791,7 +791,7 @@ detect_cuda() {
 
     if [[ "$cuda_major" -ge 13 ]]; then
         CUDA_VERSION_SD="13.0.1"; UBUNTU_VERSION_SD="24.04"
-        LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v283-cuda13-b13360"
+        LLAMA_SWAP_IMAGE="ghcr.io/mostlygeek/llama-swap:v284-cuda13-b13499"
         info "CUDA драйвер ${cuda_full}: использую CUDA 13 образы (штатное развертывание)."
     elif [[ "$cuda_major" -eq 12 && "$cuda_minor" -ge 8 ]]; then
         CUDA_VERSION_SD="12.8.1"; UBUNTU_VERSION_SD="24.04"
@@ -1005,11 +1005,11 @@ build_and_launch() {
     if [[ "$COMPOSE_FILE" == "docker-compose.gpu.yml" ]] && command -v nvidia-smi &>/dev/null; then
         VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')
         if [[ "$VRAM_MB" -ge 16000 ]]; then
-            info "VRAM: ${VRAM_MB}MB (уровень: 16GB+) — полная производительность (Qwen3.6-35B-A3B рассуждения)"
+            info "VRAM: ${VRAM_MB}MB (уровень: 16GB+) — полная производительность; модель по умолчанию выбирается по VRAM и RAM"
         elif [[ "$VRAM_MB" -ge 12000 ]]; then
-            info "VRAM: ${VRAM_MB}MB (уровень: 12GB) — хорошая посадка (Qwen3.6-35B-A3B рассуждения)"
+            info "VRAM: ${VRAM_MB}MB (уровень: 12GB) — хорошая посадка; модель по умолчанию выбирается по VRAM и RAM"
         elif [[ "$VRAM_MB" -ge 8000 ]]; then
-            info "VRAM: ${VRAM_MB}MB (уровень: 8GB) — тесно (Qwen3.6-35B-A3B рассуждения, частичный CPU offload)"
+            info "VRAM: ${VRAM_MB}MB (уровень: 8GB) — тесно; пара по умолчанию работает с частичным CPU offload"
         else
             warn "VRAM: ${VRAM_MB}MB — менее 8GB минимума. Производительность будет сильно ограничена."
         fi
@@ -1113,7 +1113,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "недоступен")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v14.1 запущен! Откройте http://localhost:5000 в браузере."
+        info "FLAI v14.2 запущен! Откройте http://localhost:5000 в браузере."
     else
         warn "Проверка здоровья: $STATUS — проверьте 'docker compose logs' для деталей."
     fi
@@ -1129,7 +1129,7 @@ run_tests() {
 # ── Справка ──
 usage() {
     cat <<'USAGE'
-FLAI v14.1 — Скрипт развёртывания
+FLAI v14.2 — Скрипт развёртывания
 
 Использование: ./deploy-ru.sh [ОПЦИИ]
 
@@ -1176,6 +1176,8 @@ FLAI v14.1 — Скрипт развёртывания
   --run-tests         Запустить тесты после развёртывания
   --down              Остановить стек и выйти (основной compose-проект и сайдкар
                       камеры); сообщает о контейнерах flai-*, запущенных не отсюда
+  --rollback          Вернуть предыдущий тег образов после обязательной резервной
+                      копии базы; база молча не откатывается
   --two-models        Оставить две модели (мультимодальная + рассуждающая) вместо
                       одной универсальной, даже там, где одна помещается
   --skip-disk-check   Продолжить несмотря на оценку диска. Оценка считает полную
@@ -1189,12 +1191,14 @@ FLAI v14.1 — Скрипт развёртывания
 
 Размеры скачиваемых моделей (примерно):
   llama.cpp (auto скачивает ОДИН набор по умолчанию):
-    24+ ГБ VRAM  Qwen3.6-35B UD-Q4_K_M + mmproj           ~21 ГБ + 0,9 ГБ
-    16 ГБ VRAM   Qwen3.6-35B UD-IQ3_XXS + mmproj          ~13 ГБ + 0,9 ГБ
-    12 ГБ VRAM   Qwen3.6-35B UD-Q2_K_XL + mmproj          ~12 ГБ + 0,9 ГБ
-    8 ГБ VRAM    Qwen3VL-4B + Qwen3.6 Q2 + проекторы     ~2,5 + 12 + 1,5 ГБ
-    CPU >=15 ГБ RAM  Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 ГБ + 0,9 ГБ
-    CPU <15 ГБ RAM   Qwen3VL-4B + gpt-oss-20b             ~2,5 + 12 ГБ
+    24+ ГБ VRAM, 32+ ГБ RAM  Qwen4-35B GSQ-RCO IQ3_XXS + mmproj  ~15 ГБ + ~11 ГБ таблица + ~1 ГБ
+    16 ГБ VRAM, 32+ ГБ RAM   Qwen4-35B GSQ-RCO IQ3_XXS + mmproj  ~15 ГБ + ~11 ГБ таблица + ~1 ГБ
+    24+ ГБ VRAM, <32 ГБ RAM  Qwen3.6-35B UD-Q4_K_M + mmproj       ~21 ГБ + 0,9 ГБ
+    16 ГБ VRAM, <32 ГБ RAM   Qwen3.6-35B UD-IQ3_XXS + mmproj      ~13 ГБ + 0,9 ГБ
+    12 ГБ VRAM               Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 ГБ + 0,9 ГБ
+    8 ГБ VRAM                Qwen3VL-4B + Qwen3.6 Q2 + проекторы  ~2,5 + 12 + 1,5 ГБ
+    CPU >=15 ГБ RAM          Qwen3.6-35B UD-Q2_K_XL + mmproj      ~12 ГБ + 0,9 ГБ
+    CPU <15 ГБ RAM           Qwen3VL-4B + gpt-oss-20b             ~2,5 + 12 ГБ
     bge-m3 Q8_0 (эмбеддинги)                               ~1,5 ГБ
     bge-reranker-v2-m3 Q4_K_M                              ~0,4 ГБ
   Генерация изображений (Z-Image Turbo) ~6,5 ГБ
@@ -1227,6 +1231,7 @@ DOWNLOAD_MODELS=false
 MODELS_MODE="ask"
 RUN_TESTS=false
 DOWN=false
+ROLLBACK=false
 TWO_MODELS=false
 STRICT_STACK=false
 SKIP_DISK_CHECK=false
@@ -1237,7 +1242,7 @@ FORCE_BUILD=false
 IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
 IMAGE_MIRROR="${FLAI_IMAGE_MIRROR:-docker.io/barval}"
 DEFAULT_IMAGE_VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' app/config.py 2>/dev/null | head -1 || true)
-IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.1}}"
+IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.2}}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -1266,6 +1271,7 @@ for arg in "$@"; do
         --models=none|--no-models)       MODELS_MODE=none ;;
         --run-tests)                     RUN_TESTS=true ;;
         --down)                          DOWN=true ;;
+        --rollback)                      ROLLBACK=true ;;
         --two-models)                    TWO_MODELS=true ;;
         --strict-stack)                  STRICT_STACK=true ;;
         --skip-disk-check)               SKIP_DISK_CHECK=true ;;
@@ -1292,6 +1298,98 @@ VOICE_BACKEND=""
 [[ "$VOICE_KOKORO" == "true" ]] && VOICE_BACKEND="kokoro"
 
 # ── Основной запуск ──
+DEPLOY_STATE_FILE=".flai-deploy-state"
+
+state_value() {
+    local key="$1" file="${2:-$DEPLOY_STATE_FILE}"
+    [[ -f "$file" ]] || return 1
+    sed -n "s/^${key}=//p" "$file" | head -1
+}
+
+capture_previous_image_tag() {
+    local running_image running_tag=""
+    running_image=$(docker inspect --format '{{.Config.Image}}' flai-web 2>/dev/null || true)
+    if [[ -n "$running_image" ]]; then
+        running_tag="${running_image##*:}"
+    fi
+    if [[ -z "$running_tag" ]]; then
+        running_tag=$(state_value IMAGE_TAG || true)
+    fi
+    if [[ -n "$running_tag" && "$running_tag" == "$IMAGE_TAG" ]]; then
+        running_tag=""
+    fi
+    PREVIOUS_IMAGE_TAG="$running_tag"
+}
+
+save_deploy_state() {
+    {
+        printf 'PREVIOUS_IMAGE_TAG=%s\n' "${PREVIOUS_IMAGE_TAG:-}"
+        printf 'IMAGE_TAG=%s\n' "$IMAGE_TAG"
+        printf 'COMPOSE_FILE=%s\n' "$COMPOSE_FILE"
+        printf 'PROFILES=%s\n' "$PROFILES"
+    } > "$DEPLOY_STATE_FILE"
+    if [[ -f .env ]]; then
+        set_env_key_value FLAI_IMAGE_TAG "$IMAGE_TAG"
+    fi
+}
+
+run_rollback() {
+    local prev compose_file profiles current_tag pg_user pg_db dump
+    if [[ ! -f "$DEPLOY_STATE_FILE" ]]; then
+        error "Файл $DEPLOY_STATE_FILE не найден — сначала выполните развёртывание."
+        exit 1
+    fi
+    prev=$(state_value PREVIOUS_IMAGE_TAG || true)
+    compose_file=$(state_value COMPOSE_FILE || true)
+    profiles=$(state_value PROFILES || true)
+    current_tag=$(state_value IMAGE_TAG || true)
+    if [[ -z "$prev" || "$prev" == "$current_tag" ]]; then
+        error "В $DEPLOY_STATE_FILE не записан предыдущий тег образов."
+        exit 1
+    fi
+    if [[ -z "$compose_file" || ! -f "$compose_file" ]]; then
+        error "Откат невозможен: записанный compose-файл '$compose_file' отсутствует."
+        exit 1
+    fi
+    mkdir -p backups
+    pg_user=$(sed -n 's/^POSTGRES_USER=//p' .env 2>/dev/null | head -1)
+    pg_db=$(sed -n 's/^POSTGRES_DB=//p' .env 2>/dev/null | head -1)
+    pg_user="${pg_user:-flai}"
+    pg_db="${pg_db:-flai}"
+    if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'flai-postgres'; then
+        error "Безопасный откат невозможен: flai-postgres не запущен, обязательную резервную копию базы сделать нельзя."
+        exit 1
+    fi
+    dump="backups/pre-rollback_$(date +%Y-%m-%d_%H-%M-%S).sql"
+    info "Делаю резервную копию базы перед откатом: $dump"
+    if ! docker exec flai-postgres pg_dump -U "$pg_user" -d "$pg_db" > "$dump"; then
+        rm -f "$dump"
+        error "Резервная копия базы перед откатом не удалась — откат отменён."
+        exit 1
+    fi
+    if [[ ! -s "$dump" ]]; then
+        error "Резервная копия базы пуста — откат отменён."
+        exit 1
+    fi
+    warn "Откатываю образы ${current_tag:-unknown} -> $prev. База НЕ откатывается; если новая схема не читается старым кодом, явно восстановите копию выше."
+    export FLAI_IMAGE_TAG="$prev"
+    export FLAI_IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
+    if ! docker compose -f "$compose_file" $profiles up -d; then
+        error "Откат не смог запустить предыдущий тег — резервная копия: $dump."
+        exit 1
+    fi
+    if [[ -f .env ]]; then
+        set_env_key_value FLAI_IMAGE_TAG "$prev"
+    fi
+    {
+        printf 'PREVIOUS_IMAGE_TAG=%s\n' "$current_tag"
+        printf 'IMAGE_TAG=%s\n' "$prev"
+        printf 'COMPOSE_FILE=%s\n' "$compose_file"
+        printf 'PROFILES=%s\n' "$profiles"
+    } > "$DEPLOY_STATE_FILE"
+    info "Откат завершён: FLAI запущен на теге $prev (копия: $dump)."
+}
+
 resolve_models_mode() {
     if [[ "$MODELS_MODE" == "ask" ]]; then
         if [[ -t 0 ]]; then
@@ -1318,7 +1416,7 @@ resolve_models_mode() {
 
 main() {
     echo "============================================"
-    echo "  FLAI v14.1 — Скрипт развёртывания"
+    echo "  FLAI v14.2 — Скрипт развёртывания"
     echo "============================================"
     echo ""
 
@@ -1330,11 +1428,17 @@ main() {
         exit 0
     fi
 
+    if [[ "$ROLLBACK" == "true" ]]; then
+        run_rollback
+        exit 0
+    fi
+
     setup_dirs
     setup_env
     validate_env
     enable_env_features
     resolve_stack
+    capture_previous_image_tag
     resolve_models_mode
     check_resources
     generate_llama_swap_config
@@ -1359,7 +1463,7 @@ main() {
     fi
 
     if build_and_launch; then
-        :
+        save_deploy_state
     else
         warn "Сборка/запуск прерваны. Проверьте вывод выше и подсказки."
     fi

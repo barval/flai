@@ -1,0 +1,47 @@
+# tests/test_text_hygiene.py
+"""Assistant text cleanup: glued foreign-script fragments only."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from app.text_hygiene import sanitize_foreign_script_insertions as clean
+
+
+@pytest.mark.unit
+def test_glued_cjk_fragments_are_removed_from_assistant_prose():
+    assert clean("считаю, работаю с датами и提醒你 о времени;") == "считаю, работаю с датами и о времени;"
+    assert clean("круглый小人 с огромными глазами") == "круглый с огромными глазами"
+    assert clean("работы停止 прекращать нельзя будет") == "работы прекращать нельзя будет"
+
+
+@pytest.mark.unit
+def test_meaningful_or_separated_cjk_is_kept():
+    for text in (
+        "Перевод: 你好 — привет",
+        "Он сказал «提醒你» и улыбнулся",
+        "你好，世界",
+        "Слово 停止 означает «стоп».",
+    ):
+        assert clean(text) == text
+
+
+@pytest.mark.unit
+def test_cjk_inside_code_is_never_touched():
+    text = "Пример:\n```python\n# 提醒你\nprint('ok')\n```\nи `提醒你` в коде."
+    assert clean(text) == text
+
+
+@pytest.mark.unit
+def test_plain_text_without_cjk_is_unchanged():
+    text = "Полностью Локальный ИИ (ПЛИИ) — твой персональный ассистент."
+    assert clean(text) == text
+
+
+@pytest.mark.unit
+def test_answer_saving_applies_the_sanitizer():
+    source = Path("app/queue.py").read_text(encoding="utf-8")
+    assert "sanitize_foreign_script_insertions(text)" in source
+    assert "sanitize_foreign_script_insertions(self._sanitize_tool_service_text(full_response))" in source

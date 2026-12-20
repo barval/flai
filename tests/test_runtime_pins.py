@@ -110,6 +110,13 @@ def test_sidecar_python_versions_and_kokoro_cache():
 
 
 @pytest.mark.unit
+def test_ltx_cpu_torch_versions_are_pinned():
+    text = _read("services/ltx_video/Dockerfile.ltx_video")
+    assert '"torch==2.16.0" --index-url https://download.pytorch.org/whl/cpu' in text
+    assert '"torchvision==0.29.1" --index-url https://download.pytorch.org/whl/cpu' in text
+
+
+@pytest.mark.unit
 def test_dockerignore_keeps_local_backups_and_notes_out_of_the_web_image():
     text = _read(".dockerignore")
     for entry in ("backups/", ".superpowers/", "graphify-out/"):

@@ -118,7 +118,7 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         id="message-branching-follows-active-leaf",
         doc="docs/ARCHITECTURE.md",
-        doc_pattern=r"Message editing, regeneration and branches",
+        doc_pattern=r"Answer regeneration and branches",
         code="app/db.py",
         code_must=r"def resolve_branch_leaf",
         note="a variant switch activates the newest descendant leaf of the chosen message",

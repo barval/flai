@@ -258,7 +258,7 @@ def parse_kernel_decision(text: str | None, known_skills: set[str] | None = None
 # loop where that pipeline does not exist.
 SKILL_TAKEOVER_ACTIONS = frozenset({"none", "search", "reasoning", "reasoning_web"})
 # The one exception among media intents: when the kernel names svg-graphics and
-# still labels the request image ("нарисуй меня как SVG"), an SVG drawing is
+# still labels the request image ("draw me as SVG"), an SVG drawing is
 # what the user asked for and the chat loop is the only path that can write it.
 SVG_GRAPHICS_SKILL = "svg-graphics"
 

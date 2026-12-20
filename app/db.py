@@ -582,12 +582,12 @@ def _plan_branch_switch(
     if active_leaf is not None and active_leaf in by_id:
         path: list[int] = []
         seen: set[int] = set()
-        node: int | None = active_leaf
-        while node is not None and node in by_id and node not in seen:
-            seen.add(node)
-            path.append(node)
-            parent = by_id[node].get("parent_id")
-            node = int(parent) if parent is not None else None
+        current: int | None = active_leaf
+        while current is not None and current in by_id and current not in seen:
+            seen.add(current)
+            path.append(current)
+            parent = by_id[current].get("parent_id")
+            current = int(parent) if parent is not None else None
         path.reverse()
         for index, node_id in enumerate(path[:-1]):
             if node_id == message_id:

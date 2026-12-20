@@ -65,6 +65,8 @@ def _prepare(image_bytes: bytes, size: int) -> bytes:
 
     with Image.open(io.BytesIO(image_bytes)) as source:
         image = ImageOps.exif_transpose(source)
+        if image is None:
+            raise SvgVectorError("failed")
         if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
             rgba = image.convert("RGBA")
             white = Image.new("RGB", rgba.size, (255, 255, 255))

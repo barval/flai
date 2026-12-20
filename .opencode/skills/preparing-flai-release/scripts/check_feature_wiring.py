@@ -366,7 +366,7 @@ FEATURES: dict[str, list[tuple[str, str]]] = {
         ("docs/ARCHITECTURE.md", "Optional background Web Push"),
         ("docs/ARCHITECTURE-ru.md", "фоновый Web Push"),
         ("README.md", "optional background Web Push"),
-        ("README-ru.md", "необязательным фоновым Web Push"),
+        ("README-ru.md", "необязательный фоновый Web Push"),
         ("tests/test_web_push.py", "def test_"),
     ],
     "metrics_detail": [

@@ -856,16 +856,36 @@ def _init_postgresql():
         $migrate$
     """)
     c.execute("""
+        CREATE TABLE IF NOT EXISTS session_groups (
+            id TEXT PRIMARY KEY,
+            user_id TEXT,
+            name TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    c.execute("""
         DO $migrate$
         BEGIN
             IF EXISTS (
                 SELECT 1 FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_name = 'session_folders'
-            ) AND NOT EXISTS (
-                SELECT 1 FROM information_schema.tables
-                WHERE table_schema = current_schema() AND table_name = 'session_groups'
             ) THEN
-                ALTER TABLE session_folders RENAME TO session_groups;
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.tables
+                    WHERE table_schema = current_schema() AND table_name = 'session_groups'
+                ) THEN
+                    IF NOT EXISTS (SELECT 1 FROM session_groups LIMIT 1) THEN
+                        DROP TABLE session_groups;
+                        ALTER TABLE session_folders RENAME TO session_groups;
+                    ELSE
+                        INSERT INTO session_groups (id, user_id, name, created_at)
+                        SELECT id, user_id, name, created_at FROM session_folders
+                        ON CONFLICT (id) DO NOTHING;
+                        DROP TABLE session_folders;
+                    END IF;
+                ELSE
+                    ALTER TABLE session_folders RENAME TO session_groups;
+                END IF;
             END IF;
             IF EXISTS (SELECT 1 FROM pg_class WHERE relkind = 'i' AND relname = 'idx_session_folders_user_name')
                AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relkind = 'i' AND relname = 'idx_session_groups_user_name') THEN
@@ -891,14 +911,6 @@ def _init_postgresql():
             END IF;
         END
         $migrate$
-    """)
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS session_groups (
-            id TEXT PRIMARY KEY,
-            user_id TEXT,
-            name TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
     """)
     c.execute("""
         CREATE UNIQUE INDEX IF NOT EXISTS idx_session_groups_user_name

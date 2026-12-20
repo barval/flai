@@ -1,9 +1,10 @@
 """Post-processing guard against accidental foreign-script inserts in answers.
 
 A multilingual model occasionally glues a Chinese/Japanese/Korean word into a
-Russian or English sentence without a separator (``и提醒你 о времени``).  Only
-such glued fragments are removed; spaced, quoted, code or answer-language CJK
-is kept, because it may be the subject of the conversation.
+Russian or English sentence without a separator — for example, a Russian word
+followed immediately by the CJK word for "remind". Only such glued fragments are
+removed; spaced, quoted, code or answer-language CJK is kept, because it may be
+the subject of the conversation.
 """
 
 from __future__ import annotations

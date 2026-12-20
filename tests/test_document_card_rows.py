@@ -52,6 +52,13 @@ def test_meta_row_shows_date_time_size_and_processing_time():
     assert "processingTimeStr" in meta
 
 
+def test_meta_row_uses_one_font_for_date_size_and_timer():
+    block = CHAT_CSS.split(".document-row-meta {", 1)[1].split("}", 1)[0]
+    assert "font-family: 'SFMono-Regular', Consolas, monospace;" in block
+    assert "font-size: 0.75rem;" in block
+    assert "color: var(--flai-meta_text);" in block
+
+
 def test_footer_row_has_model_share_audience_and_actions():
     template = _render_template()
     footer = template.split("document-row-footer", 1)[1]

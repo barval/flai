@@ -708,7 +708,7 @@ class BaseModule(TranslationMixin):
         # Step 3: Build the memory string and measure its real token cost.
         # Typed facts go first: they are the ones that cannot contradict each
         # other, and a recalled free-text note may still be stale.
-        slm_facts_str = self._active_facts_block(user_id, lang, current_query)
+        slm_facts_str = self._active_facts_block(user_id, lang, current_query) if not skip_slm else ""
         if all_facts:
             header = (
                 "Дополнительная информация из долговременной памяти:"

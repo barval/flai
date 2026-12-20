@@ -41,6 +41,8 @@ Choose exactly one:
 - In "query" keep proper names exactly as the user wrote them: never change their case or their gender form.
   A name rewritten into another form sends the next stage after a different person.
 - A question about the current time or date is none, never search.
+- A question about the assistant itself — who you are, what you can do, a greeting — is none with
+  sources.memory false: it needs no facts about the user.
 - Simple arithmetic is none: the calculator tool is enough, and it is never reasoning.
 - Converting an amount at a current rate or price is search.
 - One link plus a question about that page's content is none, never search. The page itself is the source:

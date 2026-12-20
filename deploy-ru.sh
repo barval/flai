@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v14.2 — Скрипт развёртывания на одном сервере
+# FLAI v14.3 — Скрипт развёртывания на одном сервере
 
 set -euo pipefail
 
@@ -1113,7 +1113,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "недоступен")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v14.2 запущен! Откройте http://localhost:5000 в браузере."
+        info "FLAI v14.3 запущен! Откройте http://localhost:5000 в браузере."
     else
         warn "Проверка здоровья: $STATUS — проверьте 'docker compose logs' для деталей."
     fi
@@ -1129,7 +1129,7 @@ run_tests() {
 # ── Справка ──
 usage() {
     cat <<'USAGE'
-FLAI v14.2 — Скрипт развёртывания
+FLAI v14.3 — Скрипт развёртывания
 
 Использование: ./deploy-ru.sh [ОПЦИИ]
 
@@ -1242,7 +1242,7 @@ FORCE_BUILD=false
 IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
 IMAGE_MIRROR="${FLAI_IMAGE_MIRROR:-docker.io/barval}"
 DEFAULT_IMAGE_VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' app/config.py 2>/dev/null | head -1 || true)
-IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.2}}"
+IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.3}}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -1390,6 +1390,107 @@ run_rollback() {
     info "Откат завершён: FLAI запущен на теге $prev (копия: $dump)."
 }
 
+# ── Мажорная миграция PostgreSQL ──
+# Мажорный образ PostgreSQL (например, 18 -> 19) не запускается на прежнем
+# каталоге данных. Снимаем дамп старой базы, архивируем старый том, запускаем
+# новый образ на чистом томе и восстанавливаем дамп до старта стека.
+postgres_volume_name() {
+    local project
+    project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' flai-postgres 2>/dev/null || true)
+    if [[ -z "$project" || "$project" == "<no value>" ]]; then
+        project=$(basename "$SCRIPT_DIR")
+    fi
+    printf '%s_postgres_data\n' "$project"
+}
+
+detect_postgres_image_major() {
+    local major=""
+    major=$(docker compose -f "$COMPOSE_FILE" config 2>/dev/null \
+        | sed -n 's/^[[:space:]]*image:[[:space:]]*postgres:\([0-9][0-9]*\).*/\1/p' | head -1)
+    if [[ -z "$major" ]]; then
+        major=$(grep -hEo 'postgres:[0-9]+' "$COMPOSE_FILE" docker-compose.gpu.base.yml docker-compose.cpu.yml 2>/dev/null \
+            | head -1 | cut -d: -f2)
+    fi
+    printf '%s\n' "$major"
+}
+
+detect_existing_postgres_major() {
+    local volume="$1" helper_image="$2" versions major=""
+    versions=$(docker run --rm --entrypoint sh -v "${volume}:/var/lib/postgresql:ro" "$helper_image" -c \
+        'for f in /var/lib/postgresql/*/docker/PG_VERSION /var/lib/postgresql/data/PG_VERSION /var/lib/postgresql/PG_VERSION; do [ -f "$f" ] && printf "%s %s\n" "$f" "$(cat "$f")"; done' 2>/dev/null || true)
+    [[ -n "$versions" ]] || return 1
+    major=$(printf '%s\n' "$versions" | awk '{print $2}' | sort -n | tail -1)
+    printf '%s\n' "$major"
+}
+
+migrate_postgres_major_if_needed() {
+    local volume target_major old_major helper_image pg_user pg_db ts dump backup status attempt
+    volume=$(postgres_volume_name)
+    docker volume inspect "$volume" >/dev/null 2>&1 || return 0
+    target_major=$(detect_postgres_image_major)
+    [[ "$target_major" =~ ^[0-9]+$ ]] || return 0
+    helper_image=$(docker inspect --format '{{.Config.Image}}' flai-postgres 2>/dev/null || true)
+    if [[ -z "$helper_image" || "$helper_image" == "<no value>" ]]; then
+        helper_image="postgres:${target_major}-alpine"
+    fi
+    old_major=$(detect_existing_postgres_major "$volume" "$helper_image" || true)
+    [[ -n "$old_major" ]] || return 0
+    [[ "$old_major" == "$target_major" ]] && return 0
+    if (( old_major > target_major )); then
+        error "Том PostgreSQL $volume содержит версию $old_major новее настроенной $target_major — понижение версии не поддерживается."
+    fi
+    info "Обнаружено мажорное обновление PostgreSQL: $old_major -> $target_major."
+    pg_user=$(sed -n 's/^POSTGRES_USER=//p' .env 2>/dev/null | head -1)
+    pg_db=$(sed -n 's/^POSTGRES_DB=//p' .env 2>/dev/null | head -1)
+    pg_user="${pg_user:-flai}"
+    pg_db="${pg_db:-flai}"
+    if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'flai-postgres'; then
+        error "Данные PostgreSQL $old_major требуют миграции на $target_major, но flai-postgres не запущен. Запустите текущий стек, чтобы снять резервную копию, и повторите ./deploy-ru.sh."
+    fi
+    mkdir -p backups
+    ts=$(date +%Y-%m-%d_%H-%M-%S)
+    dump="backups/pre-pg-migration_${ts}.sql"
+    backup="backups/postgres_data_pg${old_major}_${ts}.tar.gz"
+    info "Снимаю резервную копию базы PostgreSQL $old_major в $dump..."
+    if ! docker exec flai-postgres pg_dump -U "$pg_user" -d "$pg_db" > "$dump"; then
+        rm -f "$dump"
+        error "Резервное копирование PostgreSQL не удалось — прерываю до изменения тома."
+    fi
+    if [[ ! -s "$dump" ]]; then
+        rm -f "$dump"
+        error "Резервная копия PostgreSQL пуста — прерываю до изменения тома."
+    fi
+    info "Архивирую том PostgreSQL $old_major в $backup..."
+    if ! docker run --rm --entrypoint tar -v "${volume}:/var/lib/postgresql:ro" "$helper_image" \
+        czf - -C /var/lib/postgresql . > "$backup"; then
+        rm -f "$backup"
+        error "Не удалось архивировать старый том PostgreSQL — прерываю до остановки базы."
+    fi
+    if [[ ! -s "$backup" ]]; then
+        rm -f "$backup"
+        error "Архив старого тома PostgreSQL пуст — прерываю до остановки базы."
+    fi
+    info "Останавливаю web и PostgreSQL для замены тома данных..."
+    docker stop flai-web flai-postgres >/dev/null 2>&1 || true
+    docker rm flai-postgres >/dev/null 2>&1 || true
+    docker volume rm "$volume" >/dev/null
+    info "Запускаю чистый PostgreSQL $target_major и восстанавливаю дамп..."
+    docker compose -f "$COMPOSE_FILE" up -d postgres
+    status=""
+    for attempt in $(seq 1 60); do
+        status=$(docker inspect -f '{{.State.Health.Status}}' flai-postgres 2>/dev/null || true)
+        [[ "$status" == "healthy" ]] && break
+        sleep 2
+    done
+    if [[ "$status" != "healthy" ]]; then
+        error "PostgreSQL $target_major не стал healthy — дамп в $dump, архив старого тома в $backup."
+    fi
+    if ! docker exec -i flai-postgres psql -v ON_ERROR_STOP=1 -U "$pg_user" -d "$pg_db" < "$dump" >/dev/null; then
+        error "Не удалось восстановить дамп PostgreSQL — дамп в $dump, архив старого тома в $backup."
+    fi
+    info "PostgreSQL мигрировал на $target_major (дамп: $dump, старый том: $backup)."
+}
+
 resolve_models_mode() {
     if [[ "$MODELS_MODE" == "ask" ]]; then
         if [[ -t 0 ]]; then
@@ -1416,7 +1517,7 @@ resolve_models_mode() {
 
 main() {
     echo "============================================"
-    echo "  FLAI v14.2 — Скрипт развёртывания"
+    echo "  FLAI v14.3 — Скрипт развёртывания"
     echo "============================================"
     echo ""
 
@@ -1462,6 +1563,7 @@ main() {
         [[ "$VOICE_BACKEND" != "" ]] && download_whisper_models
     fi
 
+    migrate_postgres_major_if_needed
     if build_and_launch; then
         save_deploy_state
     else

@@ -1,3 +1,20 @@
+## [v14.3] — Unreleased
+
+### Changed
+
+- **Document cards are split into three rows.** A document card now shows the
+  name with the delete icon at the end of its first row, the date/time, size and
+  processing duration in the second row, and the embedding/description model,
+  share audience, graph, versions, share, move and index controls in the third
+  row. Tests: `tests/test_document_card_rows.py`.
+- **Deploy scripts migrate PostgreSQL major versions.** Before the stack is
+  rebuilt, `deploy.sh` and `deploy-ru.sh` detect the major version stored in the
+  PostgreSQL volume and the one configured in Compose. On a major bump they take
+  a `pg_dump` backup and a tar archive of the old volume, replace the volume,
+  start the new PostgreSQL image and restore the dump before launching the
+  stack; a downgrade or a stopped database with pending data aborts with an
+  actionable message. Tests: `tests/test_deploy_pg_migration.py`.
+
 ## [v14.2] — 2026-12-20
 
 ### Added

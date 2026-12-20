@@ -364,6 +364,11 @@ asks the database first (the `flai-postgres` container and its `settings` table)
   in **Admin Panel → Settings**, not in `.env`.
 
 On a fresh installation the database does not exist yet, so the flags behave as they always did.
+On an existing installation, a PostgreSQL major-version bump (for example 18 → 19) is migrated
+automatically before the stack is rebuilt: the script dumps the database, archives the old volume,
+replaces it with a fresh one, starts the new PostgreSQL and restores the dump. Both backups stay
+under `backups/` (`pre-pg-migration_<timestamp>.sql` and `postgres_data_pg<major>_<timestamp>.tar.gz`);
+a downgrade or a stopped database with pending data stops the update with an explanatory error.
 Bootstrap keys (`SECRET_KEY`, `DATABASE_URL`, `UPLOAD_FOLDER`, `DOCUMENTS_FOLDER`,
 `BRANDING_FOLDER`, `WEB_PUSH_VAPID_FILE`, `HTTPS_ENABLED`, `FLAI_PLATFORM`, `DEBUG_JS`, `DEBUG_TRANSLATIONS`) are never
 stored in the database, and `REDIS_URL` is supplied by Docker Compose.

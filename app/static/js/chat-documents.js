@@ -299,13 +299,24 @@ function renderDocItem(doc) {
     const graphAvailable = doc.index_status === 'indexed' || doc.index_status === 'stale';
     // The graph is readable for a shared document too, so its button sits
     // outside the owner-only block.
+    // First row: status, document name and the delete action at the end.
+    const deleteAction = sharedBy
+        ? ''
+        : `<button class="delete-document-button" title="${t('delete_document')}">🗑️</button>`;
+    // Third row: embedding/description model, share audience, graph, share,
+    // versions, move, and the index switch of a generated document.
     const documentActions = `<div class="document-actions">
                 ${graphAvailable ? `<button class="graph-document-button" data-graph-doc="${doc.id}" title="${t('documents_view_in_graph')}">🕸️</button>` : ''}
                 ${doc.source === 'generated' && !sharedBy ? `<button class="versions-document-button" title="${t('documents_versions')}">🕘</button>` : ''}
                 ${sharedBy ? '' : `<button class="share-document-button" title="${t('documents_share')}">👥</button>
-                <button class="move-document-button" title="${t('folder_move')}">➤ 📂</button>
-                <button class="delete-document-button" title="${t('delete_document')}">🗑️</button>`}
+                <button class="move-document-button" title="${t('folder_move')}">➤ 📂</button>`}
             </div>`;
+    const indexToggle = doc.source === 'generated' && !String(doc.filename || '').toLowerCase().endsWith('.svg')
+        ? `<label class="doc-index-toggle" title="${escapeHtml(t('documents_index_hint'))}">
+                    <input type="checkbox" class="doc-index-check" data-document-id="${escapeHtml(doc.id)}"${doc.index_status && doc.index_status !== 'not_indexed' ? ' checked' : ''}>
+                    ${escapeHtml(t('documents_index_toggle'))}${doc.index_status === 'stale' ? ` · ${escapeHtml(t('documents_index_stale'))}` : ''}
+                </label>`
+        : '';
 
     return `
     <div class="document-item${showRlm ? ' rlm-selected' : ''}${sharedBy ? ' document-shared' : ''}" data-document-id="${doc.id}" data-document-name="${escapeHtml(doc.filename)}" data-index-status="${escapeHtml(doc.index_status || '')}" data-folder-id="${escapeHtml(doc.folder_id || '')}" draggable="${sharedBy ? 'false' : 'true'}">
@@ -314,21 +325,24 @@ function renderDocItem(doc) {
                 <input type="checkbox" class="doc-check" data-document-id="${doc.id}"${docChecked ? ' checked' : ''}>
             </label>
             <div class="document-info">
-                <div class="document-title">
+                <div class="document-row document-row-title document-title">
                     <span class="${iconClass}" title="${statusTitle}${queuePosition > 0 ? ` (#${queuePosition})` : ''}">${isPending && queuePosition > 0 ? `⏳ ${queuePosition}` : statusIcon}</span>
-                    ${escapeHtml(doc.filename)}${sharedBadge}<span class="rlm-marker">${showRlm ? ' ✓' : ''}</span>
+                    <span class="document-name">${escapeHtml(doc.filename)}</span>
+                    <span class="rlm-marker">${showRlm ? ' ✓' : ''}</span>
+                    ${deleteAction}
                 </div>
-                <div class="document-date">📅 ${dateStr} ${fileSizeFormatted ? '[' + fileSizeFormatted + ']' : ''}<span class="doc-live-timer"${indexingStartTimestamp}>${statusIndicator || processingTimeStr}</span></div>
-                ${embeddingLine}
-                ${descriptionLine}
-            </div>
-            <div class="document-side">
-                ${documentActions}
-                ${doc.source === 'generated' && !String(doc.filename || '').toLowerCase().endsWith('.svg') ? `
-                <label class="doc-index-toggle" title="${escapeHtml(t('documents_index_hint'))}">
-                    <input type="checkbox" class="doc-index-check" data-document-id="${escapeHtml(doc.id)}"${doc.index_status && doc.index_status !== 'not_indexed' ? ' checked' : ''}>
-                    ${escapeHtml(t('documents_index_toggle'))}${doc.index_status === 'stale' ? ` · ${escapeHtml(t('documents_index_stale'))}` : ''}
-                </label>` : ''}
+                <div class="document-row document-row-meta">
+                    <span class="document-date">📅 ${dateStr}</span>
+                    ${fileSizeFormatted ? `<span class="document-size">[${fileSizeFormatted}]</span>` : ''}
+                    <span class="doc-live-timer"${indexingStartTimestamp}>${statusIndicator || processingTimeStr}</span>
+                </div>
+                <div class="document-row document-row-footer document-side">
+                    ${embeddingLine}
+                    ${descriptionLine}
+                    ${sharedBadge}
+                    ${indexToggle}
+                    ${documentActions}
+                </div>
             </div>
         </div>
     </div>

@@ -6,10 +6,10 @@
 
 ## Где работать
 
-Разработка ведётся в пронумерованной основной ветке (`v14.2`, `v14.2`, …), а не в `master`. Именование веток:
+Разработка ведётся в пронумерованной основной ветке (`v14.2`, `v14.3`, …), а не в `master`. Именование веток:
 
-- Новая функция: `features/v14.2-<краткое-описание>`
-- Исправление: `fix/v14.2-<краткое-описание>`
+- Новая функция: `features/v14.3-<краткое-описание>`
+- Исправление: `fix/v14.3-<краткое-описание>`
 
 Не коммитьте в `master` — он продвигается только через слияния `--no-ff` из ветки разработки и только после ревью.
 
@@ -24,17 +24,17 @@ cd flai
 pip install -e ".[dev]"
 
 # 3. Ветка от текущей основной ветки разработки
-git checkout v14.2
-git checkout -b features/v14.2-my-feature
+git checkout v14.3
+git checkout -b features/v14.3-my-feature
 
 # 4. Внесите изменение и проверьте его
 ruff check .
 mypy app/ modules/
 pytest -m unit
 
-# 5. Коммит, пуш, Pull Request в v14.2
+# 5. Коммит, пуш, Pull Request в v14.3
 git commit -m "feat(module): краткое описание изменения"
-git push origin features/v14.2-my-feature
+git push origin features/v14.3-my-feature
 ```
 
 ## Жёсткие ограничения

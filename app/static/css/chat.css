@@ -231,6 +231,9 @@
     min-width: 0;
     gap: 8px;
 }
+.document-content {
+    align-items: flex-start;
+}
 .session-item .session-content {
     flex-direction: column;
     align-items: stretch;
@@ -242,6 +245,63 @@
     flex: 1;
     min-width: 0;
     overflow: hidden;
+}
+.document-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* A document card has three separate rows: name + delete, metadata,
+   embedding/graph/share/move actions. */
+.document-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    width: 100%;
+}
+.document-row-title .document-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+    color: var(--flai-text);
+}
+.document-row-title .delete-document-button {
+    margin-left: auto;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    font-size: 0.95rem;
+}
+.document-row-meta {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+.document-size {
+    font-size: 0.75rem;
+    color: var(--flai-meta_text);
+    font-family: 'SFMono-Regular', Consolas, monospace;
+}
+.document-row-footer {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: center;
+    margin-top: 2px;
+}
+.document-row-footer .document-embedding,
+.document-row-footer .document-description-model,
+.document-row-footer .doc-index-toggle {
+    margin-top: 0;
+}
+.document-row-footer .document-shared-badge {
+    margin-left: 0;
+}
+.document-row-footer .document-actions {
+    margin-left: auto;
 }
 
 .session-title {
@@ -942,14 +1002,12 @@
     background-color: var(--flai-accent_soft);
 }
 
-/* The card's right-hand column: the action icons, and under them the index switch
-   of a document the assistant wrote. */
+/* The footer row carries the embedding model, share audience and actions. */
 .document-side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
-    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    flex-shrink: 1;
 }
 .doc-index-toggle {
     white-space: nowrap;

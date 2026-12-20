@@ -368,6 +368,11 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
   менять его нужно в **Админ-панель → Настройки**, а не в `.env`.
 
 На свежей установке базы ещё нет, поэтому флаги работают ровно как прежде.
+На существующей установке мажорное обновление PostgreSQL (например, 18 → 19) мигрирует
+автоматически до пересборки стека: скрипт снимает дамп базы, архивирует старый том, заменяет
+его чистым, запускает новый PostgreSQL и восстанавливает дамп. Обе копии остаются в `backups/`
+(`pre-pg-migration_<timestamp>.sql` и `postgres_data_pg<major>_<timestamp>.tar.gz`); понижение
+версии или остановленная база с ожидающими данными останавливают обновление с понятной ошибкой.
 Bootstrap-ключи (`SECRET_KEY`, `DATABASE_URL`, `UPLOAD_FOLDER`, `DOCUMENTS_FOLDER`,
 `BRANDING_FOLDER`, `WEB_PUSH_VAPID_FILE`, `HTTPS_ENABLED`, `FLAI_PLATFORM`, `DEBUG_JS`, `DEBUG_TRANSLATIONS`) в базе не
 хранятся, а `REDIS_URL` передаёт Docker Compose.

@@ -255,10 +255,10 @@ FEATURES: dict[str, list[tuple[str, str]]] = {
         ("README-ru.md", "Ответы RAG цитируют источники"),
         ("tests/test_rag_citations.py", "def test_"),
     ],
-    "session_search_folders": [
-        ("app/database.py", "CREATE TABLE IF NOT EXISTS session_folders"),
+    "session_search_groups": [
+        ("app/database.py", "CREATE TABLE IF NOT EXISTS session_groups"),
         ("app/db.py", "def set_session_pinned"),
-        ("app/routes/sessions.py", "/session-folders"),
+        ("app/routes/sessions.py", "/session-groups"),
         ("app/templates/chat.html", "session-search-input"),
         ("app/static/js/chat-sessions.js", "runSessionSearch"),
         ("docs/DOCUMENTS.md", "Instant session search"),

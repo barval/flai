@@ -142,8 +142,8 @@ this cheap baseline before the first case and again after cleanup:
   `flai_web_info{version="..."}`.
 - v14.2 surfaces baseline: `/manifest.webmanifest` answers 200 as
   `application/manifest+json` with `display: standalone` and 192/512 icons; `/sw.js`
-  answers 200 with `Service-Worker-Allowed: /`; PostgreSQL has `session_folders`,
-  `chat_sessions.folder_id`/`pinned`, `chat_sessions.active_leaf_id`, `messages.parent_id`
+  answers 200 with `Service-Worker-Allowed: /`; PostgreSQL has `session_groups`,
+  `chat_sessions.group_id`/`pinned`, `chat_sessions.active_leaf_id`, `messages.parent_id`
   and `push_subscriptions`; both files under `monitoring/` exist and every `flai_*` series
   they name is declared/served by `/metrics` (including `flai_stage_duration_seconds` and
   `flai_gpu_lock_wait_seconds` after a completed chat turn).
@@ -407,7 +407,7 @@ the synthetic push subscription/unsubscription and the generated branch/edited d
 
 Delete every generated document through the application's own delete path, remove the
 uploaded files **by the exact paths this sweep created**, rebuild the lexical statistics
-once, revoke the test API key, restore the language. Delete the synthetic session folders
+once, revoke the test API key, restore the language. Delete the synthetic session groups
 and unpin any synthetic sessions created by block O; delete synthetic sessions through the
 normal session delete route. Then produce the report.
 

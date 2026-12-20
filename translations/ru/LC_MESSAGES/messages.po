@@ -8421,10 +8421,6 @@ msgstr "Отправить"
 msgid "Restart task"
 msgstr "Перезапустить"
 
-#: app/templates/chat.html:186
-msgid "Folder"
-msgstr "Папка"
-
 #: app/templates/chat.html:188
 #, python-brace-format
 msgid "folders ({count})"
@@ -9733,10 +9729,6 @@ msgstr "Не удалось подключиться к сервису гене�
 msgid "Search sessions"
 msgstr "Поиск по сессиям"
 
-#: app/routes/sessions.py
-msgid "All folders"
-msgstr "Все папки"
-
 #: app/static/js/chat-sessions.js
 msgid "Pin session"
 msgstr "Закрепить сессию"
@@ -10063,3 +10055,39 @@ msgstr "Предыдущий вариант"
 
 msgid "Next variant"
 msgstr "Следующий вариант"
+
+msgid "Group"
+msgstr "Группа"
+
+msgid "All groups"
+msgstr "Все группы"
+
+msgid "No group"
+msgstr "Без группы"
+
+msgid "New group"
+msgstr "Новая группа"
+
+msgid "Delete group"
+msgstr "Удалить группу"
+
+msgid "Delete group \"{name}\"?"
+msgstr "Удалить группу «{name}»?"
+
+msgid "Enter group name"
+msgstr "Введите название группы"
+
+msgid "Group name is required"
+msgstr "Введите название группы"
+
+msgid "Group name is too long"
+msgstr "Название группы слишком длинное"
+
+msgid "A group with this name already exists"
+msgstr "Группа с таким названием уже существует"
+
+msgid "Group not found"
+msgstr "Группа не найдена"
+
+msgid "Missing group_id"
+msgstr "Не указана группа"

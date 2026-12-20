@@ -99,7 +99,7 @@
 
 Индексация документов идёт батчами: `RagModule.index_document()` получает эмбеддинги и делает upsert по 64 чанка с теми же id точек, payload, векторами и центроидом, а при сбое батча удаляет частично записанные точки. Лексический кеш BM25 (`rag_stats`, `rag_term_df`) обновляется по дельте терминов документа и пересчитывает точные итоги при каждом сохранении, переиндексации или удалении чанков; для первого документа и при отсутствии строки кеша выполняется полная пересборка, ранжирование не меняется.
 
-**Таблицы**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_folders`, `push_subscriptions`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
+**Таблицы**: `user_sessions`, `chat_sessions`, `messages`, `documents`, `session_groups`, `push_subscriptions`, `session_visits`, `model_configs`, `user_storage`, `slm_import_progress`, `gguf_models_cache`, `camera_rooms`, `model_vram_estimates`.
 
 ## Производительность и поведение в простое (v14.0)
 
@@ -477,13 +477,13 @@ TASK_TYPE_TOPICS сопоставляет типы задач очереди с 
 - `HISTORY_SEARCH_LIMIT`, `HISTORY_MAX_RESULTS_CHARS` и `HISTORY_MAX_MESSAGE_CHARS`
   задают лимиты результатов и индексации.
 
-### Панель сессий: мгновенный поиск, папки и закрепление (v14.2)
+### Панель сессий: мгновенный поиск, группы и закрепление (v14.2)
 
-`GET /api/sessions?q=&folder_id=` обслуживает панель «Сессии» без вызова модели:
+`GET /api/sessions?q=&group_id=` обслуживает панель «Сессии» без вызова модели:
 `get_user_sessions()` фильтрует заголовки и текст сообщений пользователя полнотекстовым
-поиском PostgreSQL с подстрочным фолбэком и принимает `folder_id="__unfiled__"` или UUID
-папки. `session_folders` (уникальное имя в нижнем регистре в пределах пользователя) и
-колонки `chat_sessions.folder_id`/`pinned` обеспечивают CRUD папок, перенос сессии и
+поиском PostgreSQL с подстрочным фолбэком и принимает `group_id="__ungrouped__"` или UUID
+группы. `session_groups` (уникальное имя в нижнем регистре в пределах пользователя) и
+колонки `chat_sessions.group_id`/`pinned` обеспечивают CRUD групп, перенос сессии и
 закрепление с проверкой владельца; закреплённые сессии сортируются первыми.
 `tests/test_session_search.py` проверяет фильтры маршрутов, валидацию и связку UI.
 

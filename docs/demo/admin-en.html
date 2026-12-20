@@ -1394,7 +1394,7 @@ footer {
     flex-shrink: 0;
 }
 .session-search-input,
-.session-folder-filter {
+.session-group-filter {
     width: 100%;
     box-sizing: border-box;
     padding: 0.4rem 0.5rem;
@@ -1404,23 +1404,26 @@ footer {
     color: var(--flai-text);
     font-size: 0.85rem;
 }
-.session-folder-filter-row {
+.session-group-filter-row {
     display: flex;
     align-items: center;
     gap: 0.4rem;
 }
-.session-folder-filter-row .session-folder-filter {
+.session-group-filter-row .session-group-filter {
     flex: 1;
     min-width: 0;
 }
 .session-actions {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.35rem;
     flex-shrink: 0;
+    width: 100%;
 }
-.session-actions .session-folder-select {
-    max-width: 96px;
+.session-actions .session-group-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
     background-color: var(--flai-surface);
     color: var(--flai-text);
     border: 1px solid var(--flai-border);
@@ -1433,9 +1436,6 @@ footer {
     cursor: pointer;
     padding: 0.1rem 0.2rem;
     font-size: 0.85rem;
-}
-.session-pin-mark {
-    font-size: 0.8rem;
 }
 
 .sessions-list,
@@ -1510,6 +1510,11 @@ footer {
     min-width: 0;
     gap: 8px;
 }
+.session-item .session-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+}
 
 .session-info,
 .document-info {
@@ -1531,6 +1536,22 @@ footer {
 
 .task-item .session-title {
     overflow: hidden;
+}
+
+.session-title-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.session-title .delete-session-button {
+    margin-left: auto;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 0.9rem;
 }
 
 .task-title-text {
@@ -3350,6 +3371,27 @@ body.service-chat .message-input {
         width: 20px;
         height: 20px;
         font-size: 0.9rem;
+    }
+
+    /* Keep the session toolbar inside the open Sessions panel: on a phone the
+       sidebar is collapsed to the tab bar and the toolbar must not take chat space. */
+    .sessions-sidebar:not(.panel-open) .session-toolbar {
+        display: none;
+    }
+
+    .session-toolbar {
+        flex-direction: row;
+        align-items: center;
+        padding: 0.35rem 0.5rem;
+    }
+    .session-search-input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+    .session-group-filter-row {
+        flex: 0 1 46%;
+        min-width: 0;
     }
 
     /* Full-screen panel: while open the active list takes the whole area
@@ -8084,7 +8126,7 @@ footer {
     flex-shrink: 0;
 }
 .session-search-input,
-.session-folder-filter {
+.session-group-filter {
     width: 100%;
     box-sizing: border-box;
     padding: 0.4rem 0.5rem;
@@ -8094,23 +8136,26 @@ footer {
     color: var(--flai-text);
     font-size: 0.85rem;
 }
-.session-folder-filter-row {
+.session-group-filter-row {
     display: flex;
     align-items: center;
     gap: 0.4rem;
 }
-.session-folder-filter-row .session-folder-filter {
+.session-group-filter-row .session-group-filter {
     flex: 1;
     min-width: 0;
 }
 .session-actions {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.35rem;
     flex-shrink: 0;
+    width: 100%;
 }
-.session-actions .session-folder-select {
-    max-width: 96px;
+.session-actions .session-group-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
     background-color: var(--flai-surface);
     color: var(--flai-text);
     border: 1px solid var(--flai-border);
@@ -8123,9 +8168,6 @@ footer {
     cursor: pointer;
     padding: 0.1rem 0.2rem;
     font-size: 0.85rem;
-}
-.session-pin-mark {
-    font-size: 0.8rem;
 }
 
 .sessions-list,
@@ -8200,6 +8242,11 @@ footer {
     min-width: 0;
     gap: 8px;
 }
+.session-item .session-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+}
 
 .session-info,
 .document-info {
@@ -8221,6 +8268,22 @@ footer {
 
 .task-item .session-title {
     overflow: hidden;
+}
+
+.session-title-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.session-title .delete-session-button {
+    margin-left: auto;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 0.9rem;
 }
 
 .task-title-text {
@@ -10040,6 +10103,27 @@ body.service-chat .message-input {
         width: 20px;
         height: 20px;
         font-size: 0.9rem;
+    }
+
+    /* Keep the session toolbar inside the open Sessions panel: on a phone the
+       sidebar is collapsed to the tab bar and the toolbar must not take chat space. */
+    .sessions-sidebar:not(.panel-open) .session-toolbar {
+        display: none;
+    }
+
+    .session-toolbar {
+        flex-direction: row;
+        align-items: center;
+        padding: 0.35rem 0.5rem;
+    }
+    .session-search-input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+    .session-group-filter-row {
+        flex: 0 1 46%;
+        min-width: 0;
     }
 
     /* Full-screen panel: while open the active list takes the whole area

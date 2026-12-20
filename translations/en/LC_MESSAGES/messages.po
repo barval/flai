@@ -8327,10 +8327,6 @@ msgstr "Send"
 msgid "Restart task"
 msgstr "Restart task"
 
-#: app/templates/chat.html:186
-msgid "Folder"
-msgstr "Folder"
-
 #: app/templates/chat.html:188
 #, python-brace-format
 msgid "folders ({count})"
@@ -9639,10 +9635,6 @@ msgstr "Could not connect to video generation service"
 msgid "Search sessions"
 msgstr "Search sessions"
 
-#: app/routes/sessions.py
-msgid "All folders"
-msgstr "All folders"
-
 #: app/static/js/chat-sessions.js
 msgid "Pin session"
 msgstr "Pin session"
@@ -9965,3 +9957,39 @@ msgstr "Previous variant"
 
 msgid "Next variant"
 msgstr "Next variant"
+
+msgid "Group"
+msgstr "Group"
+
+msgid "All groups"
+msgstr "All groups"
+
+msgid "No group"
+msgstr "No group"
+
+msgid "New group"
+msgstr "New group"
+
+msgid "Delete group"
+msgstr "Delete group"
+
+msgid "Delete group \"{name}\"?"
+msgstr "Delete group \"{name}\"?"
+
+msgid "Enter group name"
+msgstr "Enter group name"
+
+msgid "Group name is required"
+msgstr "Group name is required"
+
+msgid "Group name is too long"
+msgstr "Group name is too long"
+
+msgid "A group with this name already exists"
+msgstr "A group with this name already exists"
+
+msgid "Group not found"
+msgstr "Group not found"
+
+msgid "Missing group_id"
+msgstr "Missing group_id"

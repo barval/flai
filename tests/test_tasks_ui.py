@@ -184,6 +184,14 @@ class TestTasksFrontendLogic:
         assert "task-delete-button" in CHAT_TASKS
         assert "data-task-id=" in CHAT_TASKS
 
+    def test_untitled_draft_does_not_repeat_the_fallback_title_as_status(self):
+        assert "const statusText = taskStatusLine(task);" in CHAT_TASKS
+        assert "task.status === 'draft' && !task.title" in CHAT_TASKS
+
+    def test_task_card_keeps_the_delete_button_on_the_right(self):
+        assert "\n.session-content {\n    flex-direction: column" not in "\n" + CHAT_CSS
+        assert ".session-item .session-content {\n" in CHAT_CSS
+
     def test_conversation_reuses_chat_message_classes(self):
         assert "user-message" in CHAT_TASKS
         assert "assistant-message bot-message" in CHAT_TASKS

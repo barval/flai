@@ -856,7 +856,44 @@ def _init_postgresql():
         $migrate$
     """)
     c.execute("""
-        CREATE TABLE IF NOT EXISTS session_folders (
+        DO $migrate$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM information_schema.tables
+                WHERE table_schema = current_schema() AND table_name = 'session_folders'
+            ) AND NOT EXISTS (
+                SELECT 1 FROM information_schema.tables
+                WHERE table_schema = current_schema() AND table_name = 'session_groups'
+            ) THEN
+                ALTER TABLE session_folders RENAME TO session_groups;
+            END IF;
+            IF EXISTS (SELECT 1 FROM pg_class WHERE relkind = 'i' AND relname = 'idx_session_folders_user_name')
+               AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relkind = 'i' AND relname = 'idx_session_groups_user_name') THEN
+                ALTER INDEX idx_session_folders_user_name RENAME TO idx_session_groups_user_name;
+            END IF;
+            IF EXISTS (
+                SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+                WHERE t.relname = 'session_groups' AND c.conname = 'session_folders_pkey'
+            ) AND NOT EXISTS (
+                SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+                WHERE t.relname = 'session_groups' AND c.conname = 'session_groups_pkey'
+            ) THEN
+                ALTER TABLE session_groups RENAME CONSTRAINT session_folders_pkey TO session_groups_pkey;
+            END IF;
+            IF EXISTS (
+                SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+                WHERE t.relname = 'session_groups' AND c.conname = 'session_folders_id_not_null'
+            ) AND NOT EXISTS (
+                SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+                WHERE t.relname = 'session_groups' AND c.conname = 'session_groups_id_not_null'
+            ) THEN
+                ALTER TABLE session_groups RENAME CONSTRAINT session_folders_id_not_null TO session_groups_id_not_null;
+            END IF;
+        END
+        $migrate$
+    """)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS session_groups (
             id TEXT PRIMARY KEY,
             user_id TEXT,
             name TEXT,
@@ -864,8 +901,8 @@ def _init_postgresql():
         )
     """)
     c.execute("""
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_session_folders_user_name
-        ON session_folders (user_id, lower(name))
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_session_groups_user_name
+        ON session_groups (user_id, lower(name))
     """)
     c.execute("""
         CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -884,8 +921,12 @@ def _init_postgresql():
     c.execute("""
         DO $migrate$
         BEGIN
-            IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'folder_id') THEN
-                ALTER TABLE chat_sessions ADD COLUMN folder_id TEXT;
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'folder_id')
+               AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'group_id') THEN
+                ALTER TABLE chat_sessions RENAME COLUMN folder_id TO group_id;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'group_id') THEN
+                ALTER TABLE chat_sessions ADD COLUMN group_id TEXT;
             END IF;
             IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'chat_sessions' AND column_name = 'pinned') THEN
                 ALTER TABLE chat_sessions ADD COLUMN pinned BOOLEAN NOT NULL DEFAULT FALSE;

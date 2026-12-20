@@ -1394,7 +1394,7 @@ footer {
     flex-shrink: 0;
 }
 .session-search-input,
-.session-folder-filter {
+.session-group-filter {
     width: 100%;
     box-sizing: border-box;
     padding: 0.4rem 0.5rem;
@@ -1404,23 +1404,26 @@ footer {
     color: var(--flai-text);
     font-size: 0.85rem;
 }
-.session-folder-filter-row {
+.session-group-filter-row {
     display: flex;
     align-items: center;
     gap: 0.4rem;
 }
-.session-folder-filter-row .session-folder-filter {
+.session-group-filter-row .session-group-filter {
     flex: 1;
     min-width: 0;
 }
 .session-actions {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.35rem;
     flex-shrink: 0;
+    width: 100%;
 }
-.session-actions .session-folder-select {
-    max-width: 96px;
+.session-actions .session-group-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
     background-color: var(--flai-surface);
     color: var(--flai-text);
     border: 1px solid var(--flai-border);
@@ -1433,9 +1436,6 @@ footer {
     cursor: pointer;
     padding: 0.1rem 0.2rem;
     font-size: 0.85rem;
-}
-.session-pin-mark {
-    font-size: 0.8rem;
 }
 
 .sessions-list,
@@ -1510,6 +1510,11 @@ footer {
     min-width: 0;
     gap: 8px;
 }
+.session-item .session-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+}
 
 .session-info,
 .document-info {
@@ -1531,6 +1536,22 @@ footer {
 
 .task-item .session-title {
     overflow: hidden;
+}
+
+.session-title-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.session-title .delete-session-button {
+    margin-left: auto;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 0.9rem;
 }
 
 .task-title-text {
@@ -3350,6 +3371,27 @@ body.service-chat .message-input {
         width: 20px;
         height: 20px;
         font-size: 0.9rem;
+    }
+
+    /* Keep the session toolbar inside the open Sessions panel: on a phone the
+       sidebar is collapsed to the tab bar and the toolbar must not take chat space. */
+    .sessions-sidebar:not(.panel-open) .session-toolbar {
+        display: none;
+    }
+
+    .session-toolbar {
+        flex-direction: row;
+        align-items: center;
+        padding: 0.35rem 0.5rem;
+    }
+    .session-search-input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+    .session-group-filter-row {
+        flex: 0 1 46%;
+        min-width: 0;
     }
 
     /* Full-screen panel: while open the active list takes the whole area
@@ -8083,7 +8125,7 @@ footer {
     flex-shrink: 0;
 }
 .session-search-input,
-.session-folder-filter {
+.session-group-filter {
     width: 100%;
     box-sizing: border-box;
     padding: 0.4rem 0.5rem;
@@ -8093,23 +8135,26 @@ footer {
     color: var(--flai-text);
     font-size: 0.85rem;
 }
-.session-folder-filter-row {
+.session-group-filter-row {
     display: flex;
     align-items: center;
     gap: 0.4rem;
 }
-.session-folder-filter-row .session-folder-filter {
+.session-group-filter-row .session-group-filter {
     flex: 1;
     min-width: 0;
 }
 .session-actions {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.35rem;
     flex-shrink: 0;
+    width: 100%;
 }
-.session-actions .session-folder-select {
-    max-width: 96px;
+.session-actions .session-group-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
     background-color: var(--flai-surface);
     color: var(--flai-text);
     border: 1px solid var(--flai-border);
@@ -8122,9 +8167,6 @@ footer {
     cursor: pointer;
     padding: 0.1rem 0.2rem;
     font-size: 0.85rem;
-}
-.session-pin-mark {
-    font-size: 0.8rem;
 }
 
 .sessions-list,
@@ -8199,6 +8241,11 @@ footer {
     min-width: 0;
     gap: 8px;
 }
+.session-item .session-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+}
 
 .session-info,
 .document-info {
@@ -8220,6 +8267,22 @@ footer {
 
 .task-item .session-title {
     overflow: hidden;
+}
+
+.session-title-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.session-title .delete-session-button {
+    margin-left: auto;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 0.9rem;
 }
 
 .task-title-text {
@@ -10039,6 +10102,27 @@ body.service-chat .message-input {
         width: 20px;
         height: 20px;
         font-size: 0.9rem;
+    }
+
+    /* Keep the session toolbar inside the open Sessions panel: on a phone the
+       sidebar is collapsed to the tab bar and the toolbar must not take chat space. */
+    .sessions-sidebar:not(.panel-open) .session-toolbar {
+        display: none;
+    }
+
+    .session-toolbar {
+        flex-direction: row;
+        align-items: center;
+        padding: 0.35rem 0.5rem;
+    }
+    .session-search-input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+    .session-group-filter-row {
+        flex: 0 1 46%;
+        min-width: 0;
     }
 
     /* Full-screen panel: while open the active list takes the whole area
@@ -13029,7 +13113,6 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
                 <\!-- Sessions tab -->
                 <div class="header-tab sessions-tab active" data-view="sessions">
                     <span class="tab-text">Сеансы (<span id="sessions-count">10</span>)</span>
-                    <button id="new-session-folder-button" class="new-tab-button" title="Новая папка">📁</button>
                     <button id="new-session-button" class="new-tab-button" title="Новый сеанс">➕</button>
                 </div>
             </div>
@@ -13038,12 +13121,13 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
         <\!-- Sessions list (visible by default) -->
         <div class="session-toolbar">
             <input type="search" id="session-search-input" class="session-search-input" placeholder="Поиск по сессиям" autocomplete="off">
-            <div class="session-folder-filter-row">
-                <select id="session-folder-filter" class="session-folder-filter" title="Папка">
-                    <option value="">Все папки</option>
-                    <option value="__unfiled__">Без папки</option>
+            <div class="session-group-filter-row">
+                <select id="session-group-filter" class="session-group-filter" title="Группа">
+                    <option value="">Все группы</option>
+                    <option value="__ungrouped__">Без группы</option>
                 </select>
-                <button id="delete-session-folder-button" class="new-tab-button hidden" title="Удалить папку">🗑️</button>
+                <button id="delete-session-group-button" class="new-tab-button hidden" title="Удалить группу">🗑️</button>
+                <button id="new-session-group-button" class="new-tab-button" title="Новая группа">📁</button>
             </div>
         </div>
         <div class="sessions-list" id="sessions-list">
@@ -13052,10 +13136,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item active" data-session-id="dfa7d23f-52c4-4748-b69b-0c922b38f331">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Сделай фото: тарелка с яблоками и виногр...</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Сделай фото: тарелка с яблоками и виногр...</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:16:12 [4]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13063,10 +13149,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item " data-session-id="79ce8881-c881-40ff-ade3-e1646b3ee7f1">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Расшифруй голосовое сообщение и ответь н...</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Расшифруй голосовое сообщение и ответь н...</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:14:34 [3]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13074,10 +13162,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item " data-session-id="44172be6-724b-45fe-b039-d2c2986e210c">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Найди в интернет текущий курс доллара к ...</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Найди в интернет текущий курс доллара к ...</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:14:04 [2]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13085,10 +13175,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item " data-session-id="8c100a6b-435e-4356-8eaf-bd5d22bb8127">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Сделай фото: тарелка с яблоками и виногр...</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Сделай фото: тарелка с яблоками и виногр...</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:12:41 [4]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13096,10 +13188,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item " data-session-id="d5891993-f74f-4e2e-b9d8-c03cd7a17721">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Сделай видео из изображения: дует лёгкий...</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Сделай видео из изображения: дует лёгкий...</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:11:43 [3]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13107,10 +13201,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item " data-session-id="d82d3c9a-5128-445b-af01-a71776b26c6f">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Нарисуй осенний парк: кленовые листья, с...</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Нарисуй осенний парк: кленовые листья, с...</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:07:13 [2]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13118,10 +13214,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item " data-session-id="bdd8213b-eae9-4711-829e-f22fe0aa0321">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Проанализируй оба коммерческих предложен...</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Проанализируй оба коммерческих предложен...</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:06:28 [2]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13129,10 +13227,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item " data-session-id="007e40ee-302f-4e65-ad79-6347e46e0ccb">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Сравни два коммерческих предложения из м...</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Сравни два коммерческих предложения из м...</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:05:24 [2]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13140,10 +13240,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item " data-session-id="2442851d-3feb-4787-9a6c-961a0e9375e2">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Какая погода в Москве в ближайшие выходн...</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Какая погода в Москве в ближайшие выходн...</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:04:17 [2]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13151,10 +13253,12 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
             <div class="session-item " data-session-id="6c698aaa-c4dc-4083-a0a1-c859544aedd5">
                 <div class="session-content">
                     <div class="session-info">
-                        <div class="session-title">📝 Что ты умеешь?</div>
+                        <div class="session-title">
+                            <span class="session-title-text">📝 Что ты умеешь?</span>
+                            <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
+                        </div>
                         <div class="session-date">📅 2026-10-28 17:03:34 [2]</div>
                     </div>
-                    <button class="delete-session-button" title="Удалить сеанс">🗑️</button>
                 </div>
             </div>
 
@@ -13408,9 +13512,10 @@ window.CONTEXT_WINDOW = 24576;
 window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'Search scope': "\u041e\u0431\u043b\u0430\u0441\u0442\u044c \u043f\u043e\u0438\u0441\u043a\u0430",
     'All documents': "\u0412\u0441\u0435 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b",
-    'Folder': "\u041f\u0430\u043f\u043a\u0430",
+    'Group': "\u0413\u0440\u0443\u043f\u043f\u0430",
     'search_sessions': "\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u0441\u0435\u0441\u0441\u0438\u044f\u043c",
-    'all_folders': "\u0412\u0441\u0435 \u043f\u0430\u043f\u043a\u0438",
+    'all_groups': "\u0412\u0441\u0435 \u0433\u0440\u0443\u043f\u043f\u044b",
+    'No group': "\u0411\u0435\u0437 \u0433\u0440\u0443\u043f\u043f\u044b",
     'pin_session': "\u0417\u0430\u043a\u0440\u0435\u043f\u0438\u0442\u044c \u0441\u0435\u0441\u0441\u0438\u044e",
     'unpin_session': "\u041e\u0442\u043a\u0440\u0435\u043f\u0438\u0442\u044c \u0441\u0435\u0441\u0441\u0438\u044e",
     'Task finished': "\u0417\u0430\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0430",
@@ -13564,6 +13669,9 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'upload_document': "\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442",
     'document_uploaded': "\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043d",
     'document_upload_failed': "\u041e\u0448\u0438\u0431\u043a\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043a\u0438 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u0430",
+    'group_new': "\u041d\u043e\u0432\u0430\u044f \u0433\u0440\u0443\u043f\u043f\u0430",
+    'group_name_label': "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0433\u0440\u0443\u043f\u043f\u044b",
+    'group_delete_confirm': "\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0433\u0440\u0443\u043f\u043f\u0443 \u00ab{name}\u00bb?",
     'folder_new': "\u041d\u043e\u0432\u0430\u044f \u043f\u0430\u043f\u043a\u0430",
     'folder_name_label': "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u043f\u0430\u043f\u043a\u0438",
     'folder_create_title': "\u0421\u043e\u0437\u0434\u0430\u043d\u0438\u0435 \u043f\u0430\u043f\u043a\u0438",
@@ -13945,11 +14053,12 @@ function closeImageModal() {
 // Session management functions
 
 let sessionsReloadPending = false;
-let sessionFolders = [];
+let sessionGroups = [];
 let sessionSearchQuery = '';
-let sessionFolderFilter = '';
+let sessionGroupFilter = '';
 let sessionSearchTimer = null;
 let sessionSearchResults = null;
+const NEW_GROUP_VALUE = '__new_group__';
 
 // A scheduler chat is created on the server the first time it delivers something, so the
 // sidebar has no row for it: the reminder arrived, the popup closed, and the chat stayed
@@ -14040,7 +14149,7 @@ function loadSessionsFromServer() {
                     sessionsData[s.id] = {
                         title: s.title,
                         scheduler_kind: s.scheduler_kind,
-                        folder_id: s.folder_id || null,
+                        group_id: s.group_id || null,
                         pinned: Boolean(s.pinned),
                         updated_at: s.updated_at,
                         message_count: s.message_count,
@@ -14058,9 +14167,9 @@ function loadSessionsFromServer() {
                         sessionsData[s.id].total_completion_tokens = s.total_completion_tokens;
                         titleChanged = true;
                     }
-                    if (sessionsData[s.id].folder_id !== (s.folder_id || null)
+                    if (sessionsData[s.id].group_id !== (s.group_id || null)
                         || Boolean(sessionsData[s.id].pinned) !== Boolean(s.pinned)) {
-                        sessionsData[s.id].folder_id = s.folder_id || null;
+                        sessionsData[s.id].group_id = s.group_id || null;
                         sessionsData[s.id].pinned = Boolean(s.pinned);
                         titleChanged = true;
                     }
@@ -14101,7 +14210,7 @@ function loadSessionsFromServer() {
             // Only rebuild sessions list HTML if something VISIBLE changed
             // (title or count — not just updated_at which changes constantly during processing)
             if (titleChanged || countChanged) {
-                if (sessionSearchQuery || sessionFolderFilter) {
+                if (sessionSearchQuery || sessionGroupFilter) {
                     runSessionSearch();
                 } else {
                     const sessionsList = sessionsForRender();
@@ -14135,7 +14244,7 @@ function sessionsForRender() {
         id: id,
         title: sessionsData[id].title,
         scheduler_kind: sessionsData[id].scheduler_kind,
-        folder_id: sessionsData[id].folder_id || null,
+        group_id: sessionsData[id].group_id || null,
         pinned: Boolean(sessionsData[id].pinned),
         updated_at: sessionsData[id].updated_at,
         message_count: sessionsData[id].message_count,
@@ -14151,7 +14260,7 @@ function updateSessionsListFromData() {
     if (sessionsUpdateTimeout) {
         clearTimeout(sessionsUpdateTimeout);
     }
-    if (sessionSearchQuery || sessionFolderFilter) {
+    if (sessionSearchQuery || sessionGroupFilter) {
         sessionsUpdateTimeout = null;
         return;
     }
@@ -14174,30 +14283,60 @@ function updateSessionsListFromData() {
     }, 300);
 }
 
-function sessionFolderOptions(selectedId) {
-    let html = '<option value="">' + escapeHtml(t('Unfiled')) + '</option>';
-    sessionFolders.forEach(folder => {
-        const selected = folder.id === selectedId ? ' selected' : '';
-        html += '<option value="' + escapeHtml(folder.id) + '"' + selected + '>' + escapeHtml(folder.name) + '</option>';
+function sessionGroupOptions(selectedId) {
+    let html = '<option value="">' + escapeHtml(t('No group')) + '</option>';
+    sessionGroups.forEach(group => {
+        const selected = group.id === selectedId ? ' selected' : '';
+        html += '<option value="' + escapeHtml(group.id) + '"' + selected + '>' + escapeHtml(group.name) + '</option>';
     });
+    html += '<option value="' + NEW_GROUP_VALUE + '">➕ ' + escapeHtml(t('group_new')) + '</option>';
     return html;
 }
 
-function updateSessionFolderDeleteButton() {
-    const button = document.getElementById('delete-session-folder-button');
+function createSessionGroupFromPrompt() {
+    const name = prompt(t('group_name_label'));
+    if (!name || !name.trim()) return Promise.resolve(null);
+    return fetchWithCSRF('/api/session-groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim() })
+    }).then(res => res.json().then(data => {
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        return loadSessionGroups().then(() => data);
+    }));
+}
+
+function moveSessionToGroup(sessionId, groupId) {
+    return fetchWithCSRF('/api/sessions/' + sessionId + '/group', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group_id: groupId })
+    }).then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (sessionsData[sessionId]) sessionsData[sessionId].group_id = groupId;
+        if (sessionSearchQuery || sessionGroupFilter) runSessionSearch();
+        else updateSessionsList(sessionsForRender());
+    });
+}
+
+function updateSessionGroupDeleteButton() {
+    const button = document.getElementById('delete-session-group-button');
     if (!button) return;
-    button.classList.toggle('hidden', !sessionFolderFilter || sessionFolderFilter === '__unfiled__');
+    button.classList.toggle(
+        'hidden',
+        !sessionGroupFilter || sessionGroupFilter === '__ungrouped__' || sessionGroupFilter === NEW_GROUP_VALUE
+    );
 }
 
 function runSessionSearch() {
-    if (!sessionSearchQuery && !sessionFolderFilter) {
+    if (!sessionSearchQuery && !sessionGroupFilter) {
         sessionSearchResults = null;
         updateSessionsList(sessionsForRender());
         return Promise.resolve([]);
     }
     const params = new URLSearchParams();
     if (sessionSearchQuery) params.set('q', sessionSearchQuery);
-    if (sessionFolderFilter) params.set('folder_id', sessionFolderFilter);
+    if (sessionGroupFilter) params.set('group_id', sessionGroupFilter);
     return fetch('/api/sessions?' + params.toString())
         .then(res => res.json())
         .then(list => {
@@ -14205,7 +14344,7 @@ function runSessionSearch() {
                 id: s.id,
                 title: s.title,
                 scheduler_kind: s.scheduler_kind,
-                folder_id: s.folder_id || null,
+                group_id: s.group_id || null,
                 pinned: Boolean(s.pinned),
                 updated_at: s.updated_at,
                 message_count: s.message_count,
@@ -14222,27 +14361,28 @@ function runSessionSearch() {
         .catch(() => []);
 }
 
-function loadSessionFolders() {
-    return fetch('/api/session-folders')
+function loadSessionGroups() {
+    return fetch('/api/session-groups')
         .then(res => res.json())
-        .then(folders => {
-            sessionFolders = Array.isArray(folders) ? folders : [];
-            const filter = document.getElementById('session-folder-filter');
+        .then(groups => {
+            sessionGroups = Array.isArray(groups) ? groups : [];
+            const filter = document.getElementById('session-group-filter');
             if (filter) {
-                const previous = filter.value || sessionFolderFilter;
-                let html = '<option value="">' + escapeHtml(t('all_folders')) + '</option>';
-                html += '<option value="__unfiled__">' + escapeHtml(t('Unfiled')) + '</option>';
-                sessionFolders.forEach(folder => {
-                    html += '<option value="' + escapeHtml(folder.id) + '">' + escapeHtml(folder.name) + '</option>';
+                const previous = filter.value || sessionGroupFilter;
+                let html = '<option value="">' + escapeHtml(t('all_groups')) + '</option>';
+                html += '<option value="__ungrouped__">' + escapeHtml(t('No group')) + '</option>';
+                sessionGroups.forEach(group => {
+                    html += '<option value="' + escapeHtml(group.id) + '">' + escapeHtml(group.name) + '</option>';
                 });
+                html += '<option value="' + NEW_GROUP_VALUE + '">➕ ' + escapeHtml(t('group_new')) + '</option>';
                 filter.innerHTML = html;
                 filter.value = previous;
                 if (filter.value !== previous) {
                     filter.value = '';
-                    sessionFolderFilter = '';
+                    sessionGroupFilter = '';
                 }
             }
-            updateSessionFolderDeleteButton();
+            updateSessionGroupDeleteButton();
         })
         .catch(() => {});
 }
@@ -14311,17 +14451,17 @@ function updateSessionsList(sessions) {
         <div class="session-info">
             <div class="session-title">
                 ${ttsIcon}${statusIcons}
-                <span class="session-title-mark${unreadMark ? ' unread' : ''}"${unreadMark ? ' title="' + t('new_response') + '"' : ''}>${escapeHtml(splitTitleMark(s.title).mark)}</span> ${escapeHtml(splitTitleMark(s.title).rest)}
-                ${pinned ? '<span class="session-pin-mark" title="' + escapeHtml(pinTitle) + '">📌</span>' : ''}
+                <span class="session-title-mark${unreadMark ? ' unread' : ''}"${unreadMark ? ' title="' + t('new_response') + '"' : ''}>${escapeHtml(splitTitleMark(s.title).mark)}</span>
+                <span class="session-title-text">${escapeHtml(splitTitleMark(s.title).rest)}</span>
+                <button class="delete-session-button" title="${escapeHtml(t('delete_session'))}">🗑️</button>
             </div>
             <div class="session-date">📅 ${dateStr} [${s.message_count}]${sessionTokenStatsHTML(s.total_prompt_tokens, s.total_completion_tokens)}</div>
         </div>
         <div class="session-actions">
             <button class="pin-session-button" type="button" title="${escapeHtml(pinTitle)}">${pinned ? '📌' : '📍'}</button>
-            <select class="session-folder-select" title="${escapeHtml(t('Folder'))}">
-                ${sessionFolderOptions(s.folder_id)}
+            <select class="session-group-select" title="${escapeHtml(t('Group'))}">
+                ${sessionGroupOptions(s.group_id)}
             </select>
-            <button class="delete-session-button" title="${escapeHtml(t('delete_session'))}">🗑️</button>
         </div>
     </div>
 </div>
@@ -14350,7 +14490,7 @@ function closeMobilePanel() {
 function attachSessionEventHandlers() {
     document.querySelectorAll('.session-item').forEach(el => {
         el.addEventListener('click', function(e) {
-            if (e.target.closest('.delete-session-button, .pin-session-button, .session-folder-select')) return;
+            if (e.target.closest('.delete-session-button, .pin-session-button, .session-group-select')) return;
             const sessionId = this.dataset.sessionId;
             if (sessionId === currentSessionId) {
                 dlog('Session already active, reloading messages');
@@ -14390,27 +14530,33 @@ function attachSessionEventHandlers() {
             }).then(res => {
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 if (sessionsData[sessionId]) sessionsData[sessionId].pinned = pinned;
-                if (sessionSearchQuery || sessionFolderFilter) runSessionSearch();
+                if (sessionSearchQuery || sessionGroupFilter) runSessionSearch();
                 else updateSessionsList(sessionsForRender());
             }).catch(err => alert(t('error') + ': ' + err.message));
         });
     });
 
-    document.querySelectorAll('.session-folder-select').forEach(select => {
+    document.querySelectorAll('.session-group-select').forEach(select => {
         select.addEventListener('change', function(e) {
             e.stopPropagation();
-            const sessionId = this.closest('.session-item').dataset.sessionId;
-            const folderId = this.value || null;
-            fetchWithCSRF('/api/sessions/' + sessionId + '/folder', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ folder_id: folderId })
-            }).then(res => {
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                if (sessionsData[sessionId]) sessionsData[sessionId].folder_id = folderId;
-                if (sessionSearchQuery || sessionFolderFilter) runSessionSearch();
-                else updateSessionsList(sessionsForRender());
-            }).catch(err => alert(t('error') + ': ' + err.message));
+            const selectEl = this;
+            const sessionId = selectEl.closest('.session-item').dataset.sessionId;
+            if (selectEl.value === NEW_GROUP_VALUE) {
+                const previous = (sessionsData[sessionId] && sessionsData[sessionId].group_id) || '';
+                createSessionGroupFromPrompt().then(group => {
+                    if (!group) {
+                        selectEl.value = previous;
+                        return;
+                    }
+                    return moveSessionToGroup(sessionId, group.id);
+                }).catch(err => {
+                    selectEl.value = previous;
+                    alert(t('error') + ': ' + err.message);
+                });
+                return;
+            }
+            moveSessionToGroup(sessionId, selectEl.value || null)
+                .catch(err => alert(t('error') + ': ' + err.message));
         });
     });
 }
@@ -14432,7 +14578,7 @@ function createNewSession() {
 
             sessionsData[data.id] = {
                 title: data.title,
-                folder_id: null,
+                group_id: null,
                 pinned: false,
                 updated_at: new Date().toISOString(),
                 message_count: 0,
@@ -14519,7 +14665,7 @@ function deleteSession(sessionId, sessionTitle, sessionDate) {
                         setTimeout(() => createNewSession(), 50);
                     }
                 }
-                if (sessionSearchQuery || sessionFolderFilter) runSessionSearch();
+                if (sessionSearchQuery || sessionGroupFilter) runSessionSearch();
             }
         })
         .catch(err => alert(t('error') + ': ' + err.message));
@@ -14625,7 +14771,7 @@ window.switchSession = switchSession;
 window.closeMobilePanel = closeMobilePanel;
 window.isMobileViewport = isMobileViewport;
 window.runSessionSearch = runSessionSearch;
-window.loadSessionFolders = loadSessionFolders;
+window.loadSessionGroups = loadSessionGroups;
 
 document.addEventListener('DOMContentLoaded', function() {
     const searchInput = document.getElementById('session-search-input');
@@ -14640,57 +14786,68 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    const folderFilter = document.getElementById('session-folder-filter');
-    if (folderFilter) {
-        folderFilter.addEventListener('change', function() {
-            sessionFolderFilter = this.value;
-            updateSessionFolderDeleteButton();
+    const groupFilter = document.getElementById('session-group-filter');
+    if (groupFilter) {
+        groupFilter.addEventListener('change', function() {
+            const filterEl = this;
+            if (filterEl.value === NEW_GROUP_VALUE) {
+                createSessionGroupFromPrompt().then(group => {
+                    if (!group) {
+                        filterEl.value = sessionGroupFilter || '';
+                        updateSessionGroupDeleteButton();
+                        return;
+                    }
+                    sessionGroupFilter = group.id;
+                    filterEl.value = group.id;
+                    updateSessionGroupDeleteButton();
+                    runSessionSearch();
+                }).catch(err => {
+                    filterEl.value = sessionGroupFilter || '';
+                    updateSessionGroupDeleteButton();
+                    alert(t('error') + ': ' + err.message);
+                });
+                return;
+            }
+            sessionGroupFilter = filterEl.value;
+            updateSessionGroupDeleteButton();
             runSessionSearch();
         });
     }
 
-    const newFolderButton = document.getElementById('new-session-folder-button');
-    if (newFolderButton) {
-        newFolderButton.addEventListener('click', function() {
-            const name = prompt(t('folder_name_label'));
-            if (!name || !name.trim()) return;
-            fetchWithCSRF('/api/session-folders', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: name.trim() })
-            }).then(res => res.json().then(data => {
-                if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
-                return loadSessionFolders();
-            })).then(() => {
-                if (sessionSearchQuery || sessionFolderFilter) runSessionSearch();
+    const newGroupButton = document.getElementById('new-session-group-button');
+    if (newGroupButton) {
+        newGroupButton.addEventListener('click', function() {
+            createSessionGroupFromPrompt().then(group => {
+                if (!group) return;
+                if (sessionSearchQuery || sessionGroupFilter) runSessionSearch();
                 else updateSessionsList(sessionsForRender());
             }).catch(err => alert(t('error') + ': ' + err.message));
         });
     }
 
-    const deleteFolderButton = document.getElementById('delete-session-folder-button');
-    if (deleteFolderButton) {
-        deleteFolderButton.addEventListener('click', function() {
-            if (!sessionFolderFilter || sessionFolderFilter === '__unfiled__') return;
-            const folder = sessionFolders.find(item => item.id === sessionFolderFilter);
-            if (!folder) return;
-            if (!confirm(formatString(t('folder_delete_confirm'), { name: folder.name }))) return;
-            fetchWithCSRF('/api/session-folders/' + encodeURIComponent(folder.id), {
+    const deleteGroupButton = document.getElementById('delete-session-group-button');
+    if (deleteGroupButton) {
+        deleteGroupButton.addEventListener('click', function() {
+            if (!sessionGroupFilter || sessionGroupFilter === '__ungrouped__') return;
+            const group = sessionGroups.find(item => item.id === sessionGroupFilter);
+            if (!group) return;
+            if (!confirm(formatString(t('group_delete_confirm'), { name: group.name }))) return;
+            fetchWithCSRF('/api/session-groups/' + encodeURIComponent(group.id), {
                 method: 'DELETE'
             }).then(res => {
                 if (!res.ok) throw new Error('HTTP ' + res.status);
-                sessionFolderFilter = '';
-                return loadSessionFolders();
+                sessionGroupFilter = '';
+                return loadSessionGroups();
             }).then(() => {
-                const filter = document.getElementById('session-folder-filter');
+                const filter = document.getElementById('session-group-filter');
                 if (filter) filter.value = '';
-                updateSessionFolderDeleteButton();
+                updateSessionGroupDeleteButton();
                 runSessionSearch();
             }).catch(err => alert(t('error') + ': ' + err.message));
         });
     }
 
-    loadSessionFolders();
+    loadSessionGroups();
 });<\/script>
 <script>// app/static/js/chat-documents.js
 // Document management functions with index status, processing time display,
@@ -14748,6 +14905,11 @@ function applyCurrentView() {
             tab.classList.add('active');
         }
     });
+    // The folder/search toolbar belongs to the Sessions list only.
+    const sessionToolbar = document.querySelector('.session-toolbar');
+    if (sessionToolbar) {
+        sessionToolbar.classList.toggle('hidden', view !== 'sessions');
+    }
     // Show/hide lists
     const sessionsList = document.getElementById('sessions-list');
     const documentsList = document.getElementById('documents-list');
@@ -17518,6 +17680,8 @@ function renderTasksList() {
         const dateStr = task.created_at ? formatFullDateTime(task.created_at) : '';
         const steps = task.total_steps ? ' [' + task.total_steps + ']' : '';
         const title = task.title || t('task_status_draft');
+        const statusText = taskStatusLine(task);
+        const hideDraftStatus = task.status === 'draft' && !task.title;
         // Token totals (▲outgoing requests ▼incoming answers) like session
         // cards, from summed step usage.
         const totals = task.token_totals || {};
@@ -17530,7 +17694,7 @@ function renderTasksList() {
         <div class="session-info">
             <div class="session-title">${taskStatusIcon(task)}📝 <span class="task-title-text">${escapeHtml(title)}</span></div>
             <div class="session-date">📅 ${dateStr}${steps}${tokensHTML}</div>
-            <div class="task-status-line">${escapeHtml(taskStatusLine(task))}${execHTML}</div>
+            ${hideDraftStatus ? '' : `<div class="task-status-line">${escapeHtml(statusText)}${execHTML}</div>`}
         </div>
         <button class="delete-session-button task-delete-button" title="${t('delete_task')}">🗑️</button>
     </div>
@@ -21226,6 +21390,15 @@ function siteTitleFallback() {
     return document.querySelector('header h1')?.textContent?.trim() || 'FLAI';
 }
 
+function exportMessageHeaderHtml(headerEl, fallbackTimestamp) {
+    if (!headerEl) return formatFullDateTime(fallbackTimestamp);
+    const clone = headerEl.cloneNode(true);
+    // Saved chats are static HTML: interactive controls (TTS, copy, edit,
+    // regenerate, branch switcher) have no handlers there and must not leak in.
+    clone.querySelectorAll('button, .branch-switcher').forEach((el) => el.remove());
+    return clone.innerHTML;
+}
+
 async function saveChatAsHTML() {
     // The Tasks view is a second mode of the same #chat-messages container, so
     // one export walks the DOM either way. A task has no chat session: its
@@ -21250,7 +21423,8 @@ async function saveChatAsHTML() {
             alert(t('no_active_session_save'));
             return;
         }
-        rawTitle = activeSession.querySelector('.session-title')?.textContent || t('chat');
+        const titleEl = activeSession.querySelector('.session-title-text') || activeSession.querySelector('.session-title');
+        rawTitle = (titleEl?.textContent || t('chat')).trim();
         displayTitle = rawTitle;
         const filenameDateRegex = /(voice_)?(\d{8})_(\d{6})(\.webm)?$/;
         const match = rawTitle.match(filenameDateRegex);
@@ -21324,7 +21498,7 @@ async function saveChatAsHTML() {
         const role = msgEl.classList.contains('user-message') ? 'user' : 'assistant';
         const msgTimestamp = msgEl.dataset.timestamp;
         const headerEl = msgEl.querySelector('.message-header');
-        const timeHtml = headerEl ? headerEl.innerHTML : formatFullDateTime(msgTimestamp);
+        const timeHtml = exportMessageHeaderHtml(headerEl, msgTimestamp);
         const contentEl = msgEl.querySelector('.message-content');
         let contentHtml = contentEl ? contentEl.innerHTML : '';
         if (taskMode) {
@@ -25452,8 +25626,12 @@ window.relocateChatControls = relocateChatControls;
     });
 
     // A fixed layer over a scrolling page drifts away from its anchor.
-    window.addEventListener('scroll', () => {
-        if (!popover.hidden) closePopover();
+    // Scrolling inside the popover itself (the folder list or the panel) is
+    // not page scroll and must keep it open.
+    window.addEventListener('scroll', (event) => {
+        if (popover.hidden) return;
+        if (event.target && event.target.nodeType && popover.contains(event.target)) return;
+        closePopover();
     }, true);
 
     fromInput.addEventListener('change', applyDates);

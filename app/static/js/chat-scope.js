@@ -250,8 +250,12 @@
     });
 
     // A fixed layer over a scrolling page drifts away from its anchor.
-    window.addEventListener('scroll', () => {
-        if (!popover.hidden) closePopover();
+    // Scrolling inside the popover itself (the folder list or the panel) is
+    // not page scroll and must keep it open.
+    window.addEventListener('scroll', (event) => {
+        if (popover.hidden) return;
+        if (event.target && event.target.nodeType && popover.contains(event.target)) return;
+        closePopover();
     }, true);
 
     fromInput.addEventListener('change', applyDates);

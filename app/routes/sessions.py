@@ -86,53 +86,53 @@ def api_get_sessions():
     if "login" not in session:
         return jsonify({"error": _("Not authorized")}), 401
     query = request.args.get("q", "").strip()
-    folder_id = request.args.get("folder_id", "").strip() or None
-    return jsonify(db.get_user_sessions(session["login"], query=query, folder_id=folder_id))
+    group_id = request.args.get("group_id", "").strip() or None
+    return jsonify(db.get_user_sessions(session["login"], query=query, group_id=group_id))
 
 
-@bp.route("/session-folders", methods=["GET"])
-def api_get_session_folders():
+@bp.route("/session-groups", methods=["GET"])
+def api_get_session_groups():
     if "login" not in session:
         return jsonify({"error": _("Not authorized")}), 401
-    return jsonify(db.get_session_folders(session["login"]))
+    return jsonify(db.get_session_groups(session["login"]))
 
 
-@bp.route("/session-folders", methods=["POST"])
-def api_create_session_folder():
+@bp.route("/session-groups", methods=["POST"])
+def api_create_session_group():
     if "login" not in session:
         return jsonify({"error": _("Not authorized")}), 401
     data = request.get_json(silent=True) or {}
     name = str(data.get("name") or "").strip()
     if not name:
-        return jsonify({"error": _("Folder name is required")}), 400
+        return jsonify({"error": _("Group name is required")}), 400
     if len(name) > 80:
-        return jsonify({"error": _("Folder name is too long")}), 400
-    folder = db.create_session_folder(session["login"], name)
-    if not folder:
-        return jsonify({"error": _("A folder with this name already exists")}), 400
-    return jsonify(folder), 201
+        return jsonify({"error": _("Group name is too long")}), 400
+    group = db.create_session_group(session["login"], name)
+    if not group:
+        return jsonify({"error": _("A group with this name already exists")}), 400
+    return jsonify(group), 201
 
 
-@bp.route("/session-folders/<folder_id>", methods=["DELETE"])
-def api_delete_session_folder(folder_id):
+@bp.route("/session-groups/<group_id>", methods=["DELETE"])
+def api_delete_session_group(group_id):
     if "login" not in session:
         return jsonify({"error": _("Not authorized")}), 401
-    if not db.delete_session_folder(session["login"], folder_id):
-        return jsonify({"error": _("Folder not found")}), 404
+    if not db.delete_session_group(session["login"], group_id):
+        return jsonify({"error": _("Group not found")}), 404
     return jsonify({"status": "ok"})
 
 
-@bp.route("/sessions/<session_id>/folder", methods=["POST"])
-def api_set_session_folder(session_id):
+@bp.route("/sessions/<session_id>/group", methods=["POST"])
+def api_set_session_group(session_id):
     if "login" not in session:
         return jsonify({"error": _("Not authorized")}), 401
     data = request.get_json(silent=True) or {}
-    if "folder_id" not in data:
-        return jsonify({"error": _("Missing folder_id")}), 400
-    folder_id = data.get("folder_id") or None
-    if not db.set_session_folder(session_id, session["login"], folder_id):
+    if "group_id" not in data:
+        return jsonify({"error": _("Missing group_id")}), 400
+    group_id = data.get("group_id") or None
+    if not db.set_session_group(session_id, session["login"], group_id):
         return jsonify({"error": _("Session not found or access denied")}), 404
-    return jsonify({"status": "ok", "folder_id": folder_id})
+    return jsonify({"status": "ok", "group_id": group_id})
 
 
 @bp.route("/sessions/<session_id>/pin", methods=["POST"])

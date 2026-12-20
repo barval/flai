@@ -197,6 +197,7 @@ The chat screen has a sidebar on the left with three tabs: Sessions, Documents a
 2. The assistant chooses how to answer (chat, search, documents, image, video and so on) automatically; there are no commands to remember.
 3. Use the header buttons for interface language, light/dark theme and voice gender. The name button in the header opens your profile popup with Scheduled items, Tavily key, webhook and API keys.
 4. Responses have copy, read-aloud and preview/export controls. Long sessions are summarised to stay inside the context window; start a new chat with ➕ in Sessions when a conversation gets long.
+5. In the Sessions tab, search by title or message text, create groups with 📁 next to the group filter, assign a session to a group in its card, filter with All groups, and pin sessions with 📍 to keep them on top.
 
 Limits: request body up to 256 MB, image 15 MB, audio 15 MB, document 50 MB; a larger video is uploaded in pieces up to 2 GB. Current context window usage appears in the composer.
 

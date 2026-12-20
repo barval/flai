@@ -54,6 +54,11 @@ function applyCurrentView() {
             tab.classList.add('active');
         }
     });
+    // The folder/search toolbar belongs to the Sessions list only.
+    const sessionToolbar = document.querySelector('.session-toolbar');
+    if (sessionToolbar) {
+        sessionToolbar.classList.toggle('hidden', view !== 'sessions');
+    }
     // Show/hide lists
     const sessionsList = document.getElementById('sessions-list');
     const documentsList = document.getElementById('documents-list');

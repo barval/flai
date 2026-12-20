@@ -142,13 +142,13 @@ def update_user_storage(user_id: str, delta_bytes: int) -> None:
 def get_user_sessions(
     user_id: str,
     query: str = "",
-    folder_id: str | None = None,
+    group_id: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Get all sessions for a user, optionally filtered by text and folder.
+    """Get all sessions for a user, optionally filtered by text and group.
 
     The text filter searches the title and the user-visible message text with
     PostgreSQL full-text search plus a substring fallback; it never calls a
-    model. ``folder_id="__unfiled__"`` selects sessions outside every folder.
+    model. ``group_id="__ungrouped__"`` selects sessions outside every group.
     """
     with get_db() as conn:
         c = conn.cursor()
@@ -172,11 +172,11 @@ def get_user_sessions(
                 )
             )"""
             params.extend([like, query, like])
-        if folder_id == "__unfiled__":
-            filter_sql += " AND cs.folder_id IS NULL"
-        elif folder_id:
-            filter_sql += " AND cs.folder_id = %s"
-            params.append(folder_id)
+        if group_id == "__ungrouped__":
+            filter_sql += " AND cs.group_id IS NULL"
+        elif group_id:
+            filter_sql += " AND cs.group_id = %s"
+            params.append(group_id)
         c.execute(
             f"""
         SELECT
@@ -184,7 +184,7 @@ def get_user_sessions(
             cs.title,
             cs.model_name,
             cs.scheduler_kind,
-            cs.folder_id,
+            cs.group_id,
             cs.pinned,
             cs.created_at,
             cs.updated_at,
@@ -198,7 +198,7 @@ def get_user_sessions(
         FROM chat_sessions cs
         LEFT JOIN session_visits sv ON cs.id = sv.session_id AND sv.user_id = %s
         WHERE cs.user_id = %s{filter_sql}
-        GROUP BY cs.id, cs.title, cs.model_name, cs.scheduler_kind, cs.folder_id, cs.pinned, cs.created_at, cs.updated_at
+        GROUP BY cs.id, cs.title, cs.model_name, cs.scheduler_kind, cs.group_id, cs.pinned, cs.created_at, cs.updated_at
         ORDER BY cs.pinned DESC, cs.updated_at DESC
         """,
             tuple(params),
@@ -220,12 +220,12 @@ def get_user_sessions(
         return sessions
 
 
-def get_session_folders(user_id: str) -> list[dict[str, Any]]:
+def get_session_groups(user_id: str) -> list[dict[str, Any]]:
     with get_db() as conn:
         c = conn.cursor()
         c.execute(
             """
-            SELECT id, name, created_at FROM session_folders
+            SELECT id, name, created_at FROM session_groups
             WHERE user_id = %s ORDER BY lower(name) ASC
             """,
             (user_id,),
@@ -233,43 +233,43 @@ def get_session_folders(user_id: str) -> list[dict[str, Any]]:
         return [dict(row) for row in c.fetchall()]
 
 
-def create_session_folder(user_id: str, name: str) -> dict[str, Any] | None:
-    folder_id = str(uuid.uuid4())
+def create_session_group(user_id: str, name: str) -> dict[str, Any] | None:
+    group_id = str(uuid.uuid4())
     try:
         with get_db() as conn:
             c = conn.cursor()
             c.execute(
-                "INSERT INTO session_folders (id, user_id, name) VALUES (%s, %s, %s)",
-                (folder_id, user_id, name),
+                "INSERT INTO session_groups (id, user_id, name) VALUES (%s, %s, %s)",
+                (group_id, user_id, name),
             )
-            c.execute("SELECT id, name, created_at FROM session_folders WHERE id = %s", (folder_id,))
+            c.execute("SELECT id, name, created_at FROM session_groups WHERE id = %s", (group_id,))
             row = c.fetchone()
             return dict(row) if row else None
     except Exception:
         return None
 
 
-def delete_session_folder(user_id: str, folder_id: str) -> bool:
+def delete_session_group(user_id: str, group_id: str) -> bool:
     with get_db() as conn:
         c = conn.cursor()
         c.execute(
-            "UPDATE chat_sessions SET folder_id = NULL WHERE user_id = %s AND folder_id = %s",
-            (user_id, folder_id),
+            "UPDATE chat_sessions SET group_id = NULL WHERE user_id = %s AND group_id = %s",
+            (user_id, group_id),
         )
-        c.execute("DELETE FROM session_folders WHERE id = %s AND user_id = %s", (folder_id, user_id))
+        c.execute("DELETE FROM session_groups WHERE id = %s AND user_id = %s", (group_id, user_id))
         return bool(c.rowcount)
 
 
-def set_session_folder(session_id: str, user_id: str, folder_id: str | None) -> bool:
+def set_session_group(session_id: str, user_id: str, group_id: str | None) -> bool:
     with get_db() as conn:
         c = conn.cursor()
-        if folder_id:
-            c.execute("SELECT 1 FROM session_folders WHERE id = %s AND user_id = %s", (folder_id, user_id))
+        if group_id:
+            c.execute("SELECT 1 FROM session_groups WHERE id = %s AND user_id = %s", (group_id, user_id))
             if not c.fetchone():
                 return False
         c.execute(
-            "UPDATE chat_sessions SET folder_id = %s WHERE id = %s AND user_id = %s",
-            (folder_id, session_id, user_id),
+            "UPDATE chat_sessions SET group_id = %s WHERE id = %s AND user_id = %s",
+            (group_id, session_id, user_id),
         )
         return bool(c.rowcount)
 

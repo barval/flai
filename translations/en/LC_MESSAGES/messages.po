@@ -9993,3 +9993,6 @@ msgstr "Group not found"
 
 msgid "Missing group_id"
 msgstr "Missing group_id"
+
+msgid "Only the latest answer can be regenerated"
+msgstr "Only the latest answer can be regenerated"

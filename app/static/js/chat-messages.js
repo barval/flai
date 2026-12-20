@@ -465,6 +465,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     
     if (role === 'assistant') {
         if (modelName) msgDiv.dataset.modelName = modelName;
+        if (schedulerKind) msgDiv.dataset.schedulerKind = schedulerKind;
         if (responseTime && typeof responseTime === 'object') {
             if (responseTime.mm_time) msgDiv.dataset.mmTime = responseTime.mm_time;
             if (responseTime.gen_time) msgDiv.dataset.genTime = responseTime.gen_time;
@@ -903,6 +904,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     }
     if (isNearBottom(container)) scrollToBottom(container);
     updateMessageCount();
+    if (typeof window.refreshRegenerateButtons === 'function') window.refreshRegenerateButtons();
     
     // TTS button handler
     const ttsButton = msgDiv.querySelector('.tts-button');

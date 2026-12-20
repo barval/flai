@@ -541,9 +541,10 @@ Routes (owner-scoped): `GET /api/sessions/<id>/messages` returns the active path
 selects a variant's newest descendant leaf; `POST /api/sessions/<id>/messages/<mid>/edit`
 creates a sibling user message with the new text (text and image attachments) and requeues the
 answer; `POST /api/sessions/<id>/messages/<mid>/regenerate` answers the original user message
-again as a new active sibling with `skip_memory_extract`. Branch mutations clear the rolling
+again as a new active sibling with `skip_memory_extract`; it refuses an answer that already
+has later messages (`db.message_has_children`) so the visible tail is never hidden. Branch mutations clear the rolling
 summary so it is rebuilt from the active path. The chat UI shows an inline editor (✏️), a
-regenerate action (🔄) and a variant switcher (`◀ 1/N ▶`) on sibling user/assistant messages.
+regenerate action (🔄, last answer only) and a variant switcher (`◀ 1/N ▶`) on sibling user/assistant messages.
 Tests: `tests/test_message_branching.py`.
 
 ### Admin update check and deployment rollback (v14.2)

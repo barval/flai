@@ -10091,3 +10091,6 @@ msgstr "Группа не найдена"
 
 msgid "Missing group_id"
 msgstr "Не указана группа"
+
+msgid "Only the latest answer can be regenerated"
+msgstr "Перегенерировать можно только последний ответ"

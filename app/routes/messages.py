@@ -1117,6 +1117,7 @@ def _replay_error(code: str) -> tuple[dict, int]:
         "empty_text": _("The message text cannot be empty"),
         "message_not_found": _("Message not found"),
         "not_regenerable": _("This message cannot be regenerated"),
+        "not_latest": _("Only the latest answer can be regenerated"),
         "original_not_found": _("The original question for this message was not found"),
     }
     status = 404 if code == "message_not_found" else (404 if code == "original_not_found" else 400)
@@ -1213,6 +1214,8 @@ def regenerate_message(session_id, message_id):
         return jsonify(_replay_error("message_not_found")[0]), 404
     if str(assistant.get("model_name") or "") in ("system", "whisper") or assistant.get("scheduler_kind"):
         return jsonify(_replay_error("not_regenerable")[0]), 400
+    if db.message_has_children(session_id, message_id):
+        return jsonify(_replay_error("not_latest")[0]), 400
     current = assistant
     user_row = None
     seen: set[int] = set()

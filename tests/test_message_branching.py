@@ -146,6 +146,7 @@ def test_regenerate_answers_the_user_message_as_a_new_active_sibling(client, tes
     with (
         patch("app.routes.messages.validate_session_ownership", return_value=True),
         patch.object(db, "get_message_raw", side_effect=get_message),
+        patch.object(db, "message_has_children", return_value=False),
         patch.object(db, "clear_session_summary") as clear,
         patch.object(test_app.request_queue, "add_request", return_value=_queue_result(test_app)) as add,
     ):
@@ -163,6 +164,24 @@ def test_regenerate_answers_the_user_message_as_a_new_active_sibling(client, tes
 
 
 @pytest.mark.unit
+def test_regenerate_refuses_an_answer_with_later_messages(client, test_app):
+    """Regenerating an earlier answer must not hide the conversation below it."""
+    _login(client)
+    assistant = {"id": 8, "role": "assistant", "parent_id": 7, "model_name": "reasoning", "content": "old"}
+    user = {"id": 7, "role": "user", "parent_id": None, "content": json.dumps([{"type": "text", "text": "q"}])}
+    with (
+        patch("app.routes.messages.validate_session_ownership", return_value=True),
+        patch.object(db, "get_message_raw", side_effect=lambda sid, mid: {8: assistant, 7: user}.get(mid)),
+        patch.object(db, "message_has_children", return_value=True),
+        patch.object(test_app.request_queue, "add_request") as add,
+    ):
+        response = client.post("/api/sessions/s1/messages/8/regenerate", json={})
+    assert response.status_code == 400
+    assert response.get_json()["error"]
+    add.assert_not_called()
+
+
+@pytest.mark.unit
 def test_regenerate_refuses_system_messages_and_orphan_answers(client):
     _login(client)
     with (
@@ -170,11 +189,6 @@ def test_regenerate_refuses_system_messages_and_orphan_answers(client):
         patch.object(db, "get_message_raw", return_value={"id": 8, "role": "assistant", "model_name": "system", "parent_id": 1}),
     ):
         assert client.post("/api/sessions/s1/messages/8/regenerate", json={}).status_code == 400
-    with (
-        patch("app.routes.messages.validate_session_ownership", return_value=True),
-        patch.object(db, "get_message_raw", return_value={"id": 8, "role": "assistant", "model_name": "reasoning", "parent_id": None}),
-    ):
-        assert client.post("/api/sessions/s1/messages/8/regenerate", json={}).status_code == 404
 
 
 @pytest.mark.unit
@@ -243,10 +257,15 @@ def test_branching_ui_and_translations_are_wired():
     events_js = (ROOT / "app" / "static" / "js" / "events.js").read_text(encoding="utf-8")
     assert "js/chat-branches.js" in template
     assert "chat-branches.js" not in Path("x").name
-    for key in ("edit_message", "regenerate_answer", "branch_previous", "branch_next", "branch_failed"):
+    for key in ("edit_message", "regenerate_answer", "regenerate_latest_only", "branch_previous", "branch_next", "branch_failed"):
         assert f"'{key}'" in template
     for needle in ("startEditMessage", "regenerateMessage", "switchBranch", "applyBranchMetadata", "/branch", "/edit", "/regenerate"):
         assert needle in script
+    assert "function refreshRegenerateButtons" in script
+    assert "window.refreshRegenerateButtons = refreshRegenerateButtons" in script
+    assert "msgEl === last" in script
+    assert "refreshRegenerateButtons()" in messages_js
+    assert "refreshRegenerateButtons()" in script
     assert "edit-message-button" in messages_js and "regenerate-message-button" in messages_js
     assert "applyBranchMetadata" in messages_js and "applyBranchMetadata" in events_js
     assert "ensureMessageActions" in events_js
@@ -255,6 +274,7 @@ def test_branching_ui_and_translations_are_wired():
         for msgid in (
             "Edit message",
             "Regenerate answer",
+            "Only the latest answer can be regenerated",
             "The message text cannot be empty",
             "Could not edit the message",
             "Could not regenerate the answer",

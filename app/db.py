@@ -532,6 +532,17 @@ def get_message_raw(session_id: str, message_id: int) -> dict[str, Any] | None:
         return dict(row) if row else None
 
 
+def message_has_children(session_id: str, message_id: int) -> bool:
+    """True when a later message continues from this one on its session branch."""
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            "SELECT 1 FROM messages WHERE session_id = %s AND parent_id = %s LIMIT 1",
+            (session_id, message_id),
+        )
+        return c.fetchone() is not None
+
+
 def resolve_branch_leaf(session_id: str, message_id: int) -> int | None:
     """Make *message_id*'s branch active; return its newest descendant leaf."""
     with get_db() as conn:

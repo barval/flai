@@ -17810,6 +17810,7 @@ function onStreamToken(data) {
         } else {
             chatMessages.appendChild(streamMsg);
         }
+        if (typeof window.refreshRegenerateButtons === 'function') window.refreshRegenerateButtons();
 
         // Header with timestamp, streaming indicator, cancel button
         const headerDiv = document.createElement('span');
@@ -17908,6 +17909,7 @@ function restoreStreamingFromSessionStorage() {
             msgDiv.dataset.sessionId = currentSessionId;
             msgDiv.dataset.startTime = String(saved.timestamp || Date.now());
             chatMessages.appendChild(msgDiv);
+            if (typeof window.refreshRegenerateButtons === 'function') window.refreshRegenerateButtons();
 
             var headerDiv = document.createElement('span');
             headerDiv.className = 'message-header';

@@ -136,6 +136,31 @@ def test_session_actions_live_on_their_own_row_below_the_date():
 
 
 @pytest.mark.unit
+def test_session_group_naming_is_consistent_in_user_docs():
+    stale = ("session_folders", "chat_sessions.folder_id", "/api/session-folders", "All folders")
+    for rel in (
+        "README.md",
+        "README-ru.md",
+        "docs/ARCHITECTURE.md",
+        "docs/ARCHITECTURE-ru.md",
+        "docs/DEVELOPMENT.md",
+        "docs/DEVELOPMENT-ru.md",
+        "docs/ROADMAP.md",
+        "docs/ROADMAP-ru.md",
+        "docs/DOCUMENTS.md",
+        "docs/DOCUMENTS-ru.md",
+        "docs/HELP.md",
+        "docs/HELP-ru.md",
+    ):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        for needle in stale:
+            assert needle not in text, (rel, needle)
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "### Migration" in changelog
+    assert "Session folders become session groups" in changelog
+
+
+@pytest.mark.unit
 def test_new_group_button_moved_to_the_end_of_the_group_filter():
     template = CHAT_HTML.read_text(encoding="utf-8")
     header = template[template.index("<div class=\"header-tabs\">"):template.index("<div class=\"session-toolbar\">")]
@@ -146,6 +171,11 @@ def test_new_group_button_moved_to_the_end_of_the_group_filter():
     row = row[: row.index("</div>")]
     assert row.index('id="session-group-filter"') < row.index('id="delete-session-group-button"')
     assert row.index('id="delete-session-group-button"') < row.index('id="new-session-group-button"')
+    new_group = row[row.index('id="new-session-group-button"') - 10:]
+    new_group = new_group[: new_group.index("</button>") + len("</button>")]
+    assert 'title="{{ _(\'New group\') }}"' in new_group
+    assert 'aria-label="{{ _(\'New group\') }}"' in new_group
+    assert ">➕</button>" in new_group
     for stale in ("session-folder", "All folders", "__unfiled__"):
         assert stale not in template, stale
 

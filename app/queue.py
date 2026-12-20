@@ -47,6 +47,7 @@ from .llamacpp_client import (
 from .model_config import get_model_config
 from .model_status import answer_model_type
 from .svg_answer import SvgBlockFilter
+from .text_hygiene import sanitize_foreign_script_insertions
 from .tools import (
     MAX_TOOL_ITERATIONS,
     ToolCallLoopGuard,
@@ -2432,6 +2433,10 @@ class RedisRequestQueue:
         later messages of the same task (camera: snapshot + description pair);
         the last message consumes the totals.
         """
+        cleaned_text = sanitize_foreign_script_insertions(text)
+        if cleaned_text != text:
+            self.app.logger.warning("answer cleanup: removed glued foreign-script fragment(s)")
+            text = cleaned_text
         # Consume the per-request usage account (real token counters wired by
         # the chat/reasoning/RLM processors). When it carries the submission
         # time, the reported duration is the FULL request time (queue wait +
@@ -8642,7 +8647,7 @@ class RedisRequestQueue:
                             "chat: the repair still fails the check: %s", "; ".join(remaining)[:200]
                         )
 
-        full_response = self._sanitize_tool_service_text(full_response)
+        full_response = sanitize_foreign_script_insertions(self._sanitize_tool_service_text(full_response))
 
         process_time = round(time.time() - stream_start, 1)
         result = self._save_and_respond(

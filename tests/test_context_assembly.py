@@ -111,6 +111,8 @@ def test_chat_prompts_do_not_volunteer_personal_facts():
     ru = format_prompt("chat.template", values, lang="ru")
     assert "unless the user asks about themselves" in en
     assert "пока пользователь не спросит о себе" in ru
+    assert "Never insert words or characters from another language" in en
+    assert "Никогда не вставляй в ответ слова или символы другого языка" in ru
 
 
 @pytest.mark.unit

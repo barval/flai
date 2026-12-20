@@ -105,6 +105,48 @@ below. No next release line is open yet.
   on an 8 GB card against 72.6 t/s for the incumbent there. What would unpark it: the architecture
   merged with a CUDA kernel path, plus one `llama-bench` run on this card.
 
+### Next release plan (v14.3+)
+
+Ordered development plan for the following release lines. Each item still needs a license check
+and a measurement on the reference hardware before implementation; the release numbers are targets,
+not commitments.
+
+- **v14.3 — complex documents and a code interpreter.**
+  - **Docling document parsing (optional CPU sidecar)** — convert complex PDF and DOCX files into
+    Markdown that preserves heading hierarchy, tables and formulas (LaTeX), then feed that into the
+    existing structured chunking and Qdrant. Keep the current `pdftotext`/`pdfplumber` and VLM OCR
+    path as a fallback. Verify Docling's model licenses and image size, measure CPU/RAM cost, and
+    compare retrieval and answer quality before and after on a set of complex PDFs. Marker is not
+    adopted until its code and model licences are verified.
+  - **Code interpreter in chat** — a separate containerized sandbox (not the RLM AST sandbox, which
+    forbids imports and file access) with pandas, matplotlib and openpyxl, a per-user workspace, no
+    network and no root, CPU/RAM/time limits, per-user quotas and an audit trail. Run it on the CPU
+    lane without `_gpu_lock`; return charts and tables as documents through the existing write
+    pipeline. Cover CSV/XLSX analysis, chart generation and verification of generated scripts.
+
+- **v14.4 — streaming voice.**
+  - **Voice dialog, stage 1** — client-side VAD and push-to-talk, chunked transcription, reuse of
+    sentence-level TTS (`chat-tts.js`), barge-in and cancellation. Full duplex remains a later
+    stage after latency and echo measurements.
+  - **Voice cloning (optional/research)** — CosyVoice 2 or F5-TTS as an optional sidecar only after
+    checking code and weight licences, hardware budget and consent/abuse policy; not part of the
+    first voice milestone.
+
+- **v14.5+ — optional media.**
+  - **3D asset generation (`with-3d` profile)** — TripoSR (or SPAR3D after its weight licence is
+    verified) as a sidecar behind `_gpu_lock` and `ensure_vram_for`, producing `.glb`/`.obj` with a
+    locally vendored `model-viewer` preview in chat/documents. On a 16 GB card the task will evict
+    the chat model while it runs. TRELLIS.2 stays a research candidate for 24 GB+ cards only.
+
+- **Research candidates (no release commitment).**
+  - **ColPali / ColQwen2 page-image retrieval** — late-interaction multi-vector search does not fit
+    the current single-vector Qdrant collections without a schema and ranking change. Run a POC
+    only after collecting a page-image/diagram test set and comparing it with the existing dense +
+    BM25 pipeline.
+  - **GraphRAG with community summaries or PPR** — the graph retrieval stage already exists behind
+    `GRAPH_RAG_ENABLED=false` and measured neutral on answer quality. Evaluate community summaries
+    and Personalized PageRank on a set of cross-document questions before integrating either one.
+
 ### Follow-ups from the 2026-12-20 review
 
 The review suggestions and their follow-ups were implemented in v14.2 (see CHANGELOG):

@@ -637,6 +637,7 @@ def api_document_preview(doc_id):
             "max_pages": PREVIEW_PDF_MAX_PAGES,
             "url": f"/api/documents/{doc_id}/preview/file",
             "page_url": f"/api/documents/{doc_id}/preview/pdf-page/",
+            "text_url": f"/api/documents/{doc_id}/preview/text",
         })
         return jsonify(payload)
     if ext in _PREVIEW_TEXT_EXTS:
@@ -678,6 +679,52 @@ def api_document_preview(doc_id):
         return jsonify(payload)
     payload.update({"kind": "unsupported"})
     return jsonify(payload)
+
+
+@bp.route("/documents/<doc_id>/preview/text", methods=["GET"])
+def api_document_preview_text(doc_id):
+    """Extracted structured text of a document (the Markdown RAG indexed).
+
+    For an indexed upload the stored chunks are joined in order, so the panel
+    shows exactly what retrieval sees (Docling's Markdown when it converted the
+    file); an unindexed or empty document falls back to on-demand extraction.
+    """
+    doc, file_path, error = _owned_document_file(doc_id)
+    if error:
+        return error
+    ext = os.path.splitext(doc["file_path"])[1].lower()
+    if ext not in _PREVIEW_EXTRACTED_EXTS:
+        return jsonify({"error": _("Preview is not available for this format")}), 415
+    text = ""
+    owner = str(doc.get("shared_by") or doc.get("user_id") or session.get("login") or "")
+    doc_id_value = str(doc.get("id") or "")
+    if owner and doc_id_value:
+        try:
+            count = db.count_rag_chunks(owner, doc_id_value)
+            if count:
+                rows = db.get_rag_chunks(owner, [(doc_id_value, index) for index in range(count)])
+                text = "\n\n".join(
+                    str(rows[(doc_id_value, index)][0] or "")
+                    for index in range(count)
+                    if (doc_id_value, index) in rows
+                )
+        except Exception as exc:  # noqa: BLE001 - a missing index is not a failed preview
+            current_app.logger.debug(f"Document preview chunks unavailable ({doc_id}): {exc}")
+    if not text.strip():
+        from app.utils import extract_text_from_file
+
+        try:
+            text = extract_text_from_file(file_path) or ""
+        except Exception as exc:  # noqa: BLE001 - a broken file is a sentence, not a crash
+            current_app.logger.warning(f"Document preview extraction failed ({doc_id}): {exc}")
+            text = ""
+    truncated = len(text) > PREVIEW_MAX_CHARS
+    return jsonify({
+        "kind": "text",
+        "text": text[:PREVIEW_MAX_CHARS],
+        "extracted": True,
+        "truncated": truncated,
+    })
 
 
 @bp.route("/documents/<doc_id>/preview/file", methods=["GET"])

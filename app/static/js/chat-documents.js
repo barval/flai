@@ -1247,51 +1247,118 @@ function renderDocumentPreview(data) {
         pre.textContent = data.text || '';
         box.appendChild(pre);
     } else if (data.kind === 'pdf') {
-        const openLink = document.createElement('a');
-        openLink.className = 'document-preview-open';
-        openLink.href = data.url;
-        openLink.target = '_blank';
-        openLink.rel = 'noopener';
-        openLink.textContent = '↗ ' + t('document_open_pdf');
-        box.appendChild(openLink);
-        const pages = Number(data.pages) || 0;
-        const maxPages = Number(data.max_pages) || pages;
-        const mobile = typeof window.isMobileViewport === 'function' && window.isMobileViewport();
-        if (mobile) {
-            // Chrome for Android cannot render a PDF in an iframe (it shows
-            // «This content is blocked»); the server renders page images.
-            if (pages > 0) {
-                const pagesBox = document.createElement('div');
-                pagesBox.className = 'document-preview-pages';
-                const last = Math.min(pages, maxPages);
-                for (let n = 1; n <= last; n += 1) {
-                    const pageImg = document.createElement('img');
-                    pageImg.className = 'document-preview-page';
-                    pageImg.loading = 'lazy';
-                    pageImg.src = (data.page_url || '') + n;
-                    pageImg.alt = (data.filename || '') + ' — ' + n;
-                    pagesBox.appendChild(pageImg);
-                }
-                box.appendChild(pagesBox);
-                if (pages > last) {
+        const content = document.createElement('div');
+        content.className = 'document-preview-content';
+        const docIdForText = previewDocId;
+        const showPdf = () => {
+            content.innerHTML = '';
+            const openLink = document.createElement('a');
+            openLink.className = 'document-preview-open';
+            openLink.href = data.url;
+            openLink.target = '_blank';
+            openLink.rel = 'noopener';
+            openLink.textContent = '↗ ' + t('document_open_pdf');
+            content.appendChild(openLink);
+            const pages = Number(data.pages) || 0;
+            const maxPages = Number(data.max_pages) || pages;
+            const mobile = typeof window.isMobileViewport === 'function' && window.isMobileViewport();
+            if (mobile) {
+                // Chrome for Android cannot render a PDF in an iframe (it shows
+                // «This content is blocked»); the server renders page images.
+                if (pages > 0) {
+                    const pagesBox = document.createElement('div');
+                    pagesBox.className = 'document-preview-pages';
+                    const last = Math.min(pages, maxPages);
+                    for (let n = 1; n <= last; n += 1) {
+                        const pageImg = document.createElement('img');
+                        pageImg.className = 'document-preview-page';
+                        pageImg.loading = 'lazy';
+                        pageImg.src = (data.page_url || '') + n;
+                        pageImg.alt = (data.filename || '') + ' — ' + n;
+                        pagesBox.appendChild(pageImg);
+                    }
+                    content.appendChild(pagesBox);
+                    if (pages > last) {
+                        const note = document.createElement('div');
+                        note.className = 'document-preview-note';
+                        note.textContent = 'ℹ️ ' + formatString(t('document_preview_pages_capped'), { n: last });
+                        content.appendChild(note);
+                    }
+                } else {
                     const note = document.createElement('div');
                     note.className = 'document-preview-note';
-                    note.textContent = 'ℹ️ ' + formatString(t('document_preview_pages_capped'), { n: last });
-                    box.appendChild(note);
+                    note.textContent = t('document_preview_unavailable');
+                    content.appendChild(note);
                 }
             } else {
-                const note = document.createElement('div');
-                note.className = 'document-preview-note';
-                note.textContent = t('document_preview_unavailable');
-                box.appendChild(note);
+                const frame = document.createElement('iframe');
+                frame.className = 'document-preview-frame';
+                frame.src = data.url;
+                frame.title = data.filename || '';
+                content.appendChild(frame);
             }
-        } else {
-            const frame = document.createElement('iframe');
-            frame.className = 'document-preview-frame';
-            frame.src = data.url;
-            frame.title = data.filename || '';
-            box.appendChild(frame);
+        };
+        const showText = () => {
+            content.textContent = '…';
+            fetch(data.text_url)
+                .then(res => res.json().catch(() => ({})))
+                .then(payload => {
+                    if (!previewDocId || previewDocId !== docIdForText) return;
+                    content.innerHTML = '';
+                    if (payload.error) {
+                        content.textContent = payload.error;
+                        return;
+                    }
+                    if (!String(payload.text || '').trim()) {
+                        content.textContent = t('document_preview_unavailable');
+                        return;
+                    }
+                    const note = document.createElement('div');
+                    note.className = 'document-preview-note';
+                    note.textContent = 'ℹ️ ' + t('document_extracted_text');
+                    content.appendChild(note);
+                    const pre = document.createElement('pre');
+                    pre.className = 'document-preview-text';
+                    pre.textContent = payload.text;
+                    content.appendChild(pre);
+                    if (payload.truncated) {
+                        const truncated = document.createElement('div');
+                        truncated.className = 'document-preview-note';
+                        truncated.textContent = 'ℹ️ ' + t('document_preview_truncated');
+                        content.appendChild(truncated);
+                    }
+                })
+                .catch(err => {
+                    content.textContent = t('document_preview_failed') + ': ' + err.message;
+                });
+        };
+        if (data.text_url) {
+            const tabs = document.createElement('div');
+            tabs.className = 'document-preview-tabs';
+            const pdfTab = document.createElement('button');
+            pdfTab.type = 'button';
+            pdfTab.className = 'document-preview-tab active';
+            pdfTab.textContent = t('document_preview_pdf');
+            const textTab = document.createElement('button');
+            textTab.type = 'button';
+            textTab.className = 'document-preview-tab';
+            textTab.textContent = t('document_extracted_text');
+            pdfTab.addEventListener('click', () => {
+                pdfTab.classList.add('active');
+                textTab.classList.remove('active');
+                showPdf();
+            });
+            textTab.addEventListener('click', () => {
+                textTab.classList.add('active');
+                pdfTab.classList.remove('active');
+                showText();
+            });
+            tabs.appendChild(pdfTab);
+            tabs.appendChild(textTab);
+            box.appendChild(tabs);
         }
+        box.appendChild(content);
+        showPdf();
     } else if (data.kind === 'html') {
         // The panel shows the page's source; running stored HTML inside the
         // logged-in panel would be stored XSS. ▶ opens the saved file in its own

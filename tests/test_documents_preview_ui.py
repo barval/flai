@@ -19,7 +19,17 @@ def test_pdf_preview_reports_pages_and_renders_them_server_side():
     assert "PREVIEW_PDF_MAX_PAGES = 30" in ROUTES
     assert '"kind": "pdf"' in ROUTES
     assert '"page_url":' in ROUTES
+    assert '"text_url":' in ROUTES
+    assert '@bp.route("/documents/<doc_id>/preview/text"' in ROUTES
     assert '"pdftoppm"' in ROUTES
+
+
+def test_pdf_preview_offers_a_toggle_to_the_extracted_text():
+    assert "document-preview-tabs" in JS
+    assert "data.text_url" in JS
+    assert "document_preview_pdf" in JS
+    assert "document_extracted_text" in JS
+    assert ".document-preview-tabs" in CSS
 
 
 def test_mobile_preview_uses_page_images_instead_of_an_iframe():

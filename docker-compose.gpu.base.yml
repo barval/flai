@@ -809,6 +809,7 @@ services:
     tmpfs:
       - /tmp:size=1g
     cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
     mem_limit: 4g
     pids_limit: 256
     security_opt:

@@ -28,6 +28,15 @@
 
 ### Fixed
 
+- **Docling can write its model cache, and PDF preview has a Markdown tab.** The
+  `data/docling` bind mount is created as root, so the sidecar's non-root user
+  could not download `/models/hub` and every PDF fell back to the built-in
+  extractor. The container now starts as root, hands `/models` to its service
+  user and drops privileges through an entrypoint. A PDF preview also has
+  **PDF** and **Extracted text** tabs; the second serves
+  `/api/documents/<id>/preview/text` with the indexed structured Markdown.
+  Tests: `tests/test_document_formats.py`,
+  `tests/test_documents_preview_ui.py`.
 - **Data-analysis turns finish their files.** A request to analyse a workbook
   and save a chart and a table exhausted the five tool rounds after repeated
   `run_python` inspection calls; the last round withdrew tools, the model

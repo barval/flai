@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FLAI 14.3\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 09:43+0300\n"
+"POT-Creation-Date: 2026-12-21 11:12+0300\n"
 "PO-Revision-Date: 2026-03-05 13:00+0300\n"
 "Last-Translator: Valeriy Barsukov\n"
 "Language: en\n"
@@ -30,7 +30,7 @@ msgstr "Session expired. Please refresh the page."
 msgid "Authentication required."
 msgstr "Authentication required."
 
-#: app/__init__.py:769 app/queue.py:9381 app/routes/admin.py:389
+#: app/__init__.py:769 app/queue.py:9420 app/routes/admin.py:389
 #: app/routes/admin.py:706 app/routes/admin.py:749 app/routes/admin.py:765
 #: app/routes/admin.py:777 app/routes/admin.py:802 app/routes/admin.py:859
 #: app/routes/admin.py:2346 app/routes/admin.py:2363 app/routes/admin.py:2398
@@ -101,7 +101,7 @@ msgid "Each content part must be an object"
 msgstr "Each content part must be an object"
 
 #: app/api_bridge.py:601 app/routes/api_v1.py:670 app/routes/messages.py:256
-#: app/routes/tasks.py:106 app/templates/chat.html:311
+#: app/routes/tasks.py:106 app/templates/chat.html:312
 msgid "max_images_reached"
 msgstr "Maximum {max} images per message"
 
@@ -2270,14 +2270,14 @@ msgstr "Document folders, sharing and versions"
 msgid "Creating and editing documents"
 msgstr "Creating and editing documents"
 
-#: app/help_topics.py:97 app/queue.py:3611 app/templates/admin.html:766
+#: app/help_topics.py:97 app/queue.py:3639 app/templates/admin.html:766
 #: app/templates/chat.html:166 app/tool_registry.py:184
 #: app/tool_registry.py:185
 msgid "Deep analysis"
 msgstr "Deep analysis"
 
 #: app/help_topics.py:104 app/templates/admin.html:916
-#: app/templates/chat.html:397 app/templates/chat.html:579
+#: app/templates/chat.html:398 app/templates/chat.html:580
 msgid "Knowledge graph"
 msgstr "Knowledge graph"
 
@@ -2375,7 +2375,7 @@ msgstr "Search"
 #: app/help_topics.py:250 app/templates/admin.html:260
 #: app/templates/admin.html:688 app/templates/admin.html:1200
 #: app/templates/chat.html:9 app/templates/chat.html:241
-#: app/templates/chat.html:447 app/templates/chat.html:581
+#: app/templates/chat.html:448 app/templates/chat.html:582
 msgid "Documents"
 msgstr "Documents"
 
@@ -2486,7 +2486,7 @@ msgstr "Could not connect to llama-server"
 #: app/llamacpp_client.py:1342 app/llamacpp_client.py:1689
 #: app/routes/admin.py:677 app/routes/admin.py:1422 app/routes/admin.py:1865
 #: app/routes/admin.py:1938 app/routes/admin.py:2192
-#: app/templates/admin.html:668 app/templates/chat.html:291 modules/cam.py:529
+#: app/templates/admin.html:668 app/templates/chat.html:292 modules/cam.py:529
 #: modules/sd_cpp.py:360 modules/sd_cpp.py:561 modules/video.py:832
 msgid "Error"
 msgstr "Error"
@@ -2506,7 +2506,7 @@ msgstr "Internal error: no response from model"
 msgid "GPU memory unavailable. Please try again."
 msgstr "GPU memory unavailable. Please try again."
 
-#: app/queue.py:90
+#: app/queue.py:91
 msgid ""
 "The file was not created: the write was refused by content validation. "
 "The text above is not saved."
@@ -2514,7 +2514,7 @@ msgstr ""
 "The file was not created: the write was refused by content validation. "
 "The text above is not saved."
 
-#: app/queue.py:93
+#: app/queue.py:94
 msgid ""
 "The file was not created: the answer printed the tool call as text. The "
 "text above is not a saved document."
@@ -2522,24 +2522,24 @@ msgstr ""
 "The file was not created: the answer printed the tool call as text. The "
 "text above is not a saved document."
 
-#: app/queue.py:507 app/queue.py:11012 app/routes/admin.py:2224
+#: app/queue.py:535 app/queue.py:11051 app/routes/admin.py:2224
 msgid "RAG module unavailable"
 msgstr "RAG module unavailable"
 
-#: app/queue.py:1683
+#: app/queue.py:1711
 #, python-brace-format
 msgid "Request cancelled - too long in queue ({queue_time:.1f}s)"
 msgstr "Request cancelled - too long in queue ({queue_time:.1f}s)"
 
-#: app/queue.py:1984
+#: app/queue.py:2012
 msgid "Request too long, please shorten the request"
 msgstr "Request too long, please shorten the request"
 
-#: app/queue.py:1985
+#: app/queue.py:2013
 msgid "Session history is too long — start a new chat"
 msgstr "Session history is too long — start a new chat"
 
-#: app/queue.py:2022
+#: app/queue.py:2050
 #, python-brace-format
 msgid ""
 "Daily GPU budget is used up: {used} of {limit} minutes today. It resets "
@@ -2548,7 +2548,7 @@ msgstr ""
 "Daily GPU budget is used up: {used} of {limit} minutes today. It resets "
 "tomorrow."
 
-#: app/queue.py:2687
+#: app/queue.py:2715
 #, python-brace-format
 msgid ""
 "Not enough RAM for the model layers left on the CPU: {needed} MB needed, "
@@ -2558,29 +2558,29 @@ msgstr ""
 "{available} MB available."
 
 # GPU memory error messages
-#: app/queue.py:2692 app/queue.py:2898 app/queue.py:3159 app/queue.py:4441
-#: app/queue.py:4726 app/queue.py:4875 app/queue.py:5287 app/queue.py:5700
+#: app/queue.py:2720 app/queue.py:2926 app/queue.py:3187 app/queue.py:4469
+#: app/queue.py:4754 app/queue.py:4903 app/queue.py:5315 app/queue.py:5728
 #: modules/multimodal.py:368
 msgid "GPU memory unavailable. Try again in a moment."
 msgstr "GPU memory unavailable. Try again in a moment."
 
-#: app/queue.py:2890 app/queue.py:2960 app/queue.py:3151 app/queue.py:3225
-#: app/queue.py:4625 app/queue.py:4738 app/queue.py:4842 app/queue.py:4918
-#: app/queue.py:5033 app/queue.py:5066 app/queue.py:5180 app/queue.py:5335
-#: app/queue.py:5380 app/queue.py:5463 app/queue.py:5741 app/queue.py:5824
-#: app/queue.py:7232 app/queue.py:11454 app/tasks/events.py:47
+#: app/queue.py:2918 app/queue.py:2988 app/queue.py:3179 app/queue.py:3253
+#: app/queue.py:4653 app/queue.py:4766 app/queue.py:4870 app/queue.py:4946
+#: app/queue.py:5061 app/queue.py:5094 app/queue.py:5208 app/queue.py:5363
+#: app/queue.py:5408 app/queue.py:5491 app/queue.py:5769 app/queue.py:5852
+#: app/queue.py:7260 app/queue.py:11493 app/tasks/events.py:47
 msgid "Task cancelled"
 msgstr "Task cancelled"
 
-#: app/queue.py:2916 app/queue.py:3191 app/queue.py:5309 app/queue.py:5722
+#: app/queue.py:2944 app/queue.py:3219 app/queue.py:5337 app/queue.py:5750
 msgid "Fix the stated problem and redo this step."
 msgstr "Fix the stated problem and redo this step."
 
-#: app/queue.py:2988
+#: app/queue.py:3016
 msgid "Image editing failed"
 msgstr "Image editing failed"
 
-#: app/queue.py:3008 app/queue.py:3265
+#: app/queue.py:3036 app/queue.py:3293
 #, python-brace-format
 msgid ""
 "CPU mode: reduced resolution {new_w}×{new_h} (requested "
@@ -2589,7 +2589,7 @@ msgstr ""
 "CPU mode: reduced resolution {new_w}×{new_h} (requested "
 "{orig_w}×{orig_h})."
 
-#: app/queue.py:3026
+#: app/queue.py:3054
 #, python-brace-format
 msgid ""
 "Maximum resolution for editing is {max_w}×{max_h}. The image has been "
@@ -2598,71 +2598,71 @@ msgstr ""
 "Maximum resolution for editing is {max_w}×{max_h}. The image has been "
 "resized from {orig_w}×{orig_h} to {new_w}×{new_h}."
 
-#: app/queue.py:3041
+#: app/queue.py:3069
 #, python-brace-format
 msgid "Image edited from request: {query}"
 msgstr "Image edited from request: {query}"
 
-#: app/queue.py:3123 app/routes/api_v1.py:645 app/routes/api_v1.py:648
+#: app/queue.py:3151 app/routes/api_v1.py:645 app/routes/api_v1.py:648
 msgid "Image generation module unavailable"
 msgstr "Image generation module unavailable"
 
-#: app/queue.py:3163 app/queue.py:5292 app/queue.py:5704
+#: app/queue.py:3191 app/queue.py:5320 app/queue.py:5732
 msgid "GPU memory check failed. Please try again."
 msgstr "GPU memory check failed. Please try again."
 
-#: app/queue.py:3180
+#: app/queue.py:3208
 msgid "Reference examples (draw something similar):"
 msgstr "Reference examples (draw something similar):"
 
-#: app/queue.py:3282 app/templates/chat.html:229
+#: app/queue.py:3310 app/templates/chat.html:229
 #, python-brace-format
 msgid "Image generated from request: {query}"
 msgstr "Image generated from request: {query}"
 
-#: app/queue.py:3356
+#: app/queue.py:3384
 msgid "Video request"
 msgstr "Video request"
 
-#: app/queue.py:3413 app/queue.py:4319 app/routes/messages.py:833
+#: app/queue.py:3441 app/queue.py:4347 app/routes/messages.py:833
 msgid "Video with the attached audio"
 msgstr "Video with the attached audio"
 
-#: app/queue.py:3456
+#: app/queue.py:3484
 msgid "Image request"
 msgstr "Image request"
 
-#: app/queue.py:3505
+#: app/queue.py:3533
 msgid "Reasoning request"
 msgstr "Reasoning request"
 
 # stage label: the crawler is studying the site
-#: app/queue.py:3559
+#: app/queue.py:3587
 msgid "Studying the site…"
 msgstr "Studying the site…"
 
-#: app/queue.py:3650
+#: app/queue.py:3678
 msgid "No documents selected for analysis"
 msgstr "No documents selected for analysis"
 
-#: app/queue.py:3781
+#: app/queue.py:3809
 msgid "Reasoning model unavailable: GPU memory check failed. Try again."
 msgstr "Reasoning model unavailable: GPU memory check failed. Try again."
 
-#: app/queue.py:3819 app/queue.py:3831
+#: app/queue.py:3847 app/queue.py:3859
 msgid "Unable to recognize the image for deep analysis"
 msgstr "Unable to recognize the image for deep analysis"
 
-#: app/queue.py:3834 app/queue.py:6542 app/routes/messages.py:912
+#: app/queue.py:3862 app/queue.py:6570 app/routes/messages.py:912
 #: app/routes/messages.py:1088
 msgid "Image"
 msgstr "Image"
 
-#: app/queue.py:3839
+#: app/queue.py:3867
 msgid "Selected documents contain no extractable text"
 msgstr "Selected documents contain no extractable text"
 
-#: app/queue.py:3848
+#: app/queue.py:3876
 #, python-brace-format
 msgid ""
 "The selected documents are too large for deep analysis (limit: {limit} "
@@ -2671,7 +2671,7 @@ msgstr ""
 "The selected documents are too large for deep analysis (limit: {limit} "
 "characters). Select fewer or smaller documents."
 
-#: app/queue.py:3906
+#: app/queue.py:3934
 msgid ""
 "Deep analysis: the model did not reach a final answer within the step "
 "limit."
@@ -2679,11 +2679,11 @@ msgstr ""
 "Deep analysis: the model did not reach a final answer within the step "
 "limit."
 
-#: app/queue.py:3909
+#: app/queue.py:3937
 msgid "Deep analysis: the model produced an empty answer."
 msgstr "Deep analysis: the model produced an empty answer."
 
-#: app/queue.py:3912
+#: app/queue.py:3940
 msgid ""
 "Deep analysis: the task exceeded the time limit. A partial trace has been"
 " saved."
@@ -2691,42 +2691,42 @@ msgstr ""
 "Deep analysis: the task exceeded the time limit. A partial trace has been"
 " saved."
 
-#: app/queue.py:3923 app/queue.py:4206
+#: app/queue.py:3951 app/queue.py:4234
 msgid "No response from reasoning model"
 msgstr "No response from reasoning model"
 
-#: app/queue.py:3994
+#: app/queue.py:4022
 msgid "horizontal"
 msgstr "horizontal"
 
-#: app/queue.py:3996
+#: app/queue.py:4024
 msgid "vertical"
 msgstr "vertical"
 
-#: app/queue.py:3998
+#: app/queue.py:4026
 msgid "square"
 msgstr "square"
 
-#: app/queue.py:3999
+#: app/queue.py:4027
 #, python-brace-format
 msgid "Aspect ratio: {width}×{height} ({orientation})"
 msgstr "Aspect ratio: {width}×{height} ({orientation})"
 
-#: app/queue.py:4100 app/queue.py:6781 app/queue.py:7477
+#: app/queue.py:4128 app/queue.py:6809 app/queue.py:7505
 #: app/tasks/runner.py:605 app/templates/admin.html:439
 #: app/templates/admin.html:737 modules/rag.py:1200 modules/rag.py:1283
 msgid "Source"
 msgstr "Source"
 
-#: app/queue.py:4288
+#: app/queue.py:4316
 msgid "The attached files could not be read"
 msgstr "The attached files could not be read"
 
-#: app/queue.py:4313
+#: app/queue.py:4341
 msgid "Could not combine the video and the audio"
 msgstr "Could not combine the video and the audio"
 
-#: app/queue.py:4322
+#: app/queue.py:4350
 #, python-brace-format
 msgid ""
 "The audio is longer than {seconds} seconds; the video is cut to that "
@@ -2735,20 +2735,20 @@ msgstr ""
 "The audio is longer than {seconds} seconds; the video is cut to that "
 "length."
 
-#: app/queue.py:4423 app/tools.py:2302 app/tools.py:2307
+#: app/queue.py:4451 app/tools.py:2305 app/tools.py:2310
 msgid "Music generation module unavailable"
 msgstr "Music generation module unavailable"
 
-#: app/queue.py:4510
+#: app/queue.py:4538
 msgid "Music generation failed"
 msgstr "Music generation failed"
 
-#: app/queue.py:4535
+#: app/queue.py:4563
 #, python-brace-format
 msgid "Music generated from request: {query}"
 msgstr "Music generated from request: {query}"
 
-#: app/queue.py:4551
+#: app/queue.py:4579
 #, python-brace-format
 msgid ""
 "Recognized only {percent} of the lyrics — possibly not every line was "
@@ -2757,7 +2757,7 @@ msgstr ""
 "Recognized only {percent} of the lyrics — possibly not every line was "
 "sung."
 
-#: app/queue.py:4642 app/tools.py:2177 app/tools.py:2188 app/tools.py:2377
+#: app/queue.py:4670 app/tools.py:2180 app/tools.py:2191 app/tools.py:2380
 msgid ""
 "There is no audio attached to this message. Attach the recording and ask "
 "again."
@@ -2765,63 +2765,63 @@ msgstr ""
 "There is no audio attached to this message. Attach the recording and ask "
 "again."
 
-#: app/queue.py:4747
+#: app/queue.py:4775
 #, python-brace-format
 msgid "The recording is longer than {minutes} minutes; attach a shorter one."
 msgstr "The recording is longer than {minutes} minutes; attach a shorter one."
 
-#: app/queue.py:4758 app/queue.py:4784
+#: app/queue.py:4786 app/queue.py:4812
 msgid "The voice could not be isolated from this recording."
 msgstr "The voice could not be isolated from this recording."
 
-#: app/queue.py:4795
+#: app/queue.py:4823
 msgid "Voice isolated from the recording on request"
 msgstr "Voice isolated from the recording on request"
 
-#: app/queue.py:4848 app/queue.py:5039 app/routes/messages.py:437
+#: app/queue.py:4876 app/queue.py:5067 app/routes/messages.py:437
 msgid "The attached video could not be read."
 msgstr "The attached video could not be read."
 
-#: app/queue.py:4859
+#: app/queue.py:4887
 #, python-brace-format
 msgid "The video is longer than {seconds} seconds; attach a shorter clip."
 msgstr "The video is longer than {seconds} seconds; attach a shorter clip."
 
-#: app/queue.py:4888 app/queue.py:5050
+#: app/queue.py:4916 app/queue.py:5078
 msgid "Describe what happens in the video and summarize the speech."
 msgstr "Describe what happens in the video and summarize the speech."
 
-#: app/queue.py:4945 app/queue.py:5102 app/queue.py:5137
+#: app/queue.py:4973 app/queue.py:5130 app/queue.py:5165
 msgid "The video could not be analysed."
 msgstr "The video could not be analysed."
 
-#: app/queue.py:4989
+#: app/queue.py:5017
 #, python-brace-format
 msgid "Covered 0–{covered} s of {total} s."
 msgstr "Covered 0–{covered} s of {total} s."
 
-#: app/queue.py:5196 app/tools.py:2382
+#: app/queue.py:5224 app/tools.py:2385
 msgid "The attached recording could not be read."
 msgstr "The attached recording could not be read."
 
-#: app/queue.py:5211 app/queue.py:5226
+#: app/queue.py:5239 app/queue.py:5254
 msgid "Stem separation failed"
 msgstr "Stem separation failed"
 
-#: app/queue.py:5234
+#: app/queue.py:5262
 msgid "Stems separated on request (vocals and accompaniment)"
 msgstr "Stems separated on request (vocals and accompaniment)"
 
-#: app/queue.py:5271 app/queue.py:5684 app/routes/api_v1.py:830
+#: app/queue.py:5299 app/queue.py:5712 app/routes/api_v1.py:830
 #: app/routes/api_v1.py:847
 msgid "Video generation module unavailable"
 msgstr "Video generation module unavailable"
 
-#: app/queue.py:5351 app/queue.py:5754
+#: app/queue.py:5379 app/queue.py:5782
 msgid "GPU memory unavailable after unloading LLM. Try again."
 msgstr "GPU memory unavailable after unloading LLM. Try again."
 
-#: app/queue.py:5390 app/queue.py:5834
+#: app/queue.py:5418 app/queue.py:5862
 msgid ""
 "Video generation failed: GPU memory exhausted. Please simplify your "
 "request."
@@ -2829,17 +2829,17 @@ msgstr ""
 "Video generation failed: GPU memory exhausted. Please simplify your "
 "request."
 
-#: app/queue.py:5415 app/queue.py:5882
+#: app/queue.py:5443 app/queue.py:5910
 #, python-brace-format
 msgid "Video generated from request: {query}"
 msgstr "Video generated from request: {query}"
 
-#: app/queue.py:5471
+#: app/queue.py:5499
 msgid "The music could not be generated; the clip has no sound."
 msgstr "The music could not be generated; the clip has no sound."
 
-#: app/queue.py:5732 app/queue.py:6516 app/queue.py:9724 app/queue.py:9882
-#: app/tools.py:2539 modules/multimodal.py:273 modules/multimodal.py:313
+#: app/queue.py:5760 app/queue.py:6544 app/queue.py:9763 app/queue.py:9921
+#: app/tools.py:2542 modules/multimodal.py:273 modules/multimodal.py:313
 #: modules/multimodal.py:350 modules/multimodal.py:389
 #: modules/multimodal.py:415 modules/multimodal.py:453
 #: modules/multimodal.py:551 modules/multimodal.py:661
@@ -2847,7 +2847,7 @@ msgstr "The music could not be generated; the clip has no sound."
 msgid "Multimodal model unavailable"
 msgstr "Multimodal model unavailable"
 
-#: app/queue.py:5783 app/queue.py:5869
+#: app/queue.py:5811 app/queue.py:5897
 #, python-brace-format
 msgid ""
 "Maximum resolution for video is {max_w}×{max_h}. The image has been "
@@ -2856,38 +2856,38 @@ msgstr ""
 "Maximum resolution for video is {max_w}×{max_h}. The image has been "
 "resized from {orig_w}×{orig_h} to {new_w}×{new_h}."
 
-#: app/queue.py:5992 app/queue.py:6586
+#: app/queue.py:6020 app/queue.py:6614
 msgid "Camera module unavailable"
 msgstr "Camera module unavailable"
 
-#: app/queue.py:6047 app/queue.py:6420
+#: app/queue.py:6075 app/queue.py:6448
 #, python-brace-format
 msgid "Describe what the camera snapshot of {room_name} shows."
 msgstr "Describe what the camera snapshot of {room_name} shows."
 
-#: app/queue.py:6073 app/queue.py:6434 app/queue.py:6550 app/queue.py:6715
-#: app/queue.py:9833
+#: app/queue.py:6101 app/queue.py:6462 app/queue.py:6578 app/queue.py:6743
+#: app/queue.py:9872
 msgid "Failed to process image request. Please try again."
 msgstr "Failed to process image request. Please try again."
-
-#: app/queue.py:6115
-#, python-brace-format
-msgid ""
-"Rewrite the user's request as ONE short question about a single room, "
-"answerable by looking at one camera snapshot. Keep the subject of the "
-"question. Do NOT assume the answer: a request for a location becomes a "
-"yes/no question (\"is there X in this room?\"), never \"where is X?\". "
-"Return only the question, in the user's language. Request: {request}"
-msgstr ""
-"Rewrite the user's request as ONE short question about a single room, "
-"answerable by looking at one camera snapshot. Keep the subject of the "
-"question. Do NOT assume the answer: a request for a location becomes a "
-"yes/no question (\"is there X in this room?\"), never \"where is X?\". "
-"Return only the question, in the user's language. Request: {request}"
 
 #: app/queue.py:6143
 #, python-brace-format
 msgid ""
+"Rewrite the user's request as ONE short question about a single room, "
+"answerable by looking at one camera snapshot. Keep the subject of the "
+"question. Do NOT assume the answer: a request for a location becomes a "
+"yes/no question (\"is there X in this room?\"), never \"where is X?\". "
+"Return only the question, in the user's language. Request: {request}"
+msgstr ""
+"Rewrite the user's request as ONE short question about a single room, "
+"answerable by looking at one camera snapshot. Keep the subject of the "
+"question. Do NOT assume the answer: a request for a location becomes a "
+"yes/no question (\"is there X in this room?\"), never \"where is X?\". "
+"Return only the question, in the user's language. Request: {request}"
+
+#: app/queue.py:6171
+#, python-brace-format
+msgid ""
 "A snapshot was taken of every room. Here is what each room shows: "
 "{rooms}. Answer the user's request using ONLY these observations. Name "
 "the rooms explicitly and do not invent what is not listed; if the request"
@@ -2900,26 +2900,26 @@ msgstr ""
 " asks for a total or a comparison, compute it from these numbers. "
 "Request: {request}"
 
-#: app/queue.py:6204 app/queue.py:6438 app/queue.py:6621
+#: app/queue.py:6232 app/queue.py:6466 app/queue.py:6649
 #: app/templates/chat.html:230
 #, python-brace-format
 msgid "Camera snapshot: {room_name}"
 msgstr "Camera snapshot: {room_name}"
 
-#: app/queue.py:6256
+#: app/queue.py:6284
 msgid "No cameras are available"
 msgstr "No cameras are available"
 
-#: app/queue.py:6303
+#: app/queue.py:6331
 msgid "No description received"
 msgstr "No description received"
 
-#: app/queue.py:6400
+#: app/queue.py:6428
 #, python-brace-format
 msgid "Camera snapshot analysis: {question}"
 msgstr "Camera snapshot analysis: {question}"
 
-#: app/queue.py:6410
+#: app/queue.py:6438
 #, python-brace-format
 msgid ""
 "Describe what the camera snapshot of {room_name} shows and answer: "
@@ -2928,19 +2928,19 @@ msgstr ""
 "Describe what the camera snapshot of {room_name} shows and answer: "
 "{question}"
 
-#: app/queue.py:6503
+#: app/queue.py:6531
 msgid "No image in your message"
 msgstr "No image in your message"
 
-#: app/queue.py:6522
+#: app/queue.py:6550
 msgid "IMAGE FILE NAME"
 msgstr "IMAGE FILE NAME"
 
-#: app/queue.py:6875
+#: app/queue.py:6903
 msgid "Web search is not available"
 msgstr "Web search is not available"
 
-#: app/queue.py:6932
+#: app/queue.py:6960
 msgid ""
 "Search services are temporarily unavailable. Please try again in a few "
 "minutes."
@@ -2948,42 +2948,42 @@ msgstr ""
 "Search services are temporarily unavailable due to limits on external "
 "search engines. Please try your request again in a few minutes."
 
-#: app/queue.py:6943 app/queue.py:7265
+#: app/queue.py:6971 app/queue.py:7293
 msgid "Web search failed"
 msgstr "Web search failed"
 
-#: app/queue.py:7179
+#: app/queue.py:7207
 msgid "No link found in your message"
 msgstr "⚠️ No link found in your message"
 
-#: app/queue.py:7189
+#: app/queue.py:7217
 msgid "Crawler service is unavailable"
 msgstr "⚠️ Crawler service is unavailable"
 
-#: app/queue.py:7214 app/tools.py:1334
+#: app/queue.py:7242 app/tools.py:1337
 msgid "This address is not available for reading"
 msgstr "⚠️ This address is not available for reading"
 
-#: app/queue.py:7248
+#: app/queue.py:7276
 msgid "The site blocked automated access (anti-bot protection)"
 msgstr ""
 "The site refused automated access (anti-bot protection). Falling back to "
 "ordinary search."
 
-#: app/queue.py:7274
+#: app/queue.py:7302
 #, python-brace-format
 msgid "Could not read any pages from {domain}"
 msgstr "⚠️ Could not read any pages from {domain}"
 
-#: app/queue.py:7289
+#: app/queue.py:7317
 msgid "Document quota reached — the collected materials were not saved"
 msgstr "⚠️ Document quota reached — the collected materials were not saved."
 
-#: app/queue.py:7305
+#: app/queue.py:7333
 msgid "Failed to save the collected materials"
 msgstr "⚠️ Failed to save the collected materials."
 
-#: app/queue.py:8171 modules/base.py:1110 modules/base.py:1376
+#: app/queue.py:8199 modules/base.py:1110 modules/base.py:1376
 #: modules/base.py:1428 modules/multimodal.py:279 modules/multimodal.py:311
 #: modules/multimodal.py:317 modules/multimodal.py:358
 #: modules/multimodal.py:396 modules/multimodal.py:420
@@ -2992,58 +2992,58 @@ msgstr "⚠️ Failed to save the collected materials."
 msgid "Error loading prompt template"
 msgstr "Error loading prompt template"
 
-#: app/queue.py:8624 app/queue.py:8674
+#: app/queue.py:8663 app/queue.py:8713
 msgid "Could not form an answer. Please rephrase the request."
 msgstr "Could not form an answer. Please rephrase the request."
 
-#: app/queue.py:8633
+#: app/queue.py:8672
 msgid "No response from chat model. Try rephrasing your request."
 msgstr "No response from chat model. Try rephrasing your request."
 
-#: app/queue.py:9307
+#: app/queue.py:9346
 msgid "Invalid embedding input"
 msgstr "Invalid embedding input"
 
-#: app/queue.py:9312
+#: app/queue.py:9351
 msgid "Embeddings are temporarily unavailable"
 msgstr "Embeddings are temporarily unavailable"
 
-#: app/queue.py:9323
+#: app/queue.py:9362
 msgid "Failed to compute embeddings"
 msgstr "Failed to compute embeddings"
 
-#: app/queue.py:9343
+#: app/queue.py:9382
 msgid "Invalid audio input"
 msgstr "Invalid audio input"
 
-#: app/queue.py:9348 app/queue.py:10164 app/queue.py:10334
+#: app/queue.py:9387 app/queue.py:10203 app/queue.py:10373
 #: app/routes/api_v1.py:1232
 msgid "Audio service unavailable"
 msgstr "Audio service unavailable"
 
-#: app/queue.py:9356 app/queue.py:10188 app/queue.py:10436
+#: app/queue.py:9395 app/queue.py:10227 app/queue.py:10475
 #: app/routes/api_v1.py:1183 app/routes/api_v1.py:1259
-#: app/routes/messages.py:514 app/routes/tasks.py:245 app/tools.py:2215
-#: app/tools.py:2397
+#: app/routes/messages.py:514 app/routes/tasks.py:245 app/tools.py:2218
+#: app/tools.py:2400
 #, python-brace-format
 msgid "The recording is {seconds} seconds long; the limit is {limit} seconds."
 msgstr "The recording is {seconds} seconds long; the limit is {limit} seconds."
 
-#: app/queue.py:9361 app/queue.py:9364 app/queue.py:9380 app/queue.py:10210
-#: app/queue.py:10474 app/tasks/audio_transcribe.py:202
+#: app/queue.py:9400 app/queue.py:9403 app/queue.py:9419 app/queue.py:10249
+#: app/queue.py:10513 app/tasks/audio_transcribe.py:202
 #: app/templates/chat.html:223
 msgid "Failed to recognize speech"
 msgstr "Failed to recognize speech"
 
-#: app/queue.py:9564
+#: app/queue.py:9603
 msgid "Unknown request type"
 msgstr "Unknown request type"
 
-#: app/queue.py:9610 app/tools.py:2604
+#: app/queue.py:9649 app/tools.py:2607
 msgid "Image tracing is not available right now."
 msgstr "Image tracing is not available right now."
 
-#: app/queue.py:9625 app/tools.py:2617
+#: app/queue.py:9664 app/tools.py:2620
 msgid ""
 "The image could not be traced into SVG. Try a cleaner picture or a "
 "diagram."
@@ -3051,46 +3051,46 @@ msgstr ""
 "The image could not be traced into SVG. Try a cleaner picture or a "
 "diagram."
 
-#: app/queue.py:9646 app/tools.py:2627
+#: app/queue.py:9685 app/tools.py:2630
 #, python-brace-format
 msgid "Traced the image into an editable SVG: {name}"
 msgstr "Traced the image into an editable SVG: {name}"
 
-#: app/queue.py:9659
+#: app/queue.py:9698
 msgid "Image vectorisation is not available right now."
 msgstr "Image vectorisation is not available right now."
 
-#: app/queue.py:9672
+#: app/queue.py:9711
 msgid "The picture could not be vectorised into SVG."
 msgstr "The picture could not be vectorised into SVG."
 
-#: app/queue.py:9788 app/queue.py:10015
+#: app/queue.py:9827 app/queue.py:10054
 msgid "Image editing request was empty"
 msgstr "Image editing request was empty"
 
-#: app/queue.py:9807 app/queue.py:10043
+#: app/queue.py:9846 app/queue.py:10082
 msgid "Video request was empty"
 msgstr "Video request was empty"
 
-#: app/queue.py:9823 app/queue.py:10068
+#: app/queue.py:9862 app/queue.py:10107
 msgid "Image generation request was empty"
 msgstr "Image generation request was empty"
 
-#: app/queue.py:9837 app/queue.py:9900
+#: app/queue.py:9876 app/queue.py:9939
 msgid "Invalid image"
 msgstr "Invalid image"
 
-#: app/queue.py:10233 app/queue.py:10450 app/routes/tasks.py:527
+#: app/queue.py:10272 app/queue.py:10489 app/routes/tasks.py:527
 #: app/tasks/audio_transcribe.py:170 app/templates/chat.html:228
 msgid "Transcribed"
 msgstr "Transcribed"
 
-#: app/queue.py:10248 app/queue.py:10525 app/routes/messages.py:852
+#: app/queue.py:10287 app/queue.py:10564 app/routes/messages.py:852
 #: app/templates/chat.html:224
 msgid "Voice request"
 msgstr "Voice request"
 
-#: app/queue.py:10367
+#: app/queue.py:10406
 #, python-brace-format
 msgid ""
 "Not enough RAM for {service}: {needed} MB needed, {available} MB "
@@ -3099,19 +3099,19 @@ msgstr ""
 "Not enough RAM for {service}: {needed} MB needed, {available} MB "
 "available."
 
-#: app/queue.py:10497
+#: app/queue.py:10536
 msgid "Transcribed from the voice message"
 msgstr "Transcribed from the voice message"
 
-#: app/queue.py:10518
+#: app/queue.py:10557
 msgid "The message carries an attached audio file"
 msgstr "The message carries an attached audio file"
 
-#: app/queue.py:10628 app/routes/documents.py:336
+#: app/queue.py:10667 app/routes/documents.py:336
 msgid "No file provided"
 msgstr "No file provided"
 
-#: app/queue.py:10679
+#: app/queue.py:10718
 msgid ""
 "Could not index the attached document. It was saved to your Documents; "
 "try again later."
@@ -3119,11 +3119,11 @@ msgstr ""
 "Could not index the attached document. It was saved to your Documents; "
 "try again later."
 
-#: app/queue.py:10911
+#: app/queue.py:10950
 msgid "Daily OCR page limit reached; try again tomorrow."
 msgstr "Daily OCR page limit reached; try again tomorrow."
 
-#: app/queue.py:10975
+#: app/queue.py:11014
 #, python-brace-format
 msgid ""
 "Daily OCR page limit reached: recognized the first {pages} of {total} "
@@ -3132,7 +3132,7 @@ msgstr ""
 "Daily OCR page limit reached: recognized the first {pages} of {total} "
 "pages. They are being indexed now."
 
-#: app/queue.py:10980
+#: app/queue.py:11019
 #, python-brace-format
 msgid ""
 "OCR time budget reached: recognized the first {pages} of {total} pages. "
@@ -3141,15 +3141,15 @@ msgstr ""
 "OCR time budget reached: recognized the first {pages} of {total} pages. "
 "They are being indexed now."
 
-#: app/queue.py:11191 app/templates/chat.html:231
+#: app/queue.py:11230 app/templates/chat.html:231
 msgid "Unknown session"
 msgstr "Unknown session"
 
-#: app/scheduler.py:290 app/templates/chat.html:549
+#: app/scheduler.py:290 app/templates/chat.html:550
 msgid "🛠️ Scheduler: actions"
 msgstr "🛠️ Scheduler: actions"
 
-#: app/scheduler.py:292 app/templates/chat.html:548
+#: app/scheduler.py:292 app/templates/chat.html:549
 msgid "🔔 Scheduler: reminders"
 msgstr "🔔 Scheduler: reminders"
 
@@ -3458,74 +3458,74 @@ msgid "Describe the scene and motion the video must show."
 msgstr "Describe the scene and motion the video must show."
 
 # GPU memory error messages
-#: app/tools.py:1243
+#: app/tools.py:1246
 msgid "Too many help checks; try again in a minute."
 msgstr "Too many help checks; try again in a minute."
 
-#: app/tools.py:1265
+#: app/tools.py:1268
 msgid "Current time unavailable"
 msgstr "Current time unavailable"
 
-#: app/tools.py:1280
+#: app/tools.py:1283
 msgid "Division by zero"
 msgstr "Division by zero"
 
-#: app/tools.py:1287
+#: app/tools.py:1290
 #, python-brace-format
 msgid "Calculation error: {error}"
 msgstr "Calculation error: {error}"
 
-#: app/tools.py:1292 app/tools.py:1361 app/tools.py:1403 app/tools.py:1731
-#: app/tools.py:1812 app/tools.py:2949 app/tools.py:2998 app/tools.py:3037
-#: app/tools.py:3087 app/tools.py:3112 app/tools.py:3144 app/tools.py:3582
-#: app/tools.py:3601
+#: app/tools.py:1295 app/tools.py:1364 app/tools.py:1406 app/tools.py:1734
+#: app/tools.py:1815 app/tools.py:2952 app/tools.py:3001 app/tools.py:3040
+#: app/tools.py:3090 app/tools.py:3115 app/tools.py:3147 app/tools.py:3585
+#: app/tools.py:3604
 msgid "The tool could not complete the request."
 msgstr "The tool could not complete the request."
 
-#: app/tools.py:1305
+#: app/tools.py:1308
 msgid "Web search service unavailable"
 msgstr "Web search service unavailable"
 
-#: app/tools.py:1313
+#: app/tools.py:1316
 #, python-brace-format
 msgid "No results found for query: {query}"
 msgstr "No results found for query: {query}"
 
-#: app/tools.py:1329
+#: app/tools.py:1332
 msgid "Page reading service is unavailable"
 msgstr "⚠️ Page reading service is unavailable"
 
-#: app/tools.py:1340
+#: app/tools.py:1343
 msgid "Failed to read the page"
 msgstr "⚠️ Failed to read the page"
 
-#: app/tools.py:1351
+#: app/tools.py:1354
 msgid "Document search service unavailable"
 msgstr "Document search service unavailable"
 
-#: app/tools.py:1354
+#: app/tools.py:1357
 msgid "User not identified for document search"
 msgstr "User not identified for document search"
 
-#: app/tasks/runner.py:602 app/tools.py:1365
+#: app/tasks/runner.py:602 app/tools.py:1368
 #, python-brace-format
 msgid "No relevant documents found for query: {query}"
 msgstr "No relevant documents found for query: {query}"
 
-#: app/tools.py:1387
+#: app/tools.py:1390
 msgid "User not identified for conversation search"
 msgstr "User not identified for conversation search"
 
-#: app/tools.py:1407
+#: app/tools.py:1410
 #, python-brace-format
 msgid "No past conversations found for query: {query}"
 msgstr "No past conversations found for query: {query}"
 
-#: app/tools.py:1421 app/tools.py:1456 modules/cam.py:409 modules/cam.py:536
+#: app/tools.py:1424 app/tools.py:1459 modules/cam.py:409 modules/cam.py:536
 msgid "CCTV service unavailable"
 msgstr "CCTV service unavailable"
 
-#: app/tools.py:1434
+#: app/tools.py:1437
 msgid ""
 "What is visible in this room right now? Name people, animals, objects and"
 " activity."
@@ -3533,57 +3533,57 @@ msgstr ""
 "What is visible in this room right now? Name people, animals, objects and"
 " activity."
 
-#: app/tools.py:1444
+#: app/tools.py:1447
 msgid "Snapshot captured; no description is available."
 msgstr "Snapshot captured; no description is available."
 
-#: app/tools.py:1543 app/tools.py:1550 app/tools.py:1566 app/tools.py:1613
-#: app/tools.py:1616 app/tools.py:1624 app/tools.py:1670 app/tools.py:1673
-#: app/tools.py:1681 app/tools.py:1688 app/tools.py:1698 app/tools.py:1727
+#: app/tools.py:1546 app/tools.py:1553 app/tools.py:1569 app/tools.py:1616
+#: app/tools.py:1619 app/tools.py:1627 app/tools.py:1673 app/tools.py:1676
+#: app/tools.py:1684 app/tools.py:1691 app/tools.py:1701 app/tools.py:1730
 #, python-brace-format
 msgid "Date calculation error: {error}"
 msgstr "Date calculation error: {error}"
 
-#: app/tools.py:1723
+#: app/tools.py:1726
 #, python-brace-format
 msgid "Unknown time_calc operation: {op}"
 msgstr "Unknown time_calc operation: {op}"
 
-#: app/tools.py:1784
+#: app/tools.py:1787
 msgid "User not identified for network tools"
 msgstr "User not identified for network tools"
 
-#: app/tools.py:1786
+#: app/tools.py:1789
 msgid "Network tools are not available to you."
 msgstr "Network tools are not available to you."
 
-#: app/tools.py:1788
+#: app/tools.py:1791
 msgid "The network diagnostics service is not running"
 msgstr "The network diagnostics service is not running"
 
-#: app/tools.py:1793
+#: app/tools.py:1796
 #, python-brace-format
 msgid "This address is refused: {reason}"
 msgstr "This address is refused: {reason}"
 
-#: app/tools.py:1793
+#: app/tools.py:1796
 msgid "loopback or link-local"
 msgstr "loopback or link-local"
 
 # GPU memory error messages
-#: app/tools.py:1797
+#: app/tools.py:1800
 msgid "Too many network calls; try again in a minute."
 msgstr "Too many network calls; try again in a minute."
 
-#: app/tools.py:1806
+#: app/tools.py:1809
 msgid "The diagnostics service returned nothing"
 msgstr "The diagnostics service returned nothing"
 
-#: app/tools.py:1876
+#: app/tools.py:1879
 msgid "I could not tell the time. When should it happen?"
 msgstr "I could not tell the time. When should it happen?"
 
-#: app/tools.py:1882
+#: app/tools.py:1885
 #, python-brace-format
 msgid ""
 "An action cannot run more often than every {minutes} minutes on this "
@@ -3592,93 +3592,93 @@ msgstr ""
 "An action cannot run more often than every {minutes} minutes on this "
 "installation"
 
-#: app/tools.py:1884
+#: app/tools.py:1887
 #, python-brace-format
 msgid "A reminder cannot repeat more often than every {minutes} minutes"
 msgstr "A reminder cannot repeat more often than every {minutes} minutes"
 
-#: app/tools.py:1888
+#: app/tools.py:1891
 msgid "That repetition is not one I know: once, daily, weekly, monthly or minutes"
 msgstr "That repetition is not one I know: once, daily, weekly, monthly or minutes"
 
-#: app/tools.py:1890
+#: app/tools.py:1893
 msgid "I could not tell which weekdays. Name them as 1 = Monday … 7 = Sunday"
 msgstr "I could not tell which weekdays. Name them as 1 = Monday … 7 = Sunday"
 
-#: app/tools.py:1892
+#: app/tools.py:1895
 msgid "Several weekdays only make sense for a weekly schedule"
 msgstr "Several weekdays only make sense for a weekly schedule"
 
-#: app/tools.py:1894
+#: app/tools.py:1897
 #, python-brace-format
 msgid "That time has already passed: {when}. When should it happen?"
 msgstr "That time has already passed: {when}. When should it happen?"
 
-#: app/tools.py:1898
+#: app/tools.py:1901
 msgid "There is nothing to send or do. What should happen?"
 msgstr "There is nothing to send or do. What should happen?"
 
-#: app/tools.py:1900
+#: app/tools.py:1903
 #, python-brace-format
 msgid "That is too long to schedule (max {limit} characters)"
 msgstr "That is too long to schedule (max {limit} characters)"
 
-#: app/tools.py:1903
+#: app/tools.py:1906
 msgid "The schedule could not be created"
 msgstr "The schedule could not be created"
 
-#: app/tools.py:1924
+#: app/tools.py:1927
 msgid "Only a scheduled action can start a task"
 msgstr "Only a scheduled action can start a task"
 
-#: app/tools.py:1927 app/tools.py:1979
+#: app/tools.py:1930 app/tools.py:1982
 msgid "User not identified for the scheduler"
 msgstr "User not identified for the scheduler"
 
-#: app/tools.py:1930
+#: app/tools.py:1933
 msgid "There is nothing to do: the task needs a goal"
 msgstr "There is nothing to do: the task needs a goal"
 
 # Tasks subsystem (v12.6): internal API (routes/tasks.py) and conversation
 # view
-#: app/tools.py:1933
+#: app/tools.py:1936
 msgid "Background tasks are disabled on this installation"
 msgstr "Background tasks are disabled on this installation"
 
-#: app/tools.py:1943
+#: app/tools.py:1946
 #, python-brace-format
 msgid "🛠️ Scheduler: {name}"
 msgstr "🛠️ Scheduler: {name}"
 
-#: app/tools.py:1963
+#: app/tools.py:1966
 #, python-brace-format
 msgid "🛠️ {title} — the task is started and its result will appear in Tasks"
 msgstr "🛠️ {title} — the task is started and its result will appear in Tasks"
 
-#: app/tools.py:2003
+#: app/tools.py:2006
 #, python-brace-format
 msgid "Action scheduled for {when}"
 msgstr "Action scheduled for {when}"
 
-#: app/tools.py:2003
+#: app/tools.py:2006
 #, python-brace-format
 msgid "Reminder set for {when}"
 msgstr "Reminder set for {when}"
 
-#: app/tools.py:2008
+#: app/tools.py:2011
 #, python-brace-format
 msgid "then every {minutes} minutes"
 msgstr "then every {minutes} minutes"
 
-#: app/routes/api_v1.py:1169 app/tools.py:2183
+#: app/routes/api_v1.py:1169 app/tools.py:2186
 msgid "Voice isolation is not available right now."
 msgstr "Voice isolation is not available right now."
 
-#: app/tools.py:2194
+#: app/tools.py:2197
 msgid "No cleaning was requested for this message."
 msgstr "No cleaning was requested for this message."
 
-#: app/tools.py:2227
+#: app/tools.py:2230
 #, python-brace-format
 msgid ""
 "The daily voice-isolation limit is used up ({minutes} minutes). Try again"
@@ -3687,7 +3687,7 @@ msgstr ""
 "The daily voice-isolation limit is used up ({minutes} minutes). Try again"
 " tomorrow."
 
-#: app/tools.py:2273
+#: app/tools.py:2276
 #, python-brace-format
 msgid ""
 "The recording is being cleaned and will arrive as a separate message. On "
@@ -3696,7 +3696,7 @@ msgstr ""
 "The recording is being cleaned and will arrive as a separate message. On "
 "this machine it takes about {seconds} seconds."
 
-#: app/tools.py:2280
+#: app/tools.py:2283
 #, python-brace-format
 msgid ""
 "The recording is being cleaned and will arrive as a separate message. On "
@@ -3705,24 +3705,24 @@ msgstr ""
 "The recording is being cleaned and will arrive as a separate message. On "
 "this machine it takes about {minutes} minutes."
 
-#: app/tools.py:2285 app/tools.py:2289
+#: app/tools.py:2288 app/tools.py:2292
 #, python-brace-format
 msgid "There are {count} requests ahead of it in the queue."
 msgstr "There are {count} requests ahead of it in the queue."
 
-#: app/tools.py:2287
+#: app/tools.py:2290
 msgid "The recording is being cleaned and will arrive as a separate message."
 msgstr "The recording is being cleaned and will arrive as a separate message."
 
-#: app/tools.py:2323
+#: app/tools.py:2326
 msgid "The lyrics are too long for one song; split the text into parts"
 msgstr "The lyrics are too long for one song; split the text into parts"
 
-#: app/tools.py:2327
+#: app/tools.py:2330
 msgid "A song lasts from 10 to 600 seconds"
 msgstr "A song lasts from 10 to 600 seconds"
 
-#: app/tools.py:2355
+#: app/tools.py:2358
 msgid ""
 "The song is still being created and will arrive as a separate message. Do"
 " not say it is ready."
@@ -3730,50 +3730,50 @@ msgstr ""
 "The song is still being created and will arrive as a separate message. Do"
 " not say it is ready."
 
-#: app/tools.py:2372
+#: app/tools.py:2375
 msgid "Stem separation is not available right now."
 msgstr "Stem separation is not available right now."
-
-#: app/tools.py:2429
-#, python-brace-format
-msgid ""
-"The recording is being separated and will arrive as a separate message. "
-"On this machine it takes about {seconds} seconds."
-msgstr ""
-"The recording is being separated and will arrive as a separate message. "
-"On this machine it takes about {seconds} seconds."
 
 #: app/tools.py:2432
 #, python-brace-format
 msgid ""
 "The recording is being separated and will arrive as a separate message. "
+"On this machine it takes about {seconds} seconds."
+msgstr ""
+"The recording is being separated and will arrive as a separate message. "
+"On this machine it takes about {seconds} seconds."
+
+#: app/tools.py:2435
+#, python-brace-format
+msgid ""
+"The recording is being separated and will arrive as a separate message. "
 "On this machine it takes about {minutes} minutes."
 msgstr ""
 "The recording is being separated and will arrive as a separate message. "
 "On this machine it takes about {minutes} minutes."
 
-#: app/tools.py:2495
+#: app/tools.py:2498
 msgid "State what to check in the image."
 msgstr "State what to check in the image."
 
-#: app/tools.py:2521
+#: app/tools.py:2524
 msgid "There are no images in this conversation yet."
 msgstr "There are no images in this conversation yet."
 
-#: app/tools.py:2528
+#: app/tools.py:2531
 #, python-brace-format
 msgid "Image not found in this conversation. Available: {images}"
 msgstr "Image not found in this conversation. Available: {images}"
 
-#: app/tools.py:2534
+#: app/tools.py:2537
 msgid "The image could not be read."
 msgstr "The image could not be read."
 
-#: app/tools.py:2581
+#: app/tools.py:2584
 msgid "The image could not be analysed. Try again."
 msgstr "The image could not be analysed. Try again."
 
-#: app/tools.py:2598 app/tools.py:2610
+#: app/tools.py:2601 app/tools.py:2613
 msgid ""
 "There is no image attached to this message. Attach the picture and ask "
 "again."
@@ -3781,61 +3781,61 @@ msgstr ""
 "There is no image attached to this message. Attach the picture and ask "
 "again."
 
-#: app/tools.py:2716 app/tools.py:2902 app/tools.py:2988 app/tools.py:3029
-#: app/tools.py:3064 app/tools.py:3131
+#: app/tools.py:2719 app/tools.py:2905 app/tools.py:2991 app/tools.py:3032
+#: app/tools.py:3067 app/tools.py:3134
 msgid "User not identified for documents"
 msgstr "User not identified for documents"
 
-#: app/tools.py:2719
+#: app/tools.py:2722
 msgid "Python code execution is not available right now."
 msgstr "Python code execution is not available right now."
 
-#: app/tools.py:2723
+#: app/tools.py:2726
 msgid "Daily Python execution limit reached; try again tomorrow."
 msgstr "Daily Python execution limit reached; try again tomorrow."
 
-#: app/tools.py:2742 app/tools.py:2755
+#: app/tools.py:2745 app/tools.py:2758
 #, python-brace-format
 msgid "The document {name} could not be read for execution."
 msgstr "The document {name} could not be read for execution."
 
-#: app/tools.py:2748
+#: app/tools.py:2751
 #, python-brace-format
 msgid "The document {name} is too large to copy into the sandbox."
 msgstr "The document {name} is too large to copy into the sandbox."
 
-#: app/tools.py:2767
+#: app/tools.py:2770
 msgid "The Python code could not be executed."
 msgstr "The Python code could not be executed."
 
-#: app/tools.py:2790
+#: app/tools.py:2793
 msgid "Python execution timed out."
 msgstr "Python execution timed out."
 
-#: app/tools.py:2792
+#: app/tools.py:2795
 #, python-brace-format
 msgid "Python finished with exit code {code}."
 msgstr "Python finished with exit code {code}."
 
-#: app/tools.py:2801
+#: app/tools.py:2804
 msgid "No output."
 msgstr "No output."
 
-#: app/tools.py:2803
+#: app/tools.py:2806
 #, python-brace-format
 msgid "Saved documents: {names}"
 msgstr "Saved documents: {names}"
 
-#: app/tools.py:2805
+#: app/tools.py:2808
 #, python-brace-format
 msgid "Some output files were not saved: {detail}"
 msgstr "Some output files were not saved: {detail}"
 
-#: app/tools.py:2817
+#: app/tools.py:2820
 msgid "There is nothing to write: the content is empty"
 msgstr "There is nothing to write: the content is empty"
 
-#: app/tools.py:2818
+#: app/tools.py:2821
 #, python-brace-format
 msgid ""
 "Unsupported document format: {detail}. Use md, csv, json, txt, svg, html,"
@@ -3844,7 +3844,7 @@ msgstr ""
 "Unsupported document format: {detail}. Use md, csv, json, txt, svg, html,"
 " docx, xlsx or pdf"
 
-#: app/tools.py:2820
+#: app/tools.py:2823
 msgid ""
 "That content is an HTML page. Save it with format html when the person "
 "asked to keep it, or answer it in the chat as a ```html block."
@@ -3852,7 +3852,7 @@ msgstr ""
 "That content is an HTML page. Save it with format html when the person "
 "asked to keep it, or answer it in the chat as a ```html block."
 
-#: app/tools.py:2824
+#: app/tools.py:2827
 msgid ""
 "The arguments carry XML markup instead of plain values. Send the call "
 "again with JSON values only."
@@ -3860,51 +3860,51 @@ msgstr ""
 "The arguments carry XML markup instead of plain values. Send the call "
 "again with JSON values only."
 
-#: app/tools.py:2826
+#: app/tools.py:2829
 #, python-brace-format
 msgid "The document is too large (limit {limit} KB)"
 msgstr "The document is too large (limit {limit} KB)"
 
-#: app/tools.py:2829
+#: app/tools.py:2832
 msgid "The document storage quota is exhausted; delete something first"
 msgstr "The document storage quota is exhausted; delete something first"
 
-#: app/tools.py:2830
+#: app/tools.py:2833
 msgid "Can only append to a document this assistant wrote, not to an upload"
 msgstr "Can only append to a document this assistant wrote, not to an upload"
 
-#: app/tools.py:2831
+#: app/tools.py:2834
 msgid "The JSON does not parse, so nothing was written"
 msgstr "The JSON does not parse, so nothing was written"
 
-#: app/tools.py:2832
+#: app/tools.py:2835
 #, python-brace-format
 msgid "The document name is not usable: {detail}"
 msgstr "The document name is not usable: {detail}"
 
-#: app/tools.py:2833
+#: app/tools.py:2836
 msgid "A table needs rows: a list of rows, each a list of cells"
 msgstr "A table needs rows: a list of rows, each a list of cells"
 
-#: app/tools.py:2834
+#: app/tools.py:2837
 msgid "Only text documents can grow: write a new file instead of appending"
 msgstr "Only text documents can grow: write a new file instead of appending"
 
-#: app/tools.py:2835
+#: app/tools.py:2838
 msgid "An SVG cannot be appended to: write a new file or edit the existing one"
 msgstr "An SVG cannot be appended to: write a new file or edit the existing one"
 
-#: app/tools.py:2836
+#: app/tools.py:2839
 #, python-brace-format
 msgid "The SVG is not well-formed XML: {detail}"
 msgstr "The SVG is not well-formed XML: {detail}"
 
-#: app/tools.py:2837
+#: app/tools.py:2840
 #, python-brace-format
 msgid "The SVG contains something unsafe: {detail}"
 msgstr "The SVG contains something unsafe: {detail}"
 
-#: app/tools.py:2839
+#: app/tools.py:2842
 #, python-brace-format
 msgid ""
 "The SVG style uses a CSS property a document may not carry: {detail}. Use"
@@ -3915,7 +3915,7 @@ msgstr ""
 " the plain properties instead (font-size, font-weight, font-family, fill,"
 " stroke)."
 
-#: app/tools.py:2843
+#: app/tools.py:2846
 #, python-brace-format
 msgid ""
 "SMIL animation ({detail}) is refused in a document SVG. Animate with CSS "
@@ -3926,49 +3926,49 @@ msgstr ""
 "instead: a <style> block with @keyframes and a class that uses animation "
 "— it plays the same in the preview and stays inside the file."
 
-#: app/tools.py:2847
+#: app/tools.py:2850
 #, python-brace-format
 msgid "The document is too large to render ({detail} bytes)"
 msgstr "The document is too large to render ({detail} bytes)"
 
-#: app/tools.py:2848
+#: app/tools.py:2851
 msgid "The PDF renderer has no font with Cyrillic on this installation"
 msgstr "The PDF renderer has no font with Cyrillic on this installation"
 
-#: app/tools.py:2849
+#: app/tools.py:2852
 #, python-brace-format
 msgid "Too many sheets in one workbook (max {detail})"
 msgstr "Too many sheets in one workbook (max {detail})"
 
-#: app/tools.py:2850
+#: app/tools.py:2853
 #, python-brace-format
 msgid "Too many rows in one sheet (max {detail})"
 msgstr "Too many rows in one sheet (max {detail})"
 
-#: app/tools.py:2851
+#: app/tools.py:2854
 #, python-brace-format
 msgid "Too many columns in one row (max {detail})"
 msgstr "Too many columns in one row (max {detail})"
 
-#: app/tools.py:2852
+#: app/tools.py:2855
 msgid "The rows are not a list of rows"
 msgstr "The rows are not a list of rows"
 
-#: app/tools.py:2853
+#: app/tools.py:2856
 #, python-brace-format
 msgid "The sheets are not a list of {name, rows} objects"
 msgstr "The sheets are not a list of {name, rows} objects"
 
-#: app/tools.py:2854
+#: app/tools.py:2857
 msgid "Which document? Name it as it appears in your documents"
 msgstr "Which document? Name it as it appears in your documents"
 
-#: app/tools.py:2855
+#: app/tools.py:2858
 #, python-brace-format
 msgid "There is no document named {detail}"
 msgstr "There is no document named {detail}"
 
-#: app/tools.py:2857
+#: app/tools.py:2860
 #, python-brace-format
 msgid ""
 "Only a document this assistant wrote can be edited: {detail} is an upload"
@@ -3977,27 +3977,27 @@ msgstr ""
 "Only a document this assistant wrote can be edited: {detail} is an upload"
 " — make a new document from it instead"
 
-#: app/tools.py:2860
+#: app/tools.py:2863
 #, python-brace-format
 msgid "More than one document matches {detail}; name one exactly"
 msgstr "More than one document matches {detail}; name one exactly"
 
-#: app/tools.py:2861
+#: app/tools.py:2864
 #, python-brace-format
 msgid "There is no earlier version of {detail}"
 msgstr "There is no earlier version of {detail}"
 
-#: app/tools.py:2862
+#: app/tools.py:2865
 #, python-brace-format
 msgid "There is no version {detail} of that document"
 msgstr "There is no version {detail} of that document"
 
-#: app/tools.py:2863
+#: app/tools.py:2866
 #, python-brace-format
 msgid "This document has no stored text to read: {detail}"
 msgstr "This document has no stored text to read: {detail}"
 
-#: app/tools.py:2865
+#: app/tools.py:2868
 #, python-brace-format
 msgid ""
 "This PDF has no text layer ({detail} pages), so it cannot be read as "
@@ -4008,7 +4008,7 @@ msgstr ""
 "text. Index it with OCR from the Documents panel: recognition runs at "
 "indexing time, under the OCR budget (30 minutes per document by default)."
 
-#: app/tools.py:2870
+#: app/tools.py:2873
 msgid ""
 "This PDF has no text layer, so it cannot be read as text. Index it with "
 "OCR from the Documents panel: recognition runs at indexing time, under "
@@ -4018,55 +4018,55 @@ msgstr ""
 "OCR from the Documents panel: recognition runs at indexing time, under "
 "the OCR budget (30 minutes per document by default)."
 
-#: app/tools.py:2874
+#: app/tools.py:2877
 #, python-brace-format
 msgid "The document is empty: {detail}"
 msgstr "The document is empty: {detail}"
 
-#: app/tools.py:2875 app/tools.py:3075
+#: app/tools.py:2878 app/tools.py:3078
 #, python-brace-format
 msgid "The edit request is malformed: {detail}"
 msgstr "The edit request is malformed: {detail}"
 
-#: app/tools.py:2876 app/tools.py:3072
+#: app/tools.py:2879 app/tools.py:3075
 msgid "Use either targeted edits or a whole replacement, not both"
 msgstr "Use either targeted edits or a whole replacement, not both"
 
-#: app/tools.py:2877
+#: app/tools.py:2880
 #, python-brace-format
 msgid "This edit does not fit the document format: {detail}"
 msgstr "This edit does not fit the document format: {detail}"
 
-#: app/tools.py:2878
+#: app/tools.py:2881
 #, python-brace-format
 msgid "The text to replace was not found: \"{detail}\""
 msgstr "The text to replace was not found: \"{detail}\""
 
-#: app/tools.py:2879
+#: app/tools.py:2882
 #, python-brace-format
 msgid "The edit locator matches more than once: {detail}"
 msgstr "The edit locator matches more than once: {detail}"
 
-#: app/tools.py:2880
+#: app/tools.py:2883
 #, python-brace-format
 msgid "No markdown heading with that text was found: {detail}"
 msgstr "No markdown heading with that text was found: {detail}"
 
-#: app/tools.py:2881
+#: app/tools.py:2884
 #, python-brace-format
 msgid "No sheet with that name was found: {detail}"
 msgstr "No sheet with that name was found: {detail}"
 
-#: app/tools.py:2882
+#: app/tools.py:2885
 #, python-brace-format
 msgid "That row is outside the table (rows: {detail})"
 msgstr "That row is outside the table (rows: {detail})"
 
-#: app/tools.py:2884
+#: app/tools.py:2887
 msgid "The document could not be written"
 msgstr "The document could not be written"
 
-#: app/tools.py:2917
+#: app/tools.py:2920
 #, python-brace-format
 msgid ""
 "The document body goes in `content`: this call used {fields} instead. "
@@ -4077,7 +4077,7 @@ msgstr ""
 "Pass the whole document (the SVG markup for an SVG) as one content "
 "string."
 
-#: app/tools.py:2961
+#: app/tools.py:2964
 #, python-brace-format
 msgid ""
 "The name \"{requested}\" was already taken, so the file was saved as "
@@ -4086,7 +4086,7 @@ msgstr ""
 "The name \"{requested}\" was already taken, so the file was saved as "
 "\"{name}\"."
 
-#: app/tools.py:2969
+#: app/tools.py:2972
 #, python-brace-format
 msgid ""
 "Saved as {name} ({size} KB) in your documents. SVG documents are not "
@@ -4095,7 +4095,7 @@ msgstr ""
 "Saved as {name} ({size} KB) in your documents. SVG documents are not "
 "indexed."
 
-#: app/tools.py:2974
+#: app/tools.py:2977
 #, python-brace-format
 msgid ""
 "Saved as {name} ({size} KB) in your documents. Tick its box to index it "
@@ -4104,69 +4104,69 @@ msgstr ""
 "Saved as {name} ({size} KB) in your documents. Tick its box to index it "
 "for search."
 
-#: app/tools.py:3006
+#: app/tools.py:3009
 #, python-brace-format
 msgid "No document name contains \"{query}\"."
 msgstr "No document name contains \"{query}\"."
 
-#: app/tools.py:3007
+#: app/tools.py:3010
 msgid "The document library is empty."
 msgstr "The document library is empty."
 
-#: app/tools.py:3008
+#: app/tools.py:3011
 #, python-brace-format
 msgid "Documents found: {count}"
 msgstr "Documents found: {count}"
 
-#: app/tools.py:3017
+#: app/tools.py:3020
 #, python-brace-format
 msgid "Showing the first {shown} of {count}."
 msgstr "Showing the first {shown} of {count}."
 
-#: app/tools.py:3042
+#: app/tools.py:3045
 #, python-brace-format
 msgid "Document: {name} (version {version}, {format})"
 msgstr "Document: {name} (version {version}, {format})"
 
-#: app/tools.py:3048
+#: app/tools.py:3051
 #, python-brace-format
 msgid "Document: {name} ({format})"
 msgstr "Document: {name} ({format})"
 
-#: app/tools.py:3052
+#: app/tools.py:3055
 msgid "… (truncated: the document is longer than the returned text)"
 msgstr "… (truncated: the document is longer than the returned text)"
 
-#: app/tools.py:3091
+#: app/tools.py:3094
 #, python-brace-format
 msgid "Updated {name} — version {version} ({size} KB). Changed: {changes}."
 msgstr "Updated {name} — version {version} ({size} KB). Changed: {changes}."
 
-#: app/tools.py:3117
+#: app/tools.py:3120
 #, python-brace-format
 msgid "Updated {name} — version {version} ({size} KB)."
 msgstr "Updated {name} — version {version} ({size} KB)."
 
-#: app/tools.py:3149
+#: app/tools.py:3152
 #, python-brace-format
 msgid "Restored {name} — now version {version} ({size} KB)."
 msgstr "Restored {name} — now version {version} ({size} KB)."
 
-#: app/routes/admin.py:2875 app/routes/admin.py:2894 app/tools.py:3172
+#: app/routes/admin.py:2875 app/routes/admin.py:2894 app/tools.py:3175
 #, python-brace-format
 msgid "Unknown skill: {name}"
 msgstr "Unknown skill: {name}"
 
-#: app/tools.py:3206 app/tools.py:3588
+#: app/tools.py:3209 app/tools.py:3591
 #, python-brace-format
 msgid "Unknown tool: {tool}"
 msgstr "Unknown tool: {tool}"
 
-#: app/tools.py:3478
+#: app/tools.py:3481
 msgid "The tool call was ignored: the last round of the loop has been reached."
 msgstr "The tool call was ignored: the last round of the loop has been reached."
 
-#: app/tools.py:3493
+#: app/tools.py:3496
 msgid ""
 "The tool call was refused: it repeats a call made with the same "
 "arguments, whose result is above."
@@ -4174,7 +4174,7 @@ msgstr ""
 "The tool call was refused: it repeats a call made with the same "
 "arguments, whose result is above."
 
-#: app/tools.py:3513
+#: app/tools.py:3516
 msgid ""
 "The tool call was cut off at the output limit before its arguments ended,"
 " so it cannot be parsed. Do not send the same payload again. If the "
@@ -4186,7 +4186,7 @@ msgstr ""
 "result is an HTML page, answer with it as a ```html block in the chat; "
 "otherwise shorten the document so one call fits the limit."
 
-#: app/tools.py:3522
+#: app/tools.py:3525
 msgid ""
 "The tool call was cut off at the output limit before its arguments ended."
 " Do not repeat the same payload — shorten it so one call fits."
@@ -4194,7 +4194,7 @@ msgstr ""
 "The tool call was cut off at the output limit before its arguments ended."
 " Do not repeat the same payload — shorten it so one call fits."
 
-#: app/tools.py:3529
+#: app/tools.py:3532
 msgid ""
 "The document call was rejected: its arguments were too large or not valid"
 " JSON. One call holds at most 256 KB of text (5 MB for docx/xlsx/pdf), "
@@ -4206,7 +4206,7 @@ msgstr ""
 "and the model context limits a single call to much less — ask for a "
 "smaller file or split it."
 
-#: app/tools.py:3534
+#: app/tools.py:3537
 msgid "The tool call was rejected: its arguments were not valid JSON."
 msgstr "The tool call was rejected: its arguments were not valid JSON."
 
@@ -4528,11 +4528,11 @@ msgstr "A bundled skill lives in the project and cannot be deleted"
 #: app/routes/documents.py:282 app/routes/documents.py:301
 #: app/routes/documents.py:318 app/routes/documents.py:334
 #: app/routes/documents.py:478 app/routes/documents.py:530
-#: app/routes/documents.py:584 app/routes/documents.py:838
-#: app/routes/documents.py:849 app/routes/documents.py:859
-#: app/routes/documents.py:882 app/routes/documents.py:892
-#: app/routes/documents.py:997 app/routes/documents.py:1024
-#: app/routes/documents.py:1048 app/routes/messages.py:107
+#: app/routes/documents.py:584 app/routes/documents.py:885
+#: app/routes/documents.py:896 app/routes/documents.py:906
+#: app/routes/documents.py:929 app/routes/documents.py:939
+#: app/routes/documents.py:1044 app/routes/documents.py:1071
+#: app/routes/documents.py:1095 app/routes/messages.py:107
 #: app/routes/messages.py:151 app/routes/messages.py:166
 #: app/routes/messages.py:1131 app/routes/messages.py:1200
 #: app/routes/messages.py:1371 app/routes/queue.py:159 app/routes/queue.py:186
@@ -4785,11 +4785,11 @@ msgstr "Transcription produced no text"
 #: app/routes/api_v1.py:1329 app/routes/api_v1.py:1341
 #: app/routes/api_v1.py:1343 app/routes/api_v1.py:1605
 #: app/routes/documents.py:304 app/routes/documents.py:533
-#: app/routes/documents.py:587 app/routes/documents.py:851
-#: app/routes/documents.py:862 app/routes/documents.py:884
-#: app/routes/documents.py:895 app/routes/documents.py:920
-#: app/routes/documents.py:1000 app/routes/documents.py:1027
-#: app/routes/documents.py:1051 app/routes/rlm.py:102
+#: app/routes/documents.py:587 app/routes/documents.py:898
+#: app/routes/documents.py:909 app/routes/documents.py:931
+#: app/routes/documents.py:942 app/routes/documents.py:967
+#: app/routes/documents.py:1047 app/routes/documents.py:1074
+#: app/routes/documents.py:1098 app/routes/rlm.py:102
 msgid "Document not found"
 msgstr "Document not found"
 
@@ -4799,7 +4799,7 @@ msgid "Unsupported file type"
 msgstr "Unsupported file type"
 
 #: app/routes/api_v1.py:1415 app/routes/documents.py:369
-#: app/routes/documents.py:934 app/routes/messages.py:668
+#: app/routes/documents.py:981 app/routes/messages.py:668
 #: app/routes/tasks.py:166
 msgid "Daily document indexing limit reached; it resets tomorrow."
 msgstr "Daily document indexing limit reached; it resets tomorrow."
@@ -4944,54 +4944,55 @@ msgstr "That answer carries no HTML page"
 msgid "Permission denied"
 msgstr "Permission denied"
 
-#: app/routes/documents.py:648 app/routes/documents.py:658
-#: app/routes/documents.py:753
+#: app/routes/documents.py:649 app/routes/documents.py:659
+#: app/routes/documents.py:800
 msgid "Could not read the document"
 msgstr "⚠️ Could not read the document"
 
-#: app/routes/documents.py:702 app/routes/documents.py:747
-#: app/routes/documents.py:782 app/templates/chat.html:275
+#: app/routes/documents.py:697 app/routes/documents.py:749
+#: app/routes/documents.py:794 app/routes/documents.py:829
+#: app/templates/chat.html:276
 msgid "Preview is not available for this format"
 msgstr "Preview is not available for this format"
 
-#: app/routes/documents.py:784 app/routes/documents.py:787
+#: app/routes/documents.py:831 app/routes/documents.py:834
 msgid "Page not found"
 msgstr "Page not found"
 
-#: app/routes/documents.py:813 app/routes/documents.py:818
+#: app/routes/documents.py:860 app/routes/documents.py:865
 msgid "Could not render the page"
 msgstr "Could not render the page"
 
-#: app/routes/documents.py:869
+#: app/routes/documents.py:916
 msgid "Choose a user to share with"
 msgstr "Choose a user to share with"
 
-#: app/routes/documents.py:871
+#: app/routes/documents.py:918
 msgid "You already have access to this document"
 msgstr "You already have access to this document"
 
-#: app/routes/documents.py:873
+#: app/routes/documents.py:920
 msgid "User not found"
 msgstr "User not found"
 
-#: app/routes/documents.py:917 app/routes/documents.py:969
+#: app/routes/documents.py:964 app/routes/documents.py:1016
 #: app/routes/queue.py:21 app/routes/scheduler.py:55 app/routes/scheduler.py:63
 msgid "Not authenticated"
 msgstr "Not authenticated"
 
-#: app/routes/documents.py:922
+#: app/routes/documents.py:969
 msgid "Only a document written by the assistant has this switch"
 msgstr "Only a document written by the assistant has this switch"
 
-#: app/routes/documents.py:925
+#: app/routes/documents.py:972
 msgid "SVG documents are not indexed"
 msgstr "SVG documents are not indexed"
 
-#: app/routes/documents.py:983
+#: app/routes/documents.py:1030
 msgid "The assistant already wrote a document with this name"
 msgstr "The assistant already wrote a document with this name"
 
-#: app/routes/documents.py:1030 app/routes/documents.py:1055
+#: app/routes/documents.py:1077 app/routes/documents.py:1102
 msgid "Version not found"
 msgstr "Version not found"
 
@@ -5001,7 +5002,7 @@ msgid "Multiple documents are not supported in one message"
 msgstr "Multiple documents are not supported in one message"
 
 #: app/routes/messages.py:407 app/routes/tasks.py:228
-#: app/templates/chat.html:312
+#: app/templates/chat.html:313
 msgid "max_audio_reached"
 msgstr "At most {max} audio items per message (a voice message counts as one)"
 
@@ -5051,7 +5052,7 @@ msgid "Video"
 msgstr "Video"
 
 #: app/routes/messages.py:951 app/routes/messages.py:965
-#: app/routes/messages.py:1098 app/templates/chat.html:341
+#: app/routes/messages.py:1098 app/templates/chat.html:342
 msgid "Text request"
 msgstr "Text request"
 
@@ -5072,7 +5073,7 @@ msgstr "Message not found"
 msgid "This message cannot be regenerated"
 msgstr "This message cannot be regenerated"
 
-#: app/routes/messages.py:1119 app/templates/chat.html:368
+#: app/routes/messages.py:1119 app/templates/chat.html:369
 msgid "Only the latest answer can be regenerated"
 msgstr "Only the latest answer can be regenerated"
 
@@ -5645,7 +5646,7 @@ msgstr "Tasks"
 
 #: app/templates/admin.html:85 app/templates/admin.html:212
 #: app/templates/admin.html:686 app/templates/admin.html:1198
-#: app/templates/chat.html:83 app/templates/chat.html:289
+#: app/templates/chat.html:83 app/templates/chat.html:290
 msgid "Messages"
 msgstr "Messages"
 
@@ -5873,7 +5874,7 @@ msgstr "Threshold (reasoning)"
 #: app/templates/admin.html:328 app/templates/admin.html:470
 #: app/templates/admin.html:644 app/templates/admin.html:674
 #: app/templates/admin.html:1092 app/templates/base.html:136
-#: app/templates/chat.html:87 app/templates/chat.html:365
+#: app/templates/chat.html:87 app/templates/chat.html:366
 msgid "Save"
 msgstr "Save"
 
@@ -6025,7 +6026,7 @@ msgid "Russian body (optional)"
 msgstr "Russian body (optional)"
 
 #: app/templates/admin.html:471 app/templates/admin.html:675
-#: app/templates/admin.html:1223 app/templates/chat.html:363
+#: app/templates/admin.html:1223 app/templates/chat.html:364
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -6165,7 +6166,7 @@ msgid "Leave all unchecked to deny access to all cameras."
 msgstr "Leave all unchecked to deny access to all cameras."
 
 #: app/templates/admin.html:626 app/templates/admin.html:693
-#: app/templates/chat.html:364
+#: app/templates/chat.html:365
 msgid "Create"
 msgstr "Create"
 
@@ -6219,7 +6220,7 @@ msgstr "Delete"
 msgid "Delete user"
 msgstr "Delete user"
 
-#: app/templates/admin.html:701 app/templates/chat.html:315
+#: app/templates/admin.html:701 app/templates/chat.html:316
 msgid "unknown_error"
 msgstr "Unknown error"
 
@@ -8422,32 +8423,32 @@ msgstr "Key"
 msgid "api_keys_col_dates"
 msgstr "Created / used"
 
-#: app/templates/base.html:216 app/templates/chat.html:337
+#: app/templates/base.html:216 app/templates/chat.html:338
 msgid "footer_about_hint"
 msgstr "About"
 
-#: app/templates/base.html:217 app/templates/chat.html:336
+#: app/templates/base.html:217 app/templates/chat.html:337
 msgid "footer_short_name"
 msgstr "FLAI"
 
 #: app/templates/base.html:225 app/templates/chat.html:111
-#: app/templates/chat.html:338
+#: app/templates/chat.html:339
 msgid "close_about"
 msgstr "Close"
 
-#: app/templates/base.html:227 app/templates/chat.html:334
+#: app/templates/base.html:227 app/templates/chat.html:335
 msgid "footer_text"
 msgstr "Fully Local AI (FLAI)"
 
-#: app/templates/base.html:230 app/templates/chat.html:335
+#: app/templates/base.html:230 app/templates/chat.html:336
 msgid "footer_copyright"
 msgstr "(c) 2026 Valery Barsukov"
 
-#: app/templates/chat.html:10 app/templates/chat.html:350
+#: app/templates/chat.html:10 app/templates/chat.html:351
 msgid "New document"
 msgstr "New document"
 
-#: app/templates/chat.html:11 app/templates/chat.html:359
+#: app/templates/chat.html:11 app/templates/chat.html:360
 msgid "New folder"
 msgstr "New folder"
 
@@ -8475,7 +8476,7 @@ msgstr "No group"
 msgid "Delete group"
 msgstr "Delete group"
 
-#: app/templates/chat.html:35 app/templates/chat.html:356
+#: app/templates/chat.html:35 app/templates/chat.html:357
 msgid "New group"
 msgstr "New group"
 
@@ -8491,31 +8492,31 @@ msgstr "Task"
 msgid "Your requests / Total requests"
 msgstr "Your requests / Total requests"
 
-#: app/templates/chat.html:68 app/templates/chat.html:470
+#: app/templates/chat.html:68 app/templates/chat.html:471
 msgid "response_style_label"
 msgstr "Style"
 
-#: app/templates/chat.html:70 app/templates/chat.html:469
+#: app/templates/chat.html:70 app/templates/chat.html:470
 msgid "response_style_title"
 msgstr "Response style"
 
-#: app/templates/chat.html:75 app/templates/chat.html:471
+#: app/templates/chat.html:75 app/templates/chat.html:472
 msgid "response_style_neutral"
 msgstr "Neutral"
 
-#: app/templates/chat.html:76 app/templates/chat.html:472
+#: app/templates/chat.html:76 app/templates/chat.html:473
 msgid "response_style_academic"
 msgstr "Academic"
 
-#: app/templates/chat.html:77 app/templates/chat.html:473
+#: app/templates/chat.html:77 app/templates/chat.html:474
 msgid "response_style_professional"
 msgstr "Professional"
 
-#: app/templates/chat.html:78 app/templates/chat.html:474
+#: app/templates/chat.html:78 app/templates/chat.html:475
 msgid "response_style_friendly"
 msgstr "Friendly"
 
-#: app/templates/chat.html:79 app/templates/chat.html:475
+#: app/templates/chat.html:79 app/templates/chat.html:476
 msgid "response_style_funny"
 msgstr "Funny"
 
@@ -8523,7 +8524,7 @@ msgstr "Funny"
 msgid "Stop task"
 msgstr "Stop task"
 
-#: app/templates/chat.html:85 app/templates/chat.html:477
+#: app/templates/chat.html:85 app/templates/chat.html:478
 msgid "stop_generating"
 msgstr "Stop generating"
 
@@ -8531,13 +8532,13 @@ msgstr "Stop generating"
 msgid "Save as HTML"
 msgstr "Save as HTML"
 
-#: app/templates/chat.html:113 app/templates/chat.html:360
+#: app/templates/chat.html:113 app/templates/chat.html:361
 msgid "Enter folder name"
 msgstr "Enter folder name"
 
 #: app/templates/chat.html:133 app/templates/chat.html:137
-#: app/templates/chat.html:396 app/templates/chat.html:408
-#: app/templates/chat.html:458
+#: app/templates/chat.html:397 app/templates/chat.html:409
+#: app/templates/chat.html:459
 msgid "Close"
 msgstr "Close"
 
@@ -8577,7 +8578,7 @@ msgstr "Used context and its share of the window"
 msgid "Enter message..."
 msgstr "Enter message..."
 
-#: app/templates/chat.html:171 app/templates/chat.html:342
+#: app/templates/chat.html:171 app/templates/chat.html:343
 msgid "Record voice message"
 msgstr "Record voice message"
 
@@ -8771,653 +8772,657 @@ msgstr "Preview: {name}"
 msgid "Extracted text"
 msgstr "Extracted text"
 
-#: app/templates/chat.html:276
+#: app/templates/chat.html:275
+msgid "PDF"
+msgstr "PDF"
+
+#: app/templates/chat.html:277
 msgid "Preview is truncated"
 msgstr "Preview is truncated"
 
-#: app/templates/chat.html:277
+#: app/templates/chat.html:278
 msgid "Could not load the document preview"
 msgstr "Could not load the document preview"
 
-#: app/templates/chat.html:278
+#: app/templates/chat.html:279
 msgid "Open PDF"
 msgstr "Open PDF"
 
-#: app/templates/chat.html:279
+#: app/templates/chat.html:280
 #, python-brace-format
 msgid "Showing the first {n} pages"
 msgstr "Showing the first {n} pages"
 
-#: app/templates/chat.html:280
+#: app/templates/chat.html:281
 #, python-brace-format
 msgid "attempt {n}"
 msgstr "attempt {n}"
 
-#: app/templates/chat.html:281
+#: app/templates/chat.html:282
 #, python-brace-format
 msgid "Accepted results: {n} (images: {images}, texts: {texts})"
 msgstr "Accepted results: {n} (images: {images}, texts: {texts})"
 
-#: app/templates/chat.html:282
+#: app/templates/chat.html:283
 msgid "Not delivered:"
 msgstr "Not delivered:"
 
-#: app/templates/chat.html:283
+#: app/templates/chat.html:284
 msgid "Answer the clarifying question…"
 msgstr "Answer the clarifying question…"
 
-#: app/templates/chat.html:284
+#: app/templates/chat.html:285
 msgid "Task is not awaiting an answer right now — status:"
 msgstr "Task is not awaiting an answer right now — status:"
 
-#: app/templates/chat.html:285
+#: app/templates/chat.html:286
 msgid "No tasks yet"
 msgstr "No tasks yet"
 
-#: app/templates/chat.html:286
+#: app/templates/chat.html:287
 msgid "Draft"
 msgstr "Draft"
 
-#: app/templates/chat.html:287
+#: app/templates/chat.html:288
 msgid "Draft — describe the task…"
 msgstr "Draft — describe the task…"
 
-#: app/templates/chat.html:288
+#: app/templates/chat.html:289
 msgid "No task selected — use «+» to create one"
 msgstr "No task selected — use «+» to create one"
 
-#: app/templates/chat.html:290
+#: app/templates/chat.html:291
 msgid "Your requests in queue / Total in queue"
 msgstr "Your requests in queue / Total in queue"
 
-#: app/templates/chat.html:292
+#: app/templates/chat.html:293
 msgid "Server error: received invalid response"
 msgstr "Server error: received invalid response"
 
-#: app/templates/chat.html:293
+#: app/templates/chat.html:294
 msgid "Warning"
 msgstr "Warning"
 
-#: app/templates/chat.html:294
+#: app/templates/chat.html:295
 msgid "Info"
 msgstr "Info"
 
-#: app/templates/chat.html:295
+#: app/templates/chat.html:296
 msgid "user"
 msgstr "User"
 
-#: app/templates/chat.html:296
+#: app/templates/chat.html:297
 msgid "session"
 msgstr "Session"
 
-#: app/templates/chat.html:297
+#: app/templates/chat.html:298
 msgid "saved_on"
 msgstr "Saved on"
 
-#: app/templates/chat.html:298
+#: app/templates/chat.html:299
 msgid "total_messages"
 msgstr "Total messages"
 
-#: app/templates/chat.html:299
+#: app/templates/chat.html:300
 msgid "speak"
 msgstr "Speak"
 
-#: app/templates/chat.html:300
+#: app/templates/chat.html:301
 msgid "stop"
 msgstr "Stop"
 
-#: app/templates/chat.html:301
+#: app/templates/chat.html:302
 msgid "download_image"
 msgstr "Download image"
 
-#: app/templates/chat.html:302
+#: app/templates/chat.html:303
 msgid "download_drawing"
 msgstr "Download drawing"
 
-#: app/templates/chat.html:303
+#: app/templates/chat.html:304
 #, python-format
 msgid "This drawing is too large to display (%s characters). The markup is below."
 msgstr "This drawing is too large to display (%s characters). The markup is below."
 
-#: app/templates/chat.html:304
+#: app/templates/chat.html:305
 msgid "replay_animation"
 msgstr "Replay animation"
 
-#: app/templates/chat.html:305
+#: app/templates/chat.html:306
 msgid "download_audio"
 msgstr "Download audio"
 
-#: app/templates/chat.html:306
+#: app/templates/chat.html:307
 msgid "download_video"
 msgstr "Download video"
 
-#: app/templates/chat.html:307
+#: app/templates/chat.html:308
 msgid "click_to_enlarge"
 msgstr "Click to enlarge"
 
-#: app/templates/chat.html:308
+#: app/templates/chat.html:309
 msgid "image"
 msgstr "image"
 
-#: app/templates/chat.html:309
+#: app/templates/chat.html:310
 msgid "enter_message_or_file"
 msgstr "Enter a message or attach a file"
 
-#: app/templates/chat.html:310
+#: app/templates/chat.html:311
 msgid "rlm_needs_documents"
 msgstr "Deep analysis needs at least one document or an image"
 
-#: app/templates/chat.html:313
+#: app/templates/chat.html:314
 msgid "remove_file"
 msgstr "Remove attachment"
 
-#: app/templates/chat.html:314
+#: app/templates/chat.html:315
 msgid "request_timeout"
 msgstr "Request timeout. Check request status."
 
-#: app/templates/chat.html:316
+#: app/templates/chat.html:317
 msgid "copied"
 msgstr "Copied!"
 
-#: app/templates/chat.html:317
+#: app/templates/chat.html:318
 msgid "copy_code"
 msgstr "Copy code"
 
-#: app/templates/chat.html:318
+#: app/templates/chat.html:319
 msgid "copy_failed"
 msgstr "Copy failed"
 
-#: app/templates/chat.html:319
+#: app/templates/chat.html:320
 msgid "copy_text"
 msgstr "Copy text"
 
-#: app/templates/chat.html:320
+#: app/templates/chat.html:321
 msgid "open_html"
 msgstr "Open HTML page"
 
-#: app/templates/chat.html:321
+#: app/templates/chat.html:322
 msgid "open_html_unavailable"
 msgstr ""
 "Preview is unavailable for this message. Save the code to a file and open"
 " it in a browser."
 
-#: app/templates/chat.html:322
+#: app/templates/chat.html:323
 msgid "save_html"
 msgstr "save_html"
 
-#: app/templates/chat.html:323
+#: app/templates/chat.html:324
 msgid "save_html_ok"
 msgstr "save_html_ok"
 
-#: app/templates/chat.html:324
+#: app/templates/chat.html:325
 msgid "save_html_failed"
 msgstr "save_html_failed"
 
-#: app/templates/chat.html:325
+#: app/templates/chat.html:326
 msgid "processing"
 msgstr "processing"
 
-#: app/templates/chat.html:326
+#: app/templates/chat.html:327
 msgid "queued"
 msgstr "queued"
 
-#: app/templates/chat.html:327
+#: app/templates/chat.html:328
 msgid "new_response"
 msgstr "new response"
 
-#: app/templates/chat.html:328
+#: app/templates/chat.html:329
 msgid "browser_no_audio_support"
 msgstr "Your browser does not support audio recording"
 
-#: app/templates/chat.html:329
+#: app/templates/chat.html:330
 msgid "secure_context_required"
 msgstr ""
 "Voice recording requires a secure connection (HTTPS). Try opening the "
 "site via HTTPS or localhost."
 
-#: app/templates/chat.html:330
+#: app/templates/chat.html:331
 msgid "microphone_access_denied"
 msgstr "Could not access microphone."
 
-#: app/templates/chat.html:331
+#: app/templates/chat.html:332
 msgid "no_active_session_save"
 msgstr "No active session to save"
 
-#: app/templates/chat.html:332
+#: app/templates/chat.html:333
 msgid "saved_chat"
 msgstr "Saved chat"
 
-#: app/templates/chat.html:333
+#: app/templates/chat.html:334
 msgid "no_messages_to_save"
 msgstr "No messages to save"
 
-#: app/templates/chat.html:339
+#: app/templates/chat.html:340
 msgid "footer_not_configured"
 msgstr "Footer not configured"
 
-#: app/templates/chat.html:340
+#: app/templates/chat.html:341
 msgid "footer_load_error"
 msgstr "Error loading footer"
 
-#: app/templates/chat.html:343
+#: app/templates/chat.html:344
 msgid "seconds_suffix"
 msgstr " s"
 
-#: app/templates/chat.html:344
+#: app/templates/chat.html:345
 msgid "tps_suffix"
 msgstr " tok/s"
 
-#: app/templates/chat.html:345
+#: app/templates/chat.html:346
 msgid "tokens_unit"
 msgstr "tok"
 
-#: app/templates/chat.html:346
+#: app/templates/chat.html:347
 msgid "byte_abbr"
 msgstr "B"
 
-#: app/templates/chat.html:347
+#: app/templates/chat.html:348
 msgid "kb_abbr"
 msgstr "KB"
 
-#: app/templates/chat.html:348
+#: app/templates/chat.html:349
 msgid "mb_abbr"
 msgstr "MB"
 
-#: app/templates/chat.html:349
+#: app/templates/chat.html:350
 msgid "gb_abbr"
 msgstr "GB"
 
-#: app/templates/chat.html:351
+#: app/templates/chat.html:352
 msgid "Delete document"
 msgstr "Delete document"
 
-#: app/templates/chat.html:352
+#: app/templates/chat.html:353
 #, python-brace-format
 msgid "Delete document \"{filename}\"?"
 msgstr "Delete document \"{filename}\"?"
 
-#: app/templates/chat.html:353
+#: app/templates/chat.html:354
 msgid "Upload document"
 msgstr "Upload document"
 
-#: app/templates/chat.html:354
+#: app/templates/chat.html:355
 msgid "Document uploaded"
 msgstr "Document uploaded"
 
-#: app/templates/chat.html:355
+#: app/templates/chat.html:356
 msgid "Document upload failed"
 msgstr "Document upload failed"
 
-#: app/templates/chat.html:357
+#: app/templates/chat.html:358
 msgid "Enter group name"
 msgstr "Enter group name"
 
-#: app/templates/chat.html:358
+#: app/templates/chat.html:359
 #, python-brace-format
 msgid "Delete group \"{name}\"?"
 msgstr "Delete group \"{name}\"?"
 
-#: app/templates/chat.html:361
+#: app/templates/chat.html:362
 msgid "Create folder"
 msgstr "Create folder"
 
-#: app/templates/chat.html:362 app/templates/chat.html:372
+#: app/templates/chat.html:363 app/templates/chat.html:373
 msgid "Rename folder"
 msgstr "Rename folder"
 
-#: app/templates/chat.html:366
+#: app/templates/chat.html:367
 msgid "Regenerate answer"
 msgstr "Regenerate answer"
 
-#: app/templates/chat.html:367
+#: app/templates/chat.html:368
 msgid "Could not regenerate the answer"
 msgstr "Could not regenerate the answer"
 
-#: app/templates/chat.html:369
+#: app/templates/chat.html:370
 msgid "Could not switch the branch"
 msgstr "Could not switch the branch"
 
-#: app/templates/chat.html:370
+#: app/templates/chat.html:371
 msgid "Previous variant"
 msgstr "Previous variant"
 
-#: app/templates/chat.html:371
+#: app/templates/chat.html:372
 msgid "Next variant"
 msgstr "Next variant"
 
-#: app/templates/chat.html:373
+#: app/templates/chat.html:374
 msgid "Delete folder"
 msgstr "Delete folder"
 
-#: app/templates/chat.html:374
+#: app/templates/chat.html:375
 msgid "Move to folder"
 msgstr "Move to folder"
 
-#: app/templates/chat.html:375
+#: app/templates/chat.html:376
 msgid "Clear selection"
 msgstr "Clear selection"
 
-#: app/templates/chat.html:376
+#: app/templates/chat.html:377
 msgid "Move to root"
 msgstr "Move to root"
 
-#: app/templates/chat.html:377
+#: app/templates/chat.html:378
 msgid "Delete selected documents"
 msgstr "Delete selected documents"
 
-#: app/templates/chat.html:378
+#: app/templates/chat.html:379
 #, python-brace-format
 msgid "Delete {count} selected documents ({size})?"
 msgstr "Delete {count} selected documents ({size})?"
 
-#: app/templates/chat.html:379
+#: app/templates/chat.html:380
 msgid "Failed to delete some documents"
 msgstr "Failed to delete some documents"
 
-#: app/templates/chat.html:380
+#: app/templates/chat.html:381
 #, python-brace-format
 msgid "Selected: {count} ({size})"
 msgstr "Selected: {count} ({size})"
 
-#: app/templates/chat.html:381
+#: app/templates/chat.html:382
 msgid "Select all documents in folder"
 msgstr "Select all documents in folder"
 
-#: app/templates/chat.html:382
+#: app/templates/chat.html:383
 msgid "Select for moving"
 msgstr "Select for moving"
 
-#: app/templates/chat.html:383
+#: app/templates/chat.html:384
 msgid "Index"
 msgstr "Index"
 
-#: app/templates/chat.html:384
+#: app/templates/chat.html:385
 msgid "Index for search and graph"
 msgstr "Index for search and graph"
 
-#: app/templates/chat.html:385
+#: app/templates/chat.html:386
 msgid "index is outdated"
 msgstr "index is outdated"
 
-#: app/templates/chat.html:386
+#: app/templates/chat.html:387
 msgid "Select for deep analysis"
 msgstr "Select for deep analysis"
 
-#: app/templates/chat.html:387
+#: app/templates/chat.html:388
 msgid "View in knowledge graph"
 msgstr "View in knowledge graph"
 
-#: app/templates/chat.html:388
+#: app/templates/chat.html:389
 msgid "Document versions"
 msgstr "Document versions"
 
-#: app/templates/chat.html:389
+#: app/templates/chat.html:390
 msgid "This document has no stored versions yet."
 msgstr "This document has no stored versions yet."
 
-#: app/templates/chat.html:390
+#: app/templates/chat.html:391
 msgid "What changed"
 msgstr "What changed"
 
-#: app/templates/chat.html:391
+#: app/templates/chat.html:392
 msgid "created"
 msgstr "created"
 
-#: app/templates/chat.html:392
+#: app/templates/chat.html:393
 msgid "edited"
 msgstr "edited"
 
-#: app/templates/chat.html:393
+#: app/templates/chat.html:394
 msgid "replaced by a task"
 msgstr "replaced by a task"
 
-#: app/templates/chat.html:394
+#: app/templates/chat.html:395
 #, python-brace-format
 msgid "restored from v{version}"
 msgstr "restored from v{version}"
 
-#: app/templates/chat.html:395
+#: app/templates/chat.html:396
 msgid "There is no text to compare for this version."
 msgstr "There is no text to compare for this version."
 
-#: app/templates/chat.html:398
+#: app/templates/chat.html:399
 msgid "Click a node to inspect it"
 msgstr "Click a node to inspect it"
 
-#: app/templates/chat.html:399
+#: app/templates/chat.html:400
 msgid "Mentions"
 msgstr "Mentions"
 
-#: app/templates/chat.html:400 app/templates/chat.html:453
+#: app/templates/chat.html:401 app/templates/chat.html:454
 msgid "Shared by"
 msgstr "Shared by"
 
-#: app/templates/chat.html:401
+#: app/templates/chat.html:402
 msgid "Loading the graph"
 msgstr "Loading the graph"
 
-#: app/templates/chat.html:402
+#: app/templates/chat.html:403
 msgid "The graph could not be loaded"
 msgstr "The graph could not be loaded"
 
-#: app/templates/chat.html:403
+#: app/templates/chat.html:404
 msgid "The graph is still being built for these documents"
 msgstr "The graph is still being built for these documents"
 
-#: app/templates/chat.html:404
+#: app/templates/chat.html:405
 msgid "This browser cannot render the graph"
 msgstr "This browser cannot render the graph"
 
-#: app/templates/chat.html:405
+#: app/templates/chat.html:406
 msgid "Pick the second node of the path"
 msgstr "Pick the second node of the path"
 
-#: app/templates/chat.html:406 app/templates/chat.html:590
+#: app/templates/chat.html:407 app/templates/chat.html:591
 msgid "Clear path"
 msgstr "Clear path"
 
-#: app/templates/chat.html:407
+#: app/templates/chat.html:408
 msgid "No relations"
 msgstr "No relations"
 
-#: app/templates/chat.html:409
+#: app/templates/chat.html:410
 msgid "Path highlight cleared"
 msgstr "Path highlight cleared"
 
-#: app/templates/chat.html:410 app/templates/chat.html:584
+#: app/templates/chat.html:411 app/templates/chat.html:585
 msgid "Path"
 msgstr "Path"
 
-#: app/templates/chat.html:411
+#: app/templates/chat.html:412
 msgid "Cancel path"
 msgstr "Cancel path"
 
-#: app/templates/chat.html:412
+#: app/templates/chat.html:413
 msgid "Pick the first node of the path"
 msgstr "Choose the first node of the path"
 
-#: app/templates/chat.html:413
+#: app/templates/chat.html:414
 msgid "Stated relations"
 msgstr "Stated relations"
 
-#: app/templates/chat.html:414
+#: app/templates/chat.html:415
 msgid "Structural, no quote"
 msgstr "Structural, no quote"
 
-#: app/templates/chat.html:415
+#: app/templates/chat.html:416
 msgid "Merge into another node…"
 msgstr "Merge into another node…"
 
-#: app/templates/chat.html:416
+#: app/templates/chat.html:417
 msgid "Cancel merge"
 msgstr "Cancel merge"
 
-#: app/templates/chat.html:417
+#: app/templates/chat.html:418
 msgid "Pick the node it should be merged into"
 msgstr "Pick the node it should be merged into"
 
-#: app/templates/chat.html:418
+#: app/templates/chat.html:419
 #, python-brace-format
 msgid "Merge “{source}” into “{target}”? The first node disappears."
 msgstr "Merge “{source}” into “{target}”? The first node disappears."
 
-#: app/templates/chat.html:419
+#: app/templates/chat.html:420
 msgid "The nodes could not be merged"
 msgstr "The nodes could not be merged"
 
-#: app/templates/chat.html:420
+#: app/templates/chat.html:421
 msgid "Merge cancelled"
 msgstr "Merge cancelled"
 
-#: app/templates/chat.html:421
+#: app/templates/chat.html:422
 msgid "In one chunk"
 msgstr "In one chunk"
 
-#: app/templates/chat.html:422
+#: app/templates/chat.html:423
 msgid "Similar document"
 msgstr "Similar document"
 
-#: app/templates/chat.html:423
+#: app/templates/chat.html:424
 msgid "Supplies"
 msgstr "Supplies"
 
-#: app/templates/chat.html:424
+#: app/templates/chat.html:425
 msgid "Part of"
 msgstr "Part of"
 
-#: app/templates/chat.html:425
+#: app/templates/chat.html:426
 msgid "Works for"
 msgstr "Works for"
 
-#: app/templates/chat.html:426
+#: app/templates/chat.html:427
 msgid "Leads"
 msgstr "Leads"
 
-#: app/templates/chat.html:427
+#: app/templates/chat.html:428
 msgid "Signed"
 msgstr "Signed"
 
-#: app/templates/chat.html:428
+#: app/templates/chat.html:429
 msgid "Rents"
 msgstr "Rents"
 
-#: app/templates/chat.html:429
+#: app/templates/chat.html:430
 msgid "Maintains"
 msgstr "Maintains"
 
-#: app/templates/chat.html:430
+#: app/templates/chat.html:431
 msgid "Performs"
 msgstr "Performs"
 
-#: app/templates/chat.html:431
+#: app/templates/chat.html:432
 msgid "Forbids"
 msgstr "Forbids"
 
-#: app/templates/chat.html:432
+#: app/templates/chat.html:433
 msgid "Allows"
 msgstr "Allows"
 
-#: app/templates/chat.html:433
+#: app/templates/chat.html:434
 msgid "Located in"
 msgstr "Located in"
 
-#: app/templates/chat.html:434
+#: app/templates/chat.html:435
 msgid "Related to"
 msgstr "Related to"
 
-#: app/templates/chat.html:435
+#: app/templates/chat.html:436
 msgid "No relation path was found"
 msgstr "No relation path was found"
 
-#: app/templates/chat.html:436
+#: app/templates/chat.html:437
 msgid "Build the graph"
 msgstr "Build the graph"
 
-#: app/templates/chat.html:437
+#: app/templates/chat.html:438
 msgid "Building"
 msgstr "Building"
 
-#: app/templates/chat.html:438
+#: app/templates/chat.html:439
 msgid "Queued; the graph fills while the instance is idle"
 msgstr "Queued; the graph fills while the instance is idle"
 
-#: app/templates/chat.html:439
+#: app/templates/chat.html:440
 msgid "Knowledge graph of the document"
 msgstr "Knowledge graph of the document"
 
-#: app/templates/chat.html:440
+#: app/templates/chat.html:441
 #, python-brace-format
 msgid "shown {n} of {total} nodes · {m} links"
 msgstr "shown {n} of {total} nodes · {m} links"
 
-#: app/templates/chat.html:441
+#: app/templates/chat.html:442
 msgid "This browser does not provide WebGL — 2D mode"
 msgstr "This browser does not provide WebGL — 2D mode"
 
-#: app/templates/chat.html:442
+#: app/templates/chat.html:443
 #, python-brace-format
 msgid "3D is unavailable: {reason}"
 msgstr "3D is unavailable: {reason}"
 
-#: app/templates/chat.html:443
+#: app/templates/chat.html:444
 msgid "Switch between 2D and 3D"
 msgstr "Switch between 2D and 3D"
 
-#: app/templates/chat.html:444 app/templates/chat.html:582
+#: app/templates/chat.html:445 app/templates/chat.html:583
 msgid "Switch to 2D"
 msgstr "Switch to 2D"
 
-#: app/templates/chat.html:445
+#: app/templates/chat.html:446
 msgid "Switch to 3D"
 msgstr "Switch to 3D"
 
-#: app/templates/chat.html:446
+#: app/templates/chat.html:447
 msgid "Entities"
 msgstr "Entities"
 
-#: app/templates/chat.html:448 app/templates/chat.html:581
+#: app/templates/chat.html:449 app/templates/chat.html:582
 msgid "Switch to documents"
 msgstr "Switch to documents"
 
-#: app/templates/chat.html:449
+#: app/templates/chat.html:450
 msgid "Switch to entities"
 msgstr "Switch to entities"
 
-#: app/templates/chat.html:450
+#: app/templates/chat.html:451
 msgid "Open the browser console for details, or copy the line above."
 msgstr "Open the browser console for details, or copy the line above."
 
-#: app/templates/chat.html:451
+#: app/templates/chat.html:452
 #, python-brace-format
 msgid "similarity {v}"
 msgstr "similarity {v}"
 
-#: app/templates/chat.html:452
+#: app/templates/chat.html:453
 msgid "Share"
 msgstr "Share"
 
-#: app/templates/chat.html:454
+#: app/templates/chat.html:455
 msgid "Shared with"
 msgstr "Shared with"
 
-#: app/templates/chat.html:455
+#: app/templates/chat.html:456
 msgid "Share document"
 msgstr "Share document"
 
-#: app/templates/chat.html:456
+#: app/templates/chat.html:457
 msgid "Not shared with anyone yet"
 msgstr "Not shared with anyone yet"
 
-#: app/templates/chat.html:457
+#: app/templates/chat.html:458
 msgid "No other users"
 msgstr "No other users"
 
-#: app/templates/chat.html:459
+#: app/templates/chat.html:460
 #, python-brace-format
 msgid "Delete folder \"{name}\"?"
 msgstr "Delete folder \"{name}\"?"
 
-#: app/templates/chat.html:460
+#: app/templates/chat.html:461
 #, python-brace-format
 msgid ""
 "This will also delete {count} documents ({size}) inside the folder. "
@@ -9426,330 +9431,330 @@ msgstr ""
 "This will also delete {count} documents ({size}) inside the folder. "
 "Continue?"
 
-#: app/templates/chat.html:461
+#: app/templates/chat.html:462
 msgid "Supported formats: PDF, DOC, DOCX, TXT, MD, ODT, RTF, CSV, JSON, EPUB"
 msgstr "Supported formats: PDF, DOC, DOCX, TXT, MD, ODT, RTF, CSV, JSON, EPUB"
 
-#: app/templates/chat.html:462
+#: app/templates/chat.html:463
 msgid "minutes_abbr"
 msgstr "min"
 
-#: app/templates/chat.html:463
+#: app/templates/chat.html:464
 msgid "status_pending"
 msgstr "Pending indexing"
 
-#: app/templates/chat.html:464
+#: app/templates/chat.html:465
 msgid "status_indexing"
 msgstr "Indexing in progress"
 
-#: app/templates/chat.html:465
+#: app/templates/chat.html:466
 msgid "status_indexed"
 msgstr "Indexed"
 
-#: app/templates/chat.html:466
+#: app/templates/chat.html:467
 msgid "status_failed"
 msgstr "Indexing failed"
 
-#: app/templates/chat.html:467
+#: app/templates/chat.html:468
 msgid "status_unknown"
 msgstr "Not indexed"
 
-#: app/templates/chat.html:468
+#: app/templates/chat.html:469
 msgid "transcribing"
 msgstr "Transcribing..."
 
-#: app/templates/chat.html:476
+#: app/templates/chat.html:477
 msgid "generating"
 msgstr "Generating..."
 
-#: app/templates/chat.html:478
+#: app/templates/chat.html:479
 msgid "cancelling"
 msgstr "Cancelling..."
 
-#: app/templates/chat.html:479
+#: app/templates/chat.html:480
 msgid "cancelled"
 msgstr "Cancelled"
 
-#: app/templates/chat.html:480
+#: app/templates/chat.html:481
 msgid "tool_get_current_time"
 msgstr "Getting time..."
 
-#: app/templates/chat.html:481
+#: app/templates/chat.html:482
 msgid "tool_calculator"
 msgstr "Calculating..."
 
-#: app/templates/chat.html:482
+#: app/templates/chat.html:483
 msgid "tool_time_calc"
 msgstr "Calculating date..."
 
-#: app/templates/chat.html:483
+#: app/templates/chat.html:484
 msgid "tool_web_search"
 msgstr "Searching the web..."
 
-#: app/templates/chat.html:484
+#: app/templates/chat.html:485
 msgid "tool_rag_search"
 msgstr "Searching documents..."
 
-#: app/templates/chat.html:485
+#: app/templates/chat.html:486
 msgid "tool_camera_snapshot"
 msgstr "Getting snapshot..."
 
-#: app/templates/chat.html:486
+#: app/templates/chat.html:487
 msgid "tool_read_page"
 msgstr "Reading the page..."
 
-#: app/templates/chat.html:487
+#: app/templates/chat.html:488
 msgid "tool_view_image"
 msgstr "Looking at the image..."
 
-#: app/templates/chat.html:488
+#: app/templates/chat.html:489
 msgid "tool_net_dns"
 msgstr "tool_net_dns"
 
-#: app/templates/chat.html:489
+#: app/templates/chat.html:490
 msgid "tool_net_whois"
 msgstr "tool_net_whois"
 
-#: app/templates/chat.html:490
+#: app/templates/chat.html:491
 msgid "tool_net_ping"
 msgstr "tool_net_ping"
 
-#: app/templates/chat.html:491
+#: app/templates/chat.html:492
 msgid "tool_net_trace"
 msgstr "tool_net_trace"
 
-#: app/templates/chat.html:492
+#: app/templates/chat.html:493
 msgid "tool_net_ports"
 msgstr "tool_net_ports"
 
-#: app/templates/chat.html:493
+#: app/templates/chat.html:494
 msgid "tool_net_http"
 msgstr "tool_net_http"
 
-#: app/templates/chat.html:494
+#: app/templates/chat.html:495
 msgid "tool_net_speed"
 msgstr "tool_net_speed"
 
-#: app/templates/chat.html:495
+#: app/templates/chat.html:496
 msgid "Checking FLAI..."
 msgstr "Checking FLAI..."
 
-#: app/templates/chat.html:496 app/templates/chat.html:522
+#: app/templates/chat.html:497 app/templates/chat.html:523
 msgid "🐍 Running Python..."
 msgstr "🐍 Running Python..."
 
-#: app/templates/chat.html:497
+#: app/templates/chat.html:498
 msgid "Preparing resources..."
 msgstr "⏳ Preparing resources..."
 
-#: app/templates/chat.html:498
+#: app/templates/chat.html:499
 msgid "Waiting for the GPU..."
 msgstr "⏳ Waiting for the GPU..."
 
-#: app/templates/chat.html:499
+#: app/templates/chat.html:500
 msgid "Generating music..."
 msgstr "🎵 Generating music..."
 
-#: app/templates/chat.html:500 app/templates/chat.html:501
+#: app/templates/chat.html:501 app/templates/chat.html:502
 msgid "Analyzing request..."
 msgstr "🔍 Analyzing request..."
 
-#: app/templates/chat.html:502
+#: app/templates/chat.html:503
 msgid "Analyzing image..."
 msgstr "🔍 Analyzing image..."
 
-#: app/templates/chat.html:503
+#: app/templates/chat.html:504
 msgid "👁️ Looking at the image..."
 msgstr "👁️ Looking at the image..."
 
-#: app/templates/chat.html:504
+#: app/templates/chat.html:505
 msgid "Analyzing prompt..."
 msgstr "🔍 Analyzing prompt..."
 
-#: app/templates/chat.html:505
+#: app/templates/chat.html:506
 msgid "Generating video..."
 msgstr "🎬 Generating video..."
 
-#: app/templates/chat.html:506
+#: app/templates/chat.html:507
 msgid "Generating image..."
 msgstr "🎨 Generating image..."
 
-#: app/templates/chat.html:507
+#: app/templates/chat.html:508
 msgid "Editing image..."
 msgstr "✏️ Editing image..."
 
-#: app/templates/chat.html:508
+#: app/templates/chat.html:509
 msgid "Loading reasoning model..."
 msgstr "🧠 Loading reasoning model..."
 
-#: app/templates/chat.html:509
+#: app/templates/chat.html:510
 msgid "Loading the model..."
 msgstr "Loading the model..."
 
-#: app/templates/chat.html:510
+#: app/templates/chat.html:511
 msgid "Thinking..."
 msgstr "🤔 Thinking..."
 
-#: app/templates/chat.html:511
+#: app/templates/chat.html:512
 msgid "Searching documents..."
 msgstr "📚 Searching documents..."
 
-#: app/templates/chat.html:512 app/templates/chat.html:516
+#: app/templates/chat.html:513 app/templates/chat.html:517
 #, python-format
 msgid "Found %s fragments, preparing the answer..."
 msgstr "Found %s fragments, preparing the answer..."
 
-#: app/templates/chat.html:513
+#: app/templates/chat.html:514
 msgid "Searching the web..."
 msgstr "🌐 Searching the web..."
 
-#: app/templates/chat.html:514
+#: app/templates/chat.html:515
 #, python-format
 msgid "Found %s results, preparing the answer..."
 msgstr "Found %s results, preparing the answer..."
 
-#: app/templates/chat.html:515
+#: app/templates/chat.html:516
 msgid "Searching your conversation history..."
 msgstr "🗨 Searching your conversation history..."
 
-#: app/templates/chat.html:517
+#: app/templates/chat.html:518
 msgid "Getting time..."
 msgstr "🕐 Getting time..."
 
-#: app/templates/chat.html:518
+#: app/templates/chat.html:519
 msgid "Calculating..."
 msgstr "🔢 Calculating..."
 
-#: app/templates/chat.html:519
+#: app/templates/chat.html:520
 msgid "Calculating date..."
 msgstr "📅 Calculating date..."
 
-#: app/templates/chat.html:520
+#: app/templates/chat.html:521
 msgid "📄 Writing the document..."
 msgstr "📄 Writing the document..."
 
-#: app/templates/chat.html:521
+#: app/templates/chat.html:522
 msgid "🎨 Creating an SVG document..."
 msgstr "🎨 Creating an SVG document..."
 
-#: app/templates/chat.html:523
+#: app/templates/chat.html:524
 msgid "👀 Watching the video..."
 msgstr "👀 Watching the video..."
 
-#: app/templates/chat.html:524
+#: app/templates/chat.html:525
 msgid "🎧 Isolating the voice..."
 msgstr "🎧 Isolating the voice..."
 
-#: app/templates/chat.html:525
+#: app/templates/chat.html:526
 msgid "🎚️ Separating the stems..."
 msgstr "🎚️ Separating the stems..."
 
-#: app/templates/chat.html:526
+#: app/templates/chat.html:527
 msgid "✏️ Editing the document..."
 msgstr "✏️ Editing the document..."
 
-#: app/templates/chat.html:527
+#: app/templates/chat.html:528
 msgid "↩️ Restoring the earlier version..."
 msgstr "↩️ Restoring the earlier version..."
 
-#: app/templates/chat.html:528
+#: app/templates/chat.html:529
 msgid "⚙️ Working..."
 msgstr "⚙️ Working..."
 
-#: app/templates/chat.html:529
+#: app/templates/chat.html:530
 msgid "Deep analysis: reading documents"
 msgstr "🔬 Deep analysis: reading documents"
 
-#: app/templates/chat.html:530
+#: app/templates/chat.html:531
 #, python-format
 msgid "Deep analysis: phase %s"
 msgstr "🔬 Deep analysis: phase %s"
 
-#: app/templates/chat.html:531
+#: app/templates/chat.html:532
 msgid "Deep analysis: searching the web"
 msgstr "🔬 Deep analysis: searching the web"
 
-#: app/templates/chat.html:532
+#: app/templates/chat.html:533
 msgid "Deep analysis: calling sub-model"
 msgstr "🔬 Deep analysis: calling sub-model"
 
-#: app/templates/chat.html:533
+#: app/templates/chat.html:534
 msgid "Deep analysis: composing the answer"
 msgstr "🔬 Deep analysis: composing the answer"
 
-#: app/templates/chat.html:534
+#: app/templates/chat.html:535
 msgid "Starting web crawl..."
 msgstr "🕸️ Starting web crawl..."
 
-#: app/templates/chat.html:535
+#: app/templates/chat.html:536
 #, python-format
 msgid "Crawling page %s..."
 msgstr "🕸️ Crawling page %s..."
 
-#: app/templates/chat.html:536
+#: app/templates/chat.html:537
 msgid "Indexing crawled content..."
 msgstr "🕸️ Indexing crawled content..."
 
-#: app/templates/chat.html:537
+#: app/templates/chat.html:538
 #, python-format
 msgid "Deep analysis (%s steps)"
 msgstr "🔬 Deep analysis (%s steps)"
 
-#: app/templates/chat.html:538
+#: app/templates/chat.html:539
 msgid "s"
 msgstr "s"
 
-#: app/templates/chat.html:539
+#: app/templates/chat.html:540
 msgid "Making the plan..."
 msgstr "Making the plan..."
 
-#: app/templates/chat.html:540
+#: app/templates/chat.html:541
 msgid "Extracting the visual continuity sheet..."
 msgstr "📐 Extracting the visual continuity sheet..."
 
-#: app/templates/chat.html:541
+#: app/templates/chat.html:542
 msgid "Could not build the visual continuity sheet — images continue without it."
 msgstr ""
 "⚠️ Could not build the visual continuity sheet — images continue without "
 "it."
 
-#: app/templates/chat.html:542
+#: app/templates/chat.html:543
 msgid "Creating index for document..."
 msgstr "Creating index for document..."
 
-#: app/templates/chat.html:543
+#: app/templates/chat.html:544
 msgid "Capturing snapshot..."
 msgstr "📹 Capturing snapshot..."
 
-#: app/templates/chat.html:544
+#: app/templates/chat.html:545
 msgid "Step"
 msgstr "Step"
 
-#: app/templates/chat.html:545
+#: app/templates/chat.html:546
 msgid "minute_abbr"
 msgstr "m"
 
-#: app/templates/chat.html:546
+#: app/templates/chat.html:547
 msgid "second_abbr"
 msgstr "s"
 
-#: app/templates/chat.html:547
+#: app/templates/chat.html:548
 msgid "timer_zero"
 msgstr "0s"
 
-#: app/templates/chat.html:584
+#: app/templates/chat.html:585
 msgid "Show the path between two nodes"
 msgstr "Show the path between two nodes"
 
-#: app/templates/chat.html:585
+#: app/templates/chat.html:586
 msgid "Find a node"
 msgstr "Find a node"
 
-#: app/templates/chat.html:587
+#: app/templates/chat.html:588
 msgid "Show or hide relation types"
 msgstr "Show or hide relation types"
 
-#: app/templates/chat.html:587
+#: app/templates/chat.html:588
 msgid "Relations"
 msgstr "Relations"
 

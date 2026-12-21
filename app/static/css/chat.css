@@ -1417,6 +1417,32 @@ body.document-preview-mode .context-info-container {
     background-color: var(--flai-surface);
 }
 
+.document-preview-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.document-preview-tab {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--flai-text);
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.document-preview-tab.active {
+    border-color: var(--flai-accent);
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_hover);
+}
+
+.document-preview-content {
+    min-height: 0;
+}
+
 .document-preview-frame {
     display: block;
     width: 100%;

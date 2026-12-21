@@ -27,12 +27,24 @@ class ConversionError(ValueError):
 
 
 def _converter_instance():
-    """Create the Docling converter lazily: models load on the first request."""
+    """Create the Docling converter lazily: models load on the first request.
+
+    Docling's OCR stage is disabled: scanned PDFs keep the application's own
+    VLM page-OCR path, and the RapidOCR stage writes into its installed package
+    directory (read-only in this container). Text PDFs still get layout, tables
+    and formulas from Docling.
+    """
     global _converter
     if _converter is None:
-        from docling.document_converter import DocumentConverter
+        from docling.datamodel.base_models import InputFormat
+        from docling.datamodel.pipeline_options import PdfPipelineOptions
+        from docling.document_converter import DocumentConverter, PdfFormatOption
 
-        _converter = DocumentConverter()
+        pdf_options = PdfPipelineOptions()
+        pdf_options.do_ocr = False
+        _converter = DocumentConverter(
+            format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pdf_options)}
+        )
     return _converter
 
 

@@ -179,11 +179,44 @@
         </div>
         <div class="message-input">
             <input type="text" id="message-input" placeholder="{{ _('Enter message...') }}" autocomplete="off">
-            <button id="voice-record-button" class="voice-record-button" title="{{ _('Record voice message') }}">🎤</button>
+            <button id="voice-record-button" type="button" class="voice-record-button" title="{{ _('Record voice message') }}" aria-label="{{ _('Record voice message') }}" data-tooltip="{{ _('Record voice message') }}">🎤</button>
+            <button id="voice-dialog-button" type="button" class="voice-dialog-button" title="{{ _('Voice dialog') }}" aria-label="{{ _('Voice dialog') }}" data-tooltip="{{ _('Voice dialog') }}">🗣️</button>
             <input type="file" id="file-input" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.txt,.md,.markdown,.html,.htm,.odt,.rtf,.csv,.json,.epub,.xlsx,.xls,.pptx,.fb2,.xml,.yaml,.yml,.toml,.ini,.cfg,.log,.eml" multiple class="hidden">
             <button id="attach-file-button">📎</button>
             <button id="send-button">{{ _('Send') }}</button>
             <button id="retry-task-button" title="{{ _('Restart task') }}" style="display:none">🔄 {{ _('Restart task') }}</button>
+        </div>
+
+        <div class="voice-choice-sheet" id="voice-choice-sheet" hidden>
+            <div class="voice-choice-backdrop" data-voice-choice-close></div>
+            <div class="voice-choice-panel" role="dialog" aria-modal="true" aria-labelledby="voice-choice-title">
+                <h3 class="voice-choice-title" id="voice-choice-title">{{ _('What should I do with the voice?') }}</h3>
+                <button type="button" class="voice-choice-action" id="voice-choice-message">
+                    <span class="voice-choice-icon" aria-hidden="true">🎤</span>
+                    <span class="voice-choice-text"><strong>{{ _('Voice message') }}</strong><small>{{ _('Record and send to chat') }}</small></span>
+                </button>
+                <button type="button" class="voice-choice-action voice-choice-action-primary" id="voice-choice-dialog">
+                    <span class="voice-choice-icon" aria-hidden="true">🗣️</span>
+                    <span class="voice-choice-text"><strong>{{ _('Voice dialog') }}</strong><small>{{ _('Talk aloud — answers will be spoken') }}</small></span>
+                </button>
+                <button type="button" class="voice-choice-cancel" data-voice-choice-close>{{ _('Cancel') }}</button>
+            </div>
+        </div>
+
+        <div class="voice-dialog-panel" id="voice-dialog-panel" hidden>
+            <div class="voice-dialog-head">
+                <span class="voice-dialog-title">🗣️ {{ _('Voice dialog') }}</span>
+                <span class="voice-dialog-status" id="voice-dialog-status" data-state="idle">{{ _('Ready') }}</span>
+                <button type="button" class="voice-dialog-close" id="voice-dialog-close" title="{{ _('Close') }}" aria-label="{{ _('Close') }}">✕</button>
+            </div>
+            <div class="voice-dialog-hint" id="voice-dialog-hint">{{ _('Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud.') }}</div>
+            <div class="voice-dialog-stage" id="voice-dialog-stage" aria-live="polite"></div>
+            <button type="button" class="voice-dialog-talk" id="voice-dialog-talk-button">{{ _('Talk') }}</button>
+            <label class="voice-dialog-vad">
+                <input type="checkbox" id="voice-dialog-vad-toggle">
+                <span>{{ _('Listen on pause') }}<small>{{ _('Sends the phrase when you stop speaking') }}</small></span>
+            </label>
+            <div class="voice-dialog-lock">{{ _('🎤 is unavailable while voice dialog is open') }}</div>
         </div>
     </div>
 </div>
@@ -201,6 +234,8 @@ if (window.CURRENT_SESSION_KIND) document.body.classList.add('service-chat');
 window.CURRENT_USER_LOGIN = {{ session.get('login', '')|tojson }};
 window.FLAI_MAX_CHAT_IMAGES = {{ config.MAX_CHAT_IMAGES|tojson }};
 window.FLAI_MAX_CHAT_AUDIO = {{ config.MAX_CHAT_AUDIO|tojson }};
+window.FLAI_VOICE_DIALOG_ENABLED = {{ config.VOICE_DIALOG_ENABLED|tojson }};
+window.FLAI_VOICE_DIALOG_MAX_SECONDS = {{ config.VOICE_DIALOG_MAX_SECONDS|tojson }};
 window.CURRENT_RESPONSE_STYLE = {{ session.get('response_style', 'neutral')|tojson }};
 window.CURRENT_EMBEDDING_MODEL = {{ embedding_model|tojson }};
 window.CONTEXT_WINDOW = {{ context_window|tojson }};
@@ -562,7 +597,28 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'second_abbr': {{ _('second_abbr')|tojson }},
     'timer_zero': {{ _('timer_zero')|tojson }},
     'scheduler_chat_reminder': {{ _('🔔 Scheduler: reminders')|tojson }},
-    'scheduler_chat_action': {{ _('🛠️ Scheduler: actions')|tojson }}
+    'scheduler_chat_action': {{ _('🛠️ Scheduler: actions')|tojson }},
+    'voice_choice_title': {{ _('What should I do with the voice?')|tojson }},
+    'voice_choice_message': {{ _('Voice message')|tojson }},
+    'voice_choice_message_hint': {{ _('Record and send to chat')|tojson }},
+    'voice_choice_dialog': {{ _('Voice dialog')|tojson }},
+    'voice_choice_dialog_hint': {{ _('Talk aloud — answers will be spoken')|tojson }},
+    'voice_dialog_idle': {{ _('Ready')|tojson }},
+    'voice_dialog_listening': {{ _('Listening...')|tojson }},
+    'voice_dialog_transcribing': {{ _('Recognizing...')|tojson }},
+    'voice_dialog_queued': {{ _('Waiting in queue...')|tojson }},
+    'voice_dialog_thinking': {{ _('Thinking...')|tojson }},
+    'voice_dialog_preparing': {{ _('Preparing microphone...')|tojson }},
+    'voice_dialog_speaking': {{ _('Speaking...')|tojson }},
+    'voice_dialog_talk': {{ _('Talk')|tojson }},
+    'voice_dialog_stop_recording': {{ _('Stop recording')|tojson }},
+    'voice_dialog_interrupt': {{ _('Stop / Interrupt')|tojson }},
+    'voice_dialog_pause_voice': {{ _('Listen on pause')|tojson }},
+    'voice_dialog_pause_hint': {{ _('Sends the phrase when you stop speaking')|tojson }},
+    'voice_dialog_mic_locked': {{ _('🎤 is unavailable while voice dialog is open')|tojson }},
+    'voice_dialog_hint': {{ _('Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud.')|tojson }},
+    'voice_dialog_mic_busy': {{ _('Finish the voice message recording first.')|tojson }},
+    'voice_dialog_error': {{ _('Voice dialog error')|tojson }}
 });
 window.CURRENT_LANG = '{{ session.get("language", "ru") }}';
 {% if config.get('DEBUG_TRANSLATIONS') %}
@@ -583,6 +639,7 @@ if (window.DEBUG_JS) console.log('Chat TRANSLATIONS merged:', window.TRANSLATION
 <script src="{{ url_for('static', filename='js/chat-branches.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-tts.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-recording.js', v=config.STATIC_VERSION) }}"></script>
+<script src="{{ url_for('static', filename='js/chat-voice-dialog.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-export.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-scheduler.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/events.js', v=config.STATIC_VERSION) }}"></script>

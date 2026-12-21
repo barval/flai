@@ -13,6 +13,7 @@ await startRecording();
 }
 async function startRecording() {
 if (isRecordingLocked) return;
+if (typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) return;
 // The recording is one audio item of the message (3 files + a voice is the
 // cap), so a full attachment set must not start a new one.
 if (typeof audioAttachmentCount === 'function' && audioAttachmentCount() >= MAX_CHAT_AUDIO) {

@@ -7,7 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from app.text_hygiene import sanitize_foreign_script_insertions as clean
+from app.text_hygiene import (
+    normalize_answer_sentinels,
+)
+from app.text_hygiene import (
+    sanitize_foreign_script_insertions as clean,
+)
 
 
 @pytest.mark.unit
@@ -43,5 +48,15 @@ def test_plain_text_without_cjk_is_unchanged():
 @pytest.mark.unit
 def test_answer_saving_applies_the_sanitizer():
     source = Path("app/queue.py").read_text(encoding="utf-8")
-    assert "sanitize_foreign_script_insertions(text)" in source
+    assert "normalize_answer_sentinels(sanitize_foreign_script_insertions(text))" in source
     assert "sanitize_foreign_script_insertions(self._sanitize_tool_service_text(full_response))" in source
+
+
+@pytest.mark.unit
+def test_transliterated_russian_image_sentinel_is_repaired():
+    text = "=== ТЕКСТ НА ИЗОБРАЖЕНИИ ===\nTEKST OTSTSUTSTVUYET"
+    assert normalize_answer_sentinels(text) == "=== ТЕКСТ НА ИЗОБРАЖЕНИИ ===\nТЕКСТ ОТСУТСТВУЕТ"
+    assert normalize_answer_sentinels("Обычный текст без маркера.") == "Обычный текст без маркера."
+    prompts = Path("prompts/ru")
+    for name in ("image.template", "rlm_image.template"):
+        assert "только кириллицей" in (prompts / name).read_text(encoding="utf-8")

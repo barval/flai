@@ -169,7 +169,21 @@ startSseWatchdog();
 startSseReconcile();
 
 function handleEvent(event) {
+    try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('flai-voice-event', { detail: event }));
+        }
+    } catch (e) {
+        // voice-dialog hooks are optional
+    }
     switch (event.type) {
+        case 'voice_stage':
+            if (typeof window.onVoiceDialogStage === 'function') {
+                window.onVoiceDialogStage(event.data);
+            }
+            break;
+        case 'voice_prelude':
+            break;
         case 'result_completed':
             onResultCompleted(event.data);
             break;

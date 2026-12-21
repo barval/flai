@@ -10170,3 +10170,75 @@ msgstr "Could not connect to video generation service"
 
 #~ msgid "Wait for the first answer; the model is loaded on demand."
 #~ msgstr "Wait for the first answer; the model is loaded on demand."
+
+msgid "Voice dialog is disabled"
+msgstr "Voice dialog is disabled"
+
+msgid "No audio received"
+msgstr "No audio received"
+
+msgid "No text to answer"
+msgstr "No text to answer"
+
+msgid "Failed to get an answer from the model"
+msgstr "Failed to get an answer from the model"
+
+msgid "Voice dialog"
+msgstr "Voice dialog"
+
+msgid "What should I do with the voice?"
+msgstr "What should I do with the voice?"
+
+msgid "Voice message"
+msgstr "Voice message"
+
+msgid "Record and send to chat"
+msgstr "Record and send to chat"
+
+msgid "Talk aloud — answers will be spoken"
+msgstr "Talk aloud — answers will be spoken"
+
+msgid "Ready"
+msgstr "Ready"
+
+msgid "Listening..."
+msgstr "Listening..."
+
+msgid "Recognizing..."
+msgstr "Recognizing..."
+
+msgid "Waiting in queue..."
+msgstr "Waiting in queue..."
+
+msgid "Speaking..."
+msgstr "Speaking..."
+
+msgid "Talk"
+msgstr "Talk"
+
+msgid "Stop recording"
+msgstr "Stop recording"
+
+msgid "Stop / Interrupt"
+msgstr "Stop / Interrupt"
+
+msgid "Listen on pause"
+msgstr "Listen on pause"
+
+msgid "Sends the phrase when you stop speaking"
+msgstr "Sends the phrase when you stop speaking"
+
+msgid "🎤 is unavailable while voice dialog is open"
+msgstr "🎤 is unavailable while voice dialog is open"
+
+msgid "Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud."
+msgstr "Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud."
+
+msgid "Finish the voice message recording first."
+msgstr "Finish the voice message recording first."
+
+msgid "Voice dialog error"
+msgstr "Voice dialog error"
+
+msgid "Preparing microphone..."
+msgstr "Preparing microphone..."

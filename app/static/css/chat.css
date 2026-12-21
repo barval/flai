@@ -3367,3 +3367,322 @@ body.dark-theme .context-usage-high {
     padding: 0.1rem 0.25rem;
 }
 .branch-switcher button:disabled { opacity: 0.35; cursor: default; }
+
+/* ===== STAGE-1 VOICE DIALOG ===== */
+.message-input #voice-record-button,
+.message-input #voice-dialog-button {
+    position: relative;
+    font-size: 1.2rem;
+}
+
+.message-input .voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+    border: none;
+    border-radius: 8px;
+    padding: 0.8rem;
+    cursor: pointer;
+    transition: background-color 0.3s, transform 0.15s;
+}
+
+.message-input .voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+    transform: translateY(-1px);
+}
+
+.message-input #voice-record-button[data-tooltip]::after,
+.message-input #voice-dialog-button[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%) translateY(3px);
+    padding: 0.32rem 0.55rem;
+    border-radius: 7px;
+    background: var(--flai-text);
+    color: var(--flai-surface);
+    font-size: 0.74rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 80;
+    box-shadow: 0 5px 16px rgba(15, 23, 42, 0.22);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+
+.message-input #voice-record-button[data-tooltip]:hover::after,
+.message-input #voice-record-button[data-tooltip]:focus-visible::after,
+.message-input #voice-dialog-button[data-tooltip]:hover::after,
+.message-input #voice-dialog-button[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+.voice-choice-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 1150;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0.5rem;
+}
+
+.voice-choice-sheet[hidden],
+.voice-dialog-panel[hidden] {
+    display: none !important;
+}
+
+.voice-choice-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.voice-choice-panel {
+    position: relative;
+    width: min(100%, 430px);
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+    border-radius: 18px 18px 14px 14px;
+    padding: 0.85rem 0.85rem 0.7rem;
+    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.22);
+}
+
+.voice-choice-title {
+    margin: 0 0 0.65rem;
+    text-align: center;
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+.voice-choice-action {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.65rem;
+    margin-bottom: 0.5rem;
+    text-align: left;
+    border: 1px solid var(--flai-border);
+    border-radius: 12px;
+    background: var(--flai-surface_soft);
+    color: var(--flai-text);
+    cursor: pointer;
+}
+
+.voice-choice-action-primary {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+}
+
+.voice-choice-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface);
+    font-size: 1.2rem;
+}
+
+.voice-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    font-size: 0.86rem;
+}
+
+.voice-choice-text small {
+    color: var(--flai-text_muted);
+    font-size: 0.74rem;
+    line-height: 1.25;
+}
+
+.voice-choice-cancel {
+    width: 100%;
+    padding: 0.45rem;
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.voice-dialog-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin-top: 0.5rem;
+    padding: 0.75rem 0.85rem 0.85rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 14px;
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    flex-shrink: 0;
+    padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 0));
+}
+
+body.voice-dialog-active .message-input {
+    display: none !important;
+}
+
+body.voice-dialog-active .tts-button {
+    display: none !important;
+}
+
+body.service-chat #voice-dialog-button,
+body.service-chat #voice-dialog-panel,
+body.service-chat #voice-choice-sheet,
+body.document-preview-mode #voice-dialog-panel,
+body.document-preview-mode #voice-choice-sheet {
+    display: none !important;
+}
+
+.voice-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.voice-dialog-title {
+    font-size: 0.98rem;
+    font-weight: 700;
+}
+
+.voice-dialog-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface_soft);
+    color: var(--flai-text_muted);
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+.voice-dialog-status[data-state="listening"],
+.voice-dialog-status[data-state="speaking"] {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+
+.voice-dialog-status[data-state="error"] {
+    border-color: var(--flai-danger);
+    color: var(--flai-danger);
+}
+
+.voice-dialog-close {
+    margin-left: auto;
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 1.15rem;
+    line-height: 1;
+    padding: 0.2rem 0.35rem;
+    cursor: pointer;
+}
+
+.voice-dialog-hint {
+    color: var(--flai-text_muted);
+    font-size: 0.78rem;
+    line-height: 1.35;
+}
+
+.voice-dialog-stage {
+    min-height: 1.15rem;
+    color: var(--flai-text);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.voice-dialog-talk {
+    width: 100%;
+    min-height: 3.2rem;
+    border: 0;
+    border-radius: 12px;
+    background: var(--flai-accent);
+    color: var(--flai-text_on_color);
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 5px 16px rgba(var(--flai-accent-rgb), 0.28);
+}
+
+.voice-dialog-talk:hover {
+    background: var(--flai-accent_hover);
+}
+
+.voice-dialog-talk.recording {
+    background: var(--flai-danger);
+    color: var(--flai-text_on_color);
+    animation: pulse 1.5s infinite;
+}
+
+.voice-dialog-vad {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 10px;
+    background: var(--flai-surface_soft);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.voice-dialog-vad input {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-vad small {
+    display: block;
+    margin-top: 0.1rem;
+    color: var(--flai-text_muted);
+    font-size: 0.72rem;
+    line-height: 1.25;
+}
+
+.voice-dialog-lock {
+    color: var(--flai-text_muted);
+    font-size: 0.72rem;
+}
+
+@media (max-width: 768px) {
+    #voice-dialog-button {
+        display: none !important;
+    }
+
+    body.voice-dialog-active .rlm-controls {
+        display: none !important;
+    }
+
+    .voice-choice-sheet {
+        padding: 0.35rem;
+    }
+
+    .voice-choice-panel {
+        border-radius: 18px 18px 12px 12px;
+    }
+
+    .voice-dialog-panel {
+        margin-top: 0;
+        border-radius: 12px;
+    }
+
+    .voice-dialog-talk {
+        min-height: 3rem;
+        font-size: 0.96rem;
+    }
+}

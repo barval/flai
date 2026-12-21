@@ -1121,8 +1121,13 @@ function setTaskMode(active, task) {
     const showSend = !active || awaiting || draft;
     if (sendBtn) sendBtn.style.display = showSend ? '' : 'none';
     const voiceBtn = document.getElementById('voice-record-button');
+    const voiceDialogBtn = document.getElementById('voice-dialog-button');
     const attachBtn = document.getElementById('attach-file-button');
     const rlmLabel = document.getElementById('rlm-toggle-label');
+    if (active && typeof window.closeVoiceDialog === 'function' && typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) {
+        window.closeVoiceDialog(true);
+    }
+    if (voiceDialogBtn) voiceDialogBtn.style.display = (!active || draft || awaiting) ? '' : 'none';
     if (!input) return;
     if (!active) {
         input.readOnly = false;

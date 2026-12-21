@@ -20,7 +20,11 @@ also delivers the two remaining v14.3 items: structured PDF/DOCX extraction
 through the optional `with-docling` CPU sidecar with the built-in extractors as
 fallback, and the `run_python` chat tool backed by the optional
 `with-code-interpreter` CPU sandbox (pandas/matplotlib/openpyxl, per-run
-workspace, quotas and audit, output files saved as documents).
+workspace, quotas and audit, output files saved as documents). It also adds the
+stage-1 turn-based voice dialog: desktop `🎤` and `🗣️` icon buttons, a mobile
+mic bottom sheet, a voice panel with push-to-talk/VAD, a compact history-only
+prompt path with no kernel/tools, sentence TTS and barge-in, sharing the
+existing queue and `_gpu_lock` with all other users.
 
 **v14.2 was signed off on 2026-12-20.** The line carries clickable RAG source
 citations, instant search with session groups and pinning, the installable PWA with
@@ -116,13 +120,10 @@ Ordered development plan for the following release lines. Each item still needs 
 and a measurement on the reference hardware before implementation; the release numbers are targets,
 not commitments.
 
-- **v14.4 — streaming voice.**
-  - **Voice dialog, stage 1** — client-side VAD and push-to-talk, chunked transcription, reuse of
-    sentence-level TTS (`chat-tts.js`), barge-in and cancellation. Full duplex remains a later
-    stage after latency and echo measurements.
-  - **Voice cloning (optional/research)** — CosyVoice 2 or F5-TTS as an optional sidecar only after
-    checking code and weight licences, hardware budget and consent/abuse policy; not part of the
-    first voice milestone.
+- **v14.4+ — future voice work (research).**
+  - **Full-duplex voice dialog, stage 2** — only after measuring stage-1 latency and echo on the
+    reference hardware; the current turn-based mode shares the queue and does not reserve the GPU
+    while idle.
 
 - **v14.5+ — optional media.**
   - **3D asset generation (`with-3d` profile)** — TripoSR (or SPAR3D after its weight licence is

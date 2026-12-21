@@ -847,3 +847,36 @@
     border-color: var(--flai-border);
     color: var(--flai-text);
 }
+.dark-theme .message-input #voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+.dark-theme .message-input #voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+}
+.dark-theme .message-input #voice-record-button[data-tooltip]::after,
+.dark-theme .message-input #voice-dialog-button[data-tooltip]::after {
+    background: var(--flai-surface_alt);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+}
+.dark-theme .voice-choice-panel,
+.dark-theme .voice-dialog-panel {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action,
+.dark-theme .voice-dialog-vad {
+    background: var(--flai-surface);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action-primary {
+    background: var(--flai-accent_soft);
+    border-color: var(--flai-accent);
+}
+.dark-theme .voice-choice-icon {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+}

@@ -1054,6 +1054,9 @@ function setPreviewMode(active, name) {
     const inputArea = document.querySelector('.message-input');
 
     if (active) {
+        if (typeof window.closeVoiceDialog === 'function' && typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) {
+            window.closeVoiceDialog(true);
+        }
         document.body.classList.add('document-preview-mode');
         if (chatTitle) chatTitle.classList.add('hidden');
         if (taskTitle) taskTitle.classList.add('hidden');

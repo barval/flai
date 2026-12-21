@@ -10268,3 +10268,75 @@ msgstr "Не удалось подключиться к сервису гене�
 
 #~ msgid "Wait for the first answer; the model is loaded on demand."
 #~ msgstr "Подождите первый ответ; модель загружается по запросу."
+
+msgid "Voice dialog is disabled"
+msgstr "Голосовой диалог отключён"
+
+msgid "No audio received"
+msgstr "Аудио не получено"
+
+msgid "No text to answer"
+msgstr "Нет текста для ответа"
+
+msgid "Failed to get an answer from the model"
+msgstr "Не удалось получить ответ от модели"
+
+msgid "Voice dialog"
+msgstr "Голосовой диалог"
+
+msgid "What should I do with the voice?"
+msgstr "Что сделать с голосом?"
+
+msgid "Voice message"
+msgstr "Голосовое сообщение"
+
+msgid "Record and send to chat"
+msgstr "Записать и отправить в чат"
+
+msgid "Talk aloud — answers will be spoken"
+msgstr "Поговорить вслух — ответы будут озвучены"
+
+msgid "Ready"
+msgstr "Готов"
+
+msgid "Listening..."
+msgstr "Слушаю..."
+
+msgid "Recognizing..."
+msgstr "Распознаю..."
+
+msgid "Waiting in queue..."
+msgstr "Ожидаю очереди..."
+
+msgid "Speaking..."
+msgstr "Говорю..."
+
+msgid "Talk"
+msgstr "Говорить"
+
+msgid "Stop recording"
+msgstr "Остановить запись"
+
+msgid "Stop / Interrupt"
+msgstr "Остановить / Перебить"
+
+msgid "Listen on pause"
+msgstr "Слушать по паузе"
+
+msgid "Sends the phrase when you stop speaking"
+msgstr "Отправит фразу, когда вы замолчите"
+
+msgid "🎤 is unavailable while voice dialog is open"
+msgstr "🎤 недоступна, пока открыт голосовой диалог"
+
+msgid "Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud."
+msgstr "Нажмите «Говорить» или включите режим по паузе. Ответ появится в чате и будет озвучен."
+
+msgid "Finish the voice message recording first."
+msgstr "Сначала завершите запись голосового сообщения."
+
+msgid "Voice dialog error"
+msgstr "Ошибка голосового диалога"
+
+msgid "Preparing microphone..."
+msgstr "Подготовка микрофона..."

@@ -37,9 +37,33 @@
   saved as generated documents (PNG/SVG/CSV/XLSX/MD), and the tool is offered
   only while the sidecar answers `/health`. Tests:
   `tests/test_code_interpreter.py`.
+- **Stage-1 voice dialog in the web chat.** Desktop shows icon-only `🎤` and
+  `🗣️` buttons with localized tooltips; mobile keeps one `🎤` button that opens
+  a bottom sheet with «Voice message» and «Voice dialog». The dialog replaces
+  the input row with a panel (talk/interrupt, optional VAD, stages, close),
+  disables the one-shot microphone and message TTS while open, transcribes
+  through the existing Whisper client, and answers on a compact history-only
+  prompt with no kernel/tools over the shared chat queue and `_gpu_lock`.
+  Streamed answers are spoken sentence by sentence, barge-in cancels only the
+  caller's turn, and the microphone/playback are released on exit, error,
+  reload or session switch. Audio is not persisted. The compact prompt also
+  carries the session voice gender so Russian self-references agree with the
+  male/female TTS voice. Turns now pass through a three-layer combined triage:
+  ordinary dialog replies come from the same JSON call, time/reminders/FLAI help
+  run locally, and search/RAG/reasoning/media/long work play a localized
+  style-matched prelude and continue through the normal queue (`long_handoff`
+  returns the panel to chat). Tests: `tests/test_voice_dialog.py`,
+  `tests/test_voice_dialog_ui.py`, `tests/test_voice_triage.py`; benchmark:
+  `bench/voice_triage.py`.
 
 ### Fixed
 
+- **The Russian «ТЕКСТ ОТСУТСТВУЕТ» sentinel is repaired after image extraction.**
+  Qwen4 once returned the required Russian marker as the Latin transliteration
+  «TEKST OTSTSUTSTVUYET» in an image answer. The answer-save path now rewrites
+  those fixed transliterations to «ТЕКСТ ОТСУТСТВУЕТ», and the Russian image
+  prompts explicitly forbid Latin transliteration and the English «NO TEXT».
+  Tests: `tests/test_text_hygiene.py`.
 - **Queue polling no longer replaces a filtered session list with all sessions.**
   On mobile, `fetchQueueStatus()` rebuilt the sidebar from `sessionsForRender()`
   every poll while a search filter was active; sessions that did not contain the

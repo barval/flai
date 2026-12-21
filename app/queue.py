@@ -47,7 +47,7 @@ from .llamacpp_client import (
 from .model_config import get_model_config
 from .model_status import answer_model_type
 from .svg_answer import SvgBlockFilter
-from .text_hygiene import sanitize_foreign_script_insertions
+from .text_hygiene import normalize_answer_sentinels, sanitize_foreign_script_insertions
 from .tools import (
     MAX_TOOL_ITERATIONS,
     ToolCallLoopGuard,
@@ -1226,7 +1226,7 @@ class RedisRequestQueue:
         if req_type == "reasoning_task":
             return "slow"
         # Text tasks are fast
-        if req_type == "text":
+        if req_type in ("text", "voice_dialog"):
             return "fast"
         # Embeddings are short GPU calls — keep them off the slow worker that
         # serves user-facing video/image generation.
@@ -1488,7 +1488,7 @@ class RedisRequestQueue:
         if req_type == "doc_chat":
             return "none"  # indexing phase takes no llama.cpp model
 
-        if req_type == "text":
+        if req_type in ("text", "voice_dialog"):
             return "multimodal"
 
         if req_type == "api_embedding":
@@ -2515,9 +2515,9 @@ class RedisRequestQueue:
         later messages of the same task (camera: snapshot + description pair);
         the last message consumes the totals.
         """
-        cleaned_text = sanitize_foreign_script_insertions(text)
+        cleaned_text = normalize_answer_sentinels(sanitize_foreign_script_insertions(text))
         if cleaned_text != text:
-            self.app.logger.warning("answer cleanup: removed glued foreign-script fragment(s)")
+            self.app.logger.warning("answer cleanup: repaired glued foreign-script or sentinel text")
             text = cleaned_text
         # Consume the per-request usage account (real token counters wired by
         # the chat/reasoning/RLM processors). When it carries the submission
@@ -7568,6 +7568,214 @@ class RedisRequestQueue:
             stream=False,
         )
 
+    def _process_voice_dialog_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Route one voice-dialog turn through the three-layer voice triage.
+
+        Layer 1 (dialog): the combined triage call already produced the short
+        spoken reply, so no second LLM call is made. Layer 2 (time, reminder,
+        FLAI help) executes a local action. Layer 3 (search, RAG, reasoning,
+        media, camera, long jobs) publishes a prepared prelude phrase and hands
+        the original text to the existing chat pipeline through the same queue.
+        """
+        from app.voice_dialog import normalize_voice_history, voice_gender_instruction
+        from app.voice_triage import (
+            build_triage_messages,
+            is_long_handoff,
+            parse_triage_json,
+            pick_prelude,
+            prelude_category,
+            render_triage_system_prompt,
+        )
+        from modules.base import get_style_instruction
+
+        session_id = task["session_id"]
+        user_id = task["user_id"]
+        lang = task.get("lang", "ru")
+        request_data = task.get("data") or {}
+        transcript = str(request_data.get("text") or "").strip()
+        response_style = str(request_data.get("response_style") or "neutral")
+        started = time.time()
+
+        if not transcript:
+            return self._build_error_response(
+                session_id,
+                self.app.modules["base"]._("No text to answer", lang=lang),
+                0,
+                lang,
+                task=task,
+                user_id=user_id,
+            )
+
+        config = getattr(self.app, "config", {})
+        history_limit = int(config.get("VOICE_DIALOG_HISTORY_MESSAGES", 6) or 0)
+        history_chars = int(config.get("VOICE_DIALOG_HISTORY_MSG_CHARS", 400) or 400)
+
+        history: list[dict[str, str]] = []
+        if history_limit > 0:
+            try:
+                raw_history = db.get_session_text_history(
+                    session_id,
+                    max_messages=max(history_limit * 2, history_limit + 1),
+                    model_type="multimodal",
+                    lang=lang,
+                )
+                history = normalize_voice_history(
+                    raw_history,
+                    limit=history_limit,
+                    max_chars=history_chars,
+                    exclude_id=request_data.get("current_message_id"),
+                )
+            except Exception as exc:  # noqa: BLE001 - history is optional, not the turn
+                self.app.logger.warning(f"voice dialog: history read failed: {exc}")
+
+        now_for_prompt = get_current_time_in_timezone_for_db(self.app) or get_current_time_in_timezone(self.app) or ""
+        system_prompt = render_triage_system_prompt(
+            lang,
+            combined=True,
+            current_time_str=now_for_prompt,
+            style_instruction=get_style_instruction(lang, response_style),
+            voice_gender_instruction=voice_gender_instruction(lang, request_data.get("voice_gender")),
+        )
+        messages = build_triage_messages(system_prompt, transcript, history)
+        llamacpp = self.app.modules["base"].llamacpp
+
+        try:
+            raw_answer = llamacpp.chat(
+                messages,
+                model_type="multimodal",
+                lang=lang,
+                validate=False,
+                temperature=0.1,
+                response_format={"type": "json_object"},
+            )
+        except Exception as exc:  # noqa: BLE001 - return a localized error, don't leak str(e)
+            self.app.logger.error(f"voice dialog triage failed: {exc}", exc_info=True)
+            raw_answer = ""
+
+        try:
+            if not isinstance(raw_answer, str):
+                raise ValueError("triage answer is not text")
+            decision = parse_triage_json(raw_answer, combined=True)
+        except Exception as exc:  # noqa: BLE001 - malformed model JSON falls back safely
+            self.app.logger.warning(f"voice dialog triage parse failed: {exc}; raw={str(raw_answer)[:200]!r}")
+            return self._build_error_response(
+                session_id,
+                self.app.modules["base"]._("Failed to get an answer from the model", lang=lang),
+                round(time.time() - started, 1),
+                lang,
+                task=task,
+                user_id=user_id,
+            )
+
+        model_name = self._get_model_name("multimodal") or "unknown"
+
+        def finish(reply_text: str, *, is_error: bool = False) -> dict[str, Any]:
+            text = str(reply_text or "").strip()
+            if not text:
+                return self._build_error_response(
+                    session_id,
+                    self.app.modules["base"]._("Model returned empty response", lang=lang),
+                    round(time.time() - started, 1),
+                    lang,
+                    task=task,
+                    user_id=user_id,
+                )
+            process_time = round(time.time() - started, 1)
+            result = self._save_and_respond(
+                session_id,
+                text,
+                model_name,
+                process_time,
+                is_error=is_error,
+                extra={"model_type": "multimodal"},
+                response_style=response_style,
+                user_id=user_id,
+            )
+            if result.get("status") != "queued" and "session_id" not in result:
+                result["session_id"] = session_id
+            return result
+
+        if decision.action == "dialog":
+            return finish(decision.reply)
+
+        if decision.action == "time":
+            time_text = get_current_time_in_timezone(self.app, lang=lang)
+            if not time_text:
+                time_text = self.app.modules["base"]._("Current time unavailable", lang=lang)
+            return finish(time_text)
+
+        if decision.action == "reminder":
+            from app.tools import _exec_schedule_reminder
+
+            reminder_text = _exec_schedule_reminder(
+                {"app": self.app, "lang": lang, "user_id": user_id},
+                when=decision.when,
+                text=decision.text,
+            )
+            reminder_text = str(reminder_text or "").strip()
+            if not reminder_text.startswith("⚠️"):
+                reminder_text = reminder_text.lstrip("🔔 ").strip()
+            return finish(reminder_text, is_error=reminder_text.startswith("⚠️"))
+
+        if decision.action == "flai_help":
+            from app.help_checks import help_tool_text
+
+            return finish(help_tool_text("", login=user_id, lang=lang, app=self.app))
+
+        # Layer 3: prelude phrase + hand the original request to the normal chat
+        # pipeline. The queue worker is single-lane, so the new task starts after
+        # this handler returns; the client receives the prelude and requeue id
+        # before the new task's first token.
+        category = prelude_category(decision.action)
+        handoff = is_long_handoff(decision.action)
+        recent: list[str] = []
+        recent_key = f"voice_dialog:preludes:{user_id}"
+        try:
+            recent = [str(item) for item in (self.redis.lrange(recent_key, 0, 1) or [])]
+        except Exception:  # noqa: BLE001 - Redis helper is best-effort
+            recent = []
+        prelude = pick_prelude(lang, response_style, category, recent=recent)
+        if prelude:
+            try:
+                pipe = self.redis.pipeline()
+                pipe.lpush(recent_key, prelude)
+                pipe.ltrim(recent_key, 0, 1)
+                pipe.expire(recent_key, 3600)
+                pipe.execute()
+            except Exception:  # noqa: BLE001 - repetition avoidance is cosmetic
+                pass
+            self._publish_stream_event(
+                task,
+                "voice_prelude",
+                {"text": prelude, "category": category, "handoff": bool(handoff)},
+            )
+
+        user_message_id = request_data.get("current_message_id") or request_data.get("answer_parent_id")
+        chat_data = {
+            "type": "text",
+            "text": transcript,
+            "current_message_id": user_message_id,
+            "answer_parent_id": user_message_id,
+            "preview": transcript[:50],
+            "response_style": response_style,
+            "stream": True,
+        }
+        new_request_id, _position = self.add_request(
+            user_id,
+            session_id,
+            chat_data,
+            int(task.get("user_class", 2)),
+            lang=lang,
+        )
+        return {
+            "status": "queued",
+            "request_id": new_request_id,
+            "voice_prelude": prelude,
+            "voice_handoff": bool(handoff),
+            "session_id": session_id,
+            "transcript": transcript,
+        }
+
     def _process_text_task_stream(
         self,
         task: dict[str, Any],
@@ -9517,6 +9725,8 @@ class RedisRequestQueue:
             return self._process_api_embedding_task(task)
         if task_type == "api_transcribe":
             return self._process_api_transcribe_task(task)
+        if task_type == "voice_dialog":
+            return self._process_voice_dialog_task(task)
         if task_type == "api_image_edit":
             request_data = task.get("data", {})
             return self._process_image_edit_task(

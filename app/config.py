@@ -395,6 +395,17 @@ def load_config(app):
     app.config["SLM_TEMPORAL_DECAY_DAYS"] = int(os.getenv("SLM_TEMPORAL_DECAY_DAYS", 90))
     app.config["SLM_MIN_CONFIDENCE_FOR_DECAY"] = float(os.getenv("SLM_MIN_CONFIDENCE_FOR_DECAY", 0.5))
 
+    # Stage-1 turn-based voice dialog (desktop/mobile chat UI + compact LLM path)
+    app.config["VOICE_DIALOG_ENABLED"] = os.getenv("VOICE_DIALOG_ENABLED", "true").lower() in (
+        "true",
+        "1",
+        "yes",
+    )
+    app.config["VOICE_DIALOG_HISTORY_MESSAGES"] = int(os.getenv("VOICE_DIALOG_HISTORY_MESSAGES", 6))
+    app.config["VOICE_DIALOG_HISTORY_MSG_CHARS"] = int(os.getenv("VOICE_DIALOG_HISTORY_MSG_CHARS", 400))
+    app.config["VOICE_DIALOG_MAX_TOKENS"] = int(os.getenv("VOICE_DIALOG_MAX_TOKENS", 300))
+    app.config["VOICE_DIALOG_MAX_SECONDS"] = int(os.getenv("VOICE_DIALOG_MAX_SECONDS", 30))
+
     # TTS settings (selectable backend — exactly one URL is active in .env)
     app.config["KOKORO_URL"] = os.getenv("KOKORO_URL")
     app.config["KOKORO_TIMEOUT"] = int(os.getenv("KOKORO_TIMEOUT", 60))

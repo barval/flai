@@ -42,6 +42,24 @@ def _clean_segment(segment: str) -> str:
     return _CJK_RE.sub(_replace, segment)
 
 
+_RU_NO_TEXT_RE = re.compile(
+    r"\bTEKST\s+(?:OTSTSUTSTVUYET|OTSUTSTVUYET|OTSUTSTVUET|OTSTUTSTVUYET)\b",
+    re.IGNORECASE,
+)
+
+
+def normalize_answer_sentinels(text: str) -> str:
+    """Repair a Latin transliteration of the Russian image no-text sentinel.
+
+    The prompt asks for the exact phrase «ТЕКСТ ОТСУТСТВУЕТ», and Qwen4 once
+    emitted it as «TEKST OTSTSUTSTVUYET» in a Russian image extraction. Only
+    this fixed marker is rewritten; ordinary transliterated prose is untouched.
+    """
+    if not text or "tekst" not in text.lower():
+        return text
+    return _RU_NO_TEXT_RE.sub("ТЕКСТ ОТСУТСТВУЕТ", text)
+
+
 def sanitize_foreign_script_insertions(text: str) -> str:
     """Remove CJK/Kana/Hangul runs glued directly to Cyrillic/Latin letters.
 

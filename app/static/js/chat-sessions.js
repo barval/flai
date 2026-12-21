@@ -754,6 +754,9 @@ function switchSession(sessionId) {
         console.error('switchSession called with empty sessionId');
         return;
     }
+    if (typeof window.closeVoiceDialog === 'function' && typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) {
+        window.closeVoiceDialog(true);
+    }
 
     // Leave any open task view: the main window goes back to chat mode and
     // the session switch loads its own messages (silent = no reload here).

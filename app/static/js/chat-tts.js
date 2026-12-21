@@ -382,6 +382,7 @@ function restoreTTSButtonState() {
 }
 
 async function playTTS(button, messageElement) {
+    if (typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) return;
     try {
         const text = messageElement.dataset.cleanText || messageElement.dataset.rawText;
         if (!text) {

@@ -544,6 +544,7 @@ def create_app() -> FlaiApp:
         tasks,
         tts,
         uploads,
+        voice,
     )
     from .routes import (
         scheduler as scheduler_routes,
@@ -556,6 +557,7 @@ def create_app() -> FlaiApp:
     csrf.exempt(queue.api_sd_preview)
     csrf.exempt(queue.api_sd_step)
     app.register_blueprint(tts.bp)
+    app.register_blueprint(voice.bp)
     app.register_blueprint(messages.bp)
     app.register_blueprint(sessions.bp)
     app.register_blueprint(documents.bp)

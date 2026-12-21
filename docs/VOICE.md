@@ -1,6 +1,63 @@
 # Voice: Transcription and Speech Synthesis
 
 
+## Voice dialog (stage 1)
+
+The web chat has a turn-based voice dialog beside the one-shot voice message
+button. On desktop the input row shows two icon-only buttons with tooltips:
+`🎤` records a voice message as before and `🗣️` opens the voice dialog. On
+mobile the row keeps one `🎤` button; tapping it opens a bottom sheet with
+«Voice message» and «Voice dialog». While the dialog is open it replaces the
+input row with a panel (`Talk`, optional `Listen on pause` VAD, stage status,
+`Stop / Interrupt`, close), hides the one-shot microphone and per-message TTS
+buttons, and releases the microphone and playback on exit, error, reload or
+session switch.
+
+Each turn posts the recorded audio to `POST /api/voice/dialog/turn`. The route
+transcribes it with the existing Whisper client (one voice-dialog transcription
+at a time), saves the recognized text as a normal user message and enqueues a
+`voice_dialog` task on the same chat queue/priority class and `_gpu_lock` as
+other chat turns. The worker makes one compact combined triage call
+(`prompts/{ru,en}/voice_triage_combined.template`, JSON constrained) that returns
+the action, slots and — for ordinary conversation — the short spoken reply. It
+replaces the separate classifier-plus-answer calls: measured on the reference
+host over 49 Russian/English utterances, the combined call scored 100% routing
+against 98% for the separate flow and cut median time-to-first-sound from 1.84 s
+to 0.93 s (`bench/voice_triage.py`, dataset
+`tests/data/voice_triage_eval.jsonl`).
+
+The layers:
+- **Layer 1 — dialog:** the combined triage reply is saved directly; no second
+  LLM call. The prompt includes the session voice-gender instruction so Russian
+  self-references match the male/female TTS voice, a style instruction and the
+  bounded recent session history (`VOICE_DIALOG_HISTORY_MESSAGES`,
+  `VOICE_DIALOG_HISTORY_MSG_CHARS`).
+- **Layer 2 — local actions without a second LLM call:** current time/date is
+  formatted from the server clock; a reminder is created through the existing
+  scheduler (`_exec_schedule_reminder`, triage returns a concrete
+  `YYYY-MM-DD HH:MM` moment and text); FLAI help reads the existing help topic
+  list/checks (`help_tool_text`). `POST /api/voice/dialog/cancel` cancels only
+  the caller's turn (owner-checked).
+- **Layer 3 — external/heavy work:** the worker publishes a prepared prelude
+  phrase from `prompts/{ru,en}/voice_preludes_by_style.json` (5 variants per
+  each of `search`, `documents`, `reasoning`, `media`, `camera`,
+  `long_handoff` in every response style, avoiding the last two used phrases)
+  and hands the original transcript to the existing chat pipeline through the
+  same queue. The client speaks the prelude while the normal pipeline runs;
+  streamed results are spoken sentence by sentence. Video and background-task
+  actions use the `long_handoff` pool: after the prelude the voice panel closes
+  and the task continues in the chat with its normal notification.
+
+The mode is personal by session and history but does not reserve GPU/CPU while
+idle. Multiple users may have the panel open; their turns queue with ordinary
+chat fairness, background tasks yield as usual, and a running heavy GPU task is
+not preempted (the panel shows `Waiting in queue...` and allows cancel). A
+voice turn is bounded by `VOICE_DIALOG_MAX_TOKENS`; recording is capped by
+`VOICE_DIALOG_MAX_SECONDS`. `VOICE_DIALOG_ENABLED=false` hides the entry point
+and rejects the endpoint. Audio is not stored as an attachment; only the
+transcript and answer messages are saved.
+
+
 ## Whisper ASR
 
 Uses `onerahmet/openai-whisper-asr-webservice` (faster_whisper engine).

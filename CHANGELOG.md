@@ -40,6 +40,14 @@
 
 ### Fixed
 
+- **Queue polling no longer replaces a filtered session list with all sessions.**
+  On mobile, `fetchQueueStatus()` rebuilt the sidebar from `sessionsForRender()`
+  every poll while a search filter was active; sessions that did not contain the
+  query appeared in the results and had nothing to highlight in chat. The
+  filtered rows are now rebuilt from `sessionSearchResults` with updated queue
+  badges (or left alone), and the search query is updated immediately on input
+  so a quick tap cannot use the previous query. Tests:
+  `tests/test_session_search.py`.
 - **The session search filter always shows its clear button.** The native search
   cancel icon appeared only on hover; the field now has a permanent ✕ button with
   the localized «Clear filter» tooltip that clears the query, the chat highlights

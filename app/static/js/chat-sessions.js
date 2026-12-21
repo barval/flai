@@ -420,6 +420,7 @@ function runSessionSearch() {
                 ttsPlaying: currentPlayingSessionId === s.id
             })) : [];
             sessionSearchResults = rows;
+            window._lastFilteredSessionsJson = null;
             updateSessionsList(rows);
             return rows;
         })
@@ -858,9 +859,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const searchInput = document.getElementById('session-search-input');
     if (searchInput) {
         searchInput.addEventListener('input', function() {
+            sessionSearchQuery = this.value.trim();
             if (sessionSearchTimer) clearTimeout(sessionSearchTimer);
             sessionSearchTimer = setTimeout(() => {
                 sessionSearchQuery = this.value.trim();
+                window._lastFilteredSessionsJson = null;
                 runSessionSearch();
                 sessionSearchTimer = null;
             }, 200);

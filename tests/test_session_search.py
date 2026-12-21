@@ -118,6 +118,9 @@ def test_session_search_ui_highlights_matches_without_sidebar_snippets():
     assert "::-webkit-search-cancel-button" in css
     assert "applyPendingSearchHighlight" in messages
     assert "mark.search-hit" in css
+    queue = (ROOT / "app" / "static" / "js" / "chat-queue.js").read_text(encoding="utf-8")
+    assert "sessionSearchQuery" in queue
+    assert "sessionSearchResults" in queue
 
 
 @pytest.mark.unit

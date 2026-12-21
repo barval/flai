@@ -283,6 +283,7 @@ const TOOL_META = {
     net_http: ['📡', 'tool_net_http'],
     net_speed: ['📡', 'tool_net_speed'],
     flai_check: ['🩺', 'tool_flai_check'],
+    run_python: ['🐍', 'tool_run_python'],
 };
 
 function getToolLabel(toolName) {
@@ -333,6 +334,7 @@ const STAGE_LABEL_KEYS = {
     voice_isolating: 'stage_voice_isolating',
     separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
+    running_code: 'stage_running_code',
     editing_document: 'stage_editing_document',
     restoring_document: 'stage_restoring_document',
     rlm_reading: 'stage_rlm_reading',

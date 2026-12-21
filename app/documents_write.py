@@ -45,7 +45,7 @@ TEXT_FORMATS = {
     "lrc": ".lrc",
 }
 # Binary containers are rendered, not encoded: the model's input is still text/rows.
-BINARY_FORMATS = {"docx": ".docx", "xlsx": ".xlsx", "pdf": ".pdf"}
+BINARY_FORMATS = {"docx": ".docx", "xlsx": ".xlsx", "pdf": ".pdf", "png": ".png"}
 FORMAT_EXTENSIONS = {**TEXT_FORMATS, **BINARY_FORMATS}
 # A legacy ".doc" is a binary Word container this writer cannot produce; ".docx" is the
 # modern format the person opens it with. Measured 2026-11-27: a request for
@@ -249,12 +249,13 @@ def _payload(content: str, fmt: str, rows: list[list[str]] | None) -> str:
     return content
 
 
-def _render(format_key: str, content: str, rows, sheets) -> bytes:
+def _render(format_key: str, content: str, rows, sheets, raw_bytes: bytes | None = None) -> bytes:
     """The bytes a document of this format is made of.
 
     A text format stores what the caller wrote (plus a trailing newline); a container is
     drawn from the same source every time, which is what makes a re-render — and a rollback —
-    possible without keeping a copy of the rendered file.
+    possible without keeping a copy of the rendered file. A rendered PNG is the one binary
+    format that arrives as bytes from the code interpreter rather than from a body.
     """
     if format_key != "csv" and format_key not in BINARY_FORMATS and not str(content or "").strip():
         # An empty body used to reach the format validator and come back as
@@ -262,6 +263,13 @@ def _render(format_key: str, content: str, rows, sheets) -> bytes:
         # 2026-11-28: the model sent title/desc instead of content). The empty
         # body is the thing to say, and it is the thing the model can fix.
         raise DocumentWriteError("empty")
+    if format_key == "png":
+        if not raw_bytes:
+            raise DocumentWriteError("empty")
+        data = bytes(raw_bytes)
+        if len(data) > MAX_BINARY_BYTES:
+            raise DocumentWriteError("too_large_binary", str(len(data)))
+        return data
     if format_key in BINARY_FORMATS:
         data = _binary_payload(format_key, content, rows, sheets)
         if len(data) > MAX_BINARY_BYTES:
@@ -302,6 +310,7 @@ def write_document_file(
     append: bool = False,
     sheets: list | None = None,
     overwrite: bool = False,
+    raw_bytes: bytes | None = None,
 ) -> WrittenDocument:
     """Store one document, or extend one this tool wrote. Refuses before writing."""
     # Measured: a model mixed the XML pseudo-call into the JSON values —
@@ -335,7 +344,7 @@ def write_document_file(
         # inside markdown is still a page, not a document.
         raise DocumentWriteError("html_page")
 
-    data = _render(format_key, content, rows, sheets)
+    data = _render(format_key, content, rows, sheets, raw_bytes=raw_bytes)
     # Appending writes text; a container never reaches it (refused above).
     payload = "" if binary else data.decode("utf-8")
 
@@ -604,6 +613,11 @@ def _readable_target(user_id: str, target: str) -> dict:
     if doc is None:
         raise DocumentWriteError("not_found", wanted)
     return doc
+
+
+def resolve_readable_document(user_id: str, target: str) -> dict:
+    """Public wrapper for resolving a document the caller may read."""
+    return _readable_target(user_id, target)
 
 
 def _generated_text(doc: dict, wanted: int) -> tuple[str, int]:
@@ -1036,6 +1050,8 @@ def apply_document_edits(
     with _write_lock:
         doc = _generated_target(user_id, target)
         fmt = _format_of(doc)
+        if fmt == "png":
+            raise DocumentWriteError("edit_kind", "png")
         content, rows, sheets = _latest_generated_state(doc)
         new_content, new_rows, new_sheets, descriptors = apply_targeted_edits(
             fmt, content, rows, sheets, edits
@@ -1058,6 +1074,8 @@ def edit_document_file(
     with _write_lock:
         doc = _generated_target(user_id, target)
         fmt = _format_of(doc)
+        if fmt == "png":
+            raise DocumentWriteError("edit_kind", "png")
         data = _render(fmt, content, rows, sheets)
         return _replace_document(user_id, doc, data, fmt, content, rows, sheets, note or "edited")
 
@@ -1073,6 +1091,8 @@ def restore_document_version(
     with _write_lock:
         doc = _generated_target(user_id, target)
         fmt = _format_of(doc)
+        if fmt == "png":
+            raise DocumentWriteError("edit_kind", "png")
         history = db.get_document_versions(doc["id"])
         if version is None:
             if len(history) < 2:

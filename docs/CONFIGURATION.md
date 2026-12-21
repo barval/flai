@@ -63,6 +63,16 @@ LTX_VIDEO_TIMEOUT=10800         # Max video generation time (seconds)
 OCR_TIME_BUDGET_S=1800          # Scanned-PDF OCR budget per document task (0 = unlimited)
 INDEX_DAILY_LIMIT=100           # Documents one account may index per day (0 = unlimited)
 OCR_DAILY_PAGES=100             # Scanned pages one account may vision-OCR per day (0 = unlimited)
+DOCLING_ENABLED=false           # Structured PDF/DOCX extraction with the Docling sidecar
+DOCLING_URL=                    # Docling sidecar URL (--with-docling starts it)
+DOCLING_API_TOKEN=your_docling_token_here  # Bearer token shared with flai-docling
+DOCLING_TIMEOUT_S=300           # One conversion, sidecar side
+DOCLING_MAX_FILE_MB=100         # Largest file the sidecar accepts
+CODE_INTERPRETER_ENABLED=false  # Offer run_python in chat; enable with --with-code-interpreter
+CODE_INTERPRETER_URL=           # Sandbox URL (--with-code-interpreter starts it)
+CODE_INTERPRETER_API_TOKEN=your_code_interpreter_token_here  # Bearer token shared with the sandbox
+CODE_INTERPRETER_TIMEOUT_S=60   # Wall-clock limit for one Python run
+CODE_INTERPRETER_DAILY_RUNS=100 # Runs per account per day (0 = unlimited)
 ```
 
 **Video backend:**

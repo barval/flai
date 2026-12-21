@@ -24,6 +24,8 @@ SPECIAL CONVERSION RULE: Any request to convert an amount at the current rate or
 
 IMAGE FOLLOW-UP RULE: if the recent context lists an image already in this conversation and the question is about what is visible in it — including a short follow-up that does not name the image ("and how many hours does he have?", "what is written on the sign?") — this is ordinary chat (category 1, no marker; the view_image tool reads it). It is NOT category 5 (RAG), NOT category 6 (search), NOT category 7 (history), NOT category 8 (reasoning), NOT camera and NOT image generation, even when documents contain similar words.
 
+CODE INTERPRETER RULE: a request to analyze a CSV/XLSX/table, compute over its data, build a chart or run Python over uploaded/library files is ordinary chat (category 1, no marker; the run_python tool executes the code and saves results as documents), even when it mentions a file or a calculation. It is NOT category 5 (RAG) and NOT category 8 (reasoning). Pure writing of code that stays in the answer remains category 8.
+
 ## 1. SIMPLE QUERY — output query unchanged
 Any QUESTION: greeting, about yourself, skills, time, calculations. No marker.
 

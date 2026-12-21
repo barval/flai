@@ -118,6 +118,7 @@ The runtime tools currently available are listed below. Put at most 6 names in "
 List a tool whenever the message needs a fact the model cannot know by itself:
 - the current time or date -> get_current_time (never answer from memory)
 - a follow-up question about an image already in this conversation (user attachment, camera snapshot or generated image) -> view_image
+- analyzing a CSV/XLSX/table, computing over library files, building a chart or running Python in the sandbox -> run_python, with intent none (never rag or reasoning)
 - arithmetic, or a calculation over dates -> calculator or time_calc
 - the content of one specific URL -> read_page
 - the owner of a domain or an address block -> net_whois

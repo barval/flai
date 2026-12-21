@@ -15,9 +15,12 @@ about images already in the conversation: the `view_image` tool reads user
 attachments, camera snapshots and generated images on the active branch by a
 stable id, with router/kernel rules that treat image follow-ups as ordinary
 chat, localized `view_image` status labels, and a fix that keeps the kernel's
-narrowed tool selection on web turns instead of exposing every generator.
-Remaining v14.3 plan items — Docling parsing for complex documents and a chat
-code interpreter — stay below under Next release plan.
+narrowed tool selection on web turns instead of exposing every generator. It
+also delivers the two remaining v14.3 items: structured PDF/DOCX extraction
+through the optional `with-docling` CPU sidecar with the built-in extractors as
+fallback, and the `run_python` chat tool backed by the optional
+`with-code-interpreter` CPU sandbox (pandas/matplotlib/openpyxl, per-run
+workspace, quotas and audit, output files saved as documents).
 
 **v14.2 was signed off on 2026-12-20.** The line carries clickable RAG source
 citations, instant search with session groups and pinning, the installable PWA with
@@ -107,24 +110,11 @@ below.
   on an 8 GB card against 72.6 t/s for the incumbent there. What would unpark it: the architecture
   merged with a CUDA kernel path, plus one `llama-bench` run on this card.
 
-### Next release plan (v14.3+)
+### Next release plan (v14.4+)
 
 Ordered development plan for the following release lines. Each item still needs a license check
 and a measurement on the reference hardware before implementation; the release numbers are targets,
 not commitments.
-
-- **v14.3 — complex documents and a code interpreter.**
-  - **Docling document parsing (optional CPU sidecar)** — convert complex PDF and DOCX files into
-    Markdown that preserves heading hierarchy, tables and formulas (LaTeX), then feed that into the
-    existing structured chunking and Qdrant. Keep the current `pdftotext`/`pdfplumber` and VLM OCR
-    path as a fallback. Verify Docling's model licenses and image size, measure CPU/RAM cost, and
-    compare retrieval and answer quality before and after on a set of complex PDFs. Marker is not
-    adopted until its code and model licences are verified.
-  - **Code interpreter in chat** — a separate containerized sandbox (not the RLM AST sandbox, which
-    forbids imports and file access) with pandas, matplotlib and openpyxl, a per-user workspace, no
-    network and no root, CPU/RAM/time limits, per-user quotas and an audit trail. Run it on the CPU
-    lane without `_gpu_lock`; return charts and tables as documents through the existing write
-    pipeline. Cover CSV/XLSX analysis, chart generation and verification of generated scripts.
 
 - **v14.4 — streaming voice.**
   - **Voice dialog, stage 1** — client-side VAD and push-to-talk, chunked transcription, reuse of

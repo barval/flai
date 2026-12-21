@@ -548,6 +548,7 @@ TOOL_STAGES: dict[str, str] = {
     "restore_document_version": "restoring_document",
     "separate_stems": "separating_stems",
     "view_image": "viewing_image",
+    "run_python": "running_code",
 }
 
 

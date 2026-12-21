@@ -155,6 +155,16 @@ jobs:
             file: services/netdiag/Dockerfile
             suffix: ""
             build_args: ""
+          - name: flai-docling
+            context: services/docling
+            file: services/docling/Dockerfile
+            suffix: ""
+            build_args: ""
+          - name: flai-code-interpreter
+            context: services/code-interpreter
+            file: services/code-interpreter/Dockerfile
+            suffix: ""
+            build_args: ""
           - name: flai-llamaswap
             context: services/llamacpp
             file: services/llamacpp/Dockerfile.vulkan

@@ -473,7 +473,7 @@ def test_the_write_document_schema_names_every_writable_format():
     from app import documents_write, tools
 
     schema = tools._WRITE_DOCUMENT_DEFINITION["function"]["parameters"]["properties"]["format"]["enum"]
-    internal = {"lrc"}
+    internal = {"lrc", "png"}
 
     assert set(schema) == set(documents_write.FORMAT_EXTENSIONS) - internal
     assert "html" in schema

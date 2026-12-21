@@ -151,6 +151,28 @@ set_env_key_value() {
 # decision about the user's stack, not a side effect of an update without flags.
 KEEP_ENV_KEYS=false
 
+ensure_sidecar_token() {
+    # An optional sidecar fails closed on an empty token; generate one so it is
+    # usable without a second manual step while keeping an explicit value.
+    local key="$1"
+    if settings_override_exists "$key"; then
+        warn_env_override "$key"
+        return 0
+    fi
+    if grep -qE "^${key}=.+" .env 2>/dev/null; then
+        return 0
+    fi
+    local token
+    token=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))' 2>/dev/null \
+        || openssl rand -hex 24 2>/dev/null || date +%s%N)
+    if grep -qE "^#? ?${key}=" .env 2>/dev/null; then
+        sed -Ei "s|^#? ?${key}=.*|${key}=${token}|" .env
+    else
+        printf '\n%s=%s\n' "$key" "$token" >> .env
+    fi
+    info "Generated ${key} in .env"
+}
+
 disable_env_key() {
     local key="$1" message="${2:-}"
     if [[ "$KEEP_ENV_KEYS" == "true" ]]; then
@@ -240,6 +262,24 @@ enable_env_features() {
         info "Image-to-SVG tracing enabled (Unlimited-SVG, flai-svg-trace)"
     else
         set_env_key_value SVG_TRACE_URL ""
+    fi
+    if [[ "$WITH_DOCLING" == "true" ]]; then
+        set_env_key_value DOCLING_ENABLED true
+        set_env_key_value DOCLING_URL http://flai-docling:8030
+        ensure_sidecar_token DOCLING_API_TOKEN
+        info "Docling document parsing enabled (flai-docling)"
+    else
+        set_env_key_value DOCLING_ENABLED false
+        set_env_key_value DOCLING_URL ""
+    fi
+    if [[ "$WITH_CODE_INTERPRETER" == "true" ]]; then
+        set_env_key_value CODE_INTERPRETER_ENABLED true
+        set_env_key_value CODE_INTERPRETER_URL http://flai-code-interpreter:8031
+        ensure_sidecar_token CODE_INTERPRETER_API_TOKEN
+        info "Code interpreter enabled (flai-code-interpreter)"
+    else
+        set_env_key_value CODE_INTERPRETER_ENABLED false
+        set_env_key_value CODE_INTERPRETER_URL ""
     fi
     if [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]]; then
         set_env_key_value WEMM_VIDEO_URL http://flai-wemm:8020
@@ -846,6 +886,8 @@ resolve_stack() {
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
     [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
     [[ "$WITH_SVG_TRACE" == "true" ]] && PROFILES="$PROFILES --profile with-svg-trace"
+    [[ "$WITH_DOCLING" == "true" ]] && PROFILES="$PROFILES --profile with-docling"
+    [[ "$WITH_CODE_INTERPRETER" == "true" ]] && PROFILES="$PROFILES --profile with-code-interpreter"
     [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]] && PROFILES="$PROFILES --profile with-video-understand"
 
     # Platform: --platform/--gpu-*, else FLAI_PLATFORM from the environment, else
@@ -1129,6 +1171,8 @@ Options:
   --with-voice-piper  Deploy Whisper ASR + Piper TTS (same as --with-voice)
   --with-stems        Deploy Demucs stem separation (vocals / accompaniment)
   --with-svg-trace    Deploy image-to-SVG tracing (Unlimited-SVG, CPU sidecar)
+  --with-docling      Deploy the Docling sidecar (structured PDF/DOCX extraction)
+  --with-code-interpreter  Deploy the run_python sandbox (pandas/matplotlib/openpyxl)
   --with-video-understand  Deploy video understanding (WeMM-Video 2B, GPU sidecar)
   --with-voice-kokoro Deploy Whisper ASR + Kokoro TTS (higher quality, ~6 GB RAM)
                       (mutually exclusive with --with-voice-piper)
@@ -1215,6 +1259,8 @@ WITH_SEARCH=false
 WITH_CRAWLER=false
 WITH_STEMS=false
 WITH_SVG_TRACE=false
+WITH_DOCLING=false
+WITH_CODE_INTERPRETER=false
 WITH_VIDEO_UNDERSTAND=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
@@ -1249,6 +1295,8 @@ for arg in "$@"; do
         --with-crawler)                  WITH_CRAWLER=true ;;
         --with-stems)                    WITH_STEMS=true ;;
         --with-svg-trace)                WITH_SVG_TRACE=true ;;
+        --with-docling)                  WITH_DOCLING=true ;;
+        --with-code-interpreter)         WITH_CODE_INTERPRETER=true ;;
         --with-video-understand)         WITH_VIDEO_UNDERSTAND=true ;;
         --with-net-tools)                 WITH_NET_TOOLS=true ;;
         --cpu)                           FLAI_PLATFORM=cpu ;;

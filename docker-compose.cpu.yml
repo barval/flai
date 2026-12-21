@@ -54,10 +54,17 @@ services:
       - NET_TOOLS_ENABLED=${NET_TOOLS_ENABLED:-false}
       - NETDIAG_URL=http://flai-netdiag:8099
       - NETDIAG_API_TOKEN=${NETDIAG_API_TOKEN:-}
+      - DOCLING_ENABLED=${DOCLING_ENABLED:-false}
+      - DOCLING_URL=${DOCLING_URL:-}
+      - DOCLING_API_TOKEN=${DOCLING_API_TOKEN:-}
+      - CODE_INTERPRETER_ENABLED=${CODE_INTERPRETER_ENABLED:-false}
+      - CODE_INTERPRETER_URL=${CODE_INTERPRETER_URL:-}
+      - CODE_INTERPRETER_API_TOKEN=${CODE_INTERPRETER_API_TOKEN:-}
       - CRAWL_API_TOKEN=${CRAWL4AI_API_TOKEN:-flai-crawler-token}
     networks:
       - flai_network
       - netdiag_network
+      - code_interpreter_network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
@@ -761,6 +768,67 @@ services:
         max-size: "10m"
         max-file: "2"
 
+  # Docling sidecar (structured PDF/DOCX extraction, optional CPU profile).
+  docling:
+    build:
+      context: ./services/docling
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-docling:${FLAI_IMAGE_TAG:-14.3}
+    container_name: flai-docling
+    profiles: ["with-docling"]
+    networks: [flai_network]
+    environment:
+      - DOCLING_API_TOKEN=${DOCLING_API_TOKEN:-}
+      - DOCLING_MAX_FILE_MB=${DOCLING_MAX_FILE_MB:-100}
+      - HF_HOME=/models
+      - XDG_CACHE_HOME=/tmp/.cache
+      - HOME=/tmp
+    volumes:
+      - ./data/docling:/models
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    cap_drop: [ALL]
+    mem_limit: 4g
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"
+
+  # Code interpreter sidecar (run_python, optional CPU profile). Internal network
+  # shared with `web` only; the sandbox has no route to the internet or databases.
+  code-interpreter:
+    build:
+      context: ./services/code-interpreter
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-code-interpreter:${FLAI_IMAGE_TAG:-14.3}
+    container_name: flai-code-interpreter
+    profiles: ["with-code-interpreter"]
+    networks: [code_interpreter_network]
+    environment:
+      - CODE_INTERPRETER_API_TOKEN=${CODE_INTERPRETER_API_TOKEN:-}
+      - CODE_INTERPRETER_MEMORY_MB=${CODE_INTERPRETER_MEMORY_MB:-1024}
+      - CODE_INTERPRETER_MAX_FILES=${CODE_INTERPRETER_MAX_FILES:-10}
+      - CODE_INTERPRETER_MAX_FILE_MB=${CODE_INTERPRETER_MAX_FILE_MB:-10}
+      - CODE_INTERPRETER_MAX_OUTPUT_MB=${CODE_INTERPRETER_MAX_OUTPUT_MB:-25}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,size=512m
+    cap_drop: [ALL]
+    mem_limit: 2g
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"
+
 networks:
   flai_network:
     name: flai_network
@@ -768,6 +836,10 @@ networks:
   netdiag_network:
     name: flai_netdiag_network
     driver: bridge
+  code_interpreter_network:
+    name: flai_code_interpreter_network
+    driver: bridge
+    internal: true
 
 volumes:
   redis_data:

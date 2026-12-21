@@ -555,6 +555,40 @@ SEPARATE_STEMS_TOOL = "separate_stems"
 
 IMAGE_TO_SVG_TOOL = "image_to_svg"
 VIEW_IMAGE_TOOL = "view_image"
+CODE_INTERPRETER_TOOL = "run_python"
+
+_RUN_PYTHON_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": CODE_INTERPRETER_TOOL,
+        "description": (
+            "Run Python code in a separate CPU sandbox with pandas, matplotlib and "
+            "openpyxl. Use it for data analysis, calculations over tables, building "
+            "charts, transforming files or checking a generated script. The first row "
+            "of a CSV/XLSX is the header; save output files (chart.png, result.xlsx, "
+            "table.csv, report.md) in the current directory and they are returned as "
+            "documents of the user. Pass documents (exact display names from "
+            "list_documents) to copy files from the library into the working directory. "
+            "Do not use it to write HTML pages, images other than charts, or to touch "
+            "the network or the machine's files: it has none."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "description": "Python source code to execute, using the working directory for input and output files",
+                },
+                "documents": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional document display names or ids to copy into the working directory",
+                },
+            },
+            "required": ["code"],
+        },
+    },
+}
 
 _VIEW_IMAGE_DEFINITION: dict[str, Any] = {
     "type": "function",
@@ -1053,6 +1087,10 @@ def get_tool_definitions(lang: str = "ru") -> list[dict[str, Any]]:
 
     if _svg_trace.available():
         extras.insert(1, _IMAGE_TO_SVG_DEFINITION)
+    from app import code_interpreter as _code_interpreter
+
+    if _code_interpreter.available():
+        extras.insert(1, _RUN_PYTHON_DEFINITION)
     return (
         list(definitions)
         + extras
@@ -2403,6 +2441,7 @@ _EXECUTOR_MAP: dict[str, Any] = {
     "isolate_voice": lambda ctx, **kw: _exec_isolate_voice(ctx),
     "separate_stems": lambda ctx, **kw: _exec_separate_stems(ctx),
     "image_to_svg": lambda ctx, **kw: _exec_image_to_svg(ctx),
+    CODE_INTERPRETER_TOOL: lambda ctx, **kw: _exec_run_python(ctx, kw.get("code", ""), kw.get("documents")),
     "web_search": lambda ctx, **kw: _exec_web_search(ctx, kw.get("query", ""), kw.get("lang", "ru")),
     "read_page": lambda ctx, **kw: _exec_read_page(ctx, kw.get("url", "")),
     "rag_search": lambda ctx, **kw: _exec_rag_search(ctx, kw.get("query", ""), kw.get("top_k", 5)),
@@ -2586,6 +2625,185 @@ def _exec_image_to_svg(ctx: dict[str, Any]) -> str:
         return _write_document_message(exc.code, exc.detail, language)
     with force_locale(language):
         return str(_("Traced the image into an editable SVG: {name}").format(name=written.filename))
+
+
+def _clip_tool_text(text: str, limit: int) -> str:
+    value = str(text or "")
+    if len(value) <= limit:
+        return value
+    return value[:limit] + "\n… truncated"
+
+
+def _interpreter_workspace_name(name: str, used: set[str]) -> str:
+    import os
+
+    base = str(name or "file").replace("\\", "/").rsplit("/", 1)[-1].strip() or "file"
+    if base not in used:
+        used.add(base)
+        return base
+    stem, suffix = os.path.splitext(base)
+    for index in range(2, 100):
+        candidate = f"{stem} ({index}){suffix}"
+        if candidate not in used:
+            used.add(candidate)
+            return candidate
+    used.add(base)
+    return base
+
+
+def _write_interpreter_output(user_id: str, item: dict[str, Any]) -> str:
+    """Store one file the interpreter created through the document writer."""
+    import base64
+    import csv
+    import io
+    import os
+
+    from app import documents_write
+
+    name = str(item.get("name") or "").strip()
+    if not name:
+        raise ValueError("empty file name")
+    extension = os.path.splitext(name)[1].lower()
+    data = base64.b64decode(str(item.get("content_b64") or ""), validate=True)
+    if extension == ".png":
+        written = documents_write.write_document_file(user_id, name, fmt="png", raw_bytes=data)
+    elif extension == ".svg":
+        written = documents_write.write_document_file(user_id, name, content=data.decode("utf-8"), fmt="svg")
+    elif extension == ".json":
+        written = documents_write.write_document_file(user_id, name, content=data.decode("utf-8"), fmt="json")
+    elif extension == ".md":
+        written = documents_write.write_document_file(user_id, name, content=data.decode("utf-8"), fmt="md")
+    elif extension in (".txt",):
+        written = documents_write.write_document_file(user_id, name, content=data.decode("utf-8"), fmt="txt")
+    elif extension == ".csv":
+        rows = list(csv.reader(io.StringIO(data.decode("utf-8"))))
+        written = documents_write.write_document_file(user_id, name, fmt="csv", rows=rows)
+    elif extension == ".xlsx":
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+        sheets = []
+        for sheet in workbook.worksheets:
+            rows = [["" if cell is None else str(cell) for cell in row] for row in sheet.iter_rows(values_only=True)]
+            if rows:
+                sheets.append({"name": sheet.title, "rows": rows})
+        workbook.close()
+        if not sheets:
+            raise ValueError("the workbook has no rows")
+        written = documents_write.write_document_file(user_id, name, fmt="xlsx", sheets=sheets)
+    else:
+        raise ValueError(f"unsupported output format: {extension or 'none'}")
+    return written.filename
+
+
+def _exec_run_python(ctx: dict[str, Any], code: str, documents: Any = None) -> str:
+    """Execute Python in the sandbox and save its output files as documents."""
+    import base64
+    import os
+
+    from app import code_interpreter, documents_write
+
+    language = str(ctx.get("lang") or "ru")
+    app = ctx.get("app") or current_flai_app()
+    login = str(ctx.get("user_id") or "")
+
+    def _refusal(text: Any) -> str:
+        with force_locale(language):
+            return "⚠️ " + str(text)
+
+    if not login:
+        with force_locale(language):
+            return _refusal(_("User not identified for documents"))
+    if not code_interpreter.available():
+        with force_locale(language):
+            return _refusal(_("Python code execution is not available right now."))
+    allowed, _used, _limit = code_interpreter.quota_allowed(app, login)
+    if not allowed:
+        with force_locale(language):
+            return _refusal(_("Daily Python execution limit reached; try again tomorrow."))
+
+    names: list[str] = []
+    if isinstance(documents, str):
+        names = [documents] if documents.strip() else []
+    elif isinstance(documents, list):
+        names = [str(item) for item in documents if str(item or "").strip()]
+    root = os.path.realpath(str(app.config.get("DOCUMENTS_FOLDER", "data/documents")))
+    files: list[dict[str, str]] = []
+    used_names: set[str] = set()
+    for target in names[:10]:
+        try:
+            doc = documents_write.resolve_readable_document(login, target)
+        except documents_write.DocumentWriteError as exc:
+            return _write_document_message(exc.code, exc.detail, language)
+        relative = str(doc.get("file_path") or "")
+        absolute = os.path.realpath(os.path.join(root, relative))
+        if not relative or not absolute.startswith(root + os.sep) or not os.path.isfile(absolute):
+            with force_locale(language):
+                return _refusal(_("The document {name} could not be read for execution.").format(
+                    name=doc.get("filename") or target
+                ))
+        try:
+            if os.path.getsize(absolute) > 25 * 1024 * 1024:
+                with force_locale(language):
+                    return _refusal(_("The document {name} is too large to copy into the sandbox.").format(
+                        name=doc.get("filename") or target
+                    ))
+            with open(absolute, "rb") as handle:
+                data = handle.read()
+        except OSError:
+            with force_locale(language):
+                return _refusal(_("The document {name} could not be read for execution.").format(
+                    name=doc.get("filename") or target
+                ))
+        workspace_name = _interpreter_workspace_name(str(doc.get("filename") or target), used_names)
+        files.append({"name": workspace_name, "content_b64": base64.b64encode(data).decode("ascii")})
+
+    started = time.monotonic()
+    try:
+        answer = code_interpreter.run(str(code or ""), files=files)
+    except code_interpreter.CodeInterpreterError as exc:
+        logger.warning("run_python failed: %s", exc)
+        with force_locale(language):
+            return _refusal(_("The Python code could not be executed."))
+    elapsed = time.monotonic() - started
+    code_interpreter.charge_run(app, login)
+    saved: list[str] = []
+    save_errors: list[str] = []
+    for item in answer.get("files") or []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            saved.append(_write_interpreter_output(login, item))
+        except documents_write.DocumentWriteError as exc:
+            save_errors.append(_write_document_message(exc.code, exc.detail, language).removeprefix("⚠️ "))
+        except Exception as exc:  # noqa: BLE001 - one bad output file must not lose the run
+            logger.warning("run_python output file refused: %s", exc)
+            save_errors.append(str(exc))
+    exit_code = int(answer.get("exit_code") or 0)
+    timed_out = bool(answer.get("timed_out"))
+    code_interpreter.record_call(app, login, exit_code, elapsed, len(saved), timed_out=timed_out)
+
+    stdout = _clip_tool_text(str(answer.get("stdout") or ""), 2400)
+    stderr = _clip_tool_text(str(answer.get("stderr") or ""), 1200)
+    with force_locale(language):
+        if timed_out:
+            heading = "⚠️ " + str(_("Python execution timed out."))
+        elif exit_code != 0:
+            heading = "⚠️ " + str(_("Python finished with exit code {code}.").format(code=exit_code))
+        else:
+            heading = ""
+        parts = [heading] if heading else []
+        if stdout.strip():
+            parts.append(stdout.strip())
+        if stderr.strip():
+            parts.append(stderr.strip())
+        if not stdout.strip() and not stderr.strip():
+            parts.append(str(_("No output.")))
+        if saved:
+            parts.append(str(_("Saved documents: {names}").format(names=", ".join(saved))))
+        if save_errors:
+            parts.append(str(_("Some output files were not saved: {detail}").format(detail="; ".join(save_errors))))
+    return "\n\n".join(parts)
 
 
 def _write_document_message(code: str, detail: str, lang: str) -> str:
@@ -2973,6 +3191,7 @@ NARROWING_EXEMPT_TOOLS: tuple[str, ...] = (
     ISOLATE_VOICE_TOOL,
     IMAGE_TO_SVG_TOOL,
     VIEW_IMAGE_TOOL,
+    CODE_INTERPRETER_TOOL,
     *SCHEDULER_TOOLS,
 )
 

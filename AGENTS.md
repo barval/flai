@@ -29,7 +29,8 @@ The README is a short overview plus quick start. Every topic below has a dedicat
 | Long-term memory (PostgreSQL) | `docs/MEMORY.md` | When touching `app/memory_store.py`, `app/memory_embed.py`, `modules/slm.py` or `services/memory-embed/` |
 | RAG quality measurement (hit@k, MRR, nDCG, latency) | `docs/RAG_EVAL.md` | When changing retrieval, chunking, or adding hybrid search / reranking |
 | Knowledge graph: extraction, storage, retrieval stage, view, measured defaults | `docs/GRAPH.md` | When touching `app/graph_*.py`, the graph stage in `modules/rag.py`, or `chat-graph.js` |
-| Documents, RAG setup, PDF OCR | `docs/DOCUMENTS.md` | When touching `modules/rag.py` or document uploads |
+| Documents, RAG setup, PDF OCR, Docling, writing and editing | `docs/DOCUMENTS.md` | When touching `modules/rag.py` or document uploads |
+| Code interpreter in chat | `docs/CODE_INTERPRETER.md` | When touching `app/code_interpreter.py`, `services/code-interpreter/`, or the `run_python` tool |
 | Music generation (ACE-Step 1.5 sidecar, `--profile with-music`) | `docs/MUSIC.md` | When touching `modules/music.py`, `services/music/`, or `MUSIC_*` |
 | Users, backups, Model Hub, branding | `docs/ADMINISTRATION.md` | When touching `app/routes/admin.py`, Model Hub, backups |
 | Health endpoint, Prometheus metrics | `docs/MONITORING.md` | When touching `/health`, `flai_web_info`, monitoring UI |

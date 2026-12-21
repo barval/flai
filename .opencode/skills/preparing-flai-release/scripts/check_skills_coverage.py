@@ -66,6 +66,7 @@ TOOL_OWNER: dict[str, str] = {
     "separate_stems": "stems",
     "image_to_svg": "svg_trace",
     "view_image": "vision",
+    "run_python": "code_interpreter",
     "flai_check": "help",
 }
 
@@ -117,6 +118,7 @@ CAPABILITY_TEXT: dict[str, tuple[str, str]] = {
     "memory": ("long-term memory", "долговременная память"),
     "skills": ("skills", "навык"),
     "svg_trace": ("trace an attached picture", "перевожу приложенное изображение"),
+    "code_interpreter": ("run python in an isolated sandbox", "выполняю код на python в изолированной песочнице"),
     "help": ("explain how to use", "объясняю, как пользоваться"),
 }
 

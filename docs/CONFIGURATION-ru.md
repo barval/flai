@@ -63,6 +63,16 @@ LTX_VIDEO_TIMEOUT=10800         # Максимальное время генер
 OCR_TIME_BUDGET_S=1800          # Бюджет OCR сканированного PDF на документ (0 = без лимита)
 INDEX_DAILY_LIMIT=100           # Документов в день на аккаунт для индексации (0 = без лимита)
 OCR_DAILY_PAGES=100             # Страниц сканов в день на аккаунт через vision OCR (0 = без лимита)
+DOCLING_ENABLED=false           # Структурный разбор PDF/DOCX через сайдкар Docling
+DOCLING_URL=                    # Адрес сайдкара Docling (--with-docling поднимает его)
+DOCLING_API_TOKEN=your_docling_token_here  # Bearer-токен, общий с flai-docling
+DOCLING_TIMEOUT_S=300           # Одна конвертация, на стороне сайдкара
+DOCLING_MAX_FILE_MB=100         # Наибольший файл, который принимает сайдкар
+CODE_INTERPRETER_ENABLED=false  # Предлагать run_python в чате; включается --with-code-interpreter
+CODE_INTERPRETER_URL=           # Адрес песочницы (--with-code-interpreter поднимает её)
+CODE_INTERPRETER_API_TOKEN=your_code_interpreter_token_here  # Bearer-токен, общий с песочницей
+CODE_INTERPRETER_TIMEOUT_S=60   # Предел времени одного запуска Python
+CODE_INTERPRETER_DAILY_RUNS=100 # Запусков на аккаунт в день (0 = без лимита)
 ```
 
 **Видеобэкенд:**

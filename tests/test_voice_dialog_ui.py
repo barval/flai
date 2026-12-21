@@ -60,25 +60,33 @@ class TestVoiceDialogMarkup:
         assert CHAT_HTML.index("js/chat-recording.js") < CHAT_HTML.index("js/chat-voice-dialog.js")
         assert CHAT_HTML.index("js/chat-voice-dialog.js") < CHAT_HTML.index("js/events.js")
 
-    def test_voice_panel_is_compact_and_collapsible(self):
-        for element_id in (
+    def test_voice_panel_is_one_row_with_talk_and_vad_buttons(self):
+        panel_start = CHAT_HTML.index('id="voice-dialog-panel"')
+        panel = CHAT_HTML[panel_start: CHAT_HTML.index("</div>\n    </div>", panel_start)]
+        head = panel[: panel.index('id="voice-dialog-stage"')]
+        assert 'id="voice-dialog-talk-button"' in head
+        assert 'id="voice-dialog-vad-toggle"' in head
+        assert 'aria-pressed="false"' in head
+        assert head.index('id="voice-dialog-talk-button"') < head.index('id="voice-dialog-vad-toggle"')
+        for removed in (
             "voice-dialog-minimize",
             "voice-dialog-info",
             "voice-dialog-actions",
             "voice-dialog-details",
         ):
-            assert f'id="{element_id}"' in CHAT_HTML
-        panel_markup = CHAT_HTML[CHAT_HTML.index('id="voice-dialog-panel"'):]
-        panel_markup = panel_markup[: panel_markup.index("</div>\n    </div>")]
-        assert panel_markup.index('id="voice-dialog-actions"') < panel_markup.index('id="voice-dialog-details"')
-        assert 'id="voice-dialog-details" hidden' in panel_markup
-        assert ".voice-dialog-panel.collapsed .voice-dialog-actions" in CHAT_CSS
-        assert ".voice-dialog-panel.collapsed .voice-dialog-stage" in CHAT_CSS
-        assert "min-height: 2.5rem" in CHAT_CSS[CHAT_CSS.index(".voice-dialog-talk {"):]
-        assert "voice-dialog-vad small" not in CHAT_CSS
-        assert "setVoiceDialogCollapsed" in VOICE_JS
-        assert "voice_dialog_collapsed" in VOICE_JS
-        assert "setVoiceDialogDetailsOpen" in VOICE_JS
+            assert f'id="{removed}"' not in CHAT_HTML
+        talk_block = CHAT_CSS[CHAT_CSS.index(".voice-dialog-talk,"): CHAT_CSS.index(".voice-dialog-talk {")]
+        assert "min-width: 6.4rem" in talk_block
+        assert "min-height: 2rem" in talk_block
+        assert ".voice-dialog-vad[aria-pressed=\"true\"]" in CHAT_CSS
+        assert ".voice-dialog-panel.collapsed" not in CHAT_CSS
+        assert "voice-dialog-title-text" in CHAT_CSS
+        assert "isVadEnabled" in VOICE_JS
+        assert "onVoiceDialogVadClick" in VOICE_JS
+        assert "vadButton.hidden = state === 'listening' || processing || state === 'error'" in VOICE_JS
+        assert "voice_dialog_stop_recording" in VOICE_JS
+        assert "voice_dialog_interrupt" in VOICE_JS
+        assert "setVoiceDialogCollapsed" not in VOICE_JS
 
     def test_recording_button_pulse_does_not_scale_beyond_container(self):
         block = CHAT_CSS[CHAT_CSS.index(".voice-dialog-talk.recording"):]

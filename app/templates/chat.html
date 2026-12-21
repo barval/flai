@@ -205,26 +205,15 @@
 
         <div class="voice-dialog-panel" id="voice-dialog-panel" hidden>
             <div class="voice-dialog-head">
-                <span class="voice-dialog-title">🗣️ {{ _('Voice dialog') }}</span>
+                <span class="voice-dialog-title" title="{{ _('Voice dialog') }}">🗣️ <span class="voice-dialog-title-text">{{ _('Voice dialog') }}</span></span>
                 <span class="voice-dialog-status" id="voice-dialog-status" data-state="idle">{{ _('Ready') }}</span>
                 <span class="voice-dialog-head-actions">
-                    <button type="button" class="voice-dialog-info" id="voice-dialog-info" title="{{ _('About voice dialog') }}" aria-label="{{ _('About voice dialog') }}" aria-expanded="false">ⓘ</button>
-                    <button type="button" class="voice-dialog-minimize" id="voice-dialog-minimize" title="{{ _('Collapse') }}" aria-label="{{ _('Collapse') }}" aria-expanded="true">▾</button>
+                    <button type="button" class="voice-dialog-talk" id="voice-dialog-talk-button">{{ _('Talk') }}</button>
+                    <button type="button" class="voice-dialog-vad" id="voice-dialog-vad-toggle" aria-pressed="false" title="{{ _('Sends the phrase when you stop speaking') }}">{{ _('Listen on pause') }}</button>
                     <button type="button" class="voice-dialog-close" id="voice-dialog-close" title="{{ _('Close') }}" aria-label="{{ _('Close') }}">✕</button>
                 </span>
             </div>
             <div class="voice-dialog-stage" id="voice-dialog-stage" aria-live="polite"></div>
-            <div class="voice-dialog-actions" id="voice-dialog-actions">
-                <button type="button" class="voice-dialog-talk" id="voice-dialog-talk-button">{{ _('Talk') }}</button>
-                <label class="voice-dialog-vad" title="{{ _('Sends the phrase when you stop speaking') }}">
-                    <input type="checkbox" id="voice-dialog-vad-toggle">
-                    <span>{{ _('Listen on pause') }}</span>
-                </label>
-            </div>
-            <div class="voice-dialog-details" id="voice-dialog-details" hidden>
-                <div class="voice-dialog-hint" id="voice-dialog-hint">{{ _('Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud.') }}</div>
-                <div class="voice-dialog-lock">{{ _('🎤 is unavailable while voice dialog is open') }}</div>
-            </div>
         </div>
     </div>
 </div>
@@ -621,14 +610,8 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'voice_dialog_talk': {{ _('Talk')|tojson }},
     'voice_dialog_stop_recording': {{ _('Stop recording')|tojson }},
     'voice_dialog_interrupt': {{ _('Stop / Interrupt')|tojson }},
-    'voice_dialog_pause_voice': {{ _('Listen on pause')|tojson }},
-    'voice_dialog_pause_hint': {{ _('Sends the phrase when you stop speaking')|tojson }},
-    'voice_dialog_mic_locked': {{ _('🎤 is unavailable while voice dialog is open')|tojson }},
-    'voice_dialog_hint': {{ _('Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud.')|tojson }},
     'voice_dialog_mic_busy': {{ _('Finish the voice message recording first.')|tojson }},
-    'voice_dialog_error': {{ _('Voice dialog error')|tojson }},
-    'voice_dialog_collapse': {{ _('Collapse')|tojson }},
-    'voice_dialog_expand': {{ _('Expand')|tojson }}
+    'voice_dialog_error': {{ _('Voice dialog error')|tojson }}
 });
 window.CURRENT_LANG = '{{ session.get("language", "ru") }}';
 {% if config.get('DEBUG_TRANSLATIONS') %}

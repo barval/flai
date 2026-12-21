@@ -3519,21 +3519,15 @@ body.dark-theme .context-usage-high {
 .voice-dialog-panel {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    margin-top: 0.35rem;
-    padding: 0.45rem 0.6rem 0.55rem;
+    gap: 0.2rem;
+    margin-top: 0.3rem;
+    padding: 0.35rem 0.55rem 0.45rem;
     border: 1px solid var(--flai-border);
-    border-radius: 12px;
+    border-radius: 10px;
     background: var(--flai-surface);
     color: var(--flai-text);
     flex-shrink: 0;
-    padding-bottom: max(0.55rem, env(safe-area-inset-bottom, 0));
-}
-
-.voice-dialog-panel.collapsed .voice-dialog-stage,
-.voice-dialog-panel.collapsed .voice-dialog-actions,
-.voice-dialog-panel.collapsed .voice-dialog-details {
-    display: none !important;
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom, 0));
 }
 
 body.voice-dialog-active .message-input {
@@ -3555,45 +3549,34 @@ body.document-preview-mode #voice-choice-sheet {
 .voice-dialog-head {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    min-height: 1.35rem;
+    gap: 0.35rem;
+    min-height: 1.8rem;
 }
 
 .voice-dialog-title {
-    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.86rem;
     font-weight: 700;
     white-space: nowrap;
+    flex: 0 0 auto;
 }
 
 .voice-dialog-status {
     display: inline-flex;
     align-items: center;
-    padding: 0.1rem 0.45rem;
+    max-width: 7.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.07rem 0.36rem;
     border-radius: 999px;
     border: 1px solid var(--flai-border);
     background: var(--flai-surface_soft);
     color: var(--flai-text_muted);
-    font-size: 0.68rem;
+    font-size: 0.64rem;
     white-space: nowrap;
-}
-
-.voice-dialog-head-actions {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.15rem;
-}
-
-.voice-dialog-info,
-.voice-dialog-minimize,
-.voice-dialog-close {
-    border: 0;
-    background: transparent;
-    color: var(--flai-text_muted);
-    font-size: 0.95rem;
-    line-height: 1;
-    padding: 0.12rem 0.25rem;
-    cursor: pointer;
+    flex: 0 1 auto;
 }
 
 .voice-dialog-status[data-state="listening"],
@@ -3608,17 +3591,30 @@ body.document-preview-mode #voice-choice-sheet {
     color: var(--flai-danger);
 }
 
-.voice-dialog-hint {
+.voice-dialog-head-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.voice-dialog-close {
+    border: 0;
+    background: transparent;
     color: var(--flai-text_muted);
-    font-size: 0.72rem;
-    line-height: 1.3;
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0.1rem 0.22rem;
+    cursor: pointer;
+    flex: 0 0 auto;
 }
 
 .voice-dialog-stage {
     min-height: 0;
     color: var(--flai-text);
-    font-size: 0.75rem;
-    line-height: 1.25;
+    font-size: 0.7rem;
+    line-height: 1.2;
     font-weight: 600;
 }
 
@@ -3626,26 +3622,28 @@ body.document-preview-mode #voice-choice-sheet {
     display: none;
 }
 
-.voice-dialog-actions {
-    display: flex;
-    align-items: stretch;
-    gap: 0.45rem;
+.voice-dialog-talk,
+.voice-dialog-vad {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 6.4rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.45rem;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
 }
 
 .voice-dialog-talk {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-    min-height: 2.5rem;
-    padding: 0.35rem 0.6rem;
     border: 0;
-    border-radius: 10px;
     background: var(--flai-accent);
     color: var(--flai-text_on_color);
-    font-size: 0.9rem;
     font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 3px 10px rgba(var(--flai-accent-rgb), 0.24);
+    box-shadow: 0 2px 7px rgba(var(--flai-accent-rgb), 0.22);
 }
 
 .voice-dialog-talk:hover {
@@ -3655,6 +3653,7 @@ body.document-preview-mode #voice-choice-sheet {
 .voice-dialog-talk.recording {
     background: var(--flai-danger);
     color: var(--flai-text_on_color);
+    min-width: 8.4rem;
     animation: voice-dialog-pulse 1.5s ease-in-out infinite;
 }
 
@@ -3664,39 +3663,20 @@ body.document-preview-mode #voice-choice-sheet {
 }
 
 .voice-dialog-vad {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    flex: 0 0 auto;
-    padding: 0.3rem 0.5rem;
     border: 1px solid var(--flai-border);
-    border-radius: 10px;
     background: var(--flai-surface_soft);
-    font-size: 0.72rem;
-    white-space: nowrap;
-    cursor: pointer;
+    color: var(--flai-text);
+    font-weight: 600;
 }
 
-.voice-dialog-vad input {
-    width: 0.95rem;
-    height: 0.95rem;
-    flex: 0 0 auto;
+.voice-dialog-vad[aria-pressed="true"] {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
 }
 
-.voice-dialog-lock {
-    color: var(--flai-text_muted);
-    font-size: 0.68rem;
-    line-height: 1.3;
-}
-
-.voice-dialog-details {
-    padding: 0.15rem 0.05rem 0.05rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-}
-
-.voice-dialog-details[hidden] {
+.voice-dialog-vad[hidden],
+.voice-dialog-talk[hidden] {
     display: none !important;
 }
 
@@ -3719,37 +3699,52 @@ body.document-preview-mode #voice-choice-sheet {
 
     .voice-dialog-panel {
         margin-top: 0;
-        border-radius: 12px;
+        gap: 0.15rem;
+        padding: 0.3rem 0.4rem 0.38rem;
+        border-radius: 10px;
     }
 
-    .voice-dialog-panel {
-        gap: 0.3rem;
-        padding: 0.4rem 0.5rem 0.45rem;
+    .voice-dialog-head {
+        gap: 0.22rem;
+        min-height: 1.7rem;
     }
 
     .voice-dialog-title {
-        font-size: 0.84rem;
+        font-size: 1rem;
+    }
+
+    .voice-dialog-title-text {
+        display: none;
     }
 
     .voice-dialog-status {
-        font-size: 0.64rem;
-        padding: 0.08rem 0.38rem;
+        max-width: 5.2rem;
+        font-size: 0.6rem;
+        padding: 0.05rem 0.3rem;
     }
 
-    .voice-dialog-talk {
-        min-height: 2.35rem;
-        padding: 0.3rem 0.5rem;
-        font-size: 0.86rem;
+    .voice-dialog-head-actions {
+        gap: 0.2rem;
     }
 
+    .voice-dialog-talk,
     .voice-dialog-vad {
-        gap: 0.25rem;
-        padding: 0.25rem 0.4rem;
+        min-width: 5.6rem;
+        min-height: 1.9rem;
+        padding: 0.22rem 0.35rem;
         font-size: 0.66rem;
     }
 
-    .voice-dialog-vad input {
-        width: 0.85rem;
-        height: 0.85rem;
+    .voice-dialog-talk.recording {
+        min-width: 7.4rem;
+    }
+
+    .voice-dialog-close {
+        font-size: 0.82rem;
+        padding: 0.08rem 0.18rem;
+    }
+
+    .voice-dialog-stage {
+        font-size: 0.66rem;
     }
 }

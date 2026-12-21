@@ -60,6 +60,18 @@
         return document.getElementById(id);
     }
 
+    function isVadEnabled() {
+        const button = voiceEl('voice-dialog-vad-toggle');
+        return !!(button && button.getAttribute('aria-pressed') === 'true');
+    }
+
+    function setVadEnabled(enabled) {
+        const button = voiceEl('voice-dialog-vad-toggle');
+        if (!button) return;
+        button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        button.classList.toggle('active', !!enabled);
+    }
+
     function isMobileVoiceLayout() {
         return typeof window.matchMedia === 'function' && window.matchMedia(IS_MOBILE_QUERY).matches;
     }
@@ -95,17 +107,27 @@
         if (stage) {
             stage.textContent = stageText || '';
         }
+        const vadButton = voiceEl('voice-dialog-vad-toggle');
+        const processing = state === 'transcribing' || state === 'queued' ||
+            state === 'thinking' || state === 'speaking';
         if (talk) {
             if (state === 'listening') {
                 talk.textContent = t('voice_dialog_stop_recording');
                 talk.classList.add('recording');
-            } else if (state === 'transcribing' || state === 'queued' || state === 'thinking' || state === 'speaking') {
+                talk.hidden = false;
+            } else if (processing) {
                 talk.textContent = t('voice_dialog_interrupt');
                 talk.classList.remove('recording');
+                talk.hidden = false;
             } else {
                 talk.textContent = t('voice_dialog_talk');
                 talk.classList.remove('recording');
+                talk.hidden = false;
             }
+        }
+        if (vadButton) {
+            vadButton.hidden = state === 'listening' || processing || state === 'error';
+            vadButton.setAttribute('aria-pressed', isVadEnabled() ? 'true' : 'false');
         }
     }
 
@@ -124,44 +146,6 @@
         voiceDialogTaskId = null;
         voiceDialogPendingEvents = [];
         voiceDialogHandoffPending = false;
-    }
-
-    function setVoiceDialogCollapsed(collapsed, persist) {
-        const panel = voiceEl('voice-dialog-panel');
-        if (!panel) return;
-        panel.classList.toggle('collapsed', collapsed);
-        const btn = voiceEl('voice-dialog-minimize');
-        if (btn) {
-            const label = collapsed ? t('voice_dialog_expand') : t('voice_dialog_collapse');
-            btn.textContent = collapsed ? '▸' : '▾';
-            btn.title = label;
-            btn.setAttribute('aria-label', label);
-            btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-        }
-        if (persist) {
-            try {
-                window.localStorage.setItem('voice_dialog_collapsed', collapsed ? '1' : '0');
-            } catch (err) {
-                // storage can be unavailable in private mode
-            }
-        }
-    }
-
-    function restoreVoiceDialogCollapsed() {
-        let collapsed = false;
-        try {
-            collapsed = window.localStorage.getItem('voice_dialog_collapsed') === '1';
-        } catch (err) {
-            collapsed = false;
-        }
-        setVoiceDialogCollapsed(collapsed, false);
-    }
-
-    function setVoiceDialogDetailsOpen(open) {
-        const details = voiceEl('voice-dialog-details');
-        const btn = voiceEl('voice-dialog-info');
-        if (details) details.hidden = !open;
-        if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
     // -- mobile choice sheet -------------------------------------------------
@@ -205,8 +189,6 @@
         document.body.classList.add('voice-dialog-active');
         const panel = voiceEl('voice-dialog-panel');
         if (panel) panel.hidden = false;
-        restoreVoiceDialogCollapsed();
-        setVoiceDialogDetailsOpen(false);
         resetVoiceDialogTurn();
         setVoiceDialogState('idle', t('voice_dialog_preparing'));
         const talk = voiceEl('voice-dialog-talk-button');
@@ -283,8 +265,7 @@
         resetVoiceDialogTurn();
         const panel = voiceEl('voice-dialog-panel');
         if (panel) panel.hidden = true;
-        const vadToggle = voiceEl('voice-dialog-vad-toggle');
-        if (vadToggle) vadToggle.checked = false;
+        setVadEnabled(false);
         document.body.classList.remove('voice-dialog-active');
         setVoiceDialogState('idle');
         closeVoiceChoiceSheet();
@@ -552,12 +533,12 @@
     async function startVadListening() {
         if (!voiceDialogActive || voiceDialogVadActive) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            voiceEl('voice-dialog-vad-toggle').checked = false;
+            setVadEnabled(false);
             setVoiceDialogState('error', t('browser_no_audio_support'));
             return;
         }
         if (!window.isSecureContext) {
-            voiceEl('voice-dialog-vad-toggle').checked = false;
+            setVadEnabled(false);
             setVoiceDialogState('error', t('secure_context_required'));
             return;
         }
@@ -565,13 +546,13 @@
             const stream = await ensureVoiceDialogStream();
             if (!voiceDialogActive) return;
             if (!stream) {
-                voiceEl('voice-dialog-vad-toggle').checked = false;
+                setVadEnabled(false);
                 setVoiceDialogState('error', voiceDialogMicError || t('voice_dialog_error'));
                 return;
             }
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) {
-                voiceEl('voice-dialog-vad-toggle').checked = false;
+                setVadEnabled(false);
                 setVoiceDialogState('error', t('browser_no_audio_support'));
                 return;
             }
@@ -617,8 +598,7 @@
             }, 50);
         } catch (err) {
             console.error('Voice dialog VAD microphone error:', err);
-            const toggle = voiceEl('voice-dialog-vad-toggle');
-            if (toggle) toggle.checked = false;
+            setVadEnabled(false);
             setVoiceDialogState('error', t('microphone_access_denied'));
             stopVadListening(true);
         }
@@ -695,8 +675,7 @@
 
     function resumeVadAfterTurn() {
         if (!voiceDialogActive || !voiceDialogVadActive) return;
-        const toggle = voiceEl('voice-dialog-vad-toggle');
-        if (!toggle || !toggle.checked) return;
+        if (!isVadEnabled()) return;
         voiceDialogVadPaused = false;
         voiceDialogVadSpeechFrames = 0;
         voiceDialogVadSilenceSince = 0;
@@ -705,8 +684,7 @@
     }
 
     function haltVadOnError() {
-        const toggle = voiceEl('voice-dialog-vad-toggle');
-        if (toggle) toggle.checked = false;
+        setVadEnabled(false);
         stopVadListening(false);
     }
 
@@ -1070,21 +1048,20 @@
 
     function onVoiceDialogTalkClick() {
         if (!voiceDialogActive) return;
-        if (voiceDialogState === 'idle') {
+        if (voiceDialogState === 'idle' || voiceDialogState === 'error') {
             if (voiceDialogVadActive) {
-                const toggle = voiceEl('voice-dialog-vad-toggle');
-                if (toggle) toggle.checked = false;
+                setVadEnabled(false);
                 stopVadListening(true);
                 setVoiceDialogState('idle');
                 return;
             }
+            if (voiceDialogState === 'error') setVadEnabled(false);
             startPttRecording();
             return;
         }
         if (voiceDialogState === 'listening') {
             if (voiceDialogVadActive) {
-                const toggle = voiceEl('voice-dialog-vad-toggle');
-                if (toggle) toggle.checked = false;
+                setVadEnabled(false);
                 stopVadListening(true);
                 setVoiceDialogState('idle');
             } else {
@@ -1103,17 +1080,15 @@
         }
     }
 
-    function onVoiceDialogVadChange(event) {
-        if (!voiceDialogActive) return;
-        if (event.target.checked) {
-            if (voiceDialogState !== 'idle') {
-                event.target.checked = false;
-                return;
-            }
-            startVadListening();
-        } else {
+    function onVoiceDialogVadClick() {
+        if (!voiceDialogActive || voiceDialogState !== 'idle') return;
+        if (isVadEnabled()) {
+            setVadEnabled(false);
             stopVadListening(true);
             setVoiceDialogState('idle');
+        } else {
+            setVadEnabled(true);
+            startVadListening();
         }
     }
 
@@ -1138,22 +1113,8 @@
         if (talkButton) talkButton.addEventListener('click', onVoiceDialogTalkClick);
         const closeButton = voiceEl('voice-dialog-close');
         if (closeButton) closeButton.addEventListener('click', function () { closeVoiceDialog(false); });
-        const minimizeButton = voiceEl('voice-dialog-minimize');
-        if (minimizeButton) {
-            minimizeButton.addEventListener('click', function () {
-                const panel = voiceEl('voice-dialog-panel');
-                setVoiceDialogCollapsed(!(panel && panel.classList.contains('collapsed')), true);
-            });
-        }
-        const infoButton = voiceEl('voice-dialog-info');
-        if (infoButton) {
-            infoButton.addEventListener('click', function () {
-                const details = voiceEl('voice-dialog-details');
-                setVoiceDialogDetailsOpen(details ? details.hidden : true);
-            });
-        }
         const vadToggle = voiceEl('voice-dialog-vad-toggle');
-        if (vadToggle) vadToggle.addEventListener('change', onVoiceDialogVadChange);
+        if (vadToggle) vadToggle.addEventListener('click', onVoiceDialogVadClick);
         const choiceMessage = voiceEl('voice-choice-message');
         if (choiceMessage) choiceMessage.addEventListener('click', onVoiceChoiceMessage);
         const choiceDialog = voiceEl('voice-choice-dialog');

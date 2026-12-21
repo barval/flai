@@ -95,32 +95,25 @@ def test_get_user_sessions_search_query_uses_fts_and_returns_organisation_fields
     assert "def create_session_group" in source
     assert "def set_session_group" in source
     assert "session_groups" in source
-    assert "def _session_search_matches" in source
-    assert "match_count" in source
+    assert "def _session_search_first_match" in source
+    assert "match_id" in source
 
 
 @pytest.mark.unit
-def test_message_snippet_marks_the_matching_window():
-    text = "Первый абзац про договор поставки. " * 3 + "Договор поставки действует до конца года."
-    snippet = db._message_snippet(text, "договор поставки")
-    assert "договор поставки" in snippet.lower()
-    assert len(snippet) <= 300
-
-
-@pytest.mark.unit
-def test_session_search_ui_shows_snippets_and_highlights_in_chat():
+def test_session_search_ui_highlights_matches_without_sidebar_snippets():
     template = CHAT_HTML.read_text(encoding="utf-8")
     script = SESSIONS_JS.read_text(encoding="utf-8")
     messages = (ROOT / "app" / "static" / "js" / "chat-messages.js").read_text(encoding="utf-8")
     css = (ROOT / "app" / "static" / "css" / "chat.css").read_text(encoding="utf-8")
     assert 'id="chat-search-bar"' in template
     assert "session_search_found" in template
-    for marker in ("session-match", "highlightSessionQuery", "highlightChatQuery",
-                   "applyPendingSearchHighlight", "search-hit"):
+    for marker in ("highlightChatQuery", "applyPendingSearchHighlight", "search-hit"):
         assert marker in script, marker
+    assert "highlightSessionQuery" not in script
+    assert "session-match" not in script
+    assert ".session-match" not in css
     assert "applyPendingSearchHighlight" in messages
     assert "mark.search-hit" in css
-    assert ".session-match" in css
 
 
 @pytest.mark.unit

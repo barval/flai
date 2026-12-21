@@ -281,24 +281,7 @@ function escapeRegExp(text) {
     return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function highlightSessionQuery(text, query) {
-    const source = String(text || '');
-    const needle = String(query || '').trim();
-    if (!needle) return escapeHtml(source);
-    const regex = new RegExp(escapeRegExp(needle), 'gi');
-    let result = '';
-    let last = 0;
-    let match;
-    while ((match = regex.exec(source)) !== null) {
-        if (match.index > last) result += escapeHtml(source.slice(last, match.index));
-        result += '<mark class="search-hit">' + escapeHtml(match[0]) + '</mark>';
-        last = match.index + match[0].length;
-        if (match[0].length === 0) break;
-    }
-    return result + escapeHtml(source.slice(last));
-}
-
-// Session-search highlighting in the chat window (variant A+B).
+// Session-search highlighting in the chat window.
 let pendingSearchHighlight = null; // {query, messageId}
 let searchHitElements = [];
 let searchHitIndex = 0;
@@ -431,8 +414,7 @@ function runSessionSearch() {
                 message_count: s.message_count,
                 total_prompt_tokens: s.total_prompt_tokens,
                 total_completion_tokens: s.total_completion_tokens,
-                matches: Array.isArray(s.matches) ? s.matches : [],
-                match_count: s.match_count || 0,
+                match_id: s.match_id || null,
                 has_unread: (s.has_unread || newMessageIndicators[s.id]) ? true : false,
                 queue_info: sessionQueueInfo[s.id] || null,
                 ttsPlaying: currentPlayingSessionId === s.id
@@ -528,13 +510,6 @@ function updateSessionsList(sessions) {
         
         const pinned = Boolean(s.pinned);
         const pinTitle = pinned ? t('unpin_session') : t('pin_session');
-        const matchBadge = sessionSearchQuery && s.match_count ? ' · 🔎 ' + s.match_count : '';
-        let matchesHtml = '';
-        if (sessionSearchQuery && Array.isArray(s.matches) && s.matches.length) {
-            const snippets = s.matches.slice(0, 3).map(m => `
-            <button type="button" class="session-match" data-session-id="${escapeHtml(s.id)}" data-message-id="${escapeHtml(String(m.message_id))}">${highlightSessionQuery(m.snippet || '', sessionSearchQuery)}</button>`).join('');
-            matchesHtml = `<div class="session-matches">${snippets}</div>`;
-        }
         html += `
 <div class="session-item ${isActive}" data-session-id="${s.id}" data-session-title="${escapeHtml(s.title)}" data-pinned="${pinned ? 'true' : 'false'}">
     <div class="session-content">
@@ -545,9 +520,8 @@ function updateSessionsList(sessions) {
                 <span class="session-title-text">${escapeHtml(splitTitleMark(s.title).rest)}</span>
                 <button class="delete-session-button" title="${escapeHtml(t('delete_session'))}">🗑️</button>
             </div>
-            <div class="session-date">📅 ${dateStr} [${s.message_count}]${matchBadge}${sessionTokenStatsHTML(s.total_prompt_tokens, s.total_completion_tokens)}</div>
+            <div class="session-date">📅 ${dateStr} [${s.message_count}]${sessionTokenStatsHTML(s.total_prompt_tokens, s.total_completion_tokens)}</div>
         </div>
-        ${matchesHtml}
         <div class="session-actions">
             <button class="pin-session-button" type="button" title="${escapeHtml(pinTitle)}">${pinned ? '📌' : '📍'}</button>
             <select class="session-group-select" title="${escapeHtml(t('Group'))}">
@@ -581,11 +555,16 @@ function closeMobilePanel() {
 function attachSessionEventHandlers() {
     document.querySelectorAll('.session-item').forEach(el => {
         el.addEventListener('click', function(e) {
-            if (e.target.closest('.delete-session-button, .pin-session-button, .session-group-select, .session-match')) return;
+            if (e.target.closest('.delete-session-button, .pin-session-button, .session-group-select')) return;
             const sessionId = this.dataset.sessionId;
             if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
             const searchQuery = sessionSearchQuery.trim();
-            pendingSearchHighlight = searchQuery ? { query: searchQuery, messageId: null } : null;
+            let targetMessageId = null;
+            if (searchQuery) {
+                const entry = (sessionSearchResults || []).find(item => item.id === sessionId);
+                targetMessageId = entry && entry.match_id ? entry.match_id : null;
+            }
+            pendingSearchHighlight = searchQuery ? { query: searchQuery, messageId: targetMessageId } : null;
             if (!pendingSearchHighlight) clearChatSearchHighlights();
             if (sessionId === currentSessionId) {
                 dlog('Session already active, reloading messages');
@@ -601,28 +580,6 @@ function attachSessionEventHandlers() {
         });
     });
 
-    document.querySelectorAll('.session-match').forEach(btn => {
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            const sessionId = this.dataset.sessionId;
-            const messageId = this.dataset.messageId || null;
-            if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
-            pendingSearchHighlight = sessionSearchQuery.trim()
-                ? { query: sessionSearchQuery.trim(), messageId }
-                : null;
-            if (sessionId === currentSessionId) {
-                loadMessages(sessionId);
-            } else {
-                setNewMessageIndicator(sessionId, false);
-                document.querySelectorAll('.session-item').forEach(item => {
-                    item.classList.toggle('active', item.dataset.sessionId === sessionId);
-                });
-                switchSession(sessionId);
-            }
-            closeMobilePanel();
-        });
-    });
-    
     document.querySelectorAll('.delete-session-button').forEach(btn => {
         btn.addEventListener('click', function(e) {
             e.stopPropagation();

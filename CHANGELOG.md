@@ -8,12 +8,11 @@
   the indexed `chunks` alongside the joined text. Tests:
   `tests/test_document_formats.py`, `tests/test_documents_preview_ui.py`,
   `tests/test_rag_citations.py`.
-- **Session search shows where the match is.** `GET /api/sessions?q=` returns up
-  to five message matches per session (`matches` with `message_id`, `role` and
-  `snippet`, plus `match_count`). The sidebar renders the snippets with the
-  query highlighted; opening a session or clicking a snippet highlights every
-  occurrence in the chat in yellow and scrolls to the selected message, with a
-  compact match bar for previous/next/clear. Tests:
+- **Session search highlights matches in the chat.** `GET /api/sessions?q=`
+  returns `match_id` for each matching session (the newest matching message).
+  The sidebar only filters sessions; opening one highlights every occurrence of
+  the query in the chat in yellow and scrolls to the first matching message,
+  with a compact match bar for previous/next/clear. Tests:
   `tests/test_session_search.py`.
 - **Follow-up questions about images already in the conversation.** A chat now
   lists the images on the active branch (user attachments, camera snapshots and

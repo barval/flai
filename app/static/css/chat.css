@@ -410,33 +410,6 @@
     font-family: 'SFMono-Regular', Consolas, monospace;
 }
 
-.session-matches {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 2px;
-}
-
-.session-match {
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: 0.25rem 0.4rem;
-    border: 1px solid var(--flai-border);
-    border-radius: 4px;
-    background: var(--flai-surface_soft);
-    color: var(--flai-text_2);
-    font-size: 0.75rem;
-    line-height: 1.3;
-    cursor: pointer;
-    overflow-wrap: anywhere;
-}
-
-.session-match:hover {
-    border-color: var(--flai-accent);
-    background: var(--flai-accent_soft);
-}
-
 .delete-session-button,
 .delete-document-button {
     background: none;

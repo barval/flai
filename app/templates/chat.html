@@ -208,8 +208,7 @@
                 <span class="voice-dialog-title" title="{{ _('Voice dialog') }}">🗣️ <span class="voice-dialog-title-text">{{ _('Voice dialog') }}</span></span>
                 <span class="voice-dialog-status" id="voice-dialog-status" data-state="idle">{{ _('Ready') }}</span>
                 <span class="voice-dialog-head-actions">
-                    <button type="button" class="voice-dialog-talk" id="voice-dialog-talk-button">{{ _('Talk') }}</button>
-                    <button type="button" class="voice-dialog-vad" id="voice-dialog-vad-toggle" aria-pressed="false" title="{{ _('Sends the phrase when you stop speaking') }}">{{ _('Listen on pause') }}</button>
+                    <button type="button" class="voice-dialog-talk recording" id="voice-dialog-talk-button">{{ _('Stop recording') }}</button>
                     <button type="button" class="voice-dialog-close" id="voice-dialog-close" title="{{ _('Close') }}" aria-label="{{ _('Close') }}">✕</button>
                 </span>
             </div>
@@ -607,7 +606,6 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'voice_dialog_thinking': {{ _('Thinking...')|tojson }},
     'voice_dialog_preparing': {{ _('Preparing microphone...')|tojson }},
     'voice_dialog_speaking': {{ _('Speaking...')|tojson }},
-    'voice_dialog_talk': {{ _('Talk')|tojson }},
     'voice_dialog_stop_recording': {{ _('Stop recording')|tojson }},
     'voice_dialog_interrupt': {{ _('Stop / Interrupt')|tojson }},
     'voice_dialog_mic_busy': {{ _('Finish the voice message recording first.')|tojson }},

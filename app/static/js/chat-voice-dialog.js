@@ -24,16 +24,8 @@
     let voiceDialogHandoffPending = false;
 
     let voiceDialogStream = null;
-    let voiceDialogPreparedRecorder = null;
-    let voiceDialogPreparedPaused = false;
     let voiceDialogMicPromise = null;
     let voiceDialogMicError = null;
-    let voiceDialogRecorder = null;
-    let voiceDialogChunks = [];
-    let voiceDialogRecording = false;
-    let voiceDialogDiscard = false;
-    let voiceDialogRecordTimer = null;
-    let voiceDialogRecordSeconds = 0;
 
     let voiceDialogVadActive = false;
     let voiceDialogVadAudioCtx = null;
@@ -58,18 +50,6 @@
 
     function voiceEl(id) {
         return document.getElementById(id);
-    }
-
-    function isVadEnabled() {
-        const button = voiceEl('voice-dialog-vad-toggle');
-        return !!(button && button.getAttribute('aria-pressed') === 'true');
-    }
-
-    function setVadEnabled(enabled) {
-        const button = voiceEl('voice-dialog-vad-toggle');
-        if (!button) return;
-        button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-        button.classList.toggle('active', !!enabled);
     }
 
     function isMobileVoiceLayout() {
@@ -107,35 +87,17 @@
         if (stage) {
             stage.textContent = stageText || '';
         }
-        const vadButton = voiceEl('voice-dialog-vad-toggle');
         const processing = state === 'transcribing' || state === 'queued' ||
             state === 'thinking' || state === 'speaking';
         if (talk) {
-            if (state === 'listening') {
-                talk.textContent = t('voice_dialog_stop_recording');
-                talk.classList.add('recording');
-                talk.hidden = false;
-            } else if (processing) {
+            if (processing) {
                 talk.textContent = t('voice_dialog_interrupt');
                 talk.classList.remove('recording');
-                talk.hidden = false;
             } else {
-                talk.textContent = t('voice_dialog_talk');
-                talk.classList.remove('recording');
-                talk.hidden = false;
+                talk.textContent = t('voice_dialog_stop_recording');
+                talk.classList.toggle('recording', state === 'listening');
             }
-        }
-        if (vadButton) {
-            vadButton.hidden = state === 'listening' || processing || state === 'error';
-            vadButton.setAttribute('aria-pressed', isVadEnabled() ? 'true' : 'false');
-        }
-    }
-
-    function updateVoiceTimerText() {
-        if (!voiceDialogRecording) return;
-        const stage = voiceEl('voice-dialog-stage');
-        if (stage) {
-            stage.textContent = t('voice_dialog_listening') + ' ' + voiceDialogRecordSeconds + t('seconds_suffix');
+            talk.hidden = false;
         }
     }
 
@@ -190,66 +152,20 @@
         const panel = voiceEl('voice-dialog-panel');
         if (panel) panel.hidden = false;
         resetVoiceDialogTurn();
-        setVoiceDialogState('idle', t('voice_dialog_preparing'));
+        setVoiceDialogState('listening', t('voice_dialog_preparing'));
         const talk = voiceEl('voice-dialog-talk-button');
         if (talk) talk.focus();
-        // Pre-acquire the microphone and pre-roll the recorder while the panel
-        // is opening. Starting getUserMedia + MediaRecorder only on the Talk
-        // press lost the first 0.3-0.7 s of the phrase (history showed the
-        // first words of four spoken turns missing).
-        ensureVoiceDialogStream().then(function (stream) {
-            if (!voiceDialogActive) return;
-            if (!stream) {
-                setVoiceDialogState('error', voiceDialogMicError || t('voice_dialog_error'));
-                return;
-            }
-            if (voiceDialogState === 'idle' && !voiceDialogPreparedRecorder) {
-                ensurePreparedRecorder();
-            }
-            if (voiceDialogState === 'idle') setVoiceDialogState('idle');
-        });
-    }
-
-    function releasePreparedRecorder() {
-        const recorder = voiceDialogPreparedRecorder;
-        voiceDialogPreparedRecorder = null;
-        voiceDialogPreparedPaused = false;
-        if (!recorder) return;
-        recorder.ondataavailable = null;
-        recorder.onstop = null;
-        try {
-            if (recorder.state !== 'inactive') recorder.stop();
-        } catch (err) {
-            // ignore cleanup errors
-        }
+        // The dialog is always in listen-on-pause mode: opening it starts VAD
+        // immediately, so no Talk button or extra toggle is needed.
+        startVadListening();
     }
 
     function stopAllVoiceStreams() {
-        voiceDialogDiscard = true;
-        if (voiceDialogRecordTimer) {
-            clearInterval(voiceDialogRecordTimer);
-            voiceDialogRecordTimer = null;
-        }
-        voiceDialogRecording = false;
-        voiceDialogChunks = [];
-        releasePreparedRecorder();
-        const activeRecorder = voiceDialogRecorder;
-        voiceDialogRecorder = null;
-        if (activeRecorder) {
-            activeRecorder.ondataavailable = null;
-            activeRecorder.onstop = null;
-            try {
-                if (activeRecorder.state !== 'inactive') activeRecorder.stop();
-            } catch (err) {
-                // ignore cleanup errors
-            }
-        }
         stopVadListening(true);
         if (voiceDialogStream) {
             voiceDialogStream.getTracks().forEach(track => track.stop());
             voiceDialogStream = null;
         }
-        voiceDialogPreparedPaused = false;
         voiceDialogMicError = null;
     }
 
@@ -265,7 +181,6 @@
         resetVoiceDialogTurn();
         const panel = voiceEl('voice-dialog-panel');
         if (panel) panel.hidden = true;
-        setVadEnabled(false);
         document.body.classList.remove('voice-dialog-active');
         setVoiceDialogState('idle');
         closeVoiceChoiceSheet();
@@ -290,7 +205,7 @@
         }).catch(function () { /* best-effort cancel */ });
     }
 
-    // -- microphone prewarm + push-to-talk recording -------------------------
+    // -- microphone stream ---------------------------------------------------
 
     function ensureVoiceDialogStream() {
         if (voiceDialogStream && voiceDialogStream.getAudioTracks().some(function (track) { return track.readyState === 'live'; })) {
@@ -313,7 +228,6 @@
             }
             voiceDialogStream = stream;
             voiceDialogMicError = null;
-            ensurePreparedRecorder();
             return stream;
         }).catch(function (err) {
             voiceDialogMicPromise = null;
@@ -322,131 +236,6 @@
             return null;
         });
         return voiceDialogMicPromise;
-    }
-
-    function preparePttRecorder(recorder) {
-        recorder.ondataavailable = function (event) {
-            if (voiceDialogRecording && event.data && event.data.size > 0) voiceDialogChunks.push(event.data);
-        };
-        recorder.onstop = function () {
-            const chunks = voiceDialogChunks.slice();
-            voiceDialogChunks = [];
-            const discard = voiceDialogDiscard;
-            voiceDialogDiscard = false;
-            if (voiceDialogRecorder === recorder) voiceDialogRecorder = null;
-            voiceDialogRecording = false;
-            if (voiceDialogRecordTimer) {
-                clearInterval(voiceDialogRecordTimer);
-                voiceDialogRecordTimer = null;
-            }
-            if (!voiceDialogActive) return;
-            ensurePreparedRecorder();
-            if (!discard && chunks.length) {
-                const type = recorder.mimeType || 'audio/webm';
-                uploadVoiceDialogBlob(new Blob(chunks, { type: type }));
-            }
-        };
-    }
-
-    function ensurePreparedRecorder() {
-        if (!voiceDialogStream || voiceDialogPreparedRecorder || voiceDialogRecording) return;
-        try {
-            const recorder = new MediaRecorder(voiceDialogStream);
-            preparePttRecorder(recorder);
-            voiceDialogPreparedRecorder = recorder;
-            voiceDialogPreparedPaused = false;
-            if (typeof recorder.pause === 'function') {
-                recorder.start();
-                recorder.pause();
-                voiceDialogPreparedPaused = true;
-            }
-        } catch (err) {
-            console.error('Voice dialog recorder prepare error:', err);
-            voiceDialogPreparedRecorder = null;
-            voiceDialogPreparedPaused = false;
-        }
-    }
-
-    function beginPttRecording() {
-        if (!voiceDialogActive || voiceDialogRecording) return false;
-        if (!voiceDialogPreparedRecorder) ensurePreparedRecorder();
-        const recorder = voiceDialogPreparedRecorder;
-        if (!recorder) return false;
-        voiceDialogPreparedRecorder = null;
-        voiceDialogRecorder = recorder;
-        voiceDialogChunks = [];
-        voiceDialogDiscard = false;
-        try {
-            if (voiceDialogPreparedPaused && recorder.state === 'paused') {
-                voiceDialogRecording = true;
-                recorder.resume();
-            } else if (recorder.state === 'inactive') {
-                voiceDialogRecording = true;
-                recorder.start();
-            } else if (recorder.state === 'recording') {
-                voiceDialogRecording = true;
-            } else {
-                voiceDialogPreparedPaused = false;
-                return false;
-            }
-        } catch (err) {
-            console.error('Voice dialog recorder start error:', err);
-            voiceDialogRecording = false;
-            voiceDialogRecorder = null;
-            voiceDialogPreparedPaused = false;
-            return false;
-        }
-        voiceDialogPreparedPaused = false;
-        voiceDialogRecordSeconds = 0;
-        setVoiceDialogState('listening');
-        updateVoiceTimerText();
-        const maxSeconds = voiceDialogMaxSeconds();
-        voiceDialogRecordTimer = setInterval(function () {
-            if (!voiceDialogRecording || !voiceDialogActive) return;
-            voiceDialogRecordSeconds += 1;
-            if (voiceDialogRecordSeconds >= maxSeconds) {
-                stopPttRecording();
-                return;
-            }
-            updateVoiceTimerText();
-        }, 1000);
-        return true;
-    }
-
-    function startPttRecording() {
-        if (!voiceDialogActive || voiceDialogRecording) return;
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            setVoiceDialogState('error', t('browser_no_audio_support'));
-            return;
-        }
-        if (!window.isSecureContext) {
-            setVoiceDialogState('error', t('secure_context_required'));
-            return;
-        }
-        // Fast path: the stream and a paused MediaRecorder are already prepared
-        // while the dialog panel is open, so resume() starts synchronously in
-        // the click handler and cannot drop the first word.
-        if (voiceDialogStream && voiceDialogPreparedRecorder && beginPttRecording()) return;
-        setVoiceDialogState('listening', t('voice_dialog_preparing'));
-        ensureVoiceDialogStream().then(function (stream) {
-            if (!voiceDialogActive) return;
-            if (!stream) {
-                setVoiceDialogState('error', voiceDialogMicError || t('voice_dialog_error'));
-                return;
-            }
-            if (beginPttRecording()) return;
-            setVoiceDialogState('error', t('voice_dialog_error'));
-        });
-    }
-
-    function stopPttRecording() {
-        if (voiceDialogRecordTimer) {
-            clearInterval(voiceDialogRecordTimer);
-            voiceDialogRecordTimer = null;
-        }
-        if (voiceDialogRecorder && voiceDialogRecorder.state !== 'inactive') {
-            voiceDialogRecorder.stop();
-        }
     }
 
     // -- optional client-side VAD -------------------------------------------
@@ -533,12 +322,10 @@
     async function startVadListening() {
         if (!voiceDialogActive || voiceDialogVadActive) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            setVadEnabled(false);
             setVoiceDialogState('error', t('browser_no_audio_support'));
             return;
         }
         if (!window.isSecureContext) {
-            setVadEnabled(false);
             setVoiceDialogState('error', t('secure_context_required'));
             return;
         }
@@ -546,13 +333,11 @@
             const stream = await ensureVoiceDialogStream();
             if (!voiceDialogActive) return;
             if (!stream) {
-                setVadEnabled(false);
                 setVoiceDialogState('error', voiceDialogMicError || t('voice_dialog_error'));
                 return;
             }
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) {
-                setVadEnabled(false);
                 setVoiceDialogState('error', t('browser_no_audio_support'));
                 return;
             }
@@ -598,7 +383,6 @@
             }, 50);
         } catch (err) {
             console.error('Voice dialog VAD microphone error:', err);
-            setVadEnabled(false);
             setVoiceDialogState('error', t('microphone_access_denied'));
             stopVadListening(true);
         }
@@ -675,7 +459,6 @@
 
     function resumeVadAfterTurn() {
         if (!voiceDialogActive || !voiceDialogVadActive) return;
-        if (!isVadEnabled()) return;
         voiceDialogVadPaused = false;
         voiceDialogVadSpeechFrames = 0;
         voiceDialogVadSilenceSince = 0;
@@ -684,7 +467,6 @@
     }
 
     function haltVadOnError() {
-        setVadEnabled(false);
         stopVadListening(false);
     }
 
@@ -1048,27 +830,6 @@
 
     function onVoiceDialogTalkClick() {
         if (!voiceDialogActive) return;
-        if (voiceDialogState === 'idle' || voiceDialogState === 'error') {
-            if (voiceDialogVadActive) {
-                setVadEnabled(false);
-                stopVadListening(true);
-                setVoiceDialogState('idle');
-                return;
-            }
-            if (voiceDialogState === 'error') setVadEnabled(false);
-            startPttRecording();
-            return;
-        }
-        if (voiceDialogState === 'listening') {
-            if (voiceDialogVadActive) {
-                setVadEnabled(false);
-                stopVadListening(true);
-                setVoiceDialogState('idle');
-            } else {
-                stopPttRecording();
-            }
-            return;
-        }
         if (voiceDialogState === 'transcribing' || voiceDialogState === 'queued' ||
             voiceDialogState === 'thinking' || voiceDialogState === 'speaking') {
             stopVoiceTts();
@@ -1077,19 +838,9 @@
             resetVoiceDialogTurn();
             setVoiceDialogState('idle');
             resumeVadAfterTurn();
+            return;
         }
-    }
-
-    function onVoiceDialogVadClick() {
-        if (!voiceDialogActive || voiceDialogState !== 'idle') return;
-        if (isVadEnabled()) {
-            setVadEnabled(false);
-            stopVadListening(true);
-            setVoiceDialogState('idle');
-        } else {
-            setVadEnabled(true);
-            startVadListening();
-        }
+        closeVoiceDialog(false);
     }
 
     function onVoiceChoiceMessage() {
@@ -1113,8 +864,6 @@
         if (talkButton) talkButton.addEventListener('click', onVoiceDialogTalkClick);
         const closeButton = voiceEl('voice-dialog-close');
         if (closeButton) closeButton.addEventListener('click', function () { closeVoiceDialog(false); });
-        const vadToggle = voiceEl('voice-dialog-vad-toggle');
-        if (vadToggle) vadToggle.addEventListener('click', onVoiceDialogVadClick);
         const choiceMessage = voiceEl('voice-choice-message');
         if (choiceMessage) choiceMessage.addEventListener('click', onVoiceChoiceMessage);
         const choiceDialog = voiceEl('voice-choice-dialog');

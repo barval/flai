@@ -47,7 +47,6 @@ class TestVoiceDialogMarkup:
             "voice-dialog-status",
             "voice-dialog-stage",
             "voice-dialog-talk-button",
-            "voice-dialog-vad-toggle",
             "voice-dialog-close",
         ):
             assert f'id="{element_id}"' in CHAT_HTML
@@ -60,33 +59,31 @@ class TestVoiceDialogMarkup:
         assert CHAT_HTML.index("js/chat-recording.js") < CHAT_HTML.index("js/chat-voice-dialog.js")
         assert CHAT_HTML.index("js/chat-voice-dialog.js") < CHAT_HTML.index("js/events.js")
 
-    def test_voice_panel_is_one_row_with_talk_and_vad_buttons(self):
+    def test_voice_panel_is_one_row_with_a_single_stop_button(self):
         panel_start = CHAT_HTML.index('id="voice-dialog-panel"')
         panel = CHAT_HTML[panel_start: CHAT_HTML.index("</div>\n    </div>", panel_start)]
         head = panel[: panel.index('id="voice-dialog-stage"')]
         assert 'id="voice-dialog-talk-button"' in head
-        assert 'id="voice-dialog-vad-toggle"' in head
-        assert 'aria-pressed="false"' in head
-        assert head.index('id="voice-dialog-talk-button"') < head.index('id="voice-dialog-vad-toggle"')
+        assert 'class="voice-dialog-talk recording"' in head
+        assert "Stop recording" in head or "Остановить запись" in head
         for removed in (
+            "voice-dialog-vad-toggle",
             "voice-dialog-minimize",
             "voice-dialog-info",
             "voice-dialog-actions",
             "voice-dialog-details",
         ):
             assert f'id="{removed}"' not in CHAT_HTML
-        talk_block = CHAT_CSS[CHAT_CSS.index(".voice-dialog-talk,"): CHAT_CSS.index(".voice-dialog-talk {")]
-        assert "min-width: 6.4rem" in talk_block
+        talk_block = CHAT_CSS[CHAT_CSS.index(".voice-dialog-talk {"): CHAT_CSS.index(".voice-dialog-talk {") + 320]
+        assert "min-width: 8rem" in talk_block
         assert "min-height: 2rem" in talk_block
-        assert ".voice-dialog-vad[aria-pressed=\"true\"]" in CHAT_CSS
+        assert ".voice-dialog-vad" not in CHAT_CSS
         assert ".voice-dialog-panel.collapsed" not in CHAT_CSS
         assert "voice-dialog-title-text" in CHAT_CSS
-        assert "isVadEnabled" in VOICE_JS
-        assert "onVoiceDialogVadClick" in VOICE_JS
-        assert "vadButton.hidden = state === 'listening' || processing || state === 'error'" in VOICE_JS
+        assert "isVadEnabled" not in VOICE_JS
+        assert "onVoiceDialogVadClick" not in VOICE_JS
         assert "voice_dialog_stop_recording" in VOICE_JS
         assert "voice_dialog_interrupt" in VOICE_JS
-        assert "setVoiceDialogCollapsed" not in VOICE_JS
 
     def test_recording_button_pulse_does_not_scale_beyond_container(self):
         block = CHAT_CSS[CHAT_CSS.index(".voice-dialog-talk.recording"):]
@@ -141,15 +138,14 @@ class TestVoiceDialogBehaviorContracts:
         assert "window.isVoiceDialogActive" in TTS_JS
         assert "if (typeof isRecording !== 'undefined' && isRecording)" in VOICE_JS
 
-    def test_microphone_and_recorder_are_prewarmed_before_talk(self):
-        open_block = VOICE_JS[VOICE_JS.index("function openVoiceDialog()"):VOICE_JS.index("function releasePreparedRecorder()")]
-        assert "ensureVoiceDialogStream()" in open_block
-        assert "recorder.start();" in VOICE_JS
-        assert "recorder.pause();" in VOICE_JS
-        assert "recorder.resume();" in VOICE_JS
-        begin_block = VOICE_JS[VOICE_JS.index("function beginPttRecording()"):VOICE_JS.index("function startPttRecording()")]
-        assert "voiceDialogPreparedPaused && recorder.state === 'paused'" in begin_block
-        assert "recorder.resume();" in begin_block
+    def test_opening_dialog_starts_listen_on_pause_immediately(self):
+        open_block = VOICE_JS[VOICE_JS.index("function openVoiceDialog()"):VOICE_JS.index("function stopAllVoiceStreams()")]
+        assert "startVadListening();" in open_block
+        assert "voice_dialog_preparing" in open_block
+        assert "startPttRecording" not in VOICE_JS
+        assert "beginPttRecording" not in VOICE_JS
+        assert "recorder.pause();" not in VOICE_JS
+        assert "recorder.resume();" not in VOICE_JS
 
     def test_mobile_voice_message_hint_is_short(self):
         assert "Record and send to chat" in CHAT_HTML
@@ -171,7 +167,6 @@ class TestVoiceDialogBehaviorContracts:
         assert "echoCancellation: true" in VOICE_JS
         assert "MediaRecorder" in VOICE_JS
         assert "createAnalyser()" in VOICE_JS
-        assert "voice-dialog-vad-toggle" in VOICE_JS
         assert "pagehide" in VOICE_JS
         assert "stopVadListening(true)" in VOICE_JS
         assert "stopVoiceTts()" in VOICE_JS
@@ -197,7 +192,6 @@ class TestVoiceDialogBehaviorContracts:
             "voice_dialog_queued",
             "voice_dialog_thinking",
             "voice_dialog_speaking",
-            "voice_dialog_talk",
             "voice_dialog_stop_recording",
             "voice_dialog_interrupt",
         ):

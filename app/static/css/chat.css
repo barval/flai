@@ -3622,14 +3622,13 @@ body.document-preview-mode #voice-choice-sheet {
     display: none;
 }
 
-.voice-dialog-talk,
-.voice-dialog-vad {
+.voice-dialog-talk {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 6.4rem;
+    min-width: 8rem;
     min-height: 2rem;
-    padding: 0.25rem 0.45rem;
+    padding: 0.25rem 0.55rem;
     border-radius: 8px;
     font-size: 0.72rem;
     line-height: 1.1;
@@ -3653,7 +3652,6 @@ body.document-preview-mode #voice-choice-sheet {
 .voice-dialog-talk.recording {
     background: var(--flai-danger);
     color: var(--flai-text_on_color);
-    min-width: 8.4rem;
     animation: voice-dialog-pulse 1.5s ease-in-out infinite;
 }
 
@@ -3662,20 +3660,6 @@ body.document-preview-mode #voice-choice-sheet {
     50% { box-shadow: 0 0 0 6px rgba(var(--flai-danger-rgb), 0); }
 }
 
-.voice-dialog-vad {
-    border: 1px solid var(--flai-border);
-    background: var(--flai-surface_soft);
-    color: var(--flai-text);
-    font-weight: 600;
-}
-
-.voice-dialog-vad[aria-pressed="true"] {
-    border-color: var(--flai-accent);
-    background: var(--flai-accent_soft);
-    color: var(--flai-accent_text);
-}
-
-.voice-dialog-vad[hidden],
 .voice-dialog-talk[hidden] {
     display: none !important;
 }
@@ -3727,16 +3711,11 @@ body.document-preview-mode #voice-choice-sheet {
         gap: 0.2rem;
     }
 
-    .voice-dialog-talk,
-    .voice-dialog-vad {
-        min-width: 5.6rem;
+    .voice-dialog-talk {
+        min-width: 7.2rem;
         min-height: 1.9rem;
-        padding: 0.22rem 0.35rem;
+        padding: 0.22rem 0.4rem;
         font-size: 0.66rem;
-    }
-
-    .voice-dialog-talk.recording {
-        min-width: 7.4rem;
     }
 
     .voice-dialog-close {

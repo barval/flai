@@ -86,6 +86,7 @@ _FILE_NAME_ONLY = _re.compile(
 # them was refused must not end with "saved as X" (measured 2026-11-28: four
 # refusals, then a confirmation naming a file that never existed).
 _FILE_WRITING_TOOLS = frozenset({"write_document", "edit_document", "restore_document_version"})
+_RUN_PYTHON_SAVED_RE = _re.compile(r"(?m)^(?:Saved documents|Сохранённые документы): ")
 _DOCUMENT_NOT_SAVED_NOTICE = N_(
     "The file was not created: the write was refused by content validation. The text above is not saved."
 )
@@ -151,6 +152,33 @@ def _repeats_instructions(text: str, bodies: list[str]) -> bool:
     return False
 
 
+def _tool_saved_file(name: str, result: str) -> bool:
+    """Did this tool call leave at least one file in the user's library?"""
+    text = str(result or "")
+    if name in _FILE_WRITING_TOOLS:
+        return not text.startswith("⚠️ ")
+    if name == "run_python":
+        return bool(_RUN_PYTHON_SAVED_RE.search(text))
+    return False
+
+
+def _turn_saved_any_file(executed_calls: list[tuple[str, str]]) -> bool:
+    return any(_tool_saved_file(name, result) for name, result in executed_calls)
+
+
+def _corrective_file_tool(tools_used: tuple[str, ...], allowed_tools: frozenset[str]) -> str:
+    """Which tool the missing-file corrective round should force.
+
+    A data task that already ran ``run_python`` without writing its output
+    belongs to the interpreter: forcing ``write_document`` there produced a
+    markdown apology instead of the requested chart and table (measured
+    2026-12-21). Ordinary file requests keep the document writer.
+    """
+    if "run_python" in allowed_tools and "run_python" in tuple(tools_used):
+        return "run_python"
+    return "write_document"
+
+
 def _needs_file_round(
     file_named: bool, tools_used: tuple[str, ...], executed_calls: list[tuple[str, str]]
 ) -> bool:
@@ -160,7 +188,7 @@ def _needs_file_round(
     refused and the answer would otherwise stand as the last word on a file that
     does not exist.
     """
-    if file_named and "write_document" not in tools_used:
+    if file_named and not _turn_saved_any_file(executed_calls):
         return True
     return _file_not_saved(executed_calls)
 
@@ -210,7 +238,7 @@ def _saved_file_answer(executed_calls: list[tuple[str, str]]) -> str:
     answer when nothing else arrived.
     """
     for name, result in reversed(executed_calls):
-        if name in _FILE_WRITING_TOOLS and not str(result).startswith("⚠️ "):
+        if _tool_saved_file(name, result):
             return str(result).strip()
     return ""
 
@@ -8503,15 +8531,12 @@ class RedisRequestQueue:
             if name in _FILE_WRITING_TOOLS and str(result).startswith("⚠️ ")
         ]
         write_refused = bool(refused_writes) and _file_not_saved(executed_calls)
+        turn_saved = _turn_saved_any_file(executed_calls)
         # The request may name no file while the answer invents one (it says it
         # created a spreadsheet). With no writer call in the turn that is the
         # same false claim, so it gets the same single corrective round.
-        answer_claims_file = _answer_claims_file(str(loop_result.text or "")) and "write_document" not in tuple(
-            loop_result.tools_used
-        )
-        promised_action = _promises_action(str(loop_result.text or "")) and "write_document" not in tuple(
-            loop_result.tools_used
-        )
+        answer_claims_file = _answer_claims_file(str(loop_result.text or "")) and not turn_saved
+        promised_action = _promises_action(str(loop_result.text or "")) and not turn_saved
         if (
             not recovered_page["served"]
             and not loop_result.error
@@ -8533,11 +8558,21 @@ class RedisRequestQueue:
                     "then answer. Do not end the turn on a promise."
                 )
             elif not write_refused:
-                instruction = (
-                    "The user asked for a file and it does not exist yet. Call "
-                    "write_document with the full content now, then answer. Never say "
-                    "the data is ready instead of saving it."
-                )
+                missing_file_tool = _corrective_file_tool(tuple(loop_result.tools_used), allowed_tool_names)
+                if missing_file_tool == "run_python":
+                    instruction = (
+                        "The user asked for files and they do not exist yet. Finish the work "
+                        "with run_python now: compute the result and save the requested files "
+                        "(charts, tables or reports) in the working directory, then answer "
+                        "with their saved names. Never say the data is ready instead of "
+                        "saving it."
+                    )
+                else:
+                    instruction = (
+                        "The user asked for a file and it does not exist yet. Call "
+                        "write_document with the full content now, then answer. Never say "
+                        "the data is ready instead of saving it."
+                    )
             else:
                 instruction = (
                     "The write was refused: "
@@ -8548,12 +8583,16 @@ class RedisRequestQueue:
                 )
             session.messages.append({"role": "system", "content": instruction})
             # A file was asked for and the turn ended without one: force the
-            # writer instead of hoping the model chooses it. Measured 2026-12-03:
-            # the corrective round ran three times for a request to produce a
-            # penalty PDF and only one of the three actually wrote the file.
-            force_file = file_named and not write_refused
+            # right writer instead of hoping the model chooses it. Measured
+            # 2026-12-03: the corrective round ran three times for a request to
+            # produce a penalty PDF and only one of the three wrote the file.
+            force_file = (
+                _corrective_file_tool(tuple(loop_result.tools_used), allowed_tool_names)
+                if file_named and not write_refused
+                else None
+            )
             correction = generate(
-                {"type": "function", "function": {"name": "write_document"}} if force_file else None
+                {"type": "function", "function": {"name": force_file}} if force_file else None
             )
             if correction.tool_calls and not correction.error:
                 names = tuple(

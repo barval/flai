@@ -28,6 +28,16 @@
 
 ### Fixed
 
+- **Data-analysis turns finish their files.** A request to analyse a workbook
+  and save a chart and a table exhausted the five tool rounds after repeated
+  `run_python` inspection calls; the last round withdrew tools, the model
+  returned an apology, and the missing-file corrective round forced
+  `write_document`, which saved a markdown apology instead of the requested
+  outputs. The chat loop now allows 8 tool rounds, the `run_python` schema warns
+  that stdout is capped at about 4 000 characters and asks for compact summaries,
+  documents saved by `run_python` count as saved files, and the corrective round
+  forces `run_python` when that tool already ran in the turn. Tests:
+  `tests/test_chat_file_claim.py`.
 - **Web turns keep the kernel's tool selection.** The dictated-voice fallback
   rebuilt the whole tool catalogue whenever `display_text` was absent — which is
   every ordinary web or API turn — so `generate_music` (and other generators)

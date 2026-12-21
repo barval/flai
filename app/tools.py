@@ -28,7 +28,7 @@ from app.mcp_client import NAMESPACE_PREFIX
 
 logger = logging.getLogger(__name__)
 
-MAX_TOOL_ITERATIONS = 5
+MAX_TOOL_ITERATIONS = 8
 
 # One tool result larger than the window destroys an 8k conversation. The bound
 # is character-based, not line-based, because a minified page is a single line.
@@ -569,8 +569,11 @@ _RUN_PYTHON_DEFINITION: dict[str, Any] = {
             "table.csv, report.md) in the current directory and they are returned as "
             "documents of the user. Pass documents (exact display names from "
             "list_documents) to copy files from the library into the working directory. "
-            "Do not use it to write HTML pages, images other than charts, or to touch "
-            "the network or the machine's files: it has none."
+            "The tool result is capped at about 4000 characters, so print compact "
+            "summaries (shape, columns, head, groupby aggregates) instead of a whole "
+            "sheet; inspect briefly, then compute and save the requested files in one "
+            "script. Do not use it to write HTML pages, images other than charts, or "
+            "to touch the network or the machine's files: it has none."
         ),
         "parameters": {
             "type": "object",

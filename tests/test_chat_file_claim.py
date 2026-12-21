@@ -12,6 +12,7 @@ pytestmark = pytest.mark.unit
 
 REFUSED = "⚠️ The SVG is not well-formed XML: no element found: line 1, column 0"
 SAVED = "Saved as Plan.svg (3 KB) in your documents."
+SAVED_RUN = "mean = 3.0\n\nSaved documents: chart.png, totals.xlsx"
 
 
 def test_every_write_refused_is_a_file_that_was_not_saved():
@@ -58,6 +59,36 @@ def test_a_named_file_that_was_never_written_gets_the_round():
 
     assert _needs_file_round(True, ("web_search",), [("web_search", "results")]) is True
     assert _needs_file_round(True, ("write_document",), [("write_document", SAVED)]) is False
+
+
+def test_run_python_output_documents_count_as_saved_files():
+    from app.queue import _needs_file_round, _turn_saved_any_file
+
+    calls = [("list_documents", "1 document"), ("run_python", SAVED_RUN)]
+    assert _turn_saved_any_file(calls) is True
+    assert _needs_file_round(True, ("list_documents", "run_python"), calls) is False
+    assert _turn_saved_any_file([("run_python", "Saved documents: chart.png")]) is True
+    assert _turn_saved_any_file([("run_python", "Сохранённые документы: chart.png")]) is True
+    assert _turn_saved_any_file([("run_python", "No output.")]) is False
+    assert _needs_file_round(True, ("run_python",), [("run_python", "No output.")]) is True
+
+
+def test_the_missing_file_round_forces_the_tool_that_matches_what_ran():
+    from app.queue import _corrective_file_tool
+
+    both = frozenset({"list_documents", "run_python", "write_document"})
+    assert _corrective_file_tool(("list_documents", "run_python"), both) == "run_python"
+    assert _corrective_file_tool(("list_documents",), both) == "write_document"
+    assert _corrective_file_tool(("run_python",), frozenset({"write_document"})) == "write_document"
+
+
+def test_run_python_schema_warns_about_the_output_cap():
+    """The whole-sheet print reached the 4000-char bound and the model looped."""
+    from app.tools import _RUN_PYTHON_DEFINITION
+
+    description = _RUN_PYTHON_DEFINITION["function"]["description"]
+    assert "4000" in description
+    assert "compact" in description.lower()
 
 
 def test_a_printed_file_tool_call_is_recognised():

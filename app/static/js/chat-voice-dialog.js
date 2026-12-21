@@ -126,6 +126,44 @@
         voiceDialogHandoffPending = false;
     }
 
+    function setVoiceDialogCollapsed(collapsed, persist) {
+        const panel = voiceEl('voice-dialog-panel');
+        if (!panel) return;
+        panel.classList.toggle('collapsed', collapsed);
+        const btn = voiceEl('voice-dialog-minimize');
+        if (btn) {
+            const label = collapsed ? t('voice_dialog_expand') : t('voice_dialog_collapse');
+            btn.textContent = collapsed ? '▸' : '▾';
+            btn.title = label;
+            btn.setAttribute('aria-label', label);
+            btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        }
+        if (persist) {
+            try {
+                window.localStorage.setItem('voice_dialog_collapsed', collapsed ? '1' : '0');
+            } catch (err) {
+                // storage can be unavailable in private mode
+            }
+        }
+    }
+
+    function restoreVoiceDialogCollapsed() {
+        let collapsed = false;
+        try {
+            collapsed = window.localStorage.getItem('voice_dialog_collapsed') === '1';
+        } catch (err) {
+            collapsed = false;
+        }
+        setVoiceDialogCollapsed(collapsed, false);
+    }
+
+    function setVoiceDialogDetailsOpen(open) {
+        const details = voiceEl('voice-dialog-details');
+        const btn = voiceEl('voice-dialog-info');
+        if (details) details.hidden = !open;
+        if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
     // -- mobile choice sheet -------------------------------------------------
 
     function openVoiceChoiceSheet() {
@@ -167,6 +205,8 @@
         document.body.classList.add('voice-dialog-active');
         const panel = voiceEl('voice-dialog-panel');
         if (panel) panel.hidden = false;
+        restoreVoiceDialogCollapsed();
+        setVoiceDialogDetailsOpen(false);
         resetVoiceDialogTurn();
         setVoiceDialogState('idle', t('voice_dialog_preparing'));
         const talk = voiceEl('voice-dialog-talk-button');
@@ -1098,6 +1138,20 @@
         if (talkButton) talkButton.addEventListener('click', onVoiceDialogTalkClick);
         const closeButton = voiceEl('voice-dialog-close');
         if (closeButton) closeButton.addEventListener('click', function () { closeVoiceDialog(false); });
+        const minimizeButton = voiceEl('voice-dialog-minimize');
+        if (minimizeButton) {
+            minimizeButton.addEventListener('click', function () {
+                const panel = voiceEl('voice-dialog-panel');
+                setVoiceDialogCollapsed(!(panel && panel.classList.contains('collapsed')), true);
+            });
+        }
+        const infoButton = voiceEl('voice-dialog-info');
+        if (infoButton) {
+            infoButton.addEventListener('click', function () {
+                const details = voiceEl('voice-dialog-details');
+                setVoiceDialogDetailsOpen(details ? details.hidden : true);
+            });
+        }
         const vadToggle = voiceEl('voice-dialog-vad-toggle');
         if (vadToggle) vadToggle.addEventListener('change', onVoiceDialogVadChange);
         const choiceMessage = voiceEl('voice-choice-message');

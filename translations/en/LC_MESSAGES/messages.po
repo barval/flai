@@ -10242,3 +10242,12 @@ msgstr "Voice dialog error"
 
 msgid "Preparing microphone..."
 msgstr "Preparing microphone..."
+
+msgid "About voice dialog"
+msgstr "About voice dialog"
+
+msgid "Collapse"
+msgstr "Collapse"
+
+msgid "Expand"
+msgstr "Expand"

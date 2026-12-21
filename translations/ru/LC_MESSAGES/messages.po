@@ -10340,3 +10340,12 @@ msgstr "Ошибка голосового диалога"
 
 msgid "Preparing microphone..."
 msgstr "Подготовка микрофона..."
+
+msgid "About voice dialog"
+msgstr "О голосовом диалоге"
+
+msgid "Collapse"
+msgstr "Свернуть"
+
+msgid "Expand"
+msgstr "Развернуть"

@@ -928,6 +928,23 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    const searchClearInput = document.getElementById('session-search-clear');
+    if (searchClearInput) {
+        searchClearInput.addEventListener('click', function() {
+            if (searchInput) {
+                searchInput.value = '';
+                searchInput.focus();
+            }
+            if (sessionSearchTimer) {
+                clearTimeout(sessionSearchTimer);
+                sessionSearchTimer = null;
+            }
+            sessionSearchQuery = '';
+            clearChatSearchHighlights();
+            runSessionSearch();
+        });
+    }
+
     const searchPrev = document.getElementById('chat-search-prev');
     if (searchPrev) {
         searchPrev.addEventListener('click', function() {

@@ -40,6 +40,10 @@
 
 ### Fixed
 
+- **The session search filter always shows its clear button.** The native search
+  cancel icon appeared only on hover; the field now has a permanent ✕ button with
+  the localized «Clear filter» tooltip that clears the query, the chat highlights
+  and restores the full session list. Tests: `tests/test_session_search.py`.
 - **A preview opened from a chat citation returns to the chat, and session switching closes it.** The preview hid the chat window and had no visible way back; clicking a session loaded its messages behind the still-open preview. The preview header now shows a **← Back to chat** button, and clicking any session (including the current one) or creating a session closes the preview first. Tests: `tests/test_documents_preview_ui.py`.
 - **Docling can write its model cache, and PDF preview has a Markdown tab.** The
   `data/docling` bind mount is created as root, so the sidecar's non-root user

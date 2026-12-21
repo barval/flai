@@ -25,7 +25,10 @@
 
         <!-- Sessions list (visible by default) -->
         <div class="session-toolbar">
-            <input type="search" id="session-search-input" class="session-search-input" placeholder="{{ _('Search sessions') }}" autocomplete="off">
+            <div class="session-search-wrap">
+                <input type="search" id="session-search-input" class="session-search-input" placeholder="{{ _('Search sessions') }}" autocomplete="off">
+                <button type="button" id="session-search-clear" class="session-search-clear" title="{{ _('Clear filter') }}" aria-label="{{ _('Clear filter') }}">✕</button>
+            </div>
             <div class="session-group-filter-row">
                 <select id="session-group-filter" class="session-group-filter" title="{{ _('Group') }}">
                     <option value="">{{ _('All groups') }}</option>

@@ -73,6 +73,8 @@ def test_session_ui_wires_search_groups_and_pinning():
     template = CHAT_HTML.read_text(encoding="utf-8")
     script = SESSIONS_JS.read_text(encoding="utf-8")
     assert 'id="session-search-input"' in template
+    assert 'id="session-search-clear"' in template
+    assert 'title="{{ _(\'Clear filter\') }}"' in template
     assert 'id="session-group-filter"' in template
     assert 'id="new-session-group-button"' in template
     for endpoint in ("/api/session-groups", "/group", "/pin"):
@@ -112,6 +114,8 @@ def test_session_search_ui_highlights_matches_without_sidebar_snippets():
     assert "highlightSessionQuery" not in script
     assert "session-match" not in script
     assert ".session-match" not in css
+    assert ".session-search-clear" in css
+    assert "::-webkit-search-cancel-button" in css
     assert "applyPendingSearchHighlight" in messages
     assert "mark.search-hit" in css
 

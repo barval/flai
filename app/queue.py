@@ -7718,9 +7718,17 @@ class RedisRequestQueue:
             return finish(reminder_text, is_error=reminder_text.startswith("⚠️"))
 
         if decision.action == "flai_help":
-            from app.help_checks import help_tool_text
+            from app.voice_help import voice_help_answer
 
-            return finish(help_tool_text("", login=user_id, lang=lang, app=self.app))
+            return finish(
+                voice_help_answer(
+                    transcript,
+                    decision.query,
+                    lang=lang,
+                    login=user_id,
+                    app=self.app,
+                )
+            )
 
         # Layer 3: prelude phrase + hand the original request to the normal chat
         # pipeline. The queue worker is single-lane, so the new task starts after

@@ -155,7 +155,8 @@ def test_voice_task_uses_combined_triage_and_three_layers():
     assert 'if decision.action == "reminder":' in block
     assert 'if decision.action == "flai_help":' in block
     assert "_exec_schedule_reminder" in block
-    assert "help_tool_text" in block
+    assert "voice_help_answer" in block
+    assert "help_tool_text(" not in block
     assert "pick_prelude(" in block
     assert "voice_prelude" in block
     assert "self.add_request(" in block

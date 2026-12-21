@@ -3625,7 +3625,12 @@ body.document-preview-mode #voice-choice-sheet {
 .voice-dialog-talk.recording {
     background: var(--flai-danger);
     color: var(--flai-text_on_color);
-    animation: pulse 1.5s infinite;
+    animation: voice-dialog-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes voice-dialog-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--flai-danger-rgb), 0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(var(--flai-danger-rgb), 0); }
 }
 
 .voice-dialog-vad {

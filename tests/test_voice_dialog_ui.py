@@ -60,6 +60,13 @@ class TestVoiceDialogMarkup:
         assert CHAT_HTML.index("js/chat-recording.js") < CHAT_HTML.index("js/chat-voice-dialog.js")
         assert CHAT_HTML.index("js/chat-voice-dialog.js") < CHAT_HTML.index("js/events.js")
 
+    def test_recording_button_pulse_does_not_scale_beyond_container(self):
+        block = CHAT_CSS[CHAT_CSS.index(".voice-dialog-talk.recording"):]
+        block = block[: block.index("}") + 1]
+        assert "voice-dialog-pulse" in block
+        assert "animation: pulse" not in block
+        assert "transform" not in block
+
     def test_desktop_button_hidden_on_mobile(self):
         assert "@media (max-width: 768px)" in CHAT_CSS
         assert "#voice-dialog-button {\n        display: none !important;" in CHAT_CSS

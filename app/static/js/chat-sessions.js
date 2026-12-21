@@ -277,12 +277,144 @@ function updateSessionGroupDeleteButton() {
     );
 }
 
+function escapeRegExp(text) {
+    return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function highlightSessionQuery(text, query) {
+    const source = String(text || '');
+    const needle = String(query || '').trim();
+    if (!needle) return escapeHtml(source);
+    const regex = new RegExp(escapeRegExp(needle), 'gi');
+    let result = '';
+    let last = 0;
+    let match;
+    while ((match = regex.exec(source)) !== null) {
+        if (match.index > last) result += escapeHtml(source.slice(last, match.index));
+        result += '<mark class="search-hit">' + escapeHtml(match[0]) + '</mark>';
+        last = match.index + match[0].length;
+        if (match[0].length === 0) break;
+    }
+    return result + escapeHtml(source.slice(last));
+}
+
+// Session-search highlighting in the chat window (variant A+B).
+let pendingSearchHighlight = null; // {query, messageId}
+let searchHitElements = [];
+let searchHitIndex = 0;
+
+function updateSearchBar() {
+    const bar = document.getElementById('chat-search-bar');
+    const count = document.getElementById('chat-search-count');
+    if (!bar || !count) return;
+    if (!searchHitElements.length) {
+        bar.classList.add('hidden');
+        count.textContent = '';
+        return;
+    }
+    bar.classList.remove('hidden');
+    count.textContent = formatString(t('session_search_found'), {
+        n: (searchHitIndex + 1) + ' / ' + searchHitElements.length
+    });
+}
+
+function selectSearchHit(index, scroll) {
+    if (!searchHitElements.length) return;
+    searchHitIndex = (index + searchHitElements.length) % searchHitElements.length;
+    searchHitElements.forEach(el => el.classList.remove('search-hit-current'));
+    const current = searchHitElements[searchHitIndex];
+    current.classList.add('search-hit-current');
+    if (scroll) current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    updateSearchBar();
+}
+
+function clearChatSearchHighlights() {
+    document.querySelectorAll('#chat-messages mark.search-hit').forEach(mark => {
+        const parent = mark.parentNode;
+        if (!parent) return;
+        parent.replaceChild(document.createTextNode(mark.textContent || ''), mark);
+        parent.normalize();
+    });
+    searchHitElements = [];
+    searchHitIndex = 0;
+    updateSearchBar();
+}
+
+function highlightChatQuery(query, targetMessageId) {
+    clearChatSearchHighlights();
+    const needle = String(query || '').trim();
+    if (!needle) return;
+    const container = document.getElementById('chat-messages');
+    if (!container) return;
+    const regex = new RegExp(escapeRegExp(needle), 'gi');
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            const parent = node.parentElement;
+            if (!parent || !parent.closest('.message-content')) return NodeFilter.FILTER_REJECT;
+            if (parent.closest('script, style, textarea, mark.search-hit')) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+        }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+        const text = node.nodeValue || '';
+        regex.lastIndex = 0;
+        if (!regex.test(text)) return;
+        regex.lastIndex = 0;
+        const fragment = document.createDocumentFragment();
+        let last = 0;
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+            if (match.index > last) fragment.appendChild(document.createTextNode(text.slice(last, match.index)));
+            const mark = document.createElement('mark');
+            mark.className = 'search-hit';
+            mark.textContent = match[0];
+            fragment.appendChild(mark);
+            last = match.index + match[0].length;
+            if (match[0].length === 0) break;
+        }
+        if (last < text.length) fragment.appendChild(document.createTextNode(text.slice(last)));
+        if (node.parentNode) node.parentNode.replaceChild(fragment, node);
+    });
+    searchHitElements = Array.from(container.querySelectorAll('mark.search-hit'));
+    if (!searchHitElements.length) {
+        updateSearchBar();
+        return;
+    }
+    let targetIndex = 0;
+    if (targetMessageId) {
+        const escaped = (window.CSS && CSS.escape) ? CSS.escape(String(targetMessageId)) : String(targetMessageId).replace(/["\\]/g, '\\$&');
+        const message = container.querySelector('[data-message-id="' + escaped + '"]');
+        if (message) {
+            const inside = Array.from(message.querySelectorAll('mark.search-hit'));
+            if (inside.length) {
+                targetIndex = searchHitElements.indexOf(inside[0]);
+                inside.forEach(el => el.classList.add('search-hit-target'));
+            } else {
+                message.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
+        }
+    }
+    selectSearchHit(targetIndex < 0 ? 0 : targetIndex, true);
+}
+
+window.applyPendingSearchHighlight = function() {
+    if (!pendingSearchHighlight) return;
+    const target = pendingSearchHighlight;
+    pendingSearchHighlight = null;
+    highlightChatQuery(target.query, target.messageId);
+};
+
 function runSessionSearch() {
     if (!sessionSearchQuery && !sessionGroupFilter) {
         sessionSearchResults = null;
+        clearChatSearchHighlights();
         updateSessionsList(sessionsForRender());
         return Promise.resolve([]);
     }
+    if (!sessionSearchQuery) clearChatSearchHighlights();
     const params = new URLSearchParams();
     if (sessionSearchQuery) params.set('q', sessionSearchQuery);
     if (sessionGroupFilter) params.set('group_id', sessionGroupFilter);
@@ -299,6 +431,8 @@ function runSessionSearch() {
                 message_count: s.message_count,
                 total_prompt_tokens: s.total_prompt_tokens,
                 total_completion_tokens: s.total_completion_tokens,
+                matches: Array.isArray(s.matches) ? s.matches : [],
+                match_count: s.match_count || 0,
                 has_unread: (s.has_unread || newMessageIndicators[s.id]) ? true : false,
                 queue_info: sessionQueueInfo[s.id] || null,
                 ttsPlaying: currentPlayingSessionId === s.id
@@ -394,6 +528,13 @@ function updateSessionsList(sessions) {
         
         const pinned = Boolean(s.pinned);
         const pinTitle = pinned ? t('unpin_session') : t('pin_session');
+        const matchBadge = sessionSearchQuery && s.match_count ? ' · 🔎 ' + s.match_count : '';
+        let matchesHtml = '';
+        if (sessionSearchQuery && Array.isArray(s.matches) && s.matches.length) {
+            const snippets = s.matches.slice(0, 3).map(m => `
+            <button type="button" class="session-match" data-session-id="${escapeHtml(s.id)}" data-message-id="${escapeHtml(String(m.message_id))}">${highlightSessionQuery(m.snippet || '', sessionSearchQuery)}</button>`).join('');
+            matchesHtml = `<div class="session-matches">${snippets}</div>`;
+        }
         html += `
 <div class="session-item ${isActive}" data-session-id="${s.id}" data-session-title="${escapeHtml(s.title)}" data-pinned="${pinned ? 'true' : 'false'}">
     <div class="session-content">
@@ -404,8 +545,9 @@ function updateSessionsList(sessions) {
                 <span class="session-title-text">${escapeHtml(splitTitleMark(s.title).rest)}</span>
                 <button class="delete-session-button" title="${escapeHtml(t('delete_session'))}">🗑️</button>
             </div>
-            <div class="session-date">📅 ${dateStr} [${s.message_count}]${sessionTokenStatsHTML(s.total_prompt_tokens, s.total_completion_tokens)}</div>
+            <div class="session-date">📅 ${dateStr} [${s.message_count}]${matchBadge}${sessionTokenStatsHTML(s.total_prompt_tokens, s.total_completion_tokens)}</div>
         </div>
+        ${matchesHtml}
         <div class="session-actions">
             <button class="pin-session-button" type="button" title="${escapeHtml(pinTitle)}">${pinned ? '📌' : '📍'}</button>
             <select class="session-group-select" title="${escapeHtml(t('Group'))}">
@@ -439,8 +581,12 @@ function closeMobilePanel() {
 function attachSessionEventHandlers() {
     document.querySelectorAll('.session-item').forEach(el => {
         el.addEventListener('click', function(e) {
-            if (e.target.closest('.delete-session-button, .pin-session-button, .session-group-select')) return;
+            if (e.target.closest('.delete-session-button, .pin-session-button, .session-group-select, .session-match')) return;
             const sessionId = this.dataset.sessionId;
+            if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+            const searchQuery = sessionSearchQuery.trim();
+            pendingSearchHighlight = searchQuery ? { query: searchQuery, messageId: null } : null;
+            if (!pendingSearchHighlight) clearChatSearchHighlights();
             if (sessionId === currentSessionId) {
                 dlog('Session already active, reloading messages');
                 loadMessages(sessionId);
@@ -451,6 +597,28 @@ function attachSessionEventHandlers() {
             document.querySelectorAll('.session-item').forEach(i => i.classList.remove('active'));
             this.classList.add('active');
             switchSession(sessionId);
+            closeMobilePanel();
+        });
+    });
+
+    document.querySelectorAll('.session-match').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const sessionId = this.dataset.sessionId;
+            const messageId = this.dataset.messageId || null;
+            if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+            pendingSearchHighlight = sessionSearchQuery.trim()
+                ? { query: sessionSearchQuery.trim(), messageId }
+                : null;
+            if (sessionId === currentSessionId) {
+                loadMessages(sessionId);
+            } else {
+                setNewMessageIndicator(sessionId, false);
+                document.querySelectorAll('.session-item').forEach(item => {
+                    item.classList.toggle('active', item.dataset.sessionId === sessionId);
+                });
+                switchSession(sessionId);
+            }
             closeMobilePanel();
         });
     });
@@ -515,6 +683,9 @@ function createNewSession() {
     if (typeof window.closeTaskView === 'function' && window.currentTaskId) {
         window.closeTaskView(true);
     }
+    if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+    pendingSearchHighlight = null;
+    clearChatSearchHighlights();
     fetchWithCSRF('/api/sessions/new', { method: 'POST' })
         .then(res => {
             if (!res.ok) {
@@ -631,6 +802,10 @@ function switchSession(sessionId) {
     if (typeof window.closeTaskView === 'function' && window.currentTaskId) {
         window.closeTaskView(true);
     }
+    // A document preview hides the chat window; switching a session must bring
+    // the conversation back instead of leaving the preview on screen.
+    if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+    if (!pendingSearchHighlight) clearChatSearchHighlights();
 
     // Don't switch if already on this session
     if (sessionId === currentSessionId) {
@@ -794,6 +969,23 @@ document.addEventListener('DOMContentLoaded', function() {
                 runSessionSearch();
             }).catch(err => alert(t('error') + ': ' + err.message));
         });
+    }
+
+    const searchPrev = document.getElementById('chat-search-prev');
+    if (searchPrev) {
+        searchPrev.addEventListener('click', function() {
+            selectSearchHit(searchHitIndex - 1, true);
+        });
+    }
+    const searchNext = document.getElementById('chat-search-next');
+    if (searchNext) {
+        searchNext.addEventListener('click', function() {
+            selectSearchHit(searchHitIndex + 1, true);
+        });
+    }
+    const searchClear = document.getElementById('chat-search-clear');
+    if (searchClear) {
+        searchClear.addEventListener('click', clearChatSearchHighlights);
     }
 
     loadSessionGroups();

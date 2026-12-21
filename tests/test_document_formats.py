@@ -318,6 +318,10 @@ def test_the_pdf_preview_returns_the_indexed_structured_text(app, tmp_path, monk
         extracted = documents.api_document_preview_text("doc-pdf").get_json()
     assert extracted["kind"] == "text" and extracted["extracted"] is True
     assert extracted["text"] == "# Title\n\n| A | B |\n|---|---|\n| 1 | 2 |"
+    assert extracted["chunks"] == [
+        {"index": 0, "text": "# Title"},
+        {"index": 1, "text": "| A | B |\n|---|---|\n| 1 | 2 |"},
+    ]
 
 
 def test_the_preview_of_a_doc_returns_its_text(app, tmp_path, monkeypatch):

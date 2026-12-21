@@ -2,6 +2,19 @@
 
 ### Added
 
+- **Citation links point at their fragment.** A RAG citation
+  `/api/documents/<id>?chunk=N` opens the PDF preview on the Extracted text tab,
+  highlights chunk N in yellow and scrolls to it; `/preview/text` now returns
+  the indexed `chunks` alongside the joined text. Tests:
+  `tests/test_document_formats.py`, `tests/test_documents_preview_ui.py`,
+  `tests/test_rag_citations.py`.
+- **Session search shows where the match is.** `GET /api/sessions?q=` returns up
+  to five message matches per session (`matches` with `message_id`, `role` and
+  `snippet`, plus `match_count`). The sidebar renders the snippets with the
+  query highlighted; opening a session or clicking a snippet highlights every
+  occurrence in the chat in yellow and scrolls to the selected message, with a
+  compact match bar for previous/next/clear. Tests:
+  `tests/test_session_search.py`.
 - **Follow-up questions about images already in the conversation.** A chat now
   lists the images on the active branch (user attachments, camera snapshots and
   generated images) with stable ids (`message_id:index`) and asks the vision
@@ -28,6 +41,7 @@
 
 ### Fixed
 
+- **A preview opened from a chat citation returns to the chat, and session switching closes it.** The preview hid the chat window and had no visible way back; clicking a session loaded its messages behind the still-open preview. The preview header now shows a **← Back to chat** button, and clicking any session (including the current one) or creating a session closes the preview first. Tests: `tests/test_documents_preview_ui.py`.
 - **Docling can write its model cache, and PDF preview has a Markdown tab.** The
   `data/docling` bind mount is created as root, so the sidecar's non-root user
   could not download `/models/hub` and every PDF fell back to the built-in

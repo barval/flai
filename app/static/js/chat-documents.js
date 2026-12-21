@@ -1043,6 +1043,7 @@ function setPreviewMode(active, name) {
     const styleDropdown = document.querySelector('.response-style-dropdown');
     const divider = document.querySelector('.header-divider');
     const saveChat = document.getElementById('save-chat-button');
+    const closePreview = document.getElementById('close-document-preview-button');
     const saveDocument = document.getElementById('save-document-button');
     const stopTask = document.getElementById('stop-task-button');
     const retryTask = document.getElementById('retry-task-button');
@@ -1067,6 +1068,7 @@ function setPreviewMode(active, name) {
         if (styleDropdown) styleDropdown.style.display = 'none';
         if (divider) divider.style.display = 'none';
         if (saveChat) saveChat.style.display = 'none';
+        if (closePreview) closePreview.classList.remove('hidden');
         if (saveDocument) saveDocument.style.display = 'inline-flex';
         if (stopTask) stopTask.style.display = 'none';
         if (retryTask) retryTask.style.display = 'none';
@@ -1090,6 +1092,7 @@ function setPreviewMode(active, name) {
         if (styleDropdown) styleDropdown.style.display = '';
         if (divider) divider.style.display = '';
         if (saveChat) saveChat.style.display = '';
+        if (closePreview) closePreview.classList.add('hidden');
         if (saveDocument) saveDocument.style.display = 'none';
         if (stopTask) stopTask.style.display = '';
         if (retryTask) retryTask.style.display = 'none';
@@ -1195,7 +1198,7 @@ function openDocumentVersions(docId, docName) {
         .catch(() => { body.textContent = t('documents_no_versions'); });
 }
 
-function openDocumentPreview(docId, docName) {
+function openDocumentPreview(docId, docName, highlightChunk) {
     if (!docId) return;
     // The preview is its own main-window mode; a task view must release it.
     if (typeof closeTaskView === 'function') closeTaskView(true);
@@ -1203,11 +1206,20 @@ function openDocumentPreview(docId, docName) {
     if (sidebar) sidebar.classList.remove('panel-open');
     previewDocId = docId;
     previewDocName = docName;
+    const chunkNumber = (highlightChunk === undefined || highlightChunk === null || highlightChunk === '')
+        ? null : Number(highlightChunk);
+    const targetChunk = chunkNumber !== null && !Number.isNaN(chunkNumber) ? chunkNumber : null;
     setPreviewMode(true, docName);
     const saveButton = document.getElementById('save-document-button');
     if (saveButton) {
         saveButton.onclick = function() {
             if (previewDocId) window.location.href = '/api/documents/' + encodeURIComponent(previewDocId);
+        };
+    }
+    const backButton = document.getElementById('close-document-preview-button');
+    if (backButton) {
+        backButton.onclick = function() {
+            closeDocumentPreview();
         };
     }
     const box = document.getElementById('document-preview');
@@ -1220,14 +1232,14 @@ function openDocumentPreview(docId, docName) {
                 previewDocName = data.filename;
                 setPreviewMode(true, data.filename);
             }
-            renderDocumentPreview(data);
+            renderDocumentPreview(data, targetChunk);
         })
         .catch(err => {
             if (box) box.textContent = t('document_preview_failed') + ': ' + err.message;
         });
 }
 
-function renderDocumentPreview(data) {
+function renderDocumentPreview(data, highlightChunk = null) {
     const box = document.getElementById('document-preview');
     if (!box) return;
     box.innerHTML = '';
@@ -1250,6 +1262,8 @@ function renderDocumentPreview(data) {
         const content = document.createElement('div');
         content.className = 'document-preview-content';
         const docIdForText = previewDocId;
+        const citedChunk = (highlightChunk === null || highlightChunk === undefined)
+            ? null : Number(highlightChunk);
         const showPdf = () => {
             content.innerHTML = '';
             const openLink = document.createElement('a');
@@ -1309,18 +1323,43 @@ function renderDocumentPreview(data) {
                         content.textContent = payload.error;
                         return;
                     }
-                    if (!String(payload.text || '').trim()) {
+                    if (!String(payload.text || '').trim() && !(Array.isArray(payload.chunks) && payload.chunks.length)) {
                         content.textContent = t('document_preview_unavailable');
                         return;
                     }
                     const note = document.createElement('div');
                     note.className = 'document-preview-note';
-                    note.textContent = 'ℹ️ ' + t('document_extracted_text');
+                    note.textContent = citedChunk !== null && !Number.isNaN(citedChunk)
+                        ? 'ℹ️ ' + formatString(t('document_citation_chunk'), { n: citedChunk + 1 })
+                        : 'ℹ️ ' + t('document_extracted_text');
                     content.appendChild(note);
-                    const pre = document.createElement('pre');
-                    pre.className = 'document-preview-text';
-                    pre.textContent = payload.text;
-                    content.appendChild(pre);
+                    const chunks = Array.isArray(payload.chunks) ? payload.chunks : [];
+                    if (chunks.length) {
+                        chunks.forEach(chunk => {
+                            const block = document.createElement('div');
+                            block.className = 'document-preview-chunk';
+                            block.dataset.chunkIndex = String(chunk.index);
+                            const isCited = citedChunk !== null && !Number.isNaN(citedChunk)
+                                && Number(chunk.index) === citedChunk;
+                            if (isCited) block.classList.add('document-citation-hit');
+                            const pre = document.createElement('pre');
+                            pre.className = 'document-preview-text';
+                            pre.textContent = chunk.text || '';
+                            block.appendChild(pre);
+                            content.appendChild(block);
+                        });
+                        if (citedChunk !== null && !Number.isNaN(citedChunk)) {
+                            setTimeout(() => {
+                                const hit = content.querySelector('.document-citation-hit');
+                                if (hit) hit.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                            }, 0);
+                        }
+                    } else {
+                        const pre = document.createElement('pre');
+                        pre.className = 'document-preview-text';
+                        pre.textContent = payload.text;
+                        content.appendChild(pre);
+                    }
                     if (payload.truncated) {
                         const truncated = document.createElement('div');
                         truncated.className = 'document-preview-note';
@@ -1332,16 +1371,17 @@ function renderDocumentPreview(data) {
                     content.textContent = t('document_preview_failed') + ': ' + err.message;
                 });
         };
+        const startInText = citedChunk !== null && !Number.isNaN(citedChunk);
         if (data.text_url) {
             const tabs = document.createElement('div');
             tabs.className = 'document-preview-tabs';
             const pdfTab = document.createElement('button');
             pdfTab.type = 'button';
-            pdfTab.className = 'document-preview-tab active';
+            pdfTab.className = 'document-preview-tab' + (startInText ? '' : ' active');
             pdfTab.textContent = t('document_preview_pdf');
             const textTab = document.createElement('button');
             textTab.type = 'button';
-            textTab.className = 'document-preview-tab';
+            textTab.className = 'document-preview-tab' + (startInText ? ' active' : '');
             textTab.textContent = t('document_extracted_text');
             pdfTab.addEventListener('click', () => {
                 pdfTab.classList.add('active');
@@ -1358,7 +1398,8 @@ function renderDocumentPreview(data) {
             box.appendChild(tabs);
         }
         box.appendChild(content);
-        showPdf();
+        if (startInText && data.text_url) showText();
+        else showPdf();
     } else if (data.kind === 'html') {
         // The panel shows the page's source; running stored HTML inside the
         // logged-in panel would be stored XSS. ▶ opens the saved file in its own

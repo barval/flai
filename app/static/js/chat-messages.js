@@ -299,6 +299,11 @@ function loadMessages(sessionId) {
             setTimeout(function() {
                 container.scrollTop = container.scrollHeight;
             }, 200);
+            setTimeout(function() {
+                if (typeof window.applyPendingSearchHighlight === 'function') {
+                    window.applyPendingSearchHighlight();
+                }
+            }, 260);
             setNewMessageIndicator(sessionId, false);
             updateLastVisit(sessionId);
         })
@@ -1158,5 +1163,5 @@ document.addEventListener('click', function(event) {
     if (!match || !url.searchParams.has('chunk')) return;
     if (typeof openDocumentPreview !== 'function') return;
     event.preventDefault();
-    openDocumentPreview(decodeURIComponent(match[1]), '');
+    openDocumentPreview(decodeURIComponent(match[1]), '', url.searchParams.get('chunk'));
 });

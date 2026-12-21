@@ -54,6 +54,7 @@ def test_rag_prompt_asks_to_reuse_the_source_links(lang):
 def test_chat_client_intercepts_citation_links():
     source = (ROOT / "app" / "static" / "js" / "chat-messages.js").read_text(encoding="utf-8")
     assert "searchParams.has('chunk')" in source
+    assert "url.searchParams.get('chunk')" in source
     assert "openDocumentPreview" in source
 
 

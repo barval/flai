@@ -65,7 +65,7 @@
 
     <div class="chat-main">
         <div class="chat-header">
-            <h2><span id="chat-title-text">{{ _('Chat') }}</span><span id="task-title-text" class="task-title-text hidden">{{ _('Task') }}</span><span id="preview-title-text" class="task-title-text preview-title-text hidden"></span> <span id="status-counter" class="status-counter" title="{{ _('Your requests / Total requests') }}">📊 0/0</span>&nbsp;<span class="header-divider">|</span>&nbsp;<span class="response-style-label">{{ _('response_style_label') }}:</span>
+            <h2><span id="chat-title-text">{{ _('Chat') }}</span><span id="task-title-text" class="task-title-text hidden">{{ _('Task') }}</span><button id="close-document-preview-button" class="save-chat-button document-preview-back hidden" title="{{ _('Back to chat') }}" aria-label="{{ _('Back to chat') }}">←</button><span id="preview-title-text" class="task-title-text preview-title-text hidden"></span> <span id="status-counter" class="status-counter" title="{{ _('Your requests / Total requests') }}">📊 0/0</span>&nbsp;<span class="header-divider">|</span>&nbsp;<span class="response-style-label">{{ _('response_style_label') }}:</span>
                 <div class="response-style-dropdown">
                     <button class="response-style-btn" id="response-style-btn" title="{{ _('response_style_title') }}">
                         {% set style_icons = {'neutral': '🤖', 'academic': '🎓', 'professional': '💼', 'friendly': '😊', 'funny': '😂'} %}
@@ -86,6 +86,14 @@
                 <button id="save-chat-button" class="save-chat-button" title="{{ _('Save as HTML') }}">💾</button>
                 <button id="save-document-button" class="save-chat-button" title="{{ _('Save') }}" style="display:none">💾</button>
             </div>
+        </div>
+
+        <!-- Search-match bar for session-search highlighting -->
+        <div id="chat-search-bar" class="chat-search-bar hidden" role="status">
+            <span id="chat-search-count"></span>
+            <button type="button" id="chat-search-prev" title="{{ _('Previous match') }}" aria-label="{{ _('Previous match') }}">◀</button>
+            <button type="button" id="chat-search-next" title="{{ _('Next match') }}" aria-label="{{ _('Next match') }}">▶</button>
+            <button type="button" id="chat-search-clear" title="{{ _('Close') }}" aria-label="{{ _('Close') }}">✕</button>
         </div>
 
         <!-- Chat messages area -->
@@ -198,6 +206,9 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'All documents': {{ _('All documents')|tojson }},
     'Group': {{ _('Group')|tojson }},
     'search_sessions': {{ _('Search sessions')|tojson }},
+    'session_search_found': {{ _('Found: {n}')|tojson }},
+    'session_search_prev': {{ _('Previous match')|tojson }},
+    'session_search_next': {{ _('Next match')|tojson }},
     'all_groups': {{ _('All groups')|tojson }},
     'No group': {{ _('No group')|tojson }},
     'pin_session': {{ _('Pin session')|tojson }},
@@ -273,6 +284,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'document_preview_title': {{ _("Preview: {name}")|tojson }},
     'document_extracted_text': {{ _("Extracted text")|tojson }},
     'document_preview_pdf': {{ _("PDF")|tojson }},
+    'document_citation_chunk': {{ _("Cited fragment: {n}")|tojson }},
     'document_preview_unavailable': {{ _("Preview is not available for this format")|tojson }},
     'document_preview_truncated': {{ _("Preview is truncated")|tojson }},
     'document_preview_failed': {{ _("Could not load the document preview")|tojson }},

@@ -139,6 +139,81 @@ def update_user_storage(user_id: str, delta_bytes: int) -> None:
         logging.getLogger(__name__).warning(f"Failed to update user storage: {e}")
 
 
+def _message_snippet(text: str, query: str, radius: int = 80) -> str:
+    """A short window around the first match of the query in a message."""
+    import re as _regex
+
+    clean = _regex.sub(r"\s+", " ", str(text or "")).strip()
+    if not clean:
+        return ""
+    needle = str(query or "").strip()
+    if not needle:
+        return clean[: radius * 2] + ("…" if len(clean) > radius * 2 else "")
+    lowered = clean.casefold()
+    found = needle.casefold()
+    index = lowered.find(found)
+    if index < 0:
+        for token in _regex.findall(r"\w+", needle):
+            if len(token) < 3:
+                continue
+            candidate = token.casefold()
+            index = lowered.find(candidate)
+            if index >= 0:
+                found = candidate
+                break
+    if index < 0:
+        return clean[: radius * 2] + ("…" if len(clean) > radius * 2 else "")
+    start = max(0, index - radius)
+    end = min(len(clean), index + len(found) + radius)
+    snippet = ("…" if start > 0 else "") + clean[start:end] + ("…" if end < len(clean) else "")
+    return snippet[:300]
+
+
+def _session_search_matches(
+    session_id: str, query: str, limit: int = 5
+) -> tuple[list[dict[str, Any]], int]:
+    """Message-level matches behind a session search result, newest first."""
+    needle = str(query or "").strip()
+    if not needle:
+        return [], 0
+    like = f"%{needle}%"
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            """
+            SELECT id, role, content, COUNT(*) OVER() AS total_matches
+            FROM messages
+            WHERE session_id = %s
+              AND role IN ('user', 'assistant')
+              AND (
+                  to_tsvector('simple', left(coalesce(content, ''), 20000))
+                      @@ plainto_tsquery('simple', %s)
+                  OR content ILIKE %s
+              )
+            ORDER BY timestamp DESC, id DESC
+            LIMIT %s
+            """,
+            (session_id, needle, like, limit),
+        )
+        rows = c.fetchall()
+    matches: list[dict[str, Any]] = []
+    total = int(rows[0]["total_matches"]) if rows else 0
+    for row in rows:
+        raw = str(row.get("content") or "")
+        try:
+            text = _extract_text_content(raw)
+        except Exception:
+            text = raw
+        if not text.strip():
+            continue
+        matches.append({
+            "message_id": row["id"],
+            "role": row["role"],
+            "snippet": _message_snippet(text, needle),
+        })
+    return matches, total
+
+
 def get_user_sessions(
     user_id: str,
     query: str = "",
@@ -216,6 +291,10 @@ def get_user_sessions(
                         if current_app.config.get("TIMEZONE") and dt.tzinfo is None:
                             dt = current_app.config["TIMEZONE"].localize(dt)
                         session_dict[key] = dt.isoformat()
+            if query:
+                matches, match_count = _session_search_matches(str(session_dict["id"]), query)
+                session_dict["matches"] = matches
+                session_dict["match_count"] = match_count
             sessions.append(session_dict)
         return sessions
 

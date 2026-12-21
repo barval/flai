@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import uuid
 import zipfile
+from typing import Any
 
 import magic
 from flask import Blueprint, Response, current_app, jsonify, request, send_file, session
@@ -696,6 +697,7 @@ def api_document_preview_text(doc_id):
     if ext not in _PREVIEW_EXTRACTED_EXTS:
         return jsonify({"error": _("Preview is not available for this format")}), 415
     text = ""
+    chunks: list[dict[str, Any]] = []
     owner = str(doc.get("shared_by") or doc.get("user_id") or session.get("login") or "")
     doc_id_value = str(doc.get("id") or "")
     if owner and doc_id_value:
@@ -703,11 +705,20 @@ def api_document_preview_text(doc_id):
             count = db.count_rag_chunks(owner, doc_id_value)
             if count:
                 rows = db.get_rag_chunks(owner, [(doc_id_value, index) for index in range(count)])
-                text = "\n\n".join(
-                    str(rows[(doc_id_value, index)][0] or "")
-                    for index in range(count)
-                    if (doc_id_value, index) in rows
-                )
+                budget = PREVIEW_MAX_CHARS
+                parts: list[str] = []
+                for index in range(count):
+                    chunk_text = str(rows[(doc_id_value, index)][0] or "") if (doc_id_value, index) in rows else ""
+                    if not chunk_text:
+                        continue
+                    if len(chunk_text) > budget:
+                        chunk_text = chunk_text[:budget]
+                    chunks.append({"index": index, "text": chunk_text})
+                    parts.append(chunk_text)
+                    budget -= len(chunk_text)
+                    if budget <= 0:
+                        break
+                text = "\n\n".join(parts)
         except Exception as exc:  # noqa: BLE001 - a missing index is not a failed preview
             current_app.logger.debug(f"Document preview chunks unavailable ({doc_id}): {exc}")
     if not text.strip():
@@ -718,10 +729,12 @@ def api_document_preview_text(doc_id):
         except Exception as exc:  # noqa: BLE001 - a broken file is a sentence, not a crash
             current_app.logger.warning(f"Document preview extraction failed ({doc_id}): {exc}")
             text = ""
+        chunks = []
     truncated = len(text) > PREVIEW_MAX_CHARS
     return jsonify({
         "kind": "text",
         "text": text[:PREVIEW_MAX_CHARS],
+        "chunks": chunks,
         "extracted": True,
         "truncated": truncated,
     })

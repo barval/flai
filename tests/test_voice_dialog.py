@@ -120,6 +120,8 @@ def test_voice_route_has_turn_and_owner_checked_cancel():
     assert "audio_module.transcribe" in source
     assert "sismember" in source
     assert "VOICE_DIALOG_ENABLED" in source
+    assert "session_title = db.update_session_title(session_id, transcript)" in source
+    assert '"title_updated": bool(session_title)' in source
     assert 'request.form.get("voice_gender")' in source
     assert '"voice_gender": requested_gender' in source
 

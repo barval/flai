@@ -17,6 +17,10 @@ def test_capabilities_text_is_natural_and_has_no_topic_ids():
 def test_general_capabilities_question_does_not_match_a_topic():
     assert match_help_topic("Что ты умеешь?", "что ты умеешь", "ru") is None
     assert match_help_topic("What can you do?", "what can you do", "en") is None
+    assert match_help_topic("Кто ты?", "кто ты", "ru") is None
+    # A model query echoing the flai_help description must not select a random topic.
+    assert match_help_topic("Кто ты?", "вопрос о самом FLAI", "ru") is None
+    assert match_help_topic("Что ты умеешь?", "вопрос о самом FLAI", "ru") is None
 
 
 def test_specific_question_matches_relevant_help_topic():

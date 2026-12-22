@@ -85,6 +85,13 @@ class TestVoiceDialogMarkup:
         assert "voice_dialog_stop_recording" in VOICE_JS
         assert "voice_dialog_interrupt" in VOICE_JS
 
+    def test_interrupt_button_uses_warning_colour(self):
+        assert ".voice-dialog-talk.interrupting" in CHAT_CSS
+        block = CHAT_CSS[CHAT_CSS.index(".voice-dialog-talk.interrupting {"):]
+        block = block[: block.index("}") + 1]
+        assert "var(--flai-warning)" in block
+        assert "talk.classList.add('interrupting')" in VOICE_JS
+
     def test_recording_button_pulse_does_not_scale_beyond_container(self):
         block = CHAT_CSS[CHAT_CSS.index(".voice-dialog-talk.recording"):]
         block = block[: block.index("}") + 1]
@@ -123,6 +130,12 @@ class TestVoiceDialogBehaviorContracts:
         assert "/api/voice/dialog/cancel" in VOICE_JS
         assert "/api/tts/synthesize" in VOICE_JS
         assert "request_id" in VOICE_JS
+
+    def test_voice_turn_refreshes_session_sidebar_title(self):
+        assert "data.session_title" in VOICE_JS
+        assert "updateSessionTitle(data.session_id, data.session_title)" in VOICE_JS
+        assert "loadSessionsFromServer().catch" in VOICE_JS
+        assert "newVoiceSession" in VOICE_JS
 
     def test_voice_gender_toggle_is_sent_with_turn_and_applied_immediately(self):
         assert "form.append('voice_gender', gender)" in VOICE_JS

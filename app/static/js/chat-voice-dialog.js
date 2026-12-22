@@ -93,8 +93,10 @@
             if (processing) {
                 talk.textContent = t('voice_dialog_interrupt');
                 talk.classList.remove('recording');
+                talk.classList.add('interrupting');
             } else {
                 talk.textContent = t('voice_dialog_stop_recording');
+                talk.classList.remove('interrupting');
                 talk.classList.toggle('recording', state === 'listening');
             }
             talk.hidden = false;
@@ -518,11 +520,19 @@
                 return;
             }
             voiceDialogTaskId = data.request_id || null;
-            if (data.session_id && typeof currentSessionId !== 'undefined' && !currentSessionId) {
+            const newVoiceSession = !!(data.session_id && typeof currentSessionId !== 'undefined' && !currentSessionId);
+            if (newVoiceSession) {
                 currentSessionId = data.session_id;
                 if (hadNoSession && typeof loadMessages === 'function') {
                     loadMessages(currentSessionId).catch(function () { /* ignore */ });
                 }
+            }
+            if (data.session_id && data.session_title && typeof updateSessionTitle === 'function') {
+                updateSessionTitle(data.session_id, data.session_title);
+            }
+            const missingSessionRow = !!(data.session_id && typeof sessionsData !== 'undefined' && !sessionsData[data.session_id]);
+            if ((newVoiceSession || data.title_updated || missingSessionRow) && typeof loadSessionsFromServer === 'function') {
+                loadSessionsFromServer().catch(function () { /* ignore */ });
             }
             setVoiceDialogState('queued');
             const pending = voiceDialogPendingEvents;

@@ -130,12 +130,13 @@ def dialog_turn():
     user_content = json.dumps({"prefix": "🎙 ", "text": transcript}, ensure_ascii=False)
     user_message_id = db.save_message(session_id, "user", user_content, activate=True)
     db.update_session_visit(user_id, session_id)
+    session_title = None
     with get_db() as conn:
         c = conn.cursor()
         c.execute("SELECT COUNT(*) AS cnt FROM messages WHERE session_id = %s", (session_id,))
         row = c.fetchone()
         if row and row["cnt"] == 1:
-            db.update_session_title(session_id, transcript)
+            session_title = db.update_session_title(session_id, transcript)
 
     requested_gender = str(request.form.get("voice_gender") or "").strip().lower()
     if requested_gender not in ("male", "female"):
@@ -169,6 +170,8 @@ def dialog_turn():
             "transcript": transcript,
             "user_message_id": user_message_id,
             "session_id": session_id,
+            "session_title": session_title,
+            "title_updated": bool(session_title),
         }
     )
 

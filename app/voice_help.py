@@ -45,12 +45,20 @@ _STOPWORDS = frozenset(
         "подскажи",
         "расскажи",
         "покажи",
+        "кто",
+        "ты",
+        "тебе",
+        "тебя",
+        "вопрос",
+        "самом",
+        "самого",
+        "сам",
+        "себе",
         "этого",
         "этом",
         "этой",
         "этот",
         "меня",
-        "тебя",
         "есть",
         "или",
         "для",
@@ -133,8 +141,13 @@ def _query_tokens(text: str) -> list[str]:
 
 
 def match_help_topic(transcript: str, query: str, lang: str) -> str | None:
-    """Return one help topic id matching the already-classified flai_help turn."""
-    tokens = _query_tokens(f"{transcript} {query or ''}")
+    """Return one help topic id matching the already-classified flai_help turn.
+
+    Match the user's own transcript only: the model's ``query`` sometimes echoes
+    a prompt description ("вопрос о самом FLAI") and would select an unrelated
+    topic.
+    """
+    tokens = _query_tokens(transcript)
     if not tokens:
         return None
     best_id: str | None = None

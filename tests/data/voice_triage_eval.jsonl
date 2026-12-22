@@ -3,6 +3,8 @@
 {"message": "Расскажи анекдот", "lang": "ru", "expected_action": "dialog"}
 {"message": "Спасибо, это всё", "lang": "ru", "expected_action": "dialog"}
 {"message": "Ты меня слышишь?", "lang": "ru", "expected_action": "dialog"}
+{"message": "Кто ты?", "lang": "ru", "expected_action": "dialog"}
+{"message": "Who are you?", "lang": "en", "expected_action": "dialog"}
 {"message": "Hello!", "lang": "en", "expected_action": "dialog"}
 {"message": "Tell me a joke", "lang": "en", "expected_action": "dialog"}
 {"message": "Thanks, that's all", "lang": "en", "expected_action": "dialog"}

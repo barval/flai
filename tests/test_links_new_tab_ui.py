@@ -43,7 +43,8 @@ def test_raw_bracket_document_citations_become_labelled_links():
     assert "function makeCitationLinksClickable(root)" in UTILS_JS
     assert "makeCitationLinksClickable(contentDiv);" in MESSAGES_JS
     assert "('rag_source_link')" in UTILS_JS
-    assert "'rag_source_link': {{ _('Source')|tojson }}" in html
+    assert "'rag_source_link': {{ _('Source {n}')|tojson }}" in html
+    assert "labelTemplate.replace('{n}', String(sourceNumber(match[1])))" in UTILS_JS
 
 
 def test_citation_prompts_forbid_bare_urls_in_brackets():

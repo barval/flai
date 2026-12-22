@@ -262,9 +262,19 @@ function highlightSentenceInElement(name, root, sentence) {
 // links so literal examples stay intact.
 function makeCitationLinksClickable(root) {
     if (!root || typeof document === 'undefined' || typeof document.createTreeWalker !== 'function') return;
-    const label = (typeof t === 'function' && typeof window.TRANSLATIONS === 'object' &&
+    const labelTemplate = (typeof t === 'function' && typeof window.TRANSLATIONS === 'object' &&
         Object.prototype.hasOwnProperty.call(window.TRANSLATIONS, 'rag_source_link'))
-        ? t('rag_source_link') : 'Source';
+        ? t('rag_source_link') : 'Source {n}';
+    const numbers = new Map();
+    function sourceNumber(href) {
+        if (!numbers.has(href)) numbers.set(href, numbers.size + 1);
+        return numbers.get(href);
+    }
+    if (typeof root.querySelectorAll === 'function') {
+        root.querySelectorAll('a[href^="/api/documents/"]').forEach(function (anchor) {
+            sourceNumber(anchor.getAttribute('href') || '');
+        });
+    }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     const nodes = [];
     let node;
@@ -285,7 +295,7 @@ function makeCitationLinksClickable(root) {
             if (match.index > last) fragment.appendChild(document.createTextNode(text.slice(last, match.index)));
             const link = document.createElement('a');
             link.setAttribute('href', match[1]);
-            link.textContent = label;
+            link.textContent = labelTemplate.replace('{n}', String(sourceNumber(match[1])));
             fragment.appendChild(link);
             last = match.index + match[0].length;
         }

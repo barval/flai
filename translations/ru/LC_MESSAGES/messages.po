@@ -10349,3 +10349,6 @@ msgstr "Свернуть"
 
 msgid "Expand"
 msgstr "Развернуть"
+
+msgid "Source {n}"
+msgstr "Источник {n}"

@@ -980,6 +980,7 @@ function renderTaskMessage(m, task) {
             typeof wrapBareHtmlDocument === 'function' ? marked.parse(wrapBareHtmlDocument(body)) : marked.parse(body),
             { FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'] }
         );
+        if (typeof makeCitationLinksClickable === 'function') makeCitationLinksClickable(content);
         if (typeof makeLinksOpenInNewTab === 'function') makeLinksOpenInNewTab(content);
         if (typeof window.enhanceSvgBlocks === 'function') window.enhanceSvgBlocks(content);
     }

@@ -236,6 +236,7 @@ window.CURRENT_RESPONSE_STYLE = {{ session.get('response_style', 'neutral')|tojs
 window.CURRENT_EMBEDDING_MODEL = {{ embedding_model|tojson }};
 window.CONTEXT_WINDOW = {{ context_window|tojson }};
 window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
+    'rag_source_link': {{ _('Source')|tojson }},
     'Search scope': {{ _('Search scope')|tojson }},
     'All documents': {{ _('All documents')|tojson }},
     'Group': {{ _('Group')|tojson }},

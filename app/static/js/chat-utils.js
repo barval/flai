@@ -256,6 +256,44 @@ function highlightSentenceInElement(name, root, sentence) {
     }
 }
 
+// Models sometimes wrap a citation as a bare path in square brackets
+// ("[/api/documents/<id>?chunk=0]") instead of a Markdown link. Turn such text
+// into a labelled link to the in-app document preview, skipping code and real
+// links so literal examples stay intact.
+function makeCitationLinksClickable(root) {
+    if (!root || typeof document === 'undefined' || typeof document.createTreeWalker !== 'function') return;
+    const label = (typeof t === 'function' && typeof window.TRANSLATIONS === 'object' &&
+        Object.prototype.hasOwnProperty.call(window.TRANSLATIONS, 'rag_source_link'))
+        ? t('rag_source_link') : 'Source';
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) nodes.push(node);
+    const pattern = /\[\s*(\/api\/documents\/[^\s\]]+\?chunk=[^\s\]]+)\s*\]/g;
+    nodes.forEach(function (textNode) {
+        const parent = textNode.parentElement;
+        if (parent && typeof parent.closest === 'function' &&
+            parent.closest('a, code, pre, script, style, textarea, button')) return;
+        const text = textNode.nodeValue || '';
+        pattern.lastIndex = 0;
+        if (!pattern.test(text)) return;
+        pattern.lastIndex = 0;
+        const fragment = document.createDocumentFragment();
+        let last = 0;
+        let match;
+        while ((match = pattern.exec(text)) !== null) {
+            if (match.index > last) fragment.appendChild(document.createTextNode(text.slice(last, match.index)));
+            const link = document.createElement('a');
+            link.setAttribute('href', match[1]);
+            link.textContent = label;
+            fragment.appendChild(link);
+            last = match.index + match[0].length;
+        }
+        if (last < text.length) fragment.appendChild(document.createTextNode(text.slice(last)));
+        textNode.parentNode.replaceChild(fragment, textNode);
+    });
+}
+
 // Every link rendered inside a model answer opens in a separate tab, so a
 // source or citation never replaces the running chat. Runs after sanitizing;
 // no-op targets (#anchor) keep their in-page behaviour.

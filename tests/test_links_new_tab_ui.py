@@ -33,3 +33,21 @@ def test_prompts_do_not_copy_raw_technical_errors():
     assert "raw technical error messages" in en_reasoning
     assert "сырые технические ошибки" in ru_chat
     assert "raw technical errors" in en_chat
+
+
+def test_raw_bracket_document_citations_become_labelled_links():
+    html = (ROOT / "app" / "templates" / "chat.html").read_text(encoding="utf-8")
+    assert "makeCitationLinksClickable(contentDiv)" in MESSAGES_JS
+    assert "makeCitationLinksClickable(contentDiv)" in EVENTS_JS
+    assert "makeCitationLinksClickable(content)" in TASKS_JS
+    assert "function makeCitationLinksClickable(root)" in UTILS_JS
+    assert "makeCitationLinksClickable(contentDiv);" in MESSAGES_JS
+    assert "('rag_source_link')" in UTILS_JS
+    assert "'rag_source_link': {{ _('Source')|tojson }}" in html
+
+
+def test_citation_prompts_forbid_bare_urls_in_brackets():
+    for rel in ("prompts/ru/reasoning.template", "prompts/ru/rag.template"):
+        assert "голый адрес в квадратных скобках" in (ROOT / rel).read_text(encoding="utf-8")
+    for rel in ("prompts/en/reasoning.template", "prompts/en/rag.template"):
+        assert "bare URL in square brackets" in (ROOT / rel).read_text(encoding="utf-8")

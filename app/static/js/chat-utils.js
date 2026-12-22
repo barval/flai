@@ -150,3 +150,124 @@ function closeImageModal() {
     const modal = document.getElementById('image-modal');
     modal.style.display = "none";
 }
+
+// Highlight the sentence currently being spoken inside a message without
+// mutating the rendered DOM. Uses the CSS Custom Highlight API; silently does
+// nothing when the browser does not support it.
+function clearCssTextHighlight(name) {
+    if (window.CSS && window.CSS.highlights) {
+        try { window.CSS.highlights.delete(name); } catch (err) { /* ignore */ }
+    }
+}
+
+// Strip markdown that never reaches the rendered DOM, so a sentence taken from
+// the raw markdown can be matched against the message text: links keep only
+// their label, images and URLs disappear, inline/emphasis markers drop out.
+function stripMarkdownForHighlight(text) {
+    let s = String(text || '');
+    if (typeof decodeHtmlEntities === 'function') s = decodeHtmlEntities(s);
+    s = s.replace(/\u00a0/g, ' ');
+    s = s.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, ' ');
+    s = s.replace(/(?:```|~~~)[\s\S]*$/g, ' ');
+    s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ');
+    s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    s = s.replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1');
+    s = s.replace(/<https?:\/\/[^>]+>/g, ' ');
+    s = s.replace(/https?:\/\/\S+/g, ' ');
+    s = s.replace(/<\/?[^>]+>/g, ' ');
+    s = s.replace(/[`*_~#>|]/g, ' ');
+    return s;
+}
+
+function extractHighlightTokens(text, fromMarkdown) {
+    const source = fromMarkdown ? stripMarkdownForHighlight(text) : String(text || '');
+    const tokens = [];
+    const re = /[\p{L}\p{N}]+/gu;
+    let match;
+    while ((match = re.exec(source)) !== null) {
+        tokens.push({ token: match[0].toLowerCase(), start: match.index, end: match.index + match[0].length });
+    }
+    return tokens;
+}
+
+function highlightSentenceInElement(name, root, sentence) {
+    clearCssTextHighlight(name);
+    if (!root || !sentence || !window.CSS || !window.CSS.highlights || typeof Highlight === 'undefined') {
+        return false;
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let raw = '';
+    let node;
+    while ((node = walker.nextNode())) {
+        if (!node.nodeValue) continue;
+        nodes.push({ node: node, start: raw.length, end: raw.length + node.nodeValue.length });
+        raw += node.nodeValue;
+    }
+    if (!nodes.length) return false;
+    const domTokens = extractHighlightTokens(raw, false);
+    const sentenceTokens = extractHighlightTokens(sentence, true);
+    if (!domTokens.length || !sentenceTokens.length) return false;
+
+    let bestStart = -1;
+    let bestLength = 0;
+    for (let i = 0; i < domTokens.length; i++) {
+        if (domTokens[i].token !== sentenceTokens[0].token) continue;
+        let matched = 0;
+        while (matched < sentenceTokens.length && i + matched < domTokens.length &&
+               domTokens[i + matched].token === sentenceTokens[matched].token) {
+            matched++;
+        }
+        if (matched > bestLength) {
+            bestStart = i;
+            bestLength = matched;
+            if (bestLength === sentenceTokens.length) break;
+        }
+    }
+    if (bestStart === -1 || bestLength === 0) return false;
+
+    const rawStart = domTokens[bestStart].start;
+    const rawEnd = domTokens[bestStart + bestLength - 1].end;
+    let startNode = null;
+    let startOffset = 0;
+    let endNode = null;
+    let endOffset = 0;
+    for (let i = 0; i < nodes.length; i++) {
+        const item = nodes[i];
+        if (!startNode && rawStart >= item.start && rawStart < item.end) {
+            startNode = item.node;
+            startOffset = rawStart - item.start;
+        }
+        if (rawEnd > item.start && rawEnd <= item.end) {
+            endNode = item.node;
+            endOffset = rawEnd - item.start;
+            break;
+        }
+    }
+    if (!startNode || !endNode) return false;
+    try {
+        const range = document.createRange();
+        range.setStart(startNode, startOffset);
+        range.setEnd(endNode, endOffset);
+        window.CSS.highlights.set(name, new Highlight(range));
+        return true;
+    } catch (err) {
+        return false;
+    }
+}
+
+// Every link rendered inside a model answer opens in a separate tab, so a
+// source or citation never replaces the running chat. Runs after sanitizing;
+// no-op targets (#anchor) keep their in-page behaviour.
+function makeLinksOpenInNewTab(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('a[href]').forEach(function (link) {
+        const href = link.getAttribute('href') || '';
+        if (!href || href.startsWith('#')) return;
+        link.setAttribute('target', '_blank');
+        const rel = (link.getAttribute('rel') || '').split(/\s+/).filter(Boolean);
+        if (!rel.includes('noopener')) rel.push('noopener');
+        if (!rel.includes('noreferrer')) rel.push('noreferrer');
+        link.setAttribute('rel', rel.join(' '));
+    });
+}

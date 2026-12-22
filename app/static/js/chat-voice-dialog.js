@@ -47,6 +47,8 @@
     let voiceDialogTtsPrefetch = null;
     let voiceDialogAudio = null;
     let voiceDialogAudioUrl = null;
+    let voiceDialogMessageId = null;
+    let voiceDialogHighlightTimer = null;
 
     function voiceEl(id) {
         return document.getElementById(id);
@@ -110,6 +112,7 @@
         voiceDialogTaskId = null;
         voiceDialogPendingEvents = [];
         voiceDialogHandoffPending = false;
+        voiceDialogMessageId = null;
     }
 
     // -- mobile choice sheet -------------------------------------------------
@@ -635,6 +638,7 @@
         }
         if (status === 'error' || result.error) {
             const errorText = result.error || (data && data.error) || t('voice_dialog_error');
+            voiceDialogMessageId = null;
             stopVoiceTts();
             haltVadOnError();
             setVoiceDialogState('error', errorText);
@@ -642,6 +646,7 @@
             return;
         }
         if (result.status === 'cancelled') {
+            voiceDialogMessageId = null;
             stopVoiceTts();
             resetVoiceDialogTurn();
             setVoiceDialogState('idle');
@@ -651,6 +656,7 @@
         if (result.response && !voiceDialogStreamText) {
             voiceDialogStreamText = result.response;
         }
+        if (result.message_id) voiceDialogMessageId = result.message_id;
         voiceDialogTurnComplete = true;
         enqueueStreamSentences(true);
         voiceDialogTaskId = null;
@@ -748,8 +754,10 @@
         const audio = new Audio(url);
         voiceDialogAudio = audio;
         voiceDialogAudioUrl = url;
+        applyVoiceHighlight(sentence, gen);
         startVoicePrefetch(gen);
         const cleanup = function () {
+            clearVoiceHighlight();
             if (voiceDialogAudio === audio) voiceDialogAudio = null;
             if (voiceDialogAudioUrl === url) voiceDialogAudioUrl = null;
             URL.revokeObjectURL(url);
@@ -771,7 +779,47 @@
         });
     }
 
+    function clearVoiceHighlight() {
+        if (voiceDialogHighlightTimer) {
+            clearTimeout(voiceDialogHighlightTimer);
+            voiceDialogHighlightTimer = null;
+        }
+        if (typeof clearCssTextHighlight === 'function') {
+            clearCssTextHighlight('voice-reading');
+        }
+    }
+
+    function voiceMessageContentRoot() {
+        let message = null;
+        if (voiceDialogMessageId) {
+            message = document.querySelector('.assistant-message[data-message-id="' + voiceDialogMessageId + '"]');
+        }
+        if (!message) {
+            message = document.querySelector('#chat-messages .assistant-message[data-streaming="true"]');
+        }
+        return message ? message.querySelector('.message-content') : null;
+    }
+
+    function highlightVoiceSentence(sentence) {
+        clearVoiceHighlight();
+        const root = voiceMessageContentRoot();
+        if (!root || typeof highlightSentenceInElement !== 'function') return false;
+        return highlightSentenceInElement('voice-reading', root, sentence);
+    }
+
+    function applyVoiceHighlight(sentence, gen) {
+        if (!voiceDialogActive) return;
+        const found = highlightVoiceSentence(sentence);
+        if (!found) {
+            voiceDialogHighlightTimer = setTimeout(function () {
+                if (!voiceDialogActive || gen !== voiceDialogTtsGeneration) return;
+                highlightVoiceSentence(sentence);
+            }, 180);
+        }
+    }
+
     function stopVoiceTts() {
+        clearVoiceHighlight();
         voiceDialogTtsGeneration += 1;
         if (voiceDialogTtsAbort) {
             try { voiceDialogTtsAbort.abort(); } catch (err) { /* ignore */ }

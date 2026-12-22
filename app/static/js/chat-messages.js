@@ -751,6 +751,7 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     contentDiv.innerHTML = DOMPurify.sanitize(contentHTML.replace('<div class="message-content">', '').replace('</div>', ''), {
         FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'],
     });
+    if (typeof makeLinksOpenInNewTab === 'function') makeLinksOpenInNewTab(contentDiv);
     msgDiv.appendChild(contentDiv);
     // After the append: the viewer looks up the message header to put the
     // drawing's download link beside the attachment ones, and a detached

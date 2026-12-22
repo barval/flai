@@ -1,0 +1,35 @@
+"""Links in model answers must open in a separate tab."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+UTILS_JS = (ROOT / "app" / "static" / "js" / "chat-utils.js").read_text(encoding="utf-8")
+MESSAGES_JS = (ROOT / "app" / "static" / "js" / "chat-messages.js").read_text(encoding="utf-8")
+EVENTS_JS = (ROOT / "app" / "static" / "js" / "events.js").read_text(encoding="utf-8")
+TASKS_JS = (ROOT / "app" / "static" / "js" / "chat-tasks.js").read_text(encoding="utf-8")
+
+
+def test_helper_sets_blank_target_and_safe_rel():
+    assert "function makeLinksOpenInNewTab(root)" in UTILS_JS
+    assert "link.setAttribute('target', '_blank');" in UTILS_JS
+    assert "rel.includes('noopener')" in UTILS_JS
+    assert "rel.includes('noreferrer')" in UTILS_JS
+    assert "href.startsWith('#')" in UTILS_JS
+
+
+def test_all_markdown_render_paths_apply_the_helper():
+    assert "makeLinksOpenInNewTab(contentDiv)" in MESSAGES_JS
+    assert "makeLinksOpenInNewTab(contentDiv)" in EVENTS_JS
+    assert "makeLinksOpenInNewTab(content)" in TASKS_JS
+
+
+def test_prompts_do_not_copy_raw_technical_errors():
+    ru_reasoning = (ROOT / "prompts" / "ru" / "reasoning.template").read_text(encoding="utf-8")
+    en_reasoning = (ROOT / "prompts" / "en" / "reasoning.template").read_text(encoding="utf-8")
+    ru_chat = (ROOT / "prompts" / "ru" / "chat.template").read_text(encoding="utf-8")
+    en_chat = (ROOT / "prompts" / "en" / "chat.template").read_text(encoding="utf-8")
+
+    assert "сырые технические сообщения об ошибках" in ru_reasoning
+    assert "raw technical error messages" in en_reasoning
+    assert "сырые технические ошибки" in ru_chat
+    assert "raw technical errors" in en_chat

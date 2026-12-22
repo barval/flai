@@ -1217,6 +1217,7 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
             typeof wrapBareHtmlDocument === 'function' ? marked.parse(wrapBareHtmlDocument(cleanResponse)) : marked.parse(cleanResponse),
             { FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'] }
         );
+            if (typeof makeLinksOpenInNewTab === 'function') makeLinksOpenInNewTab(contentDiv);
         } else if (contentDiv && result && result.error) {
             // Show error in streaming message if no response text
             contentDiv.innerHTML = DOMPurify.sanitize(result.error);

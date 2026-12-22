@@ -9,6 +9,7 @@ CHAT_HTML = (ROOT / "app/templates/chat.html").read_text(encoding="utf-8")
 CHAT_CSS = (ROOT / "app/static/css/chat.css").read_text(encoding="utf-8")
 DARK_CSS = (ROOT / "app/static/css/dark-theme.css").read_text(encoding="utf-8")
 VOICE_JS = (ROOT / "app/static/js/chat-voice-dialog.js").read_text(encoding="utf-8")
+CHAT_UTILS_JS = (ROOT / "app/static/js/chat-utils.js").read_text(encoding="utf-8")
 RECORDING_JS = (ROOT / "app/static/js/chat-recording.js").read_text(encoding="utf-8")
 INIT_JS = (ROOT / "app/static/js/chat-init.js").read_text(encoding="utf-8")
 TTS_JS = (ROOT / "app/static/js/chat-tts.js").read_text(encoding="utf-8")
@@ -130,6 +131,26 @@ class TestVoiceDialogBehaviorContracts:
         assert "/api/voice/dialog/cancel" in VOICE_JS
         assert "/api/tts/synthesize" in VOICE_JS
         assert "request_id" in VOICE_JS
+
+    def test_voice_dialog_highlights_current_spoken_sentence(self):
+        assert "::highlight(voice-reading)" in CHAT_CSS
+        assert "highlightVoiceSentence" in VOICE_JS
+        assert "clearCssTextHighlight('voice-reading')" in VOICE_JS
+        assert "highlightSentenceInElement('voice-reading'" in VOICE_JS
+        assert "applyVoiceHighlight(sentence, gen)" in VOICE_JS
+        assert "voiceDialogMessageId" in VOICE_JS
+        assert "function highlightSentenceInElement(" in CHAT_UTILS_JS
+        assert "stripMarkdownForHighlight" in CHAT_UTILS_JS
+        assert "extractHighlightTokens" in CHAT_UTILS_JS
+        assert "new Highlight(range)" in CHAT_UTILS_JS
+
+    def test_regular_chat_tts_highlights_current_spoken_sentence(self):
+        assert "::highlight(tts-reading)" in CHAT_CSS
+        assert "ttsSentenceQueue" in TTS_JS
+        assert "ttsCurrentSentences" in TTS_JS
+        assert "highlightSentenceInElement('tts-reading'" in TTS_JS
+        assert "clearCssTextHighlight('tts-reading')" in TTS_JS
+        assert "ttsSentenceQueue.push(ttsCurrentSentences[i + ttsDrainOffset]" in TTS_JS
 
     def test_voice_turn_refreshes_session_sidebar_title(self):
         assert "data.session_title" in VOICE_JS

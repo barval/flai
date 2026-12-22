@@ -3679,6 +3679,12 @@ body.document-preview-mode #voice-choice-sheet {
     display: none !important;
 }
 
+::highlight(voice-reading),
+::highlight(tts-reading) {
+    background-color: #ffe082;
+    color: #1f2937;
+}
+
 @media (max-width: 768px) {
     #voice-dialog-button {
         display: none !important;

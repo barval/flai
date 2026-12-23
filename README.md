@@ -112,7 +112,7 @@ You do not need to enable everything: the basic installation already gives you c
 - **Intelligent chat** — the request kernel (or the marker router as its fallback) sends simple questions to a fast model and complex ones to a dedicated reasoning model, in one JSON decision.
 - **Native tool calling** — calculator, current time, date arithmetic, web search, document search, history search, page reading and camera snapshots, with live progress; every tool result is bounded and a repeated call is refused.
 - **Skills** — instruction sets in the portable `SKILL.md` format (Claude Code, opencode, pi). The catalog of names and descriptions enters the prompt, the body loads only when the model asks, and **Admin → Skills** installs, edits, disables and deletes them without touching git; a bundled skill wins a name collision. → [SKILLS.md](docs/SKILLS.md)
-- **Smart help and diagnostics** — ask how to set up a feature or why something is slow, or request a self-diagnostic: the bundled `flai-help` skill narrows the turn to the read-only `flai_check` tool alongside the always-kept narrowing-exempt tools (skill loader, document tools, voice isolation, image-to-SVG and scheduler; the skill body forbids using them to perform actions), which reports the live state of this installation and user-safe steps across 34 topics — including targeted document edits, the voice dialog, session search filters, citations/links, Docling and the code interpreter — in both languages. When a normal chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background tasks are skipped. → [HELP.md](docs/HELP.md)
+- **Smart help and diagnostics** — ask how to set up a feature or why something is slow, or request a self-diagnostic: the bundled `flai-help` skill narrows the turn to the read-only `flai_check` tool alone — action tools are not exposed on a help turn, so it performs nothing — which reports the live state of this installation and user-safe steps across 34 topics — including targeted document edits, the voice dialog, session search filters, citations/links, Docling and the code interpreter — in both languages. When a normal chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background tasks are skipped. → [HELP.md](docs/HELP.md)
 - **Answer language hygiene and private context** — accidental glued foreign-script inserts are stripped from answers while quoted, code and translated text stay intact; identity or small-talk questions do not recite stored personal facts, which remain available when the question actually needs them.
 - **MCP servers** — connect external Model Context Protocol servers in the admin panel and their tools become callable, namespaced per server; a server that is down costs nothing.
 - **Deep analysis (RLM)** — a reasoning model works through your selected documents and an attached image step by step, with a sandboxed Python executor, sub-model calls, live lookups and a collapsible trace. → [DEEP_ANALYSIS.md](docs/DEEP_ANALYSIS.md)
@@ -533,7 +533,8 @@ compiles every service image locally instead. `docker compose up -d` alone is no
 update: it restarts the old images.
 
 An existing `.env` is never rewritten, and a run without the original flags no longer
-switches the optional services off — pass `--strict-stack` when turning services off
+switches the optional services off (their profiles are restored from the previous
+deployment and active `.env` keys) — pass `--strict-stack` when turning services off
 is what you mean.
 
 Each successful update records the previous image tag. `./deploy.sh --rollback` starts

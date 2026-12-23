@@ -372,7 +372,7 @@ the environment, and the ↺ button next to a field drops the override so the `.
 `--with-crawler`, `--with-slm` (enabled by default; `--without-slm` opts out) and the voice backend flags comment or uncomment `SEARXNG_URL`,
 `CRAWL_ENABLED`, `MEMORY_EMBED_URL`, `KOKORO_URL` and `PIPER_URL`. `--with-crawler` also appends
 `CRAWL_ENABLED=true` and the shared `CRAWL4AI_API_TOKEN` when an older `.env` never had them.
-On an existing `.env`, `--strict-stack` does the opposite of the additive default: optional services this deployment does not ask for are switched off instead of kept.
+On an existing `.env`, `--strict-stack` does the opposite of the additive default: optional services this deployment does not ask for are switched off instead of kept. Without `--strict-stack`, an update also restores the previous optional profiles from `.flai-deploy-state` and active `.env` keys, so a run without flags does not stop Docling, code interpreter, music, stems, SVG trace, video understanding or other configured sidecars.
 
 Those five keys are editable in the admin panel and the database wins over `.env`, so the script
 asks the database first (the `flai-postgres` container and its `settings` table):

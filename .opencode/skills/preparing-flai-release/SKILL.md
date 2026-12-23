@@ -176,7 +176,7 @@ tests, tests whose name matches a changed module, and tests importing a changed 
 that is not imported by the whole suite. It never runs them — one file at a time, with the
 test database exported in the same command.
 
-The branch, translation, catalog-drift, API, TOC, secrets, dead-path and doc-claim scripts accept `--json`; run any script with `--help` for details. A non-zero exit is evidence, not a reason to bypass the check.
+The branch, translation, catalog-drift, API, TOC, secrets, dead-path and doc-claim scripts accept `--json`; run any script with `--help` for details. A non-zero exit is evidence, not a reason to bypass the check. Deployment changes also run `tests/test_deploy_scripts.py` (fresh `.env` creation, Docling/code-interpreter tokens, additive-update preservation of optional keys and profiles, token generation) alongside `test_deploy_pg_migration.py`, `test_deploy_rollback.py`, `test_deploy_down.py`, `test_prebuilt_images.py` and `test_compose_services.py`.
 
 ## Hard rules
 

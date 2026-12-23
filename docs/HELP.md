@@ -23,19 +23,17 @@ installation administrator.
 How-to, setup and troubleshooting questions about FLAI are classified by the request
 kernel (`intent: "help"`) or the marker router (category 16 `[-HELP-]`). Both paths
 keep the request in the ordinary chat loop, narrow the tool selection to the
-read-only `flai_check` tool plus the always-kept narrowing-exempt tools (the skill
-loader, document tools, voice isolation, image-to-SVG and scheduler; the skill body
-forbids using them to perform actions) and load the bundled `flai-help` skill body
-ahead of the question. The skill instructs the model to call `flai_check` before
+read-only `flai_check` tool alone (action tools are not exposed on a help turn, so a
+help turn performs nothing) and load the bundled `flai-help` skill body ahead of the
+question. The skill instructs the model to call `flai_check` before
 answering, state the verdict first, then give short numbered steps in the user's
 language.
 
 A help turn only explains and checks. It never generates media, writes a document or
 changes a setting. If a person then asks to perform the action, the next message is
 routed normally. If the `flai-help` skill is disabled by the installation
-administrator, help routing still works: the turn still offers `flai_check` (with
-the same always-kept narrowing-exempt tools), whose description tells the model to
-call it for how-to and troubleshooting questions.
+administrator, help routing still works: the turn still offers only `flai_check`,
+whose description tells the model to call it for how-to and troubleshooting questions.
 
 ### Proactive failure diagnosis
 

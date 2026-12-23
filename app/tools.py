@@ -3237,6 +3237,16 @@ def select_tool_definitions(selected: tuple[str, ...] | None, lang: str = "ru") 
             if item.get("function", {}).get("name") not in EMPTY_SELECTION_EXCLUDED_TOOLS
         ]
     wanted = set(selected)
+    # A help turn must stay read-only: even if the kernel named extra action
+    # tools (or the narrowing-exempt document/scheduler tools would otherwise be
+    # appended), expose only flai_check. Measured 2026-12-23: a help question
+    # about targeted edits called write_document and created a guide.
+    if "flai_check" in wanted:
+        return [
+            item
+            for item in definitions
+            if item.get("function", {}).get("name") == "flai_check"
+        ]
     chosen = [item for item in definitions if item.get("function", {}).get("name") in wanted]
     if not chosen:
         return definitions

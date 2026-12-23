@@ -238,9 +238,13 @@ A service missing from that list means `.env` advertises a feature that is not r
   Settings (the panel value overrides `.env`, and the panel marks each field's
   source and the value this version ships).
 - Never overwrite `.env` from `.env.example`: it carries their secrets and choices.
-  Since v13.3 a run without the original flags does not switch optional services off
-  either — it keeps them and says so (`--strict-stack` opts into switching them off).
-  Repeat the flags anyway: they decide which profiles are built and started.
+  Since v13.3 a run without the original flags does not switch optional services off:
+  the script keeps the existing `.env` and restores the previous optional profiles from
+  `.flai-deploy-state` and active `.env` keys (`--strict-stack` opts into switching
+  them off). `--without-slm` overrides the additive guard explicitly, and switching the
+  TTS backend replaces the previous backend URL. Repeat the flags anyway so the stack
+  is explicit. `tests/test_deploy_scripts.py` covers fresh and additive-update `.env`
+  flows; `tests/test_deploy_down.py` covers stopping every profile.
 - After the update, repeat Phase 4.
 
 ## Phase 6 — Rollback

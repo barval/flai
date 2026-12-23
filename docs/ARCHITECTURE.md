@@ -378,11 +378,9 @@ reachability probe is a fixed neutral `example.com` DNS lookup plus a short HTTP
 `model_hub`.
 
 The help route is the kernel intent `help` or the marker category 16 `[-HELP-]`:
-both send the request to the chat loop with `flai_check` kept in the narrowed tool
-selection alongside the always-kept narrowing-exempt tools (skill loader, document
-tools, voice isolation, image-to-SVG and scheduler; the skill body forbids using them
-to perform actions) and the bundled `skills/flai-help` skill body loaded ahead of the
-question when the skill is active. A disabled `flai-help` still routes to
+both send the request to the chat loop with the narrowed tool selection containing
+only `flai_check` (action tools are not exposed on a help turn) and the bundled
+`skills/flai-help` skill body loaded ahead of the question when the skill is active. A disabled `flai-help` still routes to
 `flai_check`, whose description tells the model when to call it. `diagnose_failure`
 and `append_diagnosis` render the deterministic `🩺` block from actionable fail/warn
 findings within a 2 s wall-clock budget; `app/queue.py` appends it to the original

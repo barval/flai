@@ -159,6 +159,13 @@ this cheap baseline before the first case and again after cleanup:
   (shorten them for the sweep if needed) with a `sidecar-idle: stopped` line; a stopped
   sidecar is not `blocked`: its first real use wakes it (`sidecar-idle: starting`), so
   the case succeeds after the cold start. A sidecar that does not wake is a finding.
+- Deployment-script readiness: `bash -n deploy.sh deploy-ru.sh`, `./deploy.sh --help` and
+  `./deploy-ru.sh --help` list every documented `--with-*`, `--down`, `--rollback`,
+  `--strict-stack` and `--without-slm` flag; `docker compose -f <file> config` exits 0
+  for the GPU, CPU, AMD and Intel entry files; `tests/test_deploy_scripts.py` passes
+  (fresh install `.env` + tokens, additive update keeps existing optional keys and
+  profiles). On a live update without flags, `.env` and previous optional profiles
+  survive and only explicitly requested flags change the stack.
 - Long-term memory baseline: `/health` reports `services.slm: ok` (the PostgreSQL store
   is always enabled) and, when `--with-slm` was deployed, `services.memory_embed: ok`;
   `flai-memory-embed` is `Up (healthy)`, no `flai-slm` container exists. Read-only

@@ -10284,3 +10284,48 @@ msgstr "The voice dialog is enabled."
 
 msgid "Voice dialog recording limit: {seconds} seconds per phrase; spoken reply limit: {tokens} tokens."
 msgstr "Voice dialog recording limit: {seconds} seconds per phrase; spoken reply limit: {tokens} tokens."
+
+msgid "Offer the run_python tool in chat"
+msgstr "Offer the run_python tool in chat"
+
+msgid "Code interpreter sidecar URL; empty disables it"
+msgstr "Code interpreter sidecar URL; empty disables it"
+
+msgid "Bearer token for the code interpreter sidecar"
+msgstr "Bearer token for the code interpreter sidecar"
+
+msgid "One Python run timeout (seconds)"
+msgstr "One Python run timeout (seconds)"
+
+msgid "Python runs one account may execute per day (0 = unlimited)"
+msgstr "Python runs one account may execute per day (0 = unlimited)"
+
+msgid "Use the Docling sidecar for structured PDF and DOCX extraction"
+msgstr "Use the Docling sidecar for structured PDF and DOCX extraction"
+
+msgid "Docling sidecar URL; empty disables structured extraction"
+msgstr "Docling sidecar URL; empty disables structured extraction"
+
+msgid "Bearer token for the Docling sidecar"
+msgstr "Bearer token for the Docling sidecar"
+
+msgid "One Docling conversion timeout (seconds)"
+msgstr "One Docling conversion timeout (seconds)"
+
+msgid "Largest file the Docling sidecar accepts (MB)"
+msgstr "Largest file the Docling sidecar accepts (MB)"
+
+msgid "Enable the voice dialog in the web chat"
+msgstr "Enable the voice dialog in the web chat"
+
+msgid "Recent session messages included in the compact voice prompt (0 = none)"
+msgstr "Recent session messages included in the compact voice prompt (0 = none)"
+
+msgid "Per-message character cap for the bounded voice history"
+msgstr "Per-message character cap for the bounded voice history"
+
+msgid "Approximate answer token budget for one spoken reply"
+msgstr "Approximate answer token budget for one spoken reply"
+
+msgid "Client-side recording cap for one voice-dialog turn (seconds)"
+msgstr "Client-side recording cap for one voice-dialog turn (seconds)"

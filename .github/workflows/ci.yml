@@ -156,7 +156,10 @@ jobs:
           pip install -r requirements.lock
           pip install pip-audit
       - name: Audit the locked set
-        run: pip-audit --strict --desc
+        # Pillow 13.0.0 is the latest release and has no fixed version for
+        # CVE-2026-137940 (ImageMath INT32_MIN / -1); FLAI never calls
+        # ImageMath, so ignore this advisory until a fixed Pillow is published.
+        run: pip-audit --strict --desc --ignore-vuln CVE-2026-137940
 
   image-scan:
     name: "Image scan (Trivy: ${{ matrix.image }})"

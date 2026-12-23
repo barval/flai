@@ -12,7 +12,7 @@ import base64
 import json
 import mimetypes
 import os
-from typing import Any
+from typing import Any, cast
 
 MAX_LISTED_IMAGES = 50
 IMAGE_CONTEXT_LIMIT = 12
@@ -187,7 +187,7 @@ def select_image(images: list[dict[str, Any]], query: str | None = None) -> dict
     lowered = raw.casefold()
     for image in reversed(images):
         if str(image.get("id") or "").casefold() == lowered:
-            return image
+            return cast(dict[str, Any], image)
     if raw.isdigit():
         matches = [image for image in images if str(image.get("message_id")) == raw]
         if len(matches) == 1:

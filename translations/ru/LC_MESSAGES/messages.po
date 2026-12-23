@@ -10382,3 +10382,48 @@ msgstr "Голосовой диалог включён."
 
 msgid "Voice dialog recording limit: {seconds} seconds per phrase; spoken reply limit: {tokens} tokens."
 msgstr "Лимит записи голосового диалога: {seconds} секунд на фразу; лимит голосового ответа: {tokens} токенов."
+
+msgid "Offer the run_python tool in chat"
+msgstr "Предлагать инструмент run_python в чате"
+
+msgid "Code interpreter sidecar URL; empty disables it"
+msgstr "Адрес сайдкара интерпретатора кода; пусто отключает его"
+
+msgid "Bearer token for the code interpreter sidecar"
+msgstr "Bearer-токен для сайдкара интерпретатора кода"
+
+msgid "One Python run timeout (seconds)"
+msgstr "Таймаут одного запуска Python (секунды)"
+
+msgid "Python runs one account may execute per day (0 = unlimited)"
+msgstr "Запусков Python на аккаунт в день (0 = без лимита)"
+
+msgid "Use the Docling sidecar for structured PDF and DOCX extraction"
+msgstr "Использовать сайдкар Docling для структурного разбора PDF и DOCX"
+
+msgid "Docling sidecar URL; empty disables structured extraction"
+msgstr "Адрес сайдкара Docling; пусто отключает структурный разбор"
+
+msgid "Bearer token for the Docling sidecar"
+msgstr "Bearer-токен для сайдкара Docling"
+
+msgid "One Docling conversion timeout (seconds)"
+msgstr "Таймаут одного преобразования Docling (секунды)"
+
+msgid "Largest file the Docling sidecar accepts (MB)"
+msgstr "Максимальный размер файла для сайдкара Docling (МБ)"
+
+msgid "Enable the voice dialog in the web chat"
+msgstr "Включить голосовой диалог в веб-чате"
+
+msgid "Recent session messages included in the compact voice prompt (0 = none)"
+msgstr "Недавних сообщений сеанса в компактном голосовом промпте (0 = без истории)"
+
+msgid "Per-message character cap for the bounded voice history"
+msgstr "Лимит символов на сообщение в ограниченной голосовой истории"
+
+msgid "Approximate answer token budget for one spoken reply"
+msgstr "Примерный лимит токенов голосового ответа"
+
+msgid "Client-side recording cap for one voice-dialog turn (seconds)"
+msgstr "Клиентский лимит записи одной реплики голосового диалога (секунды)"

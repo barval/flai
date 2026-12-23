@@ -62,6 +62,8 @@ The numbers below are a snapshot. Refresh them with the commands listed under
 
 **Re-checked 2026-12-20:** the OSV batch query over all **97 packages** in `requirements.lock` returns **no advisories**. The rebuilt `flai-web` image runs Python 3.13.18 and its `pip freeze` matches `requirements.lock` exactly (gunicorn 27.0.1, tree-sitter 0.27.0). Crawl4AI is 0.9.6, PostgreSQL 19.0, Redis 8.12.2, Qdrant server 1.20.4 with client 1.20.1, SearXNG 2026.12.19, Whisper v2.0.1 and llama-swap v284 (llama.cpp b13499). CI now installs `requirements.lock` before the test tooling.
 
+**Re-checked 2026-12-23:** `pip-audit` reports CVE-2026-137940 in Pillow 13.0.0 (an `ImageMath` integer-divide/modulo crash on a crafted mode-`I` TIFF). Pillow 13.0.0 is the latest published release and no fixed version is available; FLAI never calls `ImageMath`, so `.github/workflows/ci.yml` ignores this advisory explicitly until a fixed Pillow is published, then the ignore is removed with the next lock refresh.
+
 ## Application dependencies
 
 `requirements.lock` was refreshed on 2026-12-20 on Python 3.13; the meaningful current pins are:

@@ -450,7 +450,7 @@ def send_message():
             # Fallback to form data if JSON parsing fails
             message_text = request.form.get("message", "")
 
-    if not message_text and not file_data and doc_part is None and video_part is None:
+    if not message_text.strip() and not file_data and doc_part is None and video_part is None:
         return jsonify({"error": "⚠️ " + _("Empty message")}), 400
 
     response_style = session.get("response_style", "neutral")

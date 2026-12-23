@@ -164,6 +164,38 @@ class TestStripGenericReasoningStructured:
         assert "Let me review" not in out
         assert "here is the corrected page" in out
 
+    def test_english_greeting_capability_list_is_not_stripped(self):
+        """A normal greeting with capability bullets must survive the strip.
+
+        Regression (2026-12-23): verbs like "Analyze documents" and "Plan tasks"
+        were treated as leaked chain-of-thought markers, so the greeting was cut
+        down to the tail after the last marker.
+        """
+        from app.llamacpp_client import _strip_generic_reasoning
+
+        greeting = (
+            "Hello! I'm FLAI, a self-hosted AI assistant that runs on your own hardware. "
+            "I can help you with many tasks:\n"
+            "- Analyze your documents and extract key facts from them\n"
+            "- Review code and explain what it does in plain language\n"
+            "- Plan your tasks and set reminders for later\n"
+            "- Check facts on the web and summarize the results for you\n"
+            "Let me know which of these sounds useful and we can get started right away on your first request."
+        )
+        assert _strip_generic_reasoning(greeting) == greeting
+
+    def test_line_heading_reasoning_markers_are_still_stripped(self):
+        """Line-anchored reasoning headings with a colon still count as CoT."""
+        from app.llamacpp_client import _strip_generic_reasoning
+
+        cot = (
+            "Analyze the user's request: they want a short summary of the report.\n"
+            "Final Answer: the report shows steady growth across all four regions and the outlook is stable."
+        )
+        out = _strip_generic_reasoning(cot)
+        assert "Analyze the user's request" not in out
+        assert out.startswith("the report shows steady growth")
+
 
 class TestEnglishMetaPreamble:
     """Measured 2026-12-06: the universal model sometimes opens an answer with

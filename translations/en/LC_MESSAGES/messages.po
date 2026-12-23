@@ -3018,6 +3018,9 @@ msgstr "Invalid audio input"
 
 #: app/queue.py:9387 app/queue.py:10203 app/queue.py:10373
 #: app/routes/api_v1.py:1232
+msgid "Audio file is too large (max {max} MB)"
+msgstr "Audio file is too large (max {max} MB)"
+
 msgid "Audio service unavailable"
 msgstr "Audio service unavailable"
 
@@ -10213,26 +10216,11 @@ msgstr "Waiting in queue..."
 msgid "Speaking..."
 msgstr "Speaking..."
 
-msgid "Talk"
-msgstr "Talk"
-
 msgid "Stop recording"
 msgstr "Stop recording"
 
 msgid "Stop / Interrupt"
 msgstr "Stop / Interrupt"
-
-msgid "Listen on pause"
-msgstr "Listen on pause"
-
-msgid "Sends the phrase when you stop speaking"
-msgstr "Sends the phrase when you stop speaking"
-
-msgid "🎤 is unavailable while voice dialog is open"
-msgstr "🎤 is unavailable while voice dialog is open"
-
-msgid "Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud."
-msgstr "Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud."
 
 msgid "Finish the voice message recording first."
 msgstr "Finish the voice message recording first."
@@ -10242,15 +10230,6 @@ msgstr "Voice dialog error"
 
 msgid "Preparing microphone..."
 msgstr "Preparing microphone..."
-
-msgid "About voice dialog"
-msgstr "About voice dialog"
-
-msgid "Collapse"
-msgstr "Collapse"
-
-msgid "Expand"
-msgstr "Expand"
 
 msgid "Source {n}"
 msgstr "Source {n}"

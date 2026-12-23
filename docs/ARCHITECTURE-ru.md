@@ -126,13 +126,15 @@
 - `services/piper/` — синтез речи
 - `services/kokoro/` — синтез речи (более качественная альтернатива, выбирается при развёртывании; фоновый прогрев при старте, воркер G2P RUAccent выгружается после `KOKORO_G2P_IDLE_TIMEOUT`, torch-воркер синтеза выгружается после `KOKORO_WORKER_IDLE_TIMEOUT` (по умолчанию 600 с) и поднимается заново на следующей фразе)
 - `services/memory-embed/` — необязательный CPU-сайдкар эмбеддингов для долговременной памяти (хранилище в PostgreSQL)
+- `services/docling/` — необязательный CPU-сайдкар Docling (`with-docling`) для структурного Markdown из PDF/DOCX
+- `services/code-interpreter/` — необязательная CPU-песочница `run_python` (`with-code-interpreter`)
 - `services/llamacpp/` — серверы llama.cpp
 - `llama-swap` — Docker-образ `ghcr.io/mostlygeek/llama-swap:v284-cuda-b13499` (зафиксирован; в upstream в версии 243 изменился формат конфигурации, и плавающий тег `:cuda` сломал новые развёртывания — см. таблицу CUDA в README)
 
 Собственные образы сервисов FLAI собираются в `.github/workflows/images.yml` по релизным тегам `v*` (и вручную через `workflow_dispatch`) и публикуются в `ghcr.io/barval/flai-*` с зеркалом `docker.io/barval/flai-*` в Docker Hub. Compose-файлы задают их через `FLAI_IMAGE_REGISTRY` (по умолчанию `ghcr.io/barval`) и `FLAI_IMAGE_TAG` (по умолчанию `APP_VERSION`) и сохраняют `build:` для локального запасного пути; `deploy.sh` по умолчанию загружает образы, а `--build` собирает их локально (`docs/DEVELOPMENT.md`).
 
-**Профили Docker compose**: `with-image-gen`, `with-voice-piper`, `with-voice-kokoro`, `with-rag`, `with-video`, `with-slm`, `with-search`, `with-music`. (`with-voice` сохранён как псевдоним для `with-voice-piper`.)
-Любой голосовой профиль поднимает и `flai-voice-isolator` — CPU-сайдкар действия «выделить голос»; в путь распознавания он не входит. Необязательный профиль `with-stems` поднимает `flai-stem-separator` (Demucs `htdemucs`, MIT) — CPU-сайдкар, разделяющий песню на вокал и аккомпанемент и никогда не берущий GPU-блокировку.
+**Профили Docker compose**: `with-image-gen`, `with-voice-piper`, `with-voice-kokoro`, `with-tts-piper`, `with-tts-kokoro`, `with-rag`, `with-video`, `with-video-wan`, `with-slm`, `with-search`, `with-crawler`, `with-net-tools`, `with-music`, `with-stems`, `with-svg-trace`, `with-docling`, `with-code-interpreter`, `with-video-understand`, `with-whisper-gpu` и `with-whisper-cpu`. (`with-voice` сохранён как псевдоним для `with-voice-piper`.)
+Любой голосовой профиль поднимает и `flai-voice-isolator` — CPU-сайдкар действия «выделить голос»; в путь распознавания он не входит. Необязательный профиль `with-stems` поднимает `flai-stem-separator` (Demucs `htdemucs`, MIT) — CPU-сайдкар, разделяющий песню на вокал и аккомпанемент и никогда не берущий GPU-блокировку. Необязательный профиль `with-docling` запускает Docling (`services/docling`) для преобразования PDF/DOCX в структурный Markdown до индексации, а `with-code-interpreter` — песочницу `run_python` (`services/code-interpreter`) на CPU; оба корректно откатываются при остановке. Токены обоих сайдкаров генерирует скрипт развёртывания и хранит в `.env` (`DOCLING_API_TOKEN`, `CODE_INTERPRETER_API_TOKEN`).
 
 ## Жизненный цикл моделей на одной потребительской GPU
 
@@ -647,6 +649,31 @@ GitHub с 6-часовым кешем в процессе, сравнивает 
 - **Миграция**: `migrate_name_forms()` в `app/__init__.py` перегенерирует существующие
   формы комнат через pymorphy3 при старте.
 - **Зависимость**: `pymorphy3>=2.0.6`.
+
+## Голосовой диалог (v14.3)
+
+`app/static/js/chat-voice-dialog.js` реализует веб-голосовой диалог: на десктопе
+`🎤` записывает обычное голосовое сообщение, а `🗣️` открывает диалог; на
+мобильном одна `🎤` открывает мини-шит выбора. Открытие сразу включает режим
+«слушать по паузе» на «взведённом» рекордере (небольшой буфер до речи, старт по
+речевым кадрам, остановка после ~1,2 с тишины). В компактной панели одна
+основная кнопка: красная **«Остановить запись»** при прослушивании и
+тёмно-жёлтая **«Остановить / Перебить»** во время распознавания, очереди,
+размышления или озвучивания. Реплики отправляются в `POST /api/voice/dialog/turn`
+и выполняются задачей `voice_dialog` в общей очереди чата и под `_gpu_lock`;
+обработчик делает один JSON-вызов совмещённого triage (`app/voice_triage.py`,
+`prompts/{en,ru}/voice_triage_combined.template`), возвращающий ответ диалога,
+действие и слоты. Слой 1 сохраняет ответ сразу; слой 2 обрабатывает время,
+напоминания планировщика и человекочитаемую справку FLAI (`app/voice_help.py`);
+слой 3 публикует прелюдию под стиль ответа из
+`prompts/{en,ru}/voice_preludes_by_style.json` и переставляет расшифровку в
+обычный конвейер чата (`long_handoff` закрывает панель для видео и фоновых
+задач). Потоковые предложения озвучиваются по порядку, а произносимое сейчас
+подсвечивается через `::highlight(voice-reading)`. Обычная озвучка сообщений
+подсвечивает через `::highlight(tts-reading)` тем же токенным помощником из
+`chat-utils.js`. Тесты: `tests/test_voice_dialog.py`,
+`tests/test_voice_dialog_ui.py`, `tests/test_voice_triage.py`,
+`tests/test_voice_help.py`.
 
 ## Совместная запись голоса и изображения
 

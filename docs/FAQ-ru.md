@@ -63,7 +63,7 @@ MIT. См. [../LICENSE](../LICENSE).
 
 ### Какие профили compose мне нужны?
 
-`--profile with-image-gen` для изображений, `--profile with-video` для видео, `--profile with-rag` для поиска по документам, `--profile with-voice-piper` или `--profile with-voice-kokoro` для голоса, `--profile with-slm` для необязательного сайдкара эмбеддингов долговременной памяти (само хранилище в PostgreSQL включено всегда), `--profile with-search` для веб-поиска, `--profile with-crawler` для краулинга сайтов, `--profile with-music` для песен. Каждый опционален; базовый стек — чат, а любой голосовой профиль поднимает и сайдкар `flai-voice-isolator` для действия «выделить голос». См. [CONFIGURATION-ru.md](CONFIGURATION-ru.md).
+`--profile with-image-gen` для изображений, `--profile with-video` для видео, `--profile with-rag` для поиска по документам, `--profile with-voice-piper` или `--profile with-voice-kokoro` для голоса, `--profile with-slm` для необязательного сайдкара эмбеддингов долговременной памяти (само хранилище в PostgreSQL включено всегда), `--profile with-search` для веб-поиска, `--profile with-crawler` для краулинга сайтов, `--profile with-music` для песен, `--profile with-stems` для разделения дорожек, `--profile with-svg-trace` для перевода изображений в SVG, `--profile with-docling` для структурного разбора PDF/DOCX и `--profile with-code-interpreter` для песочницы `run_python`. Каждый опционален; базовый стек — чат, а любой голосовой профиль поднимает и сайдкар `flai-voice-isolator` для действия «выделить голос». См. [CONFIGURATION-ru.md](CONFIGURATION-ru.md).
 
 ### Как стать администратором?
 

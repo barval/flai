@@ -260,7 +260,10 @@ For every feature added in the range, walk this list by hand, then add one entry
    non-ASCII string through the stream.
 
 Run `check_feature_wiring.py` after adding the entry; it is the ratchet that keeps these
-places from drifting apart again.
+places from drifting apart again. Since v14.3 the table also covers Docling extraction,
+the `run_python` code interpreter, the three-layer voice dialog, image follow-up questions
+and the citation-link UI, and `check_env_parity.py` counts keys read by compose files
+(`${KEY...}`) as used so container-only limits are not flagged.
 
 ## Phase 1 — Merge every release branch
 

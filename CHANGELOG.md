@@ -40,8 +40,11 @@
 - **Stage-1 voice dialog in the web chat.** Desktop shows icon-only `🎤` and
   `🗣️` buttons with localized tooltips; mobile keeps one `🎤` button that opens
   a bottom sheet with «Voice message» and «Voice dialog». The dialog replaces
-  the input row with a panel (talk/interrupt, optional VAD, stages, close),
-  disables the one-shot microphone and message TTS while open, transcribes
+  the input row with a one-row panel (status, single primary control, close)
+  and starts listen-on-pause immediately without a Talk button or VAD toggle;
+  the primary control is red Stop recording while listening and dark-yellow
+  Stop / Interrupt while busy, the current spoken sentence is highlighted, and
+  the one-shot microphone and message TTS are disabled while open; it transcribes
   through the existing Whisper client, and answers on a compact history-only
   prompt with no kernel/tools over the shared chat queue and `_gpu_lock`.
   Streamed answers are spoken sentence by sentence, barge-in cancels only the
@@ -58,6 +61,8 @@
 
 ### Fixed
 
+- **Spoken-sentence highlight tracks the audio in both modes.** Regular per-message TTS (🗣️) now highlights the sentence being played and clears it on sentence end, stop or error, and both regular TTS and the voice dialog share one CSS Custom Highlight helper (`::highlight(tts-reading)` / `::highlight(voice-reading)`). Matching is token-based and strips Markdown, links and URLs from the source sentence, so bold spans, inline code and citations no longer leave the highlight stuck on a short prefix. Tests: `tests/test_voice_dialog_ui.py`, `tests/test_tts_sentences_js.py`.
+- **Links in model answers open in a new tab, and saved chats drop dead internal links.** External links rendered in answers get `target="_blank"` with a safe `rel`; bare document citation paths `[/api/documents/<id>?chunk=<n>]` become numbered clickable **Source N** links that open the in-app preview, and the saved HTML export turns unreachable relative `/api/...` links back into plain text. Prompts also forbid printing bare URLs in square brackets and copying raw technical error codes from sources. Tests: `tests/test_links_new_tab_ui.py`, `tests/test_rag_citations.py`.
 - **The Russian «ТЕКСТ ОТСУТСТВУЕТ» sentinel is repaired after image extraction.**
   Qwen4 once returned the required Russian marker as the Latin transliteration
   «TEKST OTSTSUTSTVUYET» in an image answer. The answer-save path now rewrites
@@ -120,6 +125,7 @@
   processing duration in the second row, and the embedding/description model,
   share audience, graph, versions, share, move and index controls in the third
   row. Tests: `tests/test_document_card_rows.py`.
+- **Release skills and documentation cover the v14.3 surfaces.** `deploying-flai` and `mega-test` document the `with-docling`/`with-code-interpreter` sidecars, the voice dialog and the v14.3 UI checks; `check_feature_wiring.py` wires the new features, and the READMEs, DOCUMENTS, VOICE, ARCHITECTURE, CONFIGURATION, FAQ and DEVELOPMENT pages describe the current behaviour in both languages.
 - **Deploy scripts migrate PostgreSQL major versions.** Before the stack is
   rebuilt, `deploy.sh` and `deploy-ru.sh` detect the major version stored in the
   PostgreSQL volume and the one configured in Compose. On a major bump they take

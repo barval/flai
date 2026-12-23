@@ -3045,6 +3045,9 @@ msgstr "Некорректные аудиоданные"
 
 #: app/queue.py:9387 app/queue.py:10203 app/queue.py:10373
 #: app/routes/api_v1.py:1232
+msgid "Audio file is too large (max {max} MB)"
+msgstr "Аудиофайл слишком большой (максимум {max} МБ)"
+
 msgid "Audio service unavailable"
 msgstr "Сервис аудио недоступен"
 
@@ -10311,26 +10314,11 @@ msgstr "Ожидаю очереди..."
 msgid "Speaking..."
 msgstr "Говорю..."
 
-msgid "Talk"
-msgstr "Говорить"
-
 msgid "Stop recording"
 msgstr "Остановить запись"
 
 msgid "Stop / Interrupt"
 msgstr "Остановить / Перебить"
-
-msgid "Listen on pause"
-msgstr "Слушать по паузе"
-
-msgid "Sends the phrase when you stop speaking"
-msgstr "Отправит фразу, когда вы замолчите"
-
-msgid "🎤 is unavailable while voice dialog is open"
-msgstr "🎤 недоступна, пока открыт голосовой диалог"
-
-msgid "Press Talk or enable listening on pause. The answer appears in chat and is spoken aloud."
-msgstr "Нажмите «Говорить» или включите режим по паузе. Ответ появится в чате и будет озвучен."
 
 msgid "Finish the voice message recording first."
 msgstr "Сначала завершите запись голосового сообщения."
@@ -10340,15 +10328,6 @@ msgstr "Ошибка голосового диалога"
 
 msgid "Preparing microphone..."
 msgstr "Подготовка микрофона..."
-
-msgid "About voice dialog"
-msgstr "О голосовом диалоге"
-
-msgid "Collapse"
-msgstr "Свернуть"
-
-msgid "Expand"
-msgstr "Развернуть"
 
 msgid "Source {n}"
 msgstr "Источник {n}"

@@ -73,6 +73,9 @@ CODE_INTERPRETER_URL=           # Sandbox URL (--with-code-interpreter starts it
 CODE_INTERPRETER_API_TOKEN=your_code_interpreter_token_here  # Bearer token shared with the sandbox
 CODE_INTERPRETER_TIMEOUT_S=60   # Wall-clock limit for one Python run
 CODE_INTERPRETER_DAILY_RUNS=100 # Runs per account per day (0 = unlimited)
+# Sidecar-side ceilings (read by the code-interpreter container):
+# CODE_INTERPRETER_MEMORY_MB=1024, CODE_INTERPRETER_MAX_FILES=10,
+# CODE_INTERPRETER_MAX_FILE_MB=10, CODE_INTERPRETER_MAX_OUTPUT_MB=25
 ```
 
 **Video backend:**
@@ -116,6 +119,11 @@ VOICE_ISOLATION_CHUNK_SECONDS=2   # shipped 2 s (3200 MB) — below 2 s is worse
 VOICE_ISOLATION_OVERLAP_SECONDS=0 # 0 = checkpoint's 2 s
 VOICE_ISOLATION_FORMAT=mp3        # delivered file: mp3 or wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # how long an availability answer is trusted
+VOICE_DIALOG_ENABLED=true         # web voice dialog endpoint and entry points
+VOICE_DIALOG_HISTORY_MESSAGES=6   # recent history turns sent to the combined voice triage
+VOICE_DIALOG_HISTORY_MSG_CHARS=400 # per-message character cap for that history
+VOICE_DIALOG_MAX_TOKENS=300       # spoken reply length ceiling
+VOICE_DIALOG_MAX_SECONDS=30       # longest accepted voice-dialog recording
 STEM_SEPARATION_URL=               # Demucs sidecar; empty disables separate_stems (--with-stems starts it)
 STEM_SEPARATION_ENABLED=1          # master switch
 STEM_MAX_MINUTES=15                # longest recording the separator accepts

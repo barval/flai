@@ -60,6 +60,8 @@ FLAI ships tests for every key component, plus load tests for the web interface.
 
 v14.2 release guards cover RAG citations (`test_rag_citations.py`), session search/groups/pinning (`test_session_search.py`), the installable PWA and notifications (`test_pwa.py`), the monitoring pack and detailed metrics (`test_monitoring_pack.py`, `test_metrics_detail.py`), the admin update check (`test_admin_update_check.py`), deploy rollback (`test_deploy_rollback.py`), optional background Web Push (`test_web_push.py`), answer regeneration/branching (`test_message_branching.py`), answer text hygiene (`test_text_hygiene.py`), smart-help message controls (`test_help_topics.py`), memory context gating (`test_context_assembly.py`) and targeted document edits (`test_document_targeted_edits.py`).
 
+v14.3 release guards add the three-layer voice dialog and combined triage (`test_voice_dialog.py`, `test_voice_dialog_ui.py`, `test_voice_triage.py`, `test_voice_help.py`; benchmark `bench/voice_triage.py`), follow-up image questions (`test_session_images.py`), Docling parsing (`test_docling_client.py`), the `run_python` code interpreter (`test_code_interpreter.py`), PostgreSQL major-version deploy migration (`test_deploy_pg_migration.py`), document-card rows (`test_document_card_rows.py`), citation and saved-link rendering (`test_links_new_tab_ui.py`, `test_documents_preview_ui.py`) and the Unicode token highlight helpers (`test_tts_sentences_js.py`, `test_voice_dialog_ui.py`).
+
 **Language:** test code is English only — test names, docstrings, comments and fixtures that are not language data. Russian input/expected strings are allowed only where a test exercises Russian-language behaviour (morphology, SLM extraction, date words, localization catalogs); everything else is written in English.
 
 ### Install
@@ -278,11 +280,11 @@ GHCR and the repository secrets `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` for Doc
 Hub; secrets are never stored in the repository. The image repos are `flai-web`,
 `flai-sd-cpp` (`-cuda`/`-cpu`/`-vulkan`), `flai-ltxvideo` (`-cuda`/`-cpu`),
 `flai-music` (`-cuda`/`-cpu`), `flai-wemm` (`-cuda`/`-cpu`), `flai-voice-isolator`
-(`-cuda`/`-cpu`), `flai-stem-separator`, `flai-kokoro`, `flai-piper`,
-`flai-memory-embed`, `flai-netdiag` and `flai-llamaswap` (`-vulkan`), all tagged
-with `APP_VERSION`. The compose files name the images through
+(`-cuda`/`-cpu`), `flai-stem-separator`, `flai-docling`, `flai-code-interpreter`,
+`flai-kokoro`, `flai-piper`, `flai-memory-embed`, `flai-netdiag` and `flai-llamaswap`
+(`-vulkan`), all tagged with `APP_VERSION`. The compose files name the images through
 `FLAI_IMAGE_REGISTRY` (default `ghcr.io/barval`) and `FLAI_IMAGE_TAG` (default
-`14.2`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
+`14.3`), keeping `build:` for local builds. `deploy.sh` pulls prebuilt images by
 default (Docker Hub mirror as fallback, then a local build); `--build` forces a local
 build of every service.
 

@@ -73,6 +73,9 @@ CODE_INTERPRETER_URL=           # Адрес песочницы (--with-code-int
 CODE_INTERPRETER_API_TOKEN=your_code_interpreter_token_here  # Bearer-токен, общий с песочницей
 CODE_INTERPRETER_TIMEOUT_S=60   # Предел времени одного запуска Python
 CODE_INTERPRETER_DAILY_RUNS=100 # Запусков на аккаунт в день (0 = без лимита)
+# Лимиты на стороне сайдкара (читает контейнер code-interpreter):
+# CODE_INTERPRETER_MEMORY_MB=1024, CODE_INTERPRETER_MAX_FILES=10,
+# CODE_INTERPRETER_MAX_FILE_MB=10, CODE_INTERPRETER_MAX_OUTPUT_MB=25
 ```
 
 **Видеобэкенд:**
@@ -116,6 +119,11 @@ VOICE_ISOLATION_CHUNK_SECONDS=2   # поставляется 2 с (3200 МБ) �
 VOICE_ISOLATION_OVERLAP_SECONDS=0 # 0 — 2 с чекпойнта
 VOICE_ISOLATION_FORMAT=mp3        # готовый файл: mp3 или wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # сколько доверять ответу о доступности
+VOICE_DIALOG_ENABLED=true         # эндпоинт и точки входа голосового диалога
+VOICE_DIALOG_HISTORY_MESSAGES=6   # недавних реплик истории для совмещённого triage
+VOICE_DIALOG_HISTORY_MSG_CHARS=400 # лимит символов на сообщение этой истории
+VOICE_DIALOG_MAX_TOKENS=300       # предел длины голосового ответа
+VOICE_DIALOG_MAX_SECONDS=30       # максимальная длительность записи голосового диалога
 STEM_SEPARATION_URL=              # сайдкар Demucs; пусто — separate_stems выключен (--with-stems поднимает его)
 STEM_SEPARATION_ENABLED=1         # главный переключатель
 STEM_MAX_MINUTES=15               # самая длинная запись, которую принимает разделитель

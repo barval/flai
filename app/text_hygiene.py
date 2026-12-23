@@ -23,23 +23,86 @@ _CJK_RANGES = (
 _CJK_CLASS = f"[{_CJK_RANGES}]"
 _CJK_RE = re.compile(f"{_CJK_CLASS}+")
 _WORD_RE = re.compile(r"[A-Za-z\u0400-\u04ff\u0500-\u052f]")
-_PROTECTED_RE = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]+`", re.S)
+_PROTECTED_RE = re.compile(
+    r"```.*?```|~~~.*?~~~|`[^`\n]+`|https?://[^\s)\]>]+|www\.[^\s)\]>]+",
+    re.S,
+)
+_WORD_TOKEN_RE = re.compile(r"[A-Za-z\u0400-\u04ff\u0500-\u052f]+")
+_CYRILLIC_RE = re.compile(r"[\u0400-\u04ff\u0500-\u052f]")
+_LATIN_RE = re.compile(r"[A-Za-z]")
+_LATIN_TO_CYRILLIC = str.maketrans(
+    {
+        "a": "а",
+        "b": "б",
+        "c": "с",
+        "d": "д",
+        "e": "е",
+        "f": "ф",
+        "g": "г",
+        "h": "х",
+        "i": "и",
+        "j": "й",
+        "k": "к",
+        "l": "л",
+        "m": "м",
+        "n": "н",
+        "o": "о",
+        "p": "р",
+        "q": "к",
+        "r": "р",
+        "s": "с",
+        "t": "т",
+        "u": "у",
+        "v": "в",
+        "w": "в",
+        "x": "х",
+        "y": "у",
+        "z": "з",
+    }
+)
+# A lowercase English stem that the model glued to a Russian inflection
+# (measured 2026-12-23: «warmая» in a weather answer).
+_FOREIGN_STEMS = {"warm": "тёпл"}
+
+
+def _repair_mixed_word(match: re.Match[str]) -> str:
+    word = match.group(0)
+    if not (_CYRILLIC_RE.search(word) and _LATIN_RE.search(word)):
+        return word
+    latin = "".join(ch for ch in word if ch.isascii() and ch.isalpha())
+    # Acronyms and proper names (API, FLAI, GPT) are intentional; keep them.
+    if any(ch.isupper() for ch in latin):
+        return word
+    cyrillic_count = len(_CYRILLIC_RE.findall(word))
+    latin_count = len(_LATIN_RE.findall(word))
+    if cyrillic_count >= latin_count:
+        return word.translate(_LATIN_TO_CYRILLIC)
+    for stem, replacement in _FOREIGN_STEMS.items():
+        if word.startswith(stem):
+            return replacement + word[len(stem) :]
+    return word
+
+
+def _repair_mixed_scripts(segment: str) -> str:
+    if not (_CYRILLIC_RE.search(segment) and _LATIN_RE.search(segment)):
+        return segment
+    return _WORD_TOKEN_RE.sub(_repair_mixed_word, segment)
 
 
 def _clean_segment(segment: str) -> str:
-    if not _CJK_RE.search(segment):
-        return segment
+    if _CJK_RE.search(segment):
 
-    def _replace(match: re.Match[str]) -> str:
-        left = segment[match.start() - 1] if match.start() > 0 else ""
-        right = segment[match.end()] if match.end() < len(segment) else ""
-        left_word = bool(left and _WORD_RE.match(left))
-        right_word = bool(right and _WORD_RE.match(right))
-        if not (left_word or right_word):
-            return match.group(0)
-        return " " if left_word and right_word else ""
+        def _replace(match: re.Match[str]) -> str:
+            left = segment[match.start() - 1] if match.start() > 0 else ""
+            right = segment[match.end()] if match.end() < len(segment) else ""
+            left_word = bool(left and _WORD_RE.match(left))
+            right_word = bool(right and _WORD_RE.match(right))
+            if not (left_word or right_word):
+                return match.group(0)
+            return " " if left_word and right_word else ""
 
-    return _CJK_RE.sub(_replace, segment)
+        segment = _CJK_RE.sub(_replace, segment)
+    return _repair_mixed_scripts(segment)
 
 
 _RU_NO_TEXT_RE = re.compile(
@@ -61,13 +124,14 @@ def normalize_answer_sentinels(text: str) -> str:
 
 
 def sanitize_foreign_script_insertions(text: str) -> str:
-    """Remove CJK/Kana/Hangul runs glued directly to Cyrillic/Latin letters.
+    """Clean glued foreign-script fragments and mixed-script Russian words.
 
-    Fenced code blocks and inline code are left untouched. Separate, quoted or
-    all-CJK text is left untouched so meaningful foreign-language content and
-    translations survive.
+    Removes CJK/Kana/Hangul runs glued directly to Cyrillic/Latin letters and
+    repairs a Latin run inside a Russian word (for example ``пасmurно`` becomes
+    ``пасмурно``). Fenced code blocks, inline code, URLs and ASCII acronyms are
+    left untouched, and separate, quoted or all-CJK text survives.
     """
-    if not text or not _CJK_RE.search(text):
+    if not text or not (_CJK_RE.search(text) or (_CYRILLIC_RE.search(text) and _LATIN_RE.search(text))):
         return text
     pieces: list[str] = []
     last = 0

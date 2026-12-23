@@ -1,4 +1,16 @@
 # app/routes/__init__.py
-from . import admin, auth, backups, chat, documents, messages, queue, rlm, sessions, tts
+from . import admin, auth, backups, chat, documents, messages, queue, rlm, sessions, tts, voice
 
-__all__ = ["auth", "chat", "admin", "queue", "tts", "messages", "sessions", "documents", "backups", "rlm"]
+__all__ = [
+    "auth",
+    "chat",
+    "admin",
+    "queue",
+    "tts",
+    "messages",
+    "sessions",
+    "documents",
+    "backups",
+    "rlm",
+    "voice",
+]

@@ -857,6 +857,11 @@ def extract_text_from_file(file_path: str) -> str | None:
             # Markdown - already structured, convert to enhanced markdown
             return _enhance_markdown(_read_plain_text(file_path))
         elif ext == ".pdf":
+            from app.docling_client import convert_document
+
+            converted = convert_document(file_path)
+            if converted:
+                return converted
             try:
                 result = subprocess.run(
                     ["pdftotext", "-layout", file_path, "-"],
@@ -884,6 +889,11 @@ def extract_text_from_file(file_path: str) -> str | None:
         elif ext == ".doc":
             return _extract_doc(file_path)
         elif ext == ".docx":
+            from app.docling_client import convert_document
+
+            converted = convert_document(file_path)
+            if converted:
+                return converted
             from docx import Document
 
             doc = Document(file_path)

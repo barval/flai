@@ -243,6 +243,25 @@ HELP_TOPICS: tuple[HelpTopic, ...] = (
         title=N_("Why answers may be slow"),
         check="check_performance",
     ),
+    HelpTopic(
+        id="voice_dialog",
+        group="media",
+        title=N_("Voice dialog"),
+        check="check_voice_dialog",
+        task_types=("voice_dialog",),
+    ),
+    HelpTopic(
+        id="code_interpreter",
+        group="documents",
+        title=N_("Code interpreter"),
+        check="check_code_interpreter",
+    ),
+    HelpTopic(
+        id="docling",
+        group="documents",
+        title=N_("Docling document parsing"),
+        check="check_docling",
+    ),
 )
 
 TOPIC_GROUP_TITLES: dict[str, str] = {

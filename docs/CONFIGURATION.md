@@ -63,6 +63,19 @@ LTX_VIDEO_TIMEOUT=10800         # Max video generation time (seconds)
 OCR_TIME_BUDGET_S=1800          # Scanned-PDF OCR budget per document task (0 = unlimited)
 INDEX_DAILY_LIMIT=100           # Documents one account may index per day (0 = unlimited)
 OCR_DAILY_PAGES=100             # Scanned pages one account may vision-OCR per day (0 = unlimited)
+DOCLING_ENABLED=false           # Structured PDF/DOCX extraction with the Docling sidecar
+DOCLING_URL=                    # Docling sidecar URL (--with-docling starts it)
+DOCLING_API_TOKEN=your_docling_token_here  # Bearer token shared with flai-docling
+DOCLING_TIMEOUT_S=300           # One conversion, sidecar side
+DOCLING_MAX_FILE_MB=100         # Largest file the sidecar accepts
+CODE_INTERPRETER_ENABLED=false  # Offer run_python in chat; enable with --with-code-interpreter
+CODE_INTERPRETER_URL=           # Sandbox URL (--with-code-interpreter starts it)
+CODE_INTERPRETER_API_TOKEN=your_code_interpreter_token_here  # Bearer token shared with the sandbox
+CODE_INTERPRETER_TIMEOUT_S=60   # Wall-clock limit for one Python run
+CODE_INTERPRETER_DAILY_RUNS=100 # Runs per account per day (0 = unlimited)
+# Sidecar-side ceilings (read by the code-interpreter container):
+# CODE_INTERPRETER_MEMORY_MB=1024, CODE_INTERPRETER_MAX_FILES=10,
+# CODE_INTERPRETER_MAX_FILE_MB=10, CODE_INTERPRETER_MAX_OUTPUT_MB=25
 ```
 
 **Video backend:**
@@ -106,6 +119,11 @@ VOICE_ISOLATION_CHUNK_SECONDS=2   # shipped 2 s (3200 MB) — below 2 s is worse
 VOICE_ISOLATION_OVERLAP_SECONDS=0 # 0 = checkpoint's 2 s
 VOICE_ISOLATION_FORMAT=mp3        # delivered file: mp3 or wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # how long an availability answer is trusted
+VOICE_DIALOG_ENABLED=true         # web voice dialog endpoint and entry points
+VOICE_DIALOG_HISTORY_MESSAGES=6   # recent history turns sent to the combined voice triage
+VOICE_DIALOG_HISTORY_MSG_CHARS=400 # per-message character cap for that history
+VOICE_DIALOG_MAX_TOKENS=300       # spoken reply length ceiling
+VOICE_DIALOG_MAX_SECONDS=30       # longest accepted voice-dialog recording
 STEM_SEPARATION_URL=               # Demucs sidecar; empty disables separate_stems (--with-stems starts it)
 STEM_SEPARATION_ENABLED=1          # master switch
 STEM_MAX_MINUTES=15                # longest recording the separator accepts
@@ -354,7 +372,7 @@ the environment, and the ↺ button next to a field drops the override so the `.
 `--with-crawler`, `--with-slm` (enabled by default; `--without-slm` opts out) and the voice backend flags comment or uncomment `SEARXNG_URL`,
 `CRAWL_ENABLED`, `MEMORY_EMBED_URL`, `KOKORO_URL` and `PIPER_URL`. `--with-crawler` also appends
 `CRAWL_ENABLED=true` and the shared `CRAWL4AI_API_TOKEN` when an older `.env` never had them.
-On an existing `.env`, `--strict-stack` does the opposite of the additive default: optional services this deployment does not ask for are switched off instead of kept.
+On an existing `.env`, `--strict-stack` does the opposite of the additive default: optional services this deployment does not ask for are switched off instead of kept. Without `--strict-stack`, an update also restores the previous optional profiles from `.flai-deploy-state` and active `.env` keys, so a run without flags does not stop Docling, code interpreter, music, stems, SVG trace, video understanding or other configured sidecars.
 
 Those five keys are editable in the admin panel and the database wins over `.env`, so the script
 asks the database first (the `flai-postgres` container and its `settings` table):
@@ -364,6 +382,11 @@ asks the database first (the `flai-postgres` container and its `settings` table)
   in **Admin Panel → Settings**, not in `.env`.
 
 On a fresh installation the database does not exist yet, so the flags behave as they always did.
+On an existing installation, a PostgreSQL major-version bump (for example 18 → 19) is migrated
+automatically before the stack is rebuilt: the script dumps the database, archives the old volume,
+replaces it with a fresh one, starts the new PostgreSQL and restores the dump. Both backups stay
+under `backups/` (`pre-pg-migration_<timestamp>.sql` and `postgres_data_pg<major>_<timestamp>.tar.gz`);
+a downgrade or a stopped database with pending data stops the update with an explanatory error.
 Bootstrap keys (`SECRET_KEY`, `DATABASE_URL`, `UPLOAD_FOLDER`, `DOCUMENTS_FOLDER`,
 `BRANDING_FOLDER`, `WEB_PUSH_VAPID_FILE`, `HTTPS_ENABLED`, `FLAI_PLATFORM`, `DEBUG_JS`, `DEBUG_TRANSLATIONS`) are never
 stored in the database, and `REDIS_URL` is supplied by Docker Compose.

@@ -25,7 +25,10 @@
 
         <!-- Sessions list (visible by default) -->
         <div class="session-toolbar">
-            <input type="search" id="session-search-input" class="session-search-input" placeholder="{{ _('Search sessions') }}" autocomplete="off">
+            <div class="session-search-wrap">
+                <input type="search" id="session-search-input" class="session-search-input" placeholder="{{ _('Search sessions') }}" autocomplete="off">
+                <button type="button" id="session-search-clear" class="session-search-clear" title="{{ _('Clear filter') }}" aria-label="{{ _('Clear filter') }}">✕</button>
+            </div>
             <div class="session-group-filter-row">
                 <select id="session-group-filter" class="session-group-filter" title="{{ _('Group') }}">
                     <option value="">{{ _('All groups') }}</option>
@@ -65,7 +68,7 @@
 
     <div class="chat-main">
         <div class="chat-header">
-            <h2><span id="chat-title-text">{{ _('Chat') }}</span><span id="task-title-text" class="task-title-text hidden">{{ _('Task') }}</span><span id="preview-title-text" class="task-title-text preview-title-text hidden"></span> <span id="status-counter" class="status-counter" title="{{ _('Your requests / Total requests') }}">📊 0/0</span>&nbsp;<span class="header-divider">|</span>&nbsp;<span class="response-style-label">{{ _('response_style_label') }}:</span>
+            <h2><span id="chat-title-text">{{ _('Chat') }}</span><span id="task-title-text" class="task-title-text hidden">{{ _('Task') }}</span><button id="close-document-preview-button" class="save-chat-button document-preview-back hidden" title="{{ _('Back to chat') }}" aria-label="{{ _('Back to chat') }}">←</button><span id="preview-title-text" class="task-title-text preview-title-text hidden"></span> <span id="status-counter" class="status-counter" title="{{ _('Your requests / Total requests') }}">📊 0/0</span>&nbsp;<span class="header-divider">|</span>&nbsp;<span class="response-style-label">{{ _('response_style_label') }}:</span>
                 <div class="response-style-dropdown">
                     <button class="response-style-btn" id="response-style-btn" title="{{ _('response_style_title') }}">
                         {% set style_icons = {'neutral': '🤖', 'academic': '🎓', 'professional': '💼', 'friendly': '😊', 'funny': '😂'} %}
@@ -86,6 +89,14 @@
                 <button id="save-chat-button" class="save-chat-button" title="{{ _('Save as HTML') }}">💾</button>
                 <button id="save-document-button" class="save-chat-button" title="{{ _('Save') }}" style="display:none">💾</button>
             </div>
+        </div>
+
+        <!-- Search-match bar for session-search highlighting -->
+        <div id="chat-search-bar" class="chat-search-bar hidden" role="status">
+            <span id="chat-search-count"></span>
+            <button type="button" id="chat-search-prev" title="{{ _('Previous match') }}" aria-label="{{ _('Previous match') }}">◀</button>
+            <button type="button" id="chat-search-next" title="{{ _('Next match') }}" aria-label="{{ _('Next match') }}">▶</button>
+            <button type="button" id="chat-search-clear" title="{{ _('Close') }}" aria-label="{{ _('Close') }}">✕</button>
         </div>
 
         <!-- Chat messages area -->
@@ -168,11 +179,40 @@
         </div>
         <div class="message-input">
             <input type="text" id="message-input" placeholder="{{ _('Enter message...') }}" autocomplete="off">
-            <button id="voice-record-button" class="voice-record-button" title="{{ _('Record voice message') }}">🎤</button>
+            <button id="voice-record-button" type="button" class="voice-record-button" title="{{ _('Record voice message') }}" aria-label="{{ _('Record voice message') }}" data-tooltip="{{ _('Record voice message') }}">🎤</button>
+            <button id="voice-dialog-button" type="button" class="voice-dialog-button" title="{{ _('Voice dialog') }}" aria-label="{{ _('Voice dialog') }}" data-tooltip="{{ _('Voice dialog') }}">🗣️</button>
             <input type="file" id="file-input" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.txt,.md,.markdown,.html,.htm,.odt,.rtf,.csv,.json,.epub,.xlsx,.xls,.pptx,.fb2,.xml,.yaml,.yml,.toml,.ini,.cfg,.log,.eml" multiple class="hidden">
             <button id="attach-file-button">📎</button>
             <button id="send-button">{{ _('Send') }}</button>
             <button id="retry-task-button" title="{{ _('Restart task') }}" style="display:none">🔄 {{ _('Restart task') }}</button>
+        </div>
+
+        <div class="voice-choice-sheet" id="voice-choice-sheet" hidden>
+            <div class="voice-choice-backdrop" data-voice-choice-close></div>
+            <div class="voice-choice-panel" role="dialog" aria-modal="true" aria-labelledby="voice-choice-title">
+                <h3 class="voice-choice-title" id="voice-choice-title">{{ _('What should I do with the voice?') }}</h3>
+                <button type="button" class="voice-choice-action" id="voice-choice-message">
+                    <span class="voice-choice-icon" aria-hidden="true">🎤</span>
+                    <span class="voice-choice-text"><strong>{{ _('Voice message') }}</strong><small>{{ _('Record and send to chat') }}</small></span>
+                </button>
+                <button type="button" class="voice-choice-action voice-choice-action-primary" id="voice-choice-dialog">
+                    <span class="voice-choice-icon" aria-hidden="true">🗣️</span>
+                    <span class="voice-choice-text"><strong>{{ _('Voice dialog') }}</strong><small>{{ _('Talk aloud — answers will be spoken') }}</small></span>
+                </button>
+                <button type="button" class="voice-choice-cancel" data-voice-choice-close>{{ _('Cancel') }}</button>
+            </div>
+        </div>
+
+        <div class="voice-dialog-panel" id="voice-dialog-panel" hidden>
+            <div class="voice-dialog-head">
+                <span class="voice-dialog-title" title="{{ _('Voice dialog') }}">🗣️ <span class="voice-dialog-title-text">{{ _('Voice dialog') }}</span></span>
+                <span class="voice-dialog-status" id="voice-dialog-status" data-state="idle">{{ _('Ready') }}</span>
+                <span class="voice-dialog-head-actions">
+                    <button type="button" class="voice-dialog-talk recording" id="voice-dialog-talk-button">{{ _('Stop recording') }}</button>
+                    <button type="button" class="voice-dialog-close" id="voice-dialog-close" title="{{ _('Close') }}" aria-label="{{ _('Close') }}">✕</button>
+                </span>
+            </div>
+            <div class="voice-dialog-stage" id="voice-dialog-stage" aria-live="polite"></div>
         </div>
     </div>
 </div>
@@ -190,14 +230,20 @@ if (window.CURRENT_SESSION_KIND) document.body.classList.add('service-chat');
 window.CURRENT_USER_LOGIN = {{ session.get('login', '')|tojson }};
 window.FLAI_MAX_CHAT_IMAGES = {{ config.MAX_CHAT_IMAGES|tojson }};
 window.FLAI_MAX_CHAT_AUDIO = {{ config.MAX_CHAT_AUDIO|tojson }};
+window.FLAI_VOICE_DIALOG_ENABLED = {{ config.VOICE_DIALOG_ENABLED|tojson }};
+window.FLAI_VOICE_DIALOG_MAX_SECONDS = {{ config.VOICE_DIALOG_MAX_SECONDS|tojson }};
 window.CURRENT_RESPONSE_STYLE = {{ session.get('response_style', 'neutral')|tojson }};
 window.CURRENT_EMBEDDING_MODEL = {{ embedding_model|tojson }};
 window.CONTEXT_WINDOW = {{ context_window|tojson }};
 window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
+    'rag_source_link': {{ _('Source {n}')|tojson }},
     'Search scope': {{ _('Search scope')|tojson }},
     'All documents': {{ _('All documents')|tojson }},
     'Group': {{ _('Group')|tojson }},
     'search_sessions': {{ _('Search sessions')|tojson }},
+    'session_search_found': {{ _('Found: {n}')|tojson }},
+    'session_search_prev': {{ _('Previous match')|tojson }},
+    'session_search_next': {{ _('Next match')|tojson }},
     'all_groups': {{ _('All groups')|tojson }},
     'No group': {{ _('No group')|tojson }},
     'pin_session': {{ _('Pin session')|tojson }},
@@ -272,6 +318,8 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'task_step_kept_accepted': {{ _("Kept the accepted image")|tojson }},
     'document_preview_title': {{ _("Preview: {name}")|tojson }},
     'document_extracted_text': {{ _("Extracted text")|tojson }},
+    'document_preview_pdf': {{ _("PDF")|tojson }},
+    'document_citation_chunk': {{ _("Cited fragment: {n}")|tojson }},
     'document_preview_unavailable': {{ _("Preview is not available for this format")|tojson }},
     'document_preview_truncated': {{ _("Preview is truncated")|tojson }},
     'document_preview_failed': {{ _("Could not load the document preview")|tojson }},
@@ -484,6 +532,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'tool_rag_search': {{ _('tool_rag_search')|tojson }},
     'tool_camera_snapshot': {{ _('tool_camera_snapshot')|tojson }},
     'tool_read_page': {{ _('tool_read_page')|tojson }},
+    'tool_view_image': {{ _('tool_view_image')|tojson }},
     'tool_net_dns': {{ _('tool_net_dns')|tojson }},
     'tool_net_whois': {{ _('tool_net_whois')|tojson }},
     'tool_net_ping': {{ _('tool_net_ping')|tojson }},
@@ -492,12 +541,14 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'tool_net_http': {{ _('tool_net_http')|tojson }},
     'tool_net_speed': {{ _('tool_net_speed')|tojson }},
     'tool_flai_check': {{ _('Checking FLAI...')|tojson }},
+    'tool_run_python': {{ _('🐍 Running Python...')|tojson }},
     'stage_preparing_gpu': {{ _('Preparing resources...')|tojson }},
     'stage_waiting_for_gpu': {{ _('Waiting for the GPU...')|tojson }},
     'stage_generating_music': {{ _('Generating music...')|tojson }},
     'stage_routing': {{ _('Analyzing request...')|tojson }},
     'stage_analyzing': {{ _('Analyzing request...')|tojson }},
     'stage_analyzing_image': {{ _('Analyzing image...')|tojson }},
+    'stage_viewing_image': {{ _('👁️ Looking at the image...')|tojson }},
     'stage_analyzing_prompt': {{ _('Analyzing prompt...')|tojson }},
     'stage_generating_video': {{ _('Generating video...')|tojson }},
     'stage_generating_image': {{ _('Generating image...')|tojson }},
@@ -516,6 +567,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'stage_calculating_date': {{ _('Calculating date...')|tojson }},
     'stage_writing_document': {{ _('📄 Writing the document...')|tojson }},
     'stage_creating_svg': {{ _('🎨 Creating an SVG document...')|tojson }},
+    'stage_running_code': {{ _('🐍 Running Python...')|tojson }},
     'stage_watching_video': {{ _('👀 Watching the video...')|tojson }},
     'stage_voice_isolating': {{ _('🎧 Isolating the voice...')|tojson }},
     'stage_separating_stems': {{ _('🎚️ Separating the stems...')|tojson }},
@@ -542,7 +594,23 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'second_abbr': {{ _('second_abbr')|tojson }},
     'timer_zero': {{ _('timer_zero')|tojson }},
     'scheduler_chat_reminder': {{ _('🔔 Scheduler: reminders')|tojson }},
-    'scheduler_chat_action': {{ _('🛠️ Scheduler: actions')|tojson }}
+    'scheduler_chat_action': {{ _('🛠️ Scheduler: actions')|tojson }},
+    'voice_choice_title': {{ _('What should I do with the voice?')|tojson }},
+    'voice_choice_message': {{ _('Voice message')|tojson }},
+    'voice_choice_message_hint': {{ _('Record and send to chat')|tojson }},
+    'voice_choice_dialog': {{ _('Voice dialog')|tojson }},
+    'voice_choice_dialog_hint': {{ _('Talk aloud — answers will be spoken')|tojson }},
+    'voice_dialog_idle': {{ _('Ready')|tojson }},
+    'voice_dialog_listening': {{ _('Listening...')|tojson }},
+    'voice_dialog_transcribing': {{ _('Recognizing...')|tojson }},
+    'voice_dialog_queued': {{ _('Waiting in queue...')|tojson }},
+    'voice_dialog_thinking': {{ _('Thinking...')|tojson }},
+    'voice_dialog_preparing': {{ _('Preparing microphone...')|tojson }},
+    'voice_dialog_speaking': {{ _('Speaking...')|tojson }},
+    'voice_dialog_stop_recording': {{ _('Stop recording')|tojson }},
+    'voice_dialog_interrupt': {{ _('Stop / Interrupt')|tojson }},
+    'voice_dialog_mic_busy': {{ _('Finish the voice message recording first.')|tojson }},
+    'voice_dialog_error': {{ _('Voice dialog error')|tojson }}
 });
 window.CURRENT_LANG = '{{ session.get("language", "ru") }}';
 {% if config.get('DEBUG_TRANSLATIONS') %}
@@ -563,6 +631,7 @@ if (window.DEBUG_JS) console.log('Chat TRANSLATIONS merged:', window.TRANSLATION
 <script src="{{ url_for('static', filename='js/chat-branches.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-tts.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-recording.js', v=config.STATIC_VERSION) }}"></script>
+<script src="{{ url_for('static', filename='js/chat-voice-dialog.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-export.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/chat-scheduler.js', v=config.STATIC_VERSION) }}"></script>
 <script src="{{ url_for('static', filename='js/events.js', v=config.STATIC_VERSION) }}"></script>

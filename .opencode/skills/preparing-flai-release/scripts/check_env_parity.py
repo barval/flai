@@ -52,6 +52,15 @@ def _panel_keys(registry: Path) -> set[str]:
     return set(re.findall(r'"([A-Z][A-Z0-9_]{2,})"', text))
 
 
+def _compose_keys(root: Path) -> set[str]:
+    """Keys a compose file reads with ${KEY...}; they configure containers, not the app."""
+    keys: set[str] = set()
+    for path in root.glob("docker-compose*.yml"):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        keys |= set(re.findall(r"\$\{([A-Z][A-Z0-9_]{2,})", text))
+    return keys
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--strict", action="store_true", help="an unused template key is a failure too")
@@ -69,9 +78,10 @@ def main() -> int:
     code_keys = _read_config_keys(config)
     template_keys = _template_keys(template)
     panel_keys = _panel_keys(registry) if registry.exists() else set()
+    compose_keys = _compose_keys(root)
 
     missing = sorted(code_keys - template_keys - panel_keys)
-    unused = sorted(template_keys - code_keys - panel_keys)
+    unused = sorted(template_keys - code_keys - panel_keys - compose_keys)
 
     if args.json:
         print(json.dumps({"missing": missing, "unused": unused}, ensure_ascii=False, indent=1))

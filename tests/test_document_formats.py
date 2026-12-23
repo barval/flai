@@ -293,6 +293,37 @@ def test_every_accepted_format_can_be_previewed():
     assert not (office - covered), f"no preview for: {sorted(office - covered)}"
 
 
+def test_the_pdf_preview_returns_the_indexed_structured_text(app, tmp_path, monkeypatch):
+    """The PDF tab shows the page; the extracted-text tab shows the indexed Markdown."""
+    from app import db
+    from app.routes import documents
+
+    path = tmp_path / "paper.pdf"
+    path.write_bytes(b"%PDF-1.4\n")
+    doc = {"id": "doc-pdf", "filename": "paper.pdf", "file_path": "paper.pdf", "user_id": "alice"}
+    monkeypatch.setattr(documents, "_owned_document_file", lambda doc_id: (doc, str(path), None))
+    monkeypatch.setattr(db, "count_rag_chunks", lambda owner, doc_id: 2)
+    monkeypatch.setattr(
+        db,
+        "get_rag_chunks",
+        lambda owner, refs: {
+            ("doc-pdf", 0): ("# Title", "paper.pdf"),
+            ("doc-pdf", 1): ("| A | B |\n|---|---|\n| 1 | 2 |", "paper.pdf"),
+        },
+    )
+    with app.test_request_context("/"):
+        payload = documents.api_document_preview("doc-pdf").get_json()
+        assert payload["kind"] == "pdf"
+        assert payload["text_url"].endswith("/preview/text")
+        extracted = documents.api_document_preview_text("doc-pdf").get_json()
+    assert extracted["kind"] == "text" and extracted["extracted"] is True
+    assert extracted["text"] == "# Title\n\n| A | B |\n|---|---|\n| 1 | 2 |"
+    assert extracted["chunks"] == [
+        {"index": 0, "text": "# Title"},
+        {"index": 1, "text": "| A | B |\n|---|---|\n| 1 | 2 |"},
+    ]
+
+
 def test_the_preview_of_a_doc_returns_its_text(app, tmp_path, monkeypatch):
     """The panel shows extracted text for a .doc, like it does for a .docx."""
     from app.routes import documents
@@ -473,7 +504,7 @@ def test_the_write_document_schema_names_every_writable_format():
     from app import documents_write, tools
 
     schema = tools._WRITE_DOCUMENT_DEFINITION["function"]["parameters"]["properties"]["format"]["enum"]
-    internal = {"lrc"}
+    internal = {"lrc", "png"}
 
     assert set(schema) == set(documents_write.FORMAT_EXTENSIONS) - internal
     assert "html" in schema

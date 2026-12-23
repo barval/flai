@@ -277,12 +277,127 @@ function updateSessionGroupDeleteButton() {
     );
 }
 
+function escapeRegExp(text) {
+    return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Session-search highlighting in the chat window.
+let pendingSearchHighlight = null; // {query, messageId}
+let searchHitElements = [];
+let searchHitIndex = 0;
+
+function updateSearchBar() {
+    const bar = document.getElementById('chat-search-bar');
+    const count = document.getElementById('chat-search-count');
+    if (!bar || !count) return;
+    if (!searchHitElements.length) {
+        bar.classList.add('hidden');
+        count.textContent = '';
+        return;
+    }
+    bar.classList.remove('hidden');
+    count.textContent = formatString(t('session_search_found'), {
+        n: (searchHitIndex + 1) + ' / ' + searchHitElements.length
+    });
+}
+
+function selectSearchHit(index, scroll) {
+    if (!searchHitElements.length) return;
+    searchHitIndex = (index + searchHitElements.length) % searchHitElements.length;
+    searchHitElements.forEach(el => el.classList.remove('search-hit-current'));
+    const current = searchHitElements[searchHitIndex];
+    current.classList.add('search-hit-current');
+    if (scroll) current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    updateSearchBar();
+}
+
+function clearChatSearchHighlights() {
+    document.querySelectorAll('#chat-messages mark.search-hit').forEach(mark => {
+        const parent = mark.parentNode;
+        if (!parent) return;
+        parent.replaceChild(document.createTextNode(mark.textContent || ''), mark);
+        parent.normalize();
+    });
+    searchHitElements = [];
+    searchHitIndex = 0;
+    updateSearchBar();
+}
+
+function highlightChatQuery(query, targetMessageId) {
+    clearChatSearchHighlights();
+    const needle = String(query || '').trim();
+    if (!needle) return;
+    const container = document.getElementById('chat-messages');
+    if (!container) return;
+    const regex = new RegExp(escapeRegExp(needle), 'gi');
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            const parent = node.parentElement;
+            if (!parent || !parent.closest('.message-content')) return NodeFilter.FILTER_REJECT;
+            if (parent.closest('script, style, textarea, mark.search-hit')) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+        }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+        const text = node.nodeValue || '';
+        regex.lastIndex = 0;
+        if (!regex.test(text)) return;
+        regex.lastIndex = 0;
+        const fragment = document.createDocumentFragment();
+        let last = 0;
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+            if (match.index > last) fragment.appendChild(document.createTextNode(text.slice(last, match.index)));
+            const mark = document.createElement('mark');
+            mark.className = 'search-hit';
+            mark.textContent = match[0];
+            fragment.appendChild(mark);
+            last = match.index + match[0].length;
+            if (match[0].length === 0) break;
+        }
+        if (last < text.length) fragment.appendChild(document.createTextNode(text.slice(last)));
+        if (node.parentNode) node.parentNode.replaceChild(fragment, node);
+    });
+    searchHitElements = Array.from(container.querySelectorAll('mark.search-hit'));
+    if (!searchHitElements.length) {
+        updateSearchBar();
+        return;
+    }
+    let targetIndex = 0;
+    if (targetMessageId) {
+        const escaped = (window.CSS && CSS.escape) ? CSS.escape(String(targetMessageId)) : String(targetMessageId).replace(/["\\]/g, '\\$&');
+        const message = container.querySelector('[data-message-id="' + escaped + '"]');
+        if (message) {
+            const inside = Array.from(message.querySelectorAll('mark.search-hit'));
+            if (inside.length) {
+                targetIndex = searchHitElements.indexOf(inside[0]);
+                inside.forEach(el => el.classList.add('search-hit-target'));
+            } else {
+                message.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
+        }
+    }
+    selectSearchHit(targetIndex < 0 ? 0 : targetIndex, true);
+}
+
+window.applyPendingSearchHighlight = function() {
+    if (!pendingSearchHighlight) return;
+    const target = pendingSearchHighlight;
+    pendingSearchHighlight = null;
+    highlightChatQuery(target.query, target.messageId);
+};
+
 function runSessionSearch() {
     if (!sessionSearchQuery && !sessionGroupFilter) {
         sessionSearchResults = null;
+        clearChatSearchHighlights();
         updateSessionsList(sessionsForRender());
         return Promise.resolve([]);
     }
+    if (!sessionSearchQuery) clearChatSearchHighlights();
     const params = new URLSearchParams();
     if (sessionSearchQuery) params.set('q', sessionSearchQuery);
     if (sessionGroupFilter) params.set('group_id', sessionGroupFilter);
@@ -299,11 +414,13 @@ function runSessionSearch() {
                 message_count: s.message_count,
                 total_prompt_tokens: s.total_prompt_tokens,
                 total_completion_tokens: s.total_completion_tokens,
+                match_id: s.match_id || null,
                 has_unread: (s.has_unread || newMessageIndicators[s.id]) ? true : false,
                 queue_info: sessionQueueInfo[s.id] || null,
                 ttsPlaying: currentPlayingSessionId === s.id
             })) : [];
             sessionSearchResults = rows;
+            window._lastFilteredSessionsJson = null;
             updateSessionsList(rows);
             return rows;
         })
@@ -441,6 +558,15 @@ function attachSessionEventHandlers() {
         el.addEventListener('click', function(e) {
             if (e.target.closest('.delete-session-button, .pin-session-button, .session-group-select')) return;
             const sessionId = this.dataset.sessionId;
+            if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+            const searchQuery = sessionSearchQuery.trim();
+            let targetMessageId = null;
+            if (searchQuery) {
+                const entry = (sessionSearchResults || []).find(item => item.id === sessionId);
+                targetMessageId = entry && entry.match_id ? entry.match_id : null;
+            }
+            pendingSearchHighlight = searchQuery ? { query: searchQuery, messageId: targetMessageId } : null;
+            if (!pendingSearchHighlight) clearChatSearchHighlights();
             if (sessionId === currentSessionId) {
                 dlog('Session already active, reloading messages');
                 loadMessages(sessionId);
@@ -454,7 +580,7 @@ function attachSessionEventHandlers() {
             closeMobilePanel();
         });
     });
-    
+
     document.querySelectorAll('.delete-session-button').forEach(btn => {
         btn.addEventListener('click', function(e) {
             e.stopPropagation();
@@ -515,6 +641,9 @@ function createNewSession() {
     if (typeof window.closeTaskView === 'function' && window.currentTaskId) {
         window.closeTaskView(true);
     }
+    if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+    pendingSearchHighlight = null;
+    clearChatSearchHighlights();
     fetchWithCSRF('/api/sessions/new', { method: 'POST' })
         .then(res => {
             if (!res.ok) {
@@ -625,12 +754,19 @@ function switchSession(sessionId) {
         console.error('switchSession called with empty sessionId');
         return;
     }
+    if (typeof window.closeVoiceDialog === 'function' && typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) {
+        window.closeVoiceDialog(true);
+    }
 
     // Leave any open task view: the main window goes back to chat mode and
     // the session switch loads its own messages (silent = no reload here).
     if (typeof window.closeTaskView === 'function' && window.currentTaskId) {
         window.closeTaskView(true);
     }
+    // A document preview hides the chat window; switching a session must bring
+    // the conversation back instead of leaving the preview on screen.
+    if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+    if (!pendingSearchHighlight) clearChatSearchHighlights();
 
     // Don't switch if already on this session
     if (sessionId === currentSessionId) {
@@ -726,9 +862,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const searchInput = document.getElementById('session-search-input');
     if (searchInput) {
         searchInput.addEventListener('input', function() {
+            sessionSearchQuery = this.value.trim();
             if (sessionSearchTimer) clearTimeout(sessionSearchTimer);
             sessionSearchTimer = setTimeout(() => {
                 sessionSearchQuery = this.value.trim();
+                window._lastFilteredSessionsJson = null;
                 runSessionSearch();
                 sessionSearchTimer = null;
             }, 200);
@@ -794,6 +932,40 @@ document.addEventListener('DOMContentLoaded', function() {
                 runSessionSearch();
             }).catch(err => alert(t('error') + ': ' + err.message));
         });
+    }
+
+    const searchClearInput = document.getElementById('session-search-clear');
+    if (searchClearInput) {
+        searchClearInput.addEventListener('click', function() {
+            if (searchInput) {
+                searchInput.value = '';
+                searchInput.focus();
+            }
+            if (sessionSearchTimer) {
+                clearTimeout(sessionSearchTimer);
+                sessionSearchTimer = null;
+            }
+            sessionSearchQuery = '';
+            clearChatSearchHighlights();
+            runSessionSearch();
+        });
+    }
+
+    const searchPrev = document.getElementById('chat-search-prev');
+    if (searchPrev) {
+        searchPrev.addEventListener('click', function() {
+            selectSearchHit(searchHitIndex - 1, true);
+        });
+    }
+    const searchNext = document.getElementById('chat-search-next');
+    if (searchNext) {
+        searchNext.addEventListener('click', function() {
+            selectSearchHit(searchHitIndex + 1, true);
+        });
+    }
+    const searchClear = document.getElementById('chat-search-clear');
+    if (searchClear) {
+        searchClear.addEventListener('click', clearChatSearchHighlights);
     }
 
     loadSessionGroups();

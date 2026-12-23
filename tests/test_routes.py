@@ -89,6 +89,22 @@ class TestChatRoutes:
         assert error.startswith("⚠️ ")
         assert "Empty message" in error or "Пустое сообщение" in error
 
+    def test_send_message_whitespace_only_error_has_warning_prefix(self, client, test_app):
+        """A message made only of whitespace is refused like an empty message."""
+        with test_app.app_context():
+            from app.userdb import create_user, get_user_by_login
+
+            if not get_user_by_login("spacesmsgtest"):
+                create_user("spacesmsgtest", "pass123", "Whitespace Message Test")
+
+        client.post("/login", data={"login": "spacesmsgtest", "password": "pass123"})
+        client.post("/api/sessions/new")
+        response = client.post("/api/send_message", json={"message": "   "})
+        assert response.status_code == 400
+        error = response.get_json()["error"]
+        assert error.startswith("⚠️ ")
+        assert "Empty message" in error or "Пустое сообщение" in error
+
     def test_send_message_queued(self, client, test_app, mock_llamacpp_client):
         """Test that send_message queues the request."""
         with test_app.app_context():

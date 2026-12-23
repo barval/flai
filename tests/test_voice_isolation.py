@@ -7,8 +7,6 @@ ones that ship.
 
 from __future__ import annotations
 
-import pathlib
-
 import pytest
 
 from modules import voice_isolation as v
@@ -718,18 +716,29 @@ def test_tool_refuses_a_dictated_message(monkeypatch):
     assert context["app"].request_queue.calls == []
 
 
-def test_a_dictated_turn_is_offered_the_whole_catalogue_without_cleaning():
+def test_a_dictated_turn_is_offered_the_whole_catalogue_without_cleaning(monkeypatch):
     """Removing the tool from the kernel's selection left only the document tools.
 
     A dictated message has no typed text; the catalogue is rebuilt from the full
     list minus isolate_voice so the model neither cleans nor saves the transcript.
     """
-    source = pathlib.Path("app/queue.py").read_text(encoding="utf-8")
-    block = source[source.index('if not str((task.get("data") or {}).get("display_text") or "").strip():'):]
-    block = block[:900]
+    from app.queue import _chat_tools_for_turn
 
-    assert 'full = select_tool_definitions(None, lang) or []' in block
-    assert '"isolate_voice"' in block
+    fake = [
+        {"function": {"name": "view_image"}},
+        {"function": {"name": "generate_music"}},
+        {"function": {"name": "isolate_voice"}},
+    ]
+    monkeypatch.setattr(
+        "app.queue.select_tool_definitions",
+        lambda selected, lang="ru": list(fake)
+        if selected is None
+        else [item for item in fake if item["function"]["name"] in selected],
+    )
+    tools = _chat_tools_for_turn({"data": {"display_text": ""}}, ("view_image",), "ru")
+    names = {item["function"]["name"] for item in tools}
+    assert "isolate_voice" not in names
+    assert {"view_image", "generate_music"} <= names
 
 
 class TestChunkBudget:

@@ -38,7 +38,7 @@ def test_every_buildable_service_has_a_prebuilt_image_and_version_tag():
     for name in COMPOSE_FILES:
         text = (ROOT / name).read_text(encoding="utf-8")
         matches.extend(IMAGE_RE.finditer(text))
-        assert "FLAI_IMAGE_TAG:-14.2" in text or not re.search(r"image: \S*flai", text)
+        assert "FLAI_IMAGE_TAG:-14.3" in text or not re.search(r"image: \S*flai", text)
 
     assert matches
     assert {match.group(2) for match in matches} == {APP_VERSION}
@@ -60,6 +60,8 @@ def test_every_buildable_service_has_a_prebuilt_image_and_version_tag():
         ("flai-piper", ""),
         ("flai-memory-embed", ""),
         ("flai-netdiag", ""),
+        ("flai-docling", ""),
+        ("flai-code-interpreter", ""),
         ("flai-llamaswap", "-vulkan"),
     }
 

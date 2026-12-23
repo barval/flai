@@ -63,6 +63,19 @@ LTX_VIDEO_TIMEOUT=10800         # Максимальное время генер
 OCR_TIME_BUDGET_S=1800          # Бюджет OCR сканированного PDF на документ (0 = без лимита)
 INDEX_DAILY_LIMIT=100           # Документов в день на аккаунт для индексации (0 = без лимита)
 OCR_DAILY_PAGES=100             # Страниц сканов в день на аккаунт через vision OCR (0 = без лимита)
+DOCLING_ENABLED=false           # Структурный разбор PDF/DOCX через сайдкар Docling
+DOCLING_URL=                    # Адрес сайдкара Docling (--with-docling поднимает его)
+DOCLING_API_TOKEN=your_docling_token_here  # Bearer-токен, общий с flai-docling
+DOCLING_TIMEOUT_S=300           # Одна конвертация, на стороне сайдкара
+DOCLING_MAX_FILE_MB=100         # Наибольший файл, который принимает сайдкар
+CODE_INTERPRETER_ENABLED=false  # Предлагать run_python в чате; включается --with-code-interpreter
+CODE_INTERPRETER_URL=           # Адрес песочницы (--with-code-interpreter поднимает её)
+CODE_INTERPRETER_API_TOKEN=your_code_interpreter_token_here  # Bearer-токен, общий с песочницей
+CODE_INTERPRETER_TIMEOUT_S=60   # Предел времени одного запуска Python
+CODE_INTERPRETER_DAILY_RUNS=100 # Запусков на аккаунт в день (0 = без лимита)
+# Лимиты на стороне сайдкара (читает контейнер code-interpreter):
+# CODE_INTERPRETER_MEMORY_MB=1024, CODE_INTERPRETER_MAX_FILES=10,
+# CODE_INTERPRETER_MAX_FILE_MB=10, CODE_INTERPRETER_MAX_OUTPUT_MB=25
 ```
 
 **Видеобэкенд:**
@@ -106,6 +119,11 @@ VOICE_ISOLATION_CHUNK_SECONDS=2   # поставляется 2 с (3200 МБ) �
 VOICE_ISOLATION_OVERLAP_SECONDS=0 # 0 — 2 с чекпойнта
 VOICE_ISOLATION_FORMAT=mp3        # готовый файл: mp3 или wav
 VOICE_ISOLATION_HEALTH_TTL_S=60   # сколько доверять ответу о доступности
+VOICE_DIALOG_ENABLED=true         # эндпоинт и точки входа голосового диалога
+VOICE_DIALOG_HISTORY_MESSAGES=6   # недавних реплик истории для совмещённого triage
+VOICE_DIALOG_HISTORY_MSG_CHARS=400 # лимит символов на сообщение этой истории
+VOICE_DIALOG_MAX_TOKENS=300       # предел длины голосового ответа
+VOICE_DIALOG_MAX_SECONDS=30       # максимальная длительность записи голосового диалога
 STEM_SEPARATION_URL=              # сайдкар Demucs; пусто — separate_stems выключен (--with-stems поднимает его)
 STEM_SEPARATION_ENABLED=1         # главный переключатель
 STEM_MAX_MINUTES=15               # самая длинная запись, которую принимает разделитель
@@ -358,7 +376,11 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
 `--with-crawler` также добавляет `CRAWL_ENABLED=true` и общий `CRAWL4AI_API_TOKEN`, если
 в старом `.env` этих ключей не было. На существующем `.env` `--strict-stack` делает
 обратное дополняющему поведению по умолчанию: необязательные сервисы, которые это
-развёртывание не запрашивает, выключаются, а не сохраняются.
+развёртывание не запрашивает, выключаются, а не сохраняются. Без `--strict-stack`
+обновление также восстанавливает прежние профили необязательных сервисов из
+`.flai-deploy-state` и активных ключей `.env`, поэтому запуск без флагов не
+останавливает Docling, интерпретатор кода, музыку, стемы, трассировку SVG, понимание
+видео и другие настроенные сайдкары.
 
 Эти пять ключей редактируются в админ-панели, а база важнее `.env`, поэтому скрипт сначала
 спрашивает базу (контейнер `flai-postgres`, таблица `settings`):
@@ -368,6 +390,11 @@ HUGGINGFACE_TOKEN=                    # Optional: for private/gated repos
   менять его нужно в **Админ-панель → Настройки**, а не в `.env`.
 
 На свежей установке базы ещё нет, поэтому флаги работают ровно как прежде.
+На существующей установке мажорное обновление PostgreSQL (например, 18 → 19) мигрирует
+автоматически до пересборки стека: скрипт снимает дамп базы, архивирует старый том, заменяет
+его чистым, запускает новый PostgreSQL и восстанавливает дамп. Обе копии остаются в `backups/`
+(`pre-pg-migration_<timestamp>.sql` и `postgres_data_pg<major>_<timestamp>.tar.gz`); понижение
+версии или остановленная база с ожидающими данными останавливают обновление с понятной ошибкой.
 Bootstrap-ключи (`SECRET_KEY`, `DATABASE_URL`, `UPLOAD_FOLDER`, `DOCUMENTS_FOLDER`,
 `BRANDING_FOLDER`, `WEB_PUSH_VAPID_FILE`, `HTTPS_ENABLED`, `FLAI_PLATFORM`, `DEBUG_JS`, `DEBUG_TRANSLATIONS`) в базе не
 хранятся, а `REDIS_URL` передаёт Docker Compose.

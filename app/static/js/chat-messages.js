@@ -299,6 +299,11 @@ function loadMessages(sessionId) {
             setTimeout(function() {
                 container.scrollTop = container.scrollHeight;
             }, 200);
+            setTimeout(function() {
+                if (typeof window.applyPendingSearchHighlight === 'function') {
+                    window.applyPendingSearchHighlight();
+                }
+            }, 260);
             setNewMessageIndicator(sessionId, false);
             updateLastVisit(sessionId);
         })
@@ -746,6 +751,8 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     contentDiv.innerHTML = DOMPurify.sanitize(contentHTML.replace('<div class="message-content">', '').replace('</div>', ''), {
         FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'],
     });
+    if (typeof makeCitationLinksClickable === 'function') makeCitationLinksClickable(contentDiv);
+    if (typeof makeLinksOpenInNewTab === 'function') makeLinksOpenInNewTab(contentDiv);
     msgDiv.appendChild(contentDiv);
     // After the append: the viewer looks up the message header to put the
     // drawing's download link beside the attachment ones, and a detached
@@ -1158,5 +1165,5 @@ document.addEventListener('click', function(event) {
     if (!match || !url.searchParams.has('chunk')) return;
     if (typeof openDocumentPreview !== 'function') return;
     event.preventDefault();
-    openDocumentPreview(decodeURIComponent(match[1]), '');
+    openDocumentPreview(decodeURIComponent(match[1]), '', url.searchParams.get('chunk'));
 });

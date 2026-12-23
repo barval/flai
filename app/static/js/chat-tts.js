@@ -13,6 +13,9 @@ let ttsAudioBuffer = [];
 // How many entries have been drained from the front of the buffer
 let ttsDrainOffset = 0;
 let ttsIsGenerating = false;  // Background synthesis in progress
+let ttsSentenceQueue = [];     // sentence text parallel to ttsAudioQueue
+let ttsCurrentSentences = [];  // sentences of the active TTS playback
+let currentTTSTargetElement = null;
 
 // These are already declared in chat-constants.js — reuse them
 // currentAudio, currentTTSButton, currentPlayingSessionId, currentTTSMessageText
@@ -135,6 +138,7 @@ function stripCodeBlocksForTTS(text) {
 }
 
 function resetTtsState() {
+    if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
     // Abort any pending fetch requests
     if (ttsAbortController) {
         ttsAbortController.abort();
@@ -156,6 +160,9 @@ function resetTtsState() {
         if (url) URL.revokeObjectURL(url);
     });
     ttsAudioQueue = [];
+    ttsSentenceQueue = [];
+    ttsCurrentSentences = [];
+    currentTTSTargetElement = null;
     ttsAudioBuffer = [];
     ttsDrainOffset = 0;
     ttsCurrentAudio = null;
@@ -265,6 +272,7 @@ function drainBufferToQueue() {
         } else {
             // Synthesized audio — move to queue
             ttsAudioQueue.push(ttsAudioBuffer[i]);
+            ttsSentenceQueue.push(ttsCurrentSentences[i + ttsDrainOffset] || '');
             ttsAudioBuffer[i] = '__drained__';
             ttsDrainOffset++;
         }
@@ -294,9 +302,13 @@ function playNextFromQueue() {
     if (!ttsAbortController || ttsAbortController.signal.aborted) return;
 
     const audioUrl = ttsAudioQueue.shift();
+    const sentence = ttsSentenceQueue.shift() || '';
     const audio = new Audio(audioUrl);
     currentAudio = audio;
     ttsCurrentAudio = audio;
+    if (typeof highlightSentenceInElement === 'function' && currentTTSTargetElement) {
+        highlightSentenceInElement('tts-reading', currentTTSTargetElement, sentence);
+    }
 
     // Update UI to playing state
     if (ttsState !== 'playing') {
@@ -309,6 +321,7 @@ function playNextFromQueue() {
 
     audio.onended = () => {
         URL.revokeObjectURL(audioUrl);
+        if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
         currentAudio = null;
         ttsCurrentAudio = null;
         // Play next chunk
@@ -317,6 +330,7 @@ function playNextFromQueue() {
 
     audio.onerror = () => {
         dwarn('TTS chunk playback error');
+        if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
         currentAudio = null;
         ttsCurrentAudio = null;
         URL.revokeObjectURL(audioUrl);
@@ -325,6 +339,7 @@ function playNextFromQueue() {
 
     audio.play().catch(err => {
         dwarn('TTS play error:', err);
+        if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
         currentAudio = null;
         ttsCurrentAudio = null;
     });
@@ -382,6 +397,7 @@ function restoreTTSButtonState() {
 }
 
 async function playTTS(button, messageElement) {
+    if (typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) return;
     try {
         const text = messageElement.dataset.cleanText || messageElement.dataset.rawText;
         if (!text) {
@@ -411,8 +427,10 @@ async function playTTS(button, messageElement) {
         currentTTSMessageText = text;
         setTTSButtonState(button, 'pending');
         ttsAudioQueue = [];
+        ttsSentenceQueue = [];
         ttsAudioBuffer = [];
         ttsDrainOffset = 0;
+        currentTTSTargetElement = messageElement ? (messageElement.querySelector('.message-content') || messageElement) : null;
 
         // Create abort controller for this TTS session
         ttsAbortController = new AbortController();
@@ -424,6 +442,7 @@ async function playTTS(button, messageElement) {
 
         // Split text into sentences (code fences first: they must never be spoken)
         const sentences = splitIntoSentences(stripCodeBlocksForTTS(text));
+        ttsCurrentSentences = sentences;
         dlog('playTTS: split into', sentences.length, 'sentences');
 
         // Initialize buffer with correct size
@@ -491,14 +510,19 @@ async function playTTS(button, messageElement) {
         setTTSButtonState(button, 'playing');
         updateSessionsListFromData();
 
+        if (typeof highlightSentenceInElement === 'function' && currentTTSTargetElement) {
+            highlightSentenceInElement('tts-reading', currentTTSTargetElement, sentences[firstIdx] || '');
+        }
         audio.onended = () => {
             URL.revokeObjectURL(firstAudioUrl);
+            if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
             currentAudio = null;
             ttsCurrentAudio = null;
             playNextFromQueue();
         };
         audio.onerror = () => {
             dwarn('TTS first chunk playback error');
+            if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
             currentAudio = null;
             ttsCurrentAudio = null;
             URL.revokeObjectURL(firstAudioUrl);
@@ -506,6 +530,7 @@ async function playTTS(button, messageElement) {
         };
         audio.play().catch(err => {
             dwarn('TTS play error:', err);
+            if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
             currentAudio = null;
             ttsCurrentAudio = null;
         });

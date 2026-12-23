@@ -1,0 +1,222 @@
+{
+  "neutral": {
+    "search": [
+      "Let me search for that and get back to you.",
+      "I'll verify the latest details; this will take a moment.",
+      "I need to look up some information — I'll tell you what I find.",
+      "Let me check the current information and answer.",
+      "I'll need a short pause to look up the latest data."
+    ],
+    "documents": [
+      "Let me check your documents and get back to you.",
+      "I'll review your files — one moment.",
+      "Let me find the answer in your documents.",
+      "Let me check the contents of your documents and get back to you.",
+      "I need to look through your files — I'll tell you what I find."
+    ],
+    "reasoning": [
+      "I need to work on this for a moment — I'll be right back with an answer.",
+      "Let me think it through and explain.",
+      "This will take a little time to work out.",
+      "Let me think this through and get back to you.",
+      "I'll need a little time to work through this."
+    ],
+    "media": [
+      "I'll prepare that — it will take a little time.",
+      "Let me generate this; it will take a moment.",
+      "Starting the preparation now, and I'll show you the result soon.",
+      "I'll prepare the material — this may take a little time.",
+      "I'll prepare the result; please wait a moment."
+    ],
+    "camera": [
+      "Let me take a look.",
+      "One moment, checking the camera.",
+      "Let me see what's happening there.",
+      "Let me check the camera image.",
+      "One second, I'm seeing what's happening in the room."
+    ],
+    "long_handoff": [
+      "This will take some time. I'll send the result to the chat when it's ready.",
+      "I'll work on this in the background. The result will appear in the chat and I'll let you know.",
+      "This is not a quick task — I'll need some time. I'll send the answer to the chat once it's done.",
+      "This may take a few minutes. I'll send the finished result to the chat.",
+      "I'll keep working in the background and let you know when the result is ready."
+    ]
+  },
+  "friendly": {
+    "search": [
+      "Great! Let me look that up and tell you.",
+      "Happy to check the latest details — one second!",
+      "I'll take a look online and get back to you.",
+      "Let me find out and tell you right away!",
+      "I'll check the latest news and get right back to you!"
+    ],
+    "documents": [
+      "Of course! Let me check your documents.",
+      "I'll happily review the files and tell you what I find.",
+      "Let me find the answer in your documents — be right back!",
+      "Let me peek into your documents and tell you everything.",
+      "I'll check the files and share what I find!"
+    ],
+    "reasoning": [
+      "Sure, let me think it through and explain.",
+      "Give me a moment to figure it out, and I'll tell you everything.",
+      "Let me dig into this and get back to you!",
+      "Let me think about it for a moment and explain everything.",
+      "Let me figure this out — I'll be back with an answer soon!"
+    ],
+    "media": [
+      "Great! I'll prepare that — it will take a little time.",
+      "I'll happily generate this and show you the result soon!",
+      "Starting now — this won't take long.",
+      "I'll prepare the result — just a little wait!",
+      "I'll make it look nice and show you soon!"
+    ],
+    "camera": [
+      "Let me take a look!",
+      "One second, I'll peek at the camera.",
+      "Let me check what's going on there.",
+      "Let me take a peek at the room!",
+      "One second — I'll check the camera and tell you!"
+    ],
+    "long_handoff": [
+      "This will take a little time. I'll send the result to the chat as soon as it's ready!",
+      "I'll work on this in the background and let you know when the result appears in the chat.",
+      "This one is not quick, but I'll get it done. The result will arrive in the chat!",
+      "This will take a bit longer. I'll send the result to the chat as soon as it's ready!",
+      "I'll work on this in the background and make sure to let you know when it's done!"
+    ]
+  },
+  "professional": {
+    "search": [
+      "Understood. I'll verify the current data and get back to you.",
+      "I'll run a search for that — it will take a moment.",
+      "I'll prepare the current information now.",
+      "Understood. I'll prepare the current data for your request.",
+      "I'll verify the information and get back with the result."
+    ],
+    "documents": [
+      "Understood. I'll review your documents and respond.",
+      "I'll search your files now.",
+      "Let me examine the documents and prepare an answer.",
+      "Understood. I'll review the provided documents now.",
+      "I'll search the documents and prepare an answer."
+    ],
+    "reasoning": [
+      "Understood. I'll need a moment for the analysis.",
+      "I'll prepare a direct answer to your question now.",
+      "I'll run the analysis and get back with the result.",
+      "Understood. I'll prepare an answer after a brief analysis.",
+      "I'll perform the necessary analysis and return with the result."
+    ],
+    "media": [
+      "Understood. I'll prepare the file — this will take some time.",
+      "Starting generation now. The result will be ready shortly.",
+      "I'll create the requested material now.",
+      "Understood. Starting preparation of the requested material.",
+      "I'll create the requested file now — this will take some time."
+    ],
+    "camera": [
+      "Understood. I'll check the camera now.",
+      "Checking the image now.",
+      "I'll capture and describe the current scene.",
+      "Understood. I'll capture the camera image now.",
+      "I'll check the current state of the room."
+    ],
+    "long_handoff": [
+      "This task will take some time. The result will be sent to the chat when complete.",
+      "Understood. I'll run the task in the background and notify you when it's ready.",
+      "This is a long-running operation. I'll return with the result in the chat.",
+      "Understood. The task will take some time; the result will be sent to the chat.",
+      "I'll continue working in the background and notify you when it's complete."
+    ]
+  },
+  "academic": {
+    "search": [
+      "Very well. I will search for the relevant information and present the result.",
+      "I will now verify the current data; this will require some time.",
+      "I will prepare the requested information from external sources.",
+      "Very well. I will conduct a search for current information and present the findings.",
+      "Preparing the answer will require consulting external sources."
+    ],
+    "documents": [
+      "Very well. I will examine the specified materials and prepare an answer.",
+      "I will search the provided documents.",
+      "I am proceeding to analyse the documents; the result will be presented below.",
+      "Very well. I will examine the contents of the specified documents.",
+      "I will prepare an answer based on the provided materials."
+    ],
+    "reasoning": [
+      "Very well. I will need some time for analysis and formulation of the answer.",
+      "I will now examine the question and prepare an explanation.",
+      "I will perform the necessary analysis and present the conclusions.",
+      "Very well. Answering will require analysis and formulation of conclusions.",
+      "I will now examine the question and prepare a detailed explanation."
+    ],
+    "media": [
+      "Very well. Preparing the requested material will require some time.",
+      "I will begin generation now; the result will be presented upon completion.",
+      "I will now prepare the requested media material.",
+      "Very well. Generating the requested material will take some time.",
+      "I am proceeding to prepare the media material; the result will be presented upon completion."
+    ],
+    "camera": [
+      "Very well. I will now examine the camera image.",
+      "I am proceeding to inspect the current state of the room.",
+      "I will capture and analyse the image now.",
+      "Very well. I will now examine the current camera image.",
+      "I will prepare a description of the image after capturing it."
+    ],
+    "long_handoff": [
+      "This operation will require some time. The result will be sent to the chat upon completion.",
+      "The task requires time; I will continue in the background and notify you of the result.",
+      "This is a long-running operation. The result will appear in the chat upon completion.",
+      "The task will require time; the result will be presented in the chat upon completion.",
+      "I will continue processing in the background and notify you of the result."
+    ]
+  },
+  "funny": {
+    "search": [
+      "Alrighty, off to hunt for fresh data — I'll be back with the catch!",
+      "One second, switching on the search radar.",
+      "Let me dig everything up — even what the internet hides in its far corner.",
+      "Right, putting on my detective coat — off to hunt for fresh data!",
+      "I'll dive into the internet and surface with an answer."
+    ],
+    "documents": [
+      "Let me rustle through the documents and come back with a find.",
+      "I'll peek into the files — the answer must be hiding in there.",
+      "Heading into the document archive; back with a result shortly.",
+      "I'll do some digging in the documents — the answer must be nearby.",
+      "I'll check the files; maybe the answer is already sitting there waiting for me."
+    ],
+    "reasoning": [
+      "Right, starting the thinking machine — I'll be back with an answer soon.",
+      "Give me a moment to spin the brain cells, and we'll have it.",
+      "Let me figure this out — it's not rocket science, even if it sounds serious.",
+      "Right, activating sage mode — I'll be back with an explanation soon.",
+      "Give me a moment to think, and I'll produce the answer."
+    ],
+    "media": [
+      "Let me conjure the result — it will take a little time.",
+      "Starting the creative kitchen; I'll show you what comes out soon.",
+      "Alright, preparing the material. Promise it'll be interesting!",
+      "Let me work a little magic on the material — it will take a moment.",
+      "Starting the miracle generator; I'll show you the result soon."
+    ],
+    "camera": [
+      "Let me take a quick peek at the camera.",
+      "One second, I'm checking what's happening in the frame.",
+      "Switching on observer mode — I'll see everything now.",
+      "I'll peek into the camera and see what's going on there.",
+      "One second, turning on curiosity and checking the picture."
+    ],
+    "long_handoff": [
+      "This is not a five-minute story. I'll work on the task in the background and send the result to the chat.",
+      "Let's be patient: the task isn't quick, but the result will definitely appear in the chat.",
+      "Right, this will take a while. I'll keep working in the background and let you know when it's ready.",
+      "This isn't a five-minute job. I'll work on it in the background and send the result to the chat.",
+      "We'll need a little patience here: working in the background, result coming to the chat."
+    ]
+  }
+}

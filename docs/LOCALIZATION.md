@@ -1,4 +1,4 @@
-# Localization (i18n) — FLAI v14.2
+# Localization (i18n) — FLAI v14.3
 
 This document describes the localization system, Flask-Babel usage, and rules for translating READMEs. Read it when adding user-facing strings or updating README files.
 
@@ -17,6 +17,7 @@ This document describes the localization system, Flask-Babel usage, and rules fo
 - **Exception — the language switcher:** each language is named in its own language (the Russian option in Russian, the English option in English), in the header switcher (`base.html`, `header.js`) and in the README language links, so a user can always recognize their language.
 - **Every** user-facing string MUST be wrapped in `_()` / `self._()` / `gettext()`. Raw `str(e)` must NEVER be returned to the user.
 - **When adding or modifying error messages**, ALWAYS verify that corresponding translation keys exist in both `translations/en/LC_MESSAGES/messages.po` and `translations/ru/LC_MESSAGES/messages.po`.
+- **When adding or renaming a tool, business step, or progress stage**, update `app/static/js/events.js` (`TOOL_META` for tool labels and `STAGE_LABEL_KEYS` for progress stages), `app/templates/chat.html` `TRANSLATIONS`, and both `.po`/`.mo` catalogs. Verify the Russian profile shows a Russian label rather than a raw tool name or English fallback, and run `tests/test_tool_stages.py`.
 
 ## Flask-Babel 4.0.0 — `_tr()` Format Strings
 

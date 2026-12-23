@@ -29,7 +29,7 @@ FLAI is a self-hosted AI assistant that runs on your own computer or server. You
 <!-- TOC:BEGIN -->
 - [TL;DR](#tldr)
 - [📑 Contents](#-contents)
-- [🆕 What's New in v14.2](#-whats-new-in-v142)
+- [🆕 What's New in v14.3](#-whats-new-in-v143)
 - [🖼 Demo](#-demo)
 - [✨ Features](#-features)
 - [🔎 Working with document search](#-working-with-document-search)
@@ -67,10 +67,11 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Camera integration | [CAMERA.md](docs/CAMERA.md) | [CAMERA-ru.md](docs/CAMERA-ru.md) |
 | Long-term memory (PostgreSQL) | [MEMORY.md](docs/MEMORY.md) | [MEMORY-ru.md](docs/MEMORY-ru.md) |
 | Documents, RAG, PDF OCR, writing and editing | [DOCUMENTS.md](docs/DOCUMENTS.md) | [DOCUMENTS-ru.md](docs/DOCUMENTS-ru.md) |
+| Code interpreter (run_python, optional CPU sandbox) | [CODE_INTERPRETER.md](docs/CODE_INTERPRETER.md) | [CODE_INTERPRETER-ru.md](docs/CODE_INTERPRETER-ru.md) |
 | Music generation (ACE-Step 1.5 sidecar) | [MUSIC.md](docs/MUSIC.md) | [MUSIC-ru.md](docs/MUSIC-ru.md) |
 | Entities, relations, the knowledge-graph view | [GRAPH.md](docs/GRAPH.md) | [GRAPH-ru.md](docs/GRAPH-ru.md) |
 | Skills: format, installation, allowed-tools | [SKILLS.md](docs/SKILLS.md) | [SKILLS-ru.md](docs/SKILLS-ru.md) |
-| Smart help and diagnostics (31 topics, live checks, failure diagnosis) | [HELP.md](docs/HELP.md) | [HELP-ru.md](docs/HELP-ru.md) |
+| Smart help and diagnostics (34 topics, live checks, failure diagnosis) | [HELP.md](docs/HELP.md) | [HELP-ru.md](docs/HELP-ru.md) |
 | RAG quality measurement (hit@k, MRR, nDCG, latency) | [RAG_EVAL.md](docs/RAG_EVAL.md) | [RAG_EVAL-ru.md](docs/RAG_EVAL-ru.md) |
 | Users, backups, Model Hub, branding | [ADMINISTRATION.md](docs/ADMINISTRATION.md) | [ADMINISTRATION-ru.md](docs/ADMINISTRATION-ru.md) |
 | Health endpoint, Prometheus metrics | [MONITORING.md](docs/MONITORING.md) | [MONITORING-ru.md](docs/MONITORING-ru.md) |
@@ -83,14 +84,14 @@ Every document exists in English and Russian (`X.md` / `X-ru.md`).
 | Release process | [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) | [RELEASE_GUIDE-ru.md](docs/RELEASE_GUIDE-ru.md) |
 | How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING-ru.md](CONTRIBUTING-ru.md) |
 
-## 🆕 What's New in v14.2
+## 🆕 What's New in v14.3
 
-- **RAG answers cite their sources** — numbered retrieved chunks become clickable links that open the in-app document preview, never exposing filesystem paths or other users' files. → [DOCUMENTS.md](docs/DOCUMENTS.md)
-- **Instant session search, groups and pinning** — find sessions by title or message text without a model call, organise them in single-level groups and pin important chats. → [DOCUMENTS.md](docs/DOCUMENTS.md)
-- **Installable PWA, notifications and optional background Web Push** — install the UI on HTTPS or localhost, receive service-worker notifications for reminders and finished tasks, and opt into background Web Push delivery while FLAI is closed (the signed scheduler webhook remains the fallback). → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **Answer regeneration and variants** — regenerate only the latest answer (🔄) and switch between answer variants (◀/▶) while later messages stay visible; context follows the selected variant plus the shared tail. Sent user messages are not edited in place. → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **Targeted edits inside a document** — change one unique snippet, markdown section, spreadsheet row or cell while keeping the rest of a generated document and recording the change in its versions. → [DOCUMENTS.md](docs/DOCUMENTS.md)
-- **Monitoring pack, update check and safe rollback** — import the bundled Grafana dashboard and Prometheus alerts for existing metrics plus stage-duration and GPU-lock wait histograms; an explicit cached admin update check and `deploy.sh --rollback` that takes a PostgreSQL backup before restoring the previous image tag. → [MONITORING.md](docs/MONITORING.md), [RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md)
+- **Voice dialog with three-layer triage** — open 🗣️ (one 🎤 on mobile opens a choice sheet) and just speak: the panel listens on pause, starts recording automatically when you begin and sends the phrase after a pause. Ordinary dialog, time and reminders are handled locally, FLAI help answers in plain words, and search/documents/reasoning/media speak a style-matched prelude before continuing through the normal chat queue; video and background tasks close the panel and continue in chat. The sentence being spoken is highlighted, in the dialog and in the regular per-message TTS. → [VOICE.md](docs/VOICE.md)
+- **Follow-up questions about earlier images** — ask about a picture already in the conversation; the `view_image` tool resolves it from the active branch without re-uploading. → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Docling parsing for complex PDF/DOCX** — the optional `with-docling` CPU sidecar (`--with-docling`) converts PDF and DOCX files to structured Markdown with headings, tables and formulas before chunking, with the built-in extractor as a fallback. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Code interpreter in chat** — the optional `with-code-interpreter` CPU sandbox (`--with-code-interpreter`) runs `run_python` with pandas/matplotlib/openpyxl and saves charts and tables as documents. → [CODE_INTERPRETER.md](docs/CODE_INTERPRETER.md)
+- **Citation fragment links and readable source labels** — RAG citations open the preview on the Extracted text tab at the cited chunk highlighted in yellow; bare `[/api/documents/...]` URLs in an answer become numbered «Source N» links, external links in answers open in a new tab, and a saved HTML chat keeps only reachable links clickable. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Session search highlights matches in the chat** — opening a session found by search highlights every occurrence in the conversation and scrolls to the first match. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 
 ## 🖼 Demo
 
@@ -111,13 +112,13 @@ You do not need to enable everything: the basic installation already gives you c
 - **Intelligent chat** — the request kernel (or the marker router as its fallback) sends simple questions to a fast model and complex ones to a dedicated reasoning model, in one JSON decision.
 - **Native tool calling** — calculator, current time, date arithmetic, web search, document search, history search, page reading and camera snapshots, with live progress; every tool result is bounded and a repeated call is refused.
 - **Skills** — instruction sets in the portable `SKILL.md` format (Claude Code, opencode, pi). The catalog of names and descriptions enters the prompt, the body loads only when the model asks, and **Admin → Skills** installs, edits, disables and deletes them without touching git; a bundled skill wins a name collision. → [SKILLS.md](docs/SKILLS.md)
-- **Smart help and diagnostics** — ask how to set up a feature or why something is slow, or request a self-diagnostic: the bundled `flai-help` skill narrows the turn to the read-only `flai_check` tool alongside the always-kept narrowing-exempt tools (skill loader, document tools, voice isolation, image-to-SVG and scheduler; the skill body forbids using them to perform actions), which reports the live state of this installation and user-safe steps across 31 topics, in both languages. When a normal chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background tasks are skipped. → [HELP.md](docs/HELP.md)
+- **Smart help and diagnostics** — ask how to set up a feature or why something is slow, or request a self-diagnostic: the bundled `flai-help` skill narrows the turn to the read-only `flai_check` tool alone — action tools are not exposed on a help turn, so it performs nothing — which reports the live state of this installation and user-safe steps across 34 topics — including targeted document edits, the voice dialog, session search filters, citations/links, Docling and the code interpreter — in both languages. When a normal chat request fails, a short `🩺` cause and next step are appended to the same error message; API requests and background tasks are skipped. → [HELP.md](docs/HELP.md)
 - **Answer language hygiene and private context** — accidental glued foreign-script inserts are stripped from answers while quoted, code and translated text stay intact; identity or small-talk questions do not recite stored personal facts, which remain available when the question actually needs them.
 - **MCP servers** — connect external Model Context Protocol servers in the admin panel and their tools become callable, namespaced per server; a server that is down costs nothing.
 - **Deep analysis (RLM)** — a reasoning model works through your selected documents and an attached image step by step, with a sandboxed Python executor, sub-model calls, live lookups and a collapsible trace. → [DEEP_ANALYSIS.md](docs/DEEP_ANALYSIS.md)
 - **Network diagnostics** — DNS, whois, ping, traceroute, open ports, HTTP/TLS and link speed, each a typed tool that runs one program without a shell. The sidecar is optional, access is granted per user, and every call leaves an audit line. → [NET_TOOLS.md](docs/NET_TOOLS.md)
 - **Response styles** — neutral, academic, professional, friendly or funny, switchable in the chat header.
-- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, groups and pinned chats, answer regeneration and variant branches, exportable as HTML with embedded media.
+- **Sessions and export** — multiple auto-titled conversations, instant search over titles and messages, groups and pinning, regenerate only the latest answer (🔄) and switch between answer variants (◀/▶) so later messages stay visible, exportable as HTML with embedded media.
 
 ### 🎨 Media
 - **Image generation** — stable-diffusion.cpp with automatic prompt optimization. → [IMAGE_GENERATION.md](docs/IMAGE_GENERATION.md)
@@ -127,6 +128,10 @@ You do not need to enable everything: the basic installation already gives you c
 - **Voice isolation** — attach a recording and ask to isolate the voice: music, traffic and other voices go, the speaker's timbre, breaths and laughter stay. The result is an mp3 by default (a panel setting; wav is available) with a player and a download, and the original file is never touched. It is not applied before recognition (measured: the transcript does not improve), is capped at five minutes per request, states how long it will take (seconds on a GPU, about fifteen times the length on the CPU), can be stopped while it runs, and is available through `POST /v1/audio/isolations`. On a song or a dense music mix it can remove part of the voice along with the music. → [VOICE.md](docs/VOICE.md)
 - **Stem separation** — attach a song and ask to split it: Demucs returns one archive with `vocals` and `accompaniment`, each an mp3. It is its own optional `with-stems` CPU sidecar (MIT, ~80 MB of checkpoints), takes no GPU lock, and refuses a recording over `STEM_MAX_MINUTES`. → [VOICE.md](docs/VOICE.md)
 - **Image to SVG (Unlimited-SVG)** — attach a diagram, chart, screenshot or photo and ask to trace it: the model redraws it as editable SVG with the text kept as `<text>` elements, and the result is a new SVG document you can preview, read and edit. It is an optional `with-svg-trace` CPU sidecar (MIT, 3.8 GB of GGUF) that takes no GPU lock; a small diagram measured 9.5 s. → [SVG_TRACE.md](docs/SVG_TRACE.md)
+- **Code interpreter in chat** — ask to analyze a CSV/XLSX, compute over it or build a chart: `run_python` executes pandas/matplotlib/openpyxl code in an optional `with-code-interpreter` CPU sandbox and saves charts and tables as documents. → [CODE_INTERPRETER.md](docs/CODE_INTERPRETER.md)
+- **Voice dialog** — open 🗣️ and speak naturally: the panel listens on pause, answers ordinary dialog, time, reminders and FLAI help locally, speaks a style-matched prelude for heavier work and continues in the normal chat queue; the spoken sentence is highlighted. → [VOICE.md](docs/VOICE.md)
+- **Follow-up questions about images** — ask about an image already present in the conversation via `view_image`, without attaching it again. → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Docling parsing for complex PDF/DOCX** — an optional `with-docling` CPU sidecar (`--with-docling`) extracts structured Markdown with headings, tables and formulas before chunking, falling back to the built-in extractor. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **The assistant can watch a clip** — attach a video and ask what happens or what is said: WeMM-Video 2B (Apache-2.0) reads the frames and the soundtrack together and answers in text. It is the optional `with-video-understand` sidecar (5 GB of GGUF): a 55 s clip measured 10.6 s on the GPU and 35.3 s on the CPU, with a 120 s ceiling for the sidecar. Without it the stills path answers, and an uploaded clip of up to 2 GB is accepted (sent in pieces and stored re-encoded at 768 px). → [VIDEO_UNDERSTANDING.md](docs/VIDEO_UNDERSTANDING.md)
 
 ### 🧩 Background tasks
@@ -140,10 +145,10 @@ You do not need to enable everything: the basic installation already gives you c
 
 ### 🔎 Search & knowledge
 - **Web search** — self-hosted SearXNG metasearch plus optional Tavily, with page-content extraction when snippets are too thin. → [SEARCH.md](docs/SEARCH.md)
-- **Document search (RAG)** — PDF, DOC, DOCX, MD, HTML, ODT, RTF, TXT, CSV, JSON, EPUB, XLSX, XLS, PPTX, FB2, XML, YAML, TOML, INI, LOG, EML and images, indexed in Qdrant; every indexed file is guaranteed a slot in the context. RAG answers cite their retrieved chunks with clickable source links that open the document preview. **Hybrid search** (vectors + full-text with reciprocal rank fusion, on by default) and an optional **CPU cross-encoder reranker** handle entity questions the vectors miss. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Document search (RAG)** — PDF, DOC, DOCX, MD, HTML, ODT, RTF, TXT, CSV, JSON, EPUB, XLSX, XLS, PPTX, FB2, XML, YAML, TOML, INI, LOG, EML and images, indexed in Qdrant; every indexed file is guaranteed a slot in the context. RAG answers cite their sources with numbered clickable links (Источник N / Source N) that open the document preview at the cited chunk. **Hybrid search** (vectors + full-text with reciprocal rank fusion, on by default) and an optional **CPU cross-encoder reranker** handle entity questions the vectors miss. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Document folders** — single-level folders in the Documents panel: create, rename and delete (deleting a folder also deletes the documents inside); move documents by button or drag-and-drop; select several at once to move or delete (the bar shows the total size); upload straight into a folder. The same checkboxes feed the Deep Analysis corpus when the 🔬 toggle is on, and the 🔍 search scope mirrors them live (folder, **Unfiled** root, upload dates) with no separate Apply step. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Document sharing** — give another account read-only access to a document (👥): it appears in their library and is searched by their questions, while rename, move, delete and re-sharing stay with the owner.
-- **Files the assistant writes** — a report, a table, a letter or a drawing (`.md`, `.csv`, `.json`, `.txt`, `.docx`, `.xlsx`, `.pdf`, `.svg`): an SVG diagram, chart or icon is validated before it is stored and previewed as an image; it can change what it wrote (including targeted edits of a section, row or cell) and roll the change back. The file is not indexed until you tick the switch on its card. → [DOCUMENTS.md](docs/DOCUMENTS.md)
+- **Files the assistant writes** — a report, a table, a letter or a drawing (`.md`, `.csv`, `.json`, `.txt`, `.docx`, `.xlsx`, `.pdf`, `.svg`): an SVG diagram, chart or icon is validated before it is stored and previewed as an image; it can change what it wrote (including targeted edits inside a document — a section, row or cell) and roll the change back. The file is not indexed until you tick the switch on its card. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Scanned PDF OCR** — pages with no extractable text are rendered and transcribed by the vision model before indexing.
 - **Site reading and deep study** — open one URL or crawl a whole site into a searchable document.
 - **Knowledge graph** — every indexed document is mined for entities and typed relations and drawn as a 3D cloud (2D without WebGL): a document's neighbourhood, the whole corpus, paths between entities, and the source document behind each relation. It is a reading instrument, not a retriever: retrieval use is opt-in because measurements show no gain. → [GRAPH.md](docs/GRAPH.md)
@@ -191,7 +196,7 @@ together with the layered design in [DOCUMENTS.md](docs/DOCUMENTS.md).
 - **Camera snapshots (optional)** — request a frame from an IP camera and analyse it with the vision model, with per-user permissions. → [CAMERA.md](docs/CAMERA.md)
 - **Attachments** — up to 4 images, one document or up to 4 audio items (one voice message plus audio files: 1 voice + 3 files, or 4 files) per chat message. Images appear as thumbnails no taller than the Send button; documents, audio and voice appear as emoji chips. A document is indexed into RAG so the model can answer questions about it; several images are analysed together (compare/group questions); every audio item is transcribed in order and answered. Clipboard paste (Ctrl+V) adds to the queue. → [DOCUMENTS.md](docs/DOCUMENTS.md)
 - **Queue visibility** — live position and stage indicators, progress bars, task cancellation, unread markers.
-- **Installable PWA and notifications** — the web UI installs as a standalone app on HTTPS or localhost; delivered reminders and finished tasks can show browser notifications (the profile popup has the permission button and an opt-in background Web Push toggle for closed-browser delivery through the browser push service). → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Installable PWA and notifications** — the web UI installs as a standalone app on HTTPS or localhost; delivered reminders and finished tasks can show browser notifications (the profile popup has the permission button and optional background Web Push for closed-browser delivery through the browser push service). → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **HTML blocks** — run generated HTML from a message in a sandboxed preview tab.
 
 ### 🔌 API & automation
@@ -474,6 +479,10 @@ cd flai
 ./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-music --with-svg-trace
 
+# + Docling structured PDF/DOCX extraction and the run_python sandbox (CPU sidecars)
+./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
+  --with-video --with-music --with-svg-trace --with-docling --with-code-interpreter
+
 # + video understanding (WeMM-Video 2B, MIT) — ~5 GB of weights, GPU or CPU
 ./deploy.sh --download-models --with-image-gen --with-voice-piper --with-rag \
   --with-video --with-music --with-svg-trace --with-video-understand
@@ -524,7 +533,8 @@ compiles every service image locally instead. `docker compose up -d` alone is no
 update: it restarts the old images.
 
 An existing `.env` is never rewritten, and a run without the original flags no longer
-switches the optional services off — pass `--strict-stack` when turning services off
+switches the optional services off (their profiles are restored from the previous
+deployment and active `.env` keys) — pass `--strict-stack` when turning services off
 is what you mean.
 
 Each successful update records the previous image tag. `./deploy.sh --rollback` starts

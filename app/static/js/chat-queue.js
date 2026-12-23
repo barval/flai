@@ -153,6 +153,27 @@ function fetchQueueStatus() {
  * nothing meaningful changed (prevents flickering on slow/mobile connections).
  */
 function updateUIFromQueueStatus(counts) {
+    // An active session search/group filter owns the sidebar list. Rebuilding it
+    // from sessionsForRender() here replaced the filtered rows with every
+    // session on the next queue poll, so a session without the query appeared
+    // in the results and had nothing to highlight in chat (measured on mobile).
+    if (typeof sessionSearchQuery !== 'undefined' && (sessionSearchQuery || sessionGroupFilter)) {
+        if (Array.isArray(sessionSearchResults)) {
+            const filtered = sessionSearchResults.map(row => ({
+                ...row,
+                queue_info: sessionQueueInfo[row.id] || null,
+                has_unread: (row.has_unread || newMessageIndicators[row.id]) ? true : false,
+                ttsPlaying: currentPlayingSessionId === row.id
+            }));
+            const filteredJson = JSON.stringify(filtered);
+            if (window._lastFilteredSessionsJson !== filteredJson) {
+                window._lastFilteredSessionsJson = filteredJson;
+                if (typeof updateSessionsList === 'function') updateSessionsList(filtered);
+            }
+        }
+        window.updateStatusCounter(counts);
+        return;
+    }
     const sessions = sessionsForRender();
 
     // Skip full DOM rebuild if sessions data hasn't changed

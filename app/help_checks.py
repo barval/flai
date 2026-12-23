@@ -950,6 +950,12 @@ def check_file_writing(ctx: CheckContext) -> list[Finding]:
         findings.append(
             Finding(STATUS_OK, _("Document renderers for DOCX, XLSX and PDF are available."))
         )
+    findings.append(
+        Finding(
+            STATUS_OK,
+            _("Generated documents support targeted edits by unique text, Markdown heading section, or table row or cell."),
+        )
+    )
     return findings
 
 
@@ -2106,6 +2112,95 @@ def check_voice(ctx: CheckContext) -> list[Finding]:
                 _("Audio uploads: up to {size} MB with no duration limit.").format(size=size_mb),
             )
         )
+    return findings
+
+
+@_safe_check
+def check_voice_dialog(ctx: CheckContext) -> list[Finding]:
+    findings: list[Finding] = []
+    enabled = _as_bool(_setting(ctx, "VOICE_DIALOG_ENABLED", True), True)
+    if not enabled:
+        findings.append(
+            Finding(
+                STATUS_WARN,
+                _("The voice dialog is disabled on this installation."),
+                _("Ask the installation administrator to enable the voice dialog."),
+            )
+        )
+    else:
+        findings.append(Finding(STATUS_OK, _("The voice dialog is enabled.")))
+    max_seconds = max(1, _as_int(_setting(ctx, "VOICE_DIALOG_MAX_SECONDS", 30), 30))
+    max_tokens = max(1, _as_int(_setting(ctx, "VOICE_DIALOG_MAX_TOKENS", 300), 300))
+    findings.append(
+        Finding(
+            STATUS_OK,
+            _("Voice dialog recording limit: {seconds} seconds per phrase; spoken reply limit: {tokens} tokens.").format(
+                seconds=max_seconds, tokens=max_tokens
+            ),
+        )
+    )
+    return findings
+
+
+@_safe_check
+def check_code_interpreter(ctx: CheckContext) -> list[Finding]:
+    findings: list[Finding] = []
+    enabled = _as_bool(_setting(ctx, "CODE_INTERPRETER_ENABLED", False), False)
+    url = str(_setting(ctx, "CODE_INTERPRETER_URL", "") or "").strip()
+    if not enabled or not url:
+        findings.append(
+            Finding(
+                STATUS_OK,
+                _("The code interpreter is not enabled on this installation; the run_python tool is not offered."),
+                _("The installation administrator can enable the code interpreter sidecar."),
+            )
+        )
+    else:
+        findings.append(
+            _service_probe(ctx, _("Code interpreter service"), url, sidecar="code-interpreter")
+        )
+    daily = max(0, _as_int(_setting(ctx, "CODE_INTERPRETER_DAILY_RUNS", 100), 100))
+    if daily > 0:
+        findings.append(
+            Finding(
+                STATUS_OK,
+                _("Code interpreter runs per account per day: {runs}.").format(runs=daily),
+            )
+        )
+    else:
+        findings.append(Finding(STATUS_OK, _("Code interpreter has no daily run limit.")))
+    timeout_s = max(1, _as_int(_setting(ctx, "CODE_INTERPRETER_TIMEOUT_S", 60), 60))
+    findings.append(
+        Finding(STATUS_OK, _("One code interpreter run is limited to {seconds} seconds.").format(seconds=timeout_s))
+    )
+    return findings
+
+
+@_safe_check
+def check_docling(ctx: CheckContext) -> list[Finding]:
+    findings: list[Finding] = []
+    enabled = _as_bool(_setting(ctx, "DOCLING_ENABLED", False), False)
+    url = str(_setting(ctx, "DOCLING_URL", "") or "").strip()
+    if not enabled or not url:
+        findings.append(
+            Finding(
+                STATUS_OK,
+                _("Docling structured parsing is not enabled; the built-in PDF and DOCX extractor is used."),
+                _("The installation administrator can enable the Docling sidecar for complex PDF and DOCX files."),
+            )
+        )
+    else:
+        findings.append(_service_probe(ctx, _("Docling service"), url, sidecar="docling"))
+    max_mb = max(1, _as_int(_setting(ctx, "DOCLING_MAX_FILE_MB", 100), 100))
+    timeout_s = max(1, _as_int(_setting(ctx, "DOCLING_TIMEOUT_S", 300), 300))
+    findings.append(
+        Finding(
+            STATUS_OK,
+            _("Docling accepts files up to {mb} MB; one conversion timeout is {seconds} seconds.").format(
+                mb=max_mb, seconds=timeout_s
+            ),
+        )
+    )
     return findings
 
 
@@ -3630,6 +3725,9 @@ CHECKS: dict[str, CheckFn] = {
     "branding_backups": check_branding_backups,
     "installation": check_installation,
     "performance": check_performance,
+    "voice_dialog": check_voice_dialog,
+    "code_interpreter": check_code_interpreter,
+    "docling": check_docling,
 }
 
 

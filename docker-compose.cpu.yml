@@ -7,7 +7,7 @@ services:
   # WEB APPLICATION (Required)
   # ============================================================
   web:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-web:${FLAI_IMAGE_TAG:-14.2}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-web:${FLAI_IMAGE_TAG:-14.3}
     build: .
     container_name: flai-web
     ports:
@@ -54,10 +54,17 @@ services:
       - NET_TOOLS_ENABLED=${NET_TOOLS_ENABLED:-false}
       - NETDIAG_URL=http://flai-netdiag:8099
       - NETDIAG_API_TOKEN=${NETDIAG_API_TOKEN:-}
+      - DOCLING_ENABLED=${DOCLING_ENABLED:-false}
+      - DOCLING_URL=${DOCLING_URL:-}
+      - DOCLING_API_TOKEN=${DOCLING_API_TOKEN:-}
+      - CODE_INTERPRETER_ENABLED=${CODE_INTERPRETER_ENABLED:-false}
+      - CODE_INTERPRETER_URL=${CODE_INTERPRETER_URL:-}
+      - CODE_INTERPRETER_API_TOKEN=${CODE_INTERPRETER_API_TOKEN:-}
       - CRAWL_API_TOKEN=${CRAWL4AI_API_TOKEN:-flai-crawler-token}
     networks:
       - flai_network
       - netdiag_network
+      - code_interpreter_network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
@@ -148,7 +155,7 @@ services:
   # STABLE-DIFFUSION.CPP (Optional - Image Generation, CPU mode)
   # ============================================================
   sd_cpp:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.2}-cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.3}-cpu
     build:
       context: ./services/sd_cpp
       dockerfile: Dockerfile.sd_cpp
@@ -195,7 +202,7 @@ services:
   # LTX-VIDEO (Optional - Video Generation, CPU mode)
   # ============================================================
   ltxvideo:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.2}-cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.3}-cpu
     build:
       context: ./services/ltx_video
       dockerfile: Dockerfile.ltx_video
@@ -247,7 +254,7 @@ services:
   # MUSIC (Optional - ACE-Step 1.5, CPU mode)
   # ============================================================
   music:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-music:${FLAI_IMAGE_TAG:-14.2}-cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-music:${FLAI_IMAGE_TAG:-14.3}-cpu
     build:
       context: ./services/music
       dockerfile: Dockerfile.cpu
@@ -299,7 +306,7 @@ services:
   # evicting it. The web app treats an absent container as "feature off".
   voice-isolator:
     build: ./services/voice-isolator
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-voice-isolator:${FLAI_IMAGE_TAG:-14.2}-cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-voice-isolator:${FLAI_IMAGE_TAG:-14.3}-cpu
     container_name: flai-voice-isolator
     environment:
       - VOICE_ISOLATOR_MAX_MB=100
@@ -336,7 +343,7 @@ services:
       - with-whisper-gpu
 
   stem-separator:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-stem-separator:${FLAI_IMAGE_TAG:-14.2}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-stem-separator:${FLAI_IMAGE_TAG:-14.3}
     build: ./services/stem-separator
     container_name: flai-stem-separator
     environment:
@@ -415,7 +422,7 @@ services:
     profiles:
       - with-svg-trace
   wemm:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-wemm:${FLAI_IMAGE_TAG:-14.2}-cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-wemm:${FLAI_IMAGE_TAG:-14.3}-cpu
     container_name: flai-wemm
     # WeMM-Video 2B watches a clip (frames + soundtrack) and answers in text.
     # The runtime is Tencent's wemm-native, built in the image from a pinned
@@ -494,7 +501,7 @@ services:
   # KOKORO TTS (Optional - Speech Synthesis, selectable backend)
   # ============================================================
   kokoro:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-kokoro:${FLAI_IMAGE_TAG:-14.2}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-kokoro:${FLAI_IMAGE_TAG:-14.3}
     build:
       context: ./services/kokoro
       dockerfile: Dockerfile.kokoro
@@ -542,7 +549,7 @@ services:
   # PIPER TTS (Optional - Speech Synthesis, selectable backend)
   # ============================================================
   piper:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-piper:${FLAI_IMAGE_TAG:-14.2}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-piper:${FLAI_IMAGE_TAG:-14.3}
     build:
       context: ./services/piper
       dockerfile: Dockerfile.piper
@@ -615,7 +622,7 @@ services:
   # MEMORY EMBEDDINGS (Optional - semantic long-term memory)
   # ============================================================
   memory-embed:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-memory-embed:${FLAI_IMAGE_TAG:-14.2}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-memory-embed:${FLAI_IMAGE_TAG:-14.3}
     build:
       context: ./services/memory-embed
       dockerfile: Dockerfile
@@ -739,7 +746,7 @@ services:
   netdiag:
     build:
       context: ./services/netdiag
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-netdiag:${FLAI_IMAGE_TAG:-14.2}
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-netdiag:${FLAI_IMAGE_TAG:-14.3}
     container_name: flai-netdiag
     profiles: ["with-net-tools"]
     networks: [netdiag_network]
@@ -761,6 +768,68 @@ services:
         max-size: "10m"
         max-file: "2"
 
+  # Docling sidecar (structured PDF/DOCX extraction, optional CPU profile).
+  docling:
+    build:
+      context: ./services/docling
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-docling:${FLAI_IMAGE_TAG:-14.3}
+    container_name: flai-docling
+    profiles: ["with-docling"]
+    networks: [flai_network]
+    environment:
+      - DOCLING_API_TOKEN=${DOCLING_API_TOKEN:-}
+      - DOCLING_MAX_FILE_MB=${DOCLING_MAX_FILE_MB:-100}
+      - HF_HOME=/models
+      - XDG_CACHE_HOME=/tmp/.cache
+      - HOME=/tmp
+    volumes:
+      - ./data/docling:/models
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    mem_limit: 4g
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"
+
+  # Code interpreter sidecar (run_python, optional CPU profile). Internal network
+  # shared with `web` only; the sandbox has no route to the internet or databases.
+  code-interpreter:
+    build:
+      context: ./services/code-interpreter
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-code-interpreter:${FLAI_IMAGE_TAG:-14.3}
+    container_name: flai-code-interpreter
+    profiles: ["with-code-interpreter"]
+    networks: [code_interpreter_network]
+    environment:
+      - CODE_INTERPRETER_API_TOKEN=${CODE_INTERPRETER_API_TOKEN:-}
+      - CODE_INTERPRETER_MEMORY_MB=${CODE_INTERPRETER_MEMORY_MB:-1024}
+      - CODE_INTERPRETER_MAX_FILES=${CODE_INTERPRETER_MAX_FILES:-10}
+      - CODE_INTERPRETER_MAX_FILE_MB=${CODE_INTERPRETER_MAX_FILE_MB:-10}
+      - CODE_INTERPRETER_MAX_OUTPUT_MB=${CODE_INTERPRETER_MAX_OUTPUT_MB:-25}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,size=512m
+    cap_drop: [ALL]
+    mem_limit: 2g
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"
+
 networks:
   flai_network:
     name: flai_network
@@ -768,6 +837,10 @@ networks:
   netdiag_network:
     name: flai_netdiag_network
     driver: bridge
+  code_interpreter_network:
+    name: flai_code_interpreter_network
+    driver: bridge
+    internal: true
 
 volumes:
   redis_data:

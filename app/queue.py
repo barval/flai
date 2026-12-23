@@ -47,7 +47,7 @@ from .llamacpp_client import (
 from .model_config import get_model_config
 from .model_status import answer_model_type
 from .svg_answer import SvgBlockFilter
-from .text_hygiene import sanitize_foreign_script_insertions
+from .text_hygiene import normalize_answer_sentinels, sanitize_foreign_script_insertions
 from .tools import (
     MAX_TOOL_ITERATIONS,
     ToolCallLoopGuard,
@@ -86,6 +86,7 @@ _FILE_NAME_ONLY = _re.compile(
 # them was refused must not end with "saved as X" (measured 2026-11-28: four
 # refusals, then a confirmation naming a file that never existed).
 _FILE_WRITING_TOOLS = frozenset({"write_document", "edit_document", "restore_document_version"})
+_RUN_PYTHON_SAVED_RE = _re.compile(r"(?m)^(?:Saved documents|Сохранённые документы): ")
 _DOCUMENT_NOT_SAVED_NOTICE = N_(
     "The file was not created: the write was refused by content validation. The text above is not saved."
 )
@@ -151,6 +152,33 @@ def _repeats_instructions(text: str, bodies: list[str]) -> bool:
     return False
 
 
+def _tool_saved_file(name: str, result: str) -> bool:
+    """Did this tool call leave at least one file in the user's library?"""
+    text = str(result or "")
+    if name in _FILE_WRITING_TOOLS:
+        return not text.startswith("⚠️ ")
+    if name == "run_python":
+        return bool(_RUN_PYTHON_SAVED_RE.search(text))
+    return False
+
+
+def _turn_saved_any_file(executed_calls: list[tuple[str, str]]) -> bool:
+    return any(_tool_saved_file(name, result) for name, result in executed_calls)
+
+
+def _corrective_file_tool(tools_used: tuple[str, ...], allowed_tools: frozenset[str]) -> str:
+    """Which tool the missing-file corrective round should force.
+
+    A data task that already ran ``run_python`` without writing its output
+    belongs to the interpreter: forcing ``write_document`` there produced a
+    markdown apology instead of the requested chart and table (measured
+    2026-12-21). Ordinary file requests keep the document writer.
+    """
+    if "run_python" in allowed_tools and "run_python" in tuple(tools_used):
+        return "run_python"
+    return "write_document"
+
+
 def _needs_file_round(
     file_named: bool, tools_used: tuple[str, ...], executed_calls: list[tuple[str, str]]
 ) -> bool:
@@ -160,7 +188,7 @@ def _needs_file_round(
     refused and the answer would otherwise stand as the last word on a file that
     does not exist.
     """
-    if file_named and "write_document" not in tools_used:
+    if file_named and not _turn_saved_any_file(executed_calls):
         return True
     return _file_not_saved(executed_calls)
 
@@ -210,7 +238,7 @@ def _saved_file_answer(executed_calls: list[tuple[str, str]]) -> str:
     answer when nothing else arrived.
     """
     for name, result in reversed(executed_calls):
-        if name in _FILE_WRITING_TOOLS and not str(result).startswith("⚠️ "):
+        if _tool_saved_file(name, result):
             return str(result).strip()
     return ""
 
@@ -547,6 +575,8 @@ TOOL_STAGES: dict[str, str] = {
     "edit_document": "editing_document",
     "restore_document_version": "restoring_document",
     "separate_stems": "separating_stems",
+    "view_image": "viewing_image",
+    "run_python": "running_code",
 }
 
 
@@ -581,6 +611,31 @@ def tool_stage(tool_name: str, arguments: dict[str, Any] | None = None) -> str |
     return TOOL_STAGES.get(tool_name)
 
 
+def _chat_tools_for_turn(
+    task: dict[str, Any] | None,
+    tool_selection: tuple[str, ...] | None,
+    lang: str = "ru",
+    *,
+    expose_tools: bool = True,
+) -> list[dict[str, Any]] | None:
+    """Tools offered to the chat loop for one turn.
+
+    A dictated audio message carries no typed text (``display_text`` is present
+    and empty), so its kernel selection is replaced with the full catalogue minus
+    ``isolate_voice``. A normal web/API turn has no ``display_text`` key at all —
+    it must keep the kernel's narrowed selection; rebuilding the full catalogue
+    there exposed ``generate_music`` on every web message.
+    """
+    if not expose_tools:
+        return None
+    tools: list[dict[str, Any]] | None = select_tool_definitions(tool_selection, lang)
+    data = (task or {}).get("data") or {}
+    if "display_text" in data and not str(data.get("display_text") or "").strip():
+        full = select_tool_definitions(None, lang) or []
+        tools = [item for item in full if item["function"]["name"] != "isolate_voice"] or None
+    return tools
+
+
 class RedisRequestQueue:
     """Redis-based request queue with JSON serialization for security."""
 
@@ -612,6 +667,7 @@ class RedisRequestQueue:
 
         # NEW: Serialize ALL GPU-heavy operations globally to prevent OOM
         self._gpu_lock = threading.Lock()
+        self._gpu_lock_local = threading.local()
         self._video_unload_lock = threading.Lock()
         # Shutdown event for graceful termination (created here so
         # stop_workers() is safe even when workers were never started, e.g. CLI).
@@ -776,6 +832,8 @@ class RedisRequestQueue:
         # NEW: Global GPU serialization locks
         if not hasattr(self, "_gpu_lock"):
             self._gpu_lock = threading.Lock()
+        if not hasattr(self, "_gpu_lock_local"):
+            self._gpu_lock_local = threading.local()
         if not hasattr(self, "_video_unload_lock"):
             self._video_unload_lock = threading.Lock()
         # Fast worker — text, audio, RAG, camera
@@ -805,6 +863,30 @@ class RedisRequestQueue:
             return bool(self._gpu_lock and self._gpu_lock.locked())
         except Exception:
             return False
+
+    @contextlib.contextmanager
+    def gpu_lock_guard(self):
+        """Hold the global GPU lock, reentrant on the thread that already holds it.
+
+        Chat workers hold the lock for the whole request; a tool that calls the
+        vision model inside that request must not deadlock on the same lock. A
+        background-task step runs outside a worker and acquires the lock here so
+        its vision work still goes through the serialized GPU gate.
+        """
+        depth = getattr(self._gpu_lock_local, "depth", 0)
+        if depth:
+            self._gpu_lock_local.depth = depth + 1
+            try:
+                yield
+            finally:
+                self._gpu_lock_local.depth = depth
+            return
+        with self._gpu_lock:
+            self._gpu_lock_local.depth = 1
+            try:
+                yield
+            finally:
+                self._gpu_lock_local.depth = 0
 
     def stop_workers(self, timeout=30):
         """Signal workers to stop and wait for them to finish."""
@@ -1144,7 +1226,7 @@ class RedisRequestQueue:
         if req_type == "reasoning_task":
             return "slow"
         # Text tasks are fast
-        if req_type == "text":
+        if req_type in ("text", "voice_dialog"):
             return "fast"
         # Embeddings are short GPU calls — keep them off the slow worker that
         # serves user-facing video/image generation.
@@ -1406,7 +1488,7 @@ class RedisRequestQueue:
         if req_type == "doc_chat":
             return "none"  # indexing phase takes no llama.cpp model
 
-        if req_type == "text":
+        if req_type in ("text", "voice_dialog"):
             return "multimodal"
 
         if req_type == "api_embedding":
@@ -1764,7 +1846,7 @@ class RedisRequestQueue:
                     # (measured 2026-11-29: 68 s of silence).
                     self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
                     wait_started = time.monotonic()
-                    with self._gpu_lock:
+                    with self.gpu_lock_guard():
                         metrics_store.observe_gpu_lock_wait("fast", time.monotonic() - wait_started)
                         self._process_single_task(task, self.processing_key)
                 else:
@@ -1804,7 +1886,7 @@ class RedisRequestQueue:
                     # turn holds; announce it before the wait, not after.
                     self._publish_stream_event(task, "task_progress", {"stage": "waiting_for_gpu"})
                     wait_started = time.monotonic()
-                    with self._gpu_lock:
+                    with self.gpu_lock_guard():
                         metrics_store.observe_gpu_lock_wait("slow", time.monotonic() - wait_started)
                         self._process_single_task(task, self.slow_processing_key)
                     continue
@@ -1830,7 +1912,7 @@ class RedisRequestQueue:
                         # therefore wait for the GPU like any other call.
                         if task.get("type") in ("memory_extract_task", "session_summary_task", "graph_extract_task"):
                             wait_started = time.monotonic()
-                            with self._gpu_lock:
+                            with self.gpu_lock_guard():
                                 metrics_store.observe_gpu_lock_wait("background", time.monotonic() - wait_started)
                                 self._process_single_task(task, self.background_processing_key)
                         else:
@@ -2433,9 +2515,9 @@ class RedisRequestQueue:
         later messages of the same task (camera: snapshot + description pair);
         the last message consumes the totals.
         """
-        cleaned_text = sanitize_foreign_script_insertions(text)
+        cleaned_text = normalize_answer_sentinels(sanitize_foreign_script_insertions(text))
         if cleaned_text != text:
-            self.app.logger.warning("answer cleanup: removed glued foreign-script fragment(s)")
+            self.app.logger.warning("answer cleanup: repaired glued foreign-script or sentinel text")
             text = cleaned_text
         # Consume the per-request usage account (real token counters wired by
         # the chat/reasoning/RLM processors). When it carries the submission
@@ -7486,6 +7568,222 @@ class RedisRequestQueue:
             stream=False,
         )
 
+    def _process_voice_dialog_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Route one voice-dialog turn through the three-layer voice triage.
+
+        Layer 1 (dialog): the combined triage call already produced the short
+        spoken reply, so no second LLM call is made. Layer 2 (time, reminder,
+        FLAI help) executes a local action. Layer 3 (search, RAG, reasoning,
+        media, camera, long jobs) publishes a prepared prelude phrase and hands
+        the original text to the existing chat pipeline through the same queue.
+        """
+        from app.voice_dialog import normalize_voice_history, voice_gender_instruction
+        from app.voice_triage import (
+            build_triage_messages,
+            is_long_handoff,
+            parse_triage_json,
+            pick_prelude,
+            prelude_category,
+            render_triage_system_prompt,
+        )
+        from modules.base import get_style_instruction
+
+        session_id = task["session_id"]
+        user_id = task["user_id"]
+        lang = task.get("lang", "ru")
+        request_data = task.get("data") or {}
+        transcript = str(request_data.get("text") or "").strip()
+        response_style = str(request_data.get("response_style") or "neutral")
+        started = time.time()
+
+        if not transcript:
+            return self._build_error_response(
+                session_id,
+                self.app.modules["base"]._("No text to answer", lang=lang),
+                0,
+                lang,
+                task=task,
+                user_id=user_id,
+            )
+
+        config = getattr(self.app, "config", {})
+        history_limit = int(config.get("VOICE_DIALOG_HISTORY_MESSAGES", 6) or 0)
+        history_chars = int(config.get("VOICE_DIALOG_HISTORY_MSG_CHARS", 400) or 400)
+
+        history: list[dict[str, str]] = []
+        if history_limit > 0:
+            try:
+                raw_history = db.get_session_text_history(
+                    session_id,
+                    max_messages=max(history_limit * 2, history_limit + 1),
+                    model_type="multimodal",
+                    lang=lang,
+                )
+                history = normalize_voice_history(
+                    raw_history,
+                    limit=history_limit,
+                    max_chars=history_chars,
+                    exclude_id=request_data.get("current_message_id"),
+                )
+            except Exception as exc:  # noqa: BLE001 - history is optional, not the turn
+                self.app.logger.warning(f"voice dialog: history read failed: {exc}")
+
+        now_for_prompt = get_current_time_in_timezone_for_db(self.app) or get_current_time_in_timezone(self.app) or ""
+        system_prompt = render_triage_system_prompt(
+            lang,
+            combined=True,
+            current_time_str=now_for_prompt,
+            style_instruction=get_style_instruction(lang, response_style),
+            voice_gender_instruction=voice_gender_instruction(lang, request_data.get("voice_gender")),
+        )
+        messages = build_triage_messages(system_prompt, transcript, history)
+        llamacpp = self.app.modules["base"].llamacpp
+
+        try:
+            raw_answer = llamacpp.chat(
+                messages,
+                model_type="multimodal",
+                lang=lang,
+                validate=False,
+                temperature=0.1,
+                response_format={"type": "json_object"},
+            )
+        except Exception as exc:  # noqa: BLE001 - return a localized error, don't leak str(e)
+            self.app.logger.error(f"voice dialog triage failed: {exc}", exc_info=True)
+            raw_answer = ""
+
+        try:
+            if not isinstance(raw_answer, str):
+                raise ValueError("triage answer is not text")
+            decision = parse_triage_json(raw_answer, combined=True)
+        except Exception as exc:  # noqa: BLE001 - malformed model JSON falls back safely
+            self.app.logger.warning(f"voice dialog triage parse failed: {exc}; raw={str(raw_answer)[:200]!r}")
+            return self._build_error_response(
+                session_id,
+                self.app.modules["base"]._("Failed to get an answer from the model", lang=lang),
+                round(time.time() - started, 1),
+                lang,
+                task=task,
+                user_id=user_id,
+            )
+
+        model_name = self._get_model_name("multimodal") or "unknown"
+
+        def finish(reply_text: str, *, is_error: bool = False) -> dict[str, Any]:
+            text = str(reply_text or "").strip()
+            if not text:
+                return self._build_error_response(
+                    session_id,
+                    self.app.modules["base"]._("Model returned empty response", lang=lang),
+                    round(time.time() - started, 1),
+                    lang,
+                    task=task,
+                    user_id=user_id,
+                )
+            process_time = round(time.time() - started, 1)
+            result = self._save_and_respond(
+                session_id,
+                text,
+                model_name,
+                process_time,
+                is_error=is_error,
+                extra={"model_type": "multimodal"},
+                response_style=response_style,
+                user_id=user_id,
+            )
+            if result.get("status") != "queued" and "session_id" not in result:
+                result["session_id"] = session_id
+            return result
+
+        if decision.action == "dialog":
+            return finish(decision.reply)
+
+        if decision.action == "time":
+            time_text = get_current_time_in_timezone(self.app, lang=lang)
+            if not time_text:
+                time_text = self.app.modules["base"]._("Current time unavailable", lang=lang)
+            return finish(time_text)
+
+        if decision.action == "reminder":
+            from app.tools import _exec_schedule_reminder
+
+            reminder_text = _exec_schedule_reminder(
+                {"app": self.app, "lang": lang, "user_id": user_id},
+                when=decision.when,
+                text=decision.text,
+            )
+            reminder_text = str(reminder_text or "").strip()
+            if not reminder_text.startswith("⚠️"):
+                reminder_text = reminder_text.lstrip("🔔 ").strip()
+            return finish(reminder_text, is_error=reminder_text.startswith("⚠️"))
+
+        if decision.action == "flai_help":
+            from app.voice_help import voice_help_answer
+
+            return finish(
+                voice_help_answer(
+                    transcript,
+                    decision.query,
+                    lang=lang,
+                    login=user_id,
+                    app=self.app,
+                )
+            )
+
+        # Layer 3: prelude phrase + hand the original request to the normal chat
+        # pipeline. The queue worker is single-lane, so the new task starts after
+        # this handler returns; the client receives the prelude and requeue id
+        # before the new task's first token.
+        category = prelude_category(decision.action)
+        handoff = is_long_handoff(decision.action)
+        recent: list[str] = []
+        recent_key = f"voice_dialog:preludes:{user_id}"
+        try:
+            recent = [str(item) for item in (self.redis.lrange(recent_key, 0, 1) or [])]
+        except Exception:  # noqa: BLE001 - Redis helper is best-effort
+            recent = []
+        prelude = pick_prelude(lang, response_style, category, recent=recent)
+        if prelude:
+            try:
+                pipe = self.redis.pipeline()
+                pipe.lpush(recent_key, prelude)
+                pipe.ltrim(recent_key, 0, 1)
+                pipe.expire(recent_key, 3600)
+                pipe.execute()
+            except Exception:  # noqa: BLE001 - repetition avoidance is cosmetic
+                pass
+            self._publish_stream_event(
+                task,
+                "voice_prelude",
+                {"text": prelude, "category": category, "handoff": bool(handoff)},
+            )
+
+        user_message_id = request_data.get("current_message_id") or request_data.get("answer_parent_id")
+        chat_data = {
+            "type": "text",
+            "text": transcript,
+            "current_message_id": user_message_id,
+            "answer_parent_id": user_message_id,
+            "preview": transcript[:50],
+            "response_style": response_style,
+            "stream": True,
+        }
+        new_request_id, _position = self.add_request(
+            user_id,
+            session_id,
+            chat_data,
+            int(task.get("user_class", 2)),
+            lang=lang,
+        )
+        return {
+            "status": "queued",
+            "request_id": new_request_id,
+            "voice_prelude": prelude,
+            "voice_handoff": bool(handoff),
+            "session_id": session_id,
+            "transcript": transcript,
+        }
+
     def _process_text_task_stream(
         self,
         task: dict[str, Any],
@@ -8021,6 +8319,7 @@ class RedisRequestQueue:
                 "current_message_id": (task.get("data") or {}).get("current_message_id"),
                 "current_session_id": task.get("session_id"),
                 "display_text": (task.get("data") or {}).get("display_text"),
+                "response_style": (task.get("data") or {}).get("response_style", "neutral"),
             }
             tool_result = execute_tool(tool_name, arguments, tool_context)
             last_tool_result = tool_result
@@ -8086,6 +8385,15 @@ class RedisRequestQueue:
             skip_slm=memory_is_skipped(use_memory),
             user_name=self._user_name_for_task(task),
         )
+        try:
+            from app.session_images import format_session_images_section, list_session_images
+
+            images_section = format_session_images_section(list_session_images(session_id, user_id), lang)
+        except Exception as exc:  # noqa: BLE001 - an image list failure must not lose the answer
+            self.logger.warning("chat: session image list failed: %s", exc)
+            images_section = ""
+        if images_section:
+            context_str = f"{context_str}\n\n{images_section}".strip()
         style_instruction = get_style_instruction(lang, response_style)
 
         # System prompt from language-specific templates:
@@ -8116,19 +8424,16 @@ class RedisRequestQueue:
             {"role": "system", "content": system_content},
             {"role": "user", "content": query},
         ]
-        tools = (
-            select_tool_definitions(tool_selection, lang)
-            if (expose_tools if expose_tools is not None else include_tools)
-            else None
+        # A dictated message has no typed request (``display_text`` is present
+        # and empty), and the kernel still names the cleaning tool for it —
+        # offered alone, the model calls it. Hide it there, but leave a normal
+        # web/API turn's kernel selection intact.
+        tools = _chat_tools_for_turn(
+            task,
+            tool_selection,
+            lang,
+            expose_tools=expose_tools if expose_tools is not None else include_tools,
         )
-        # A dictated message has no typed request, and the kernel still names the
-        # cleaning tool for it — offered alone, the model calls it. Hide it there.
-        if not str((task.get("data") or {}).get("display_text") or "").strip():
-            # Rebuild from the whole catalogue instead of filtering: narrowing to
-            # the cleaning tool and then removing it left only the always-kept
-            # document tools, and the model saved the transcript as a file.
-            full = select_tool_definitions(None, lang) or []
-            tools = [item for item in full if item["function"]["name"] != "isolate_voice"] or None
         # A skill the request kernel selected is loaded before the first round:
         # the body arrives as a tool result, exactly as if the model had called
         # `activate_skill` itself, so the instructions are in the transcript and
@@ -8442,15 +8747,12 @@ class RedisRequestQueue:
             if name in _FILE_WRITING_TOOLS and str(result).startswith("⚠️ ")
         ]
         write_refused = bool(refused_writes) and _file_not_saved(executed_calls)
+        turn_saved = _turn_saved_any_file(executed_calls)
         # The request may name no file while the answer invents one (it says it
         # created a spreadsheet). With no writer call in the turn that is the
         # same false claim, so it gets the same single corrective round.
-        answer_claims_file = _answer_claims_file(str(loop_result.text or "")) and "write_document" not in tuple(
-            loop_result.tools_used
-        )
-        promised_action = _promises_action(str(loop_result.text or "")) and "write_document" not in tuple(
-            loop_result.tools_used
-        )
+        answer_claims_file = _answer_claims_file(str(loop_result.text or "")) and not turn_saved
+        promised_action = _promises_action(str(loop_result.text or "")) and not turn_saved
         if (
             not recovered_page["served"]
             and not loop_result.error
@@ -8472,11 +8774,21 @@ class RedisRequestQueue:
                     "then answer. Do not end the turn on a promise."
                 )
             elif not write_refused:
-                instruction = (
-                    "The user asked for a file and it does not exist yet. Call "
-                    "write_document with the full content now, then answer. Never say "
-                    "the data is ready instead of saving it."
-                )
+                missing_file_tool = _corrective_file_tool(tuple(loop_result.tools_used), allowed_tool_names)
+                if missing_file_tool == "run_python":
+                    instruction = (
+                        "The user asked for files and they do not exist yet. Finish the work "
+                        "with run_python now: compute the result and save the requested files "
+                        "(charts, tables or reports) in the working directory, then answer "
+                        "with their saved names. Never say the data is ready instead of "
+                        "saving it."
+                    )
+                else:
+                    instruction = (
+                        "The user asked for a file and it does not exist yet. Call "
+                        "write_document with the full content now, then answer. Never say "
+                        "the data is ready instead of saving it."
+                    )
             else:
                 instruction = (
                     "The write was refused: "
@@ -8487,12 +8799,16 @@ class RedisRequestQueue:
                 )
             session.messages.append({"role": "system", "content": instruction})
             # A file was asked for and the turn ended without one: force the
-            # writer instead of hoping the model chooses it. Measured 2026-12-03:
-            # the corrective round ran three times for a request to produce a
-            # penalty PDF and only one of the three actually wrote the file.
-            force_file = file_named and not write_refused
+            # right writer instead of hoping the model chooses it. Measured
+            # 2026-12-03: the corrective round ran three times for a request to
+            # produce a penalty PDF and only one of the three wrote the file.
+            force_file = (
+                _corrective_file_tool(tuple(loop_result.tools_used), allowed_tool_names)
+                if file_named and not write_refused
+                else None
+            )
             correction = generate(
-                {"type": "function", "function": {"name": "write_document"}} if force_file else None
+                {"type": "function", "function": {"name": force_file}} if force_file else None
             )
             if correction.tool_calls and not correction.error:
                 names = tuple(
@@ -9417,6 +9733,8 @@ class RedisRequestQueue:
             return self._process_api_embedding_task(task)
         if task_type == "api_transcribe":
             return self._process_api_transcribe_task(task)
+        if task_type == "voice_dialog":
+            return self._process_voice_dialog_task(task)
         if task_type == "api_image_edit":
             request_data = task.get("data", {})
             return self._process_image_edit_task(

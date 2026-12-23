@@ -94,3 +94,11 @@ def test_flai_check_is_offered_not_unavailable_or_foreign(test_app):
 
 def test_research_role_still_has_no_flai_check():
     assert FLAI_CHECK_TOOL not in ROLE_TOOLS["research"]
+
+
+def test_help_turn_only_exposes_flai_check():
+    from app.tools import select_tool_definitions
+
+    for selected in (("flai_check",), ("flai_check", "write_document", "web_search")):
+        names = [item["function"]["name"] for item in select_tool_definitions(selected, "ru")]
+        assert names == ["flai_check"]

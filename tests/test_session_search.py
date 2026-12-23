@@ -73,6 +73,8 @@ def test_session_ui_wires_search_groups_and_pinning():
     template = CHAT_HTML.read_text(encoding="utf-8")
     script = SESSIONS_JS.read_text(encoding="utf-8")
     assert 'id="session-search-input"' in template
+    assert 'id="session-search-clear"' in template
+    assert 'title="{{ _(\'Clear filter\') }}"' in template
     assert 'id="session-group-filter"' in template
     assert 'id="new-session-group-button"' in template
     for endpoint in ("/api/session-groups", "/group", "/pin"):
@@ -95,6 +97,30 @@ def test_get_user_sessions_search_query_uses_fts_and_returns_organisation_fields
     assert "def create_session_group" in source
     assert "def set_session_group" in source
     assert "session_groups" in source
+    assert "def _session_search_first_match" in source
+    assert "match_id" in source
+
+
+@pytest.mark.unit
+def test_session_search_ui_highlights_matches_without_sidebar_snippets():
+    template = CHAT_HTML.read_text(encoding="utf-8")
+    script = SESSIONS_JS.read_text(encoding="utf-8")
+    messages = (ROOT / "app" / "static" / "js" / "chat-messages.js").read_text(encoding="utf-8")
+    css = (ROOT / "app" / "static" / "css" / "chat.css").read_text(encoding="utf-8")
+    assert 'id="chat-search-bar"' in template
+    assert "session_search_found" in template
+    for marker in ("highlightChatQuery", "applyPendingSearchHighlight", "search-hit"):
+        assert marker in script, marker
+    assert "highlightSessionQuery" not in script
+    assert "session-match" not in script
+    assert ".session-match" not in css
+    assert ".session-search-clear" in css
+    assert "::-webkit-search-cancel-button" in css
+    assert "applyPendingSearchHighlight" in messages
+    assert "mark.search-hit" in css
+    queue = (ROOT / "app" / "static" / "js" / "chat-queue.js").read_text(encoding="utf-8")
+    assert "sessionSearchQuery" in queue
+    assert "sessionSearchResults" in queue
 
 
 @pytest.mark.unit

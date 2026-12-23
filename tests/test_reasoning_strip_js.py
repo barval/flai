@@ -57,3 +57,16 @@ def test_plain_text_cot_is_still_stripped():
     out = _strip_in_node(cot)
     assert "Let me review" not in out
     assert "the page now renders correctly" in out
+
+
+def test_english_greeting_capability_list_is_not_stripped():
+    greeting = (
+        "Hello! I'm FLAI, a self-hosted AI assistant that runs on your own hardware. "
+        "I can help you with many tasks:\n"
+        "- Analyze your documents and extract key facts from them\n"
+        "- Review code and explain what it does in plain language\n"
+        "- Plan your tasks and set reminders for later\n"
+        "- Check facts on the web and summarize the results for you\n"
+        "Let me know which of these sounds useful and we can get started right away on your first request."
+    )
+    assert _strip_in_node(greeting) == greeting

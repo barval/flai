@@ -57,6 +57,9 @@ EXPECTED_TOPICS = [
     ("branding_backups", "administration"),
     ("installation", "administration"),
     ("performance", "behaviour"),
+    ("voice_dialog", "media"),
+    ("code_interpreter", "documents"),
+    ("docling", "documents"),
 ]
 
 REQUIRED_TASK_TYPE_TOPICS = {
@@ -85,6 +88,7 @@ REQUIRED_TASK_TYPE_TOPICS = {
     "write_document": "file_writing",
     "scheduler_run": "scheduler",
     "service_run": "tasks",
+    "voice_dialog": "voice_dialog",
 }
 
 ADMIN_TOPIC_IDS = [
@@ -120,6 +124,8 @@ TOOL_TOPICS = {
     "list_documents": "document_management",
     "read_document": "document_management",
     "image_to_svg": "svg_trace",
+    "view_image": "images",
+    "run_python": "code_interpreter",
     "flai_check": "chat_interface",
     "net_dns": "net_tools",
     "net_whois": "net_tools",
@@ -148,8 +154,8 @@ TOOL_TOPICS = {
 }
 
 
-def test_registry_has_the_thirty_one_topics_in_spec_order():
-    assert len(HELP_TOPICS) == 31
+def test_registry_has_the_thirty_four_topics_in_spec_order():
+    assert len(HELP_TOPICS) == 34
     assert [(topic.id, topic.group) for topic in HELP_TOPICS] == EXPECTED_TOPICS
     assert topic_ids() == tuple(topic_id for topic_id, _ in EXPECTED_TOPICS)
     assert set(TOPIC_GROUP_TITLES) == {
@@ -177,7 +183,7 @@ def test_both_languages_have_the_same_sections_in_same_order():
     for lang, path in REFERENCE_PATHS.items():
         sections = parse_reference_file(path)
         assert list(sections) == expected, lang
-        assert len(sections) == 31, lang
+        assert len(sections) == 34, lang
 
 
 def test_chat_interface_reference_explains_message_buttons():
@@ -267,3 +273,40 @@ def test_every_chat_tool_and_task_capability_is_covered(test_app):
     )
     for name, topic_id in TOOL_TOPICS.items():
         assert topic_id in valid_topic_ids, f"{name} maps to unknown topic {topic_id}"
+
+
+def test_chat_tools_and_task_capabilities_are_all_mapped_to_help_topics():
+    from app.tool_registry import TOOL_SPECS
+    from app.tools import _EXECUTOR_MAP
+
+    missing_tools = sorted(set(_EXECUTOR_MAP) - set(TOOL_TOPICS))
+    missing_capabilities = sorted({spec.id for spec in TOOL_SPECS} - set(TOOL_TOPICS))
+    assert missing_tools == []
+    assert missing_capabilities == []
+
+
+def test_new_v143_help_topics_cover_their_user_visible_features():
+    sections = {lang: parse_reference_file(path) for lang, path in REFERENCE_PATHS.items()}
+    checks = {
+        "en": {
+            "file_writing": ("targeted edits", "Markdown heading", "row or cell"),
+            "chat_interface": ("match bar", "voice dialog", "filter by group"),
+            "document_search": ("Extracted text", "Source N", "new tab"),
+            "voice_dialog": ("listen-on-pause", "Stop / Interrupt", "prelude"),
+            "code_interpreter": ("run_python", "pandas", "audit"),
+            "docling": ("Docling", "PDF", "DOCX"),
+        },
+        "ru": {
+            "file_writing": ("точечная правка", "раздел Markdown", "строку/ячейку"),
+            "chat_interface": ("панель перехода", "голосовой диалог", "фильтруйте по группам"),
+            "document_search": ("Извлечённый текст", "Источник N", "новой вкладке"),
+            "voice_dialog": ("слушать по паузе", "Остановить / Перебить", "прелюдию"),
+            "code_interpreter": ("run_python", "pandas", "аудита"),
+            "docling": ("Docling", "PDF", "DOCX"),
+        },
+    }
+    for lang, expected in checks.items():
+        for topic_id, phrases in expected.items():
+            body = sections[lang][topic_id]
+            for phrase in phrases:
+                assert phrase.lower() in body.lower(), (lang, topic_id, phrase)

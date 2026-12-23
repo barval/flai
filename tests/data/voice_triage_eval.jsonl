@@ -1,0 +1,51 @@
+{"message": "Привет!", "lang": "ru", "expected_action": "dialog"}
+{"message": "Как дела?", "lang": "ru", "expected_action": "dialog"}
+{"message": "Расскажи анекдот", "lang": "ru", "expected_action": "dialog"}
+{"message": "Спасибо, это всё", "lang": "ru", "expected_action": "dialog"}
+{"message": "Ты меня слышишь?", "lang": "ru", "expected_action": "dialog"}
+{"message": "Кто ты?", "lang": "ru", "expected_action": "dialog"}
+{"message": "Who are you?", "lang": "en", "expected_action": "dialog"}
+{"message": "Hello!", "lang": "en", "expected_action": "dialog"}
+{"message": "Tell me a joke", "lang": "en", "expected_action": "dialog"}
+{"message": "Thanks, that's all", "lang": "en", "expected_action": "dialog"}
+{"message": "Который час?", "lang": "ru", "expected_action": "time"}
+{"message": "Какое сегодня число?", "lang": "ru", "expected_action": "time"}
+{"message": "Сколько сейчас времени?", "lang": "ru", "expected_action": "time"}
+{"message": "What time is it?", "lang": "en", "expected_action": "time"}
+{"message": "What's the date today?", "lang": "en", "expected_action": "time"}
+{"message": "Поставь будильник на 7 утра", "lang": "ru", "expected_action": "reminder", "expect_when": true, "expect_text": true}
+{"message": "Напомни через час позвонить маме", "lang": "ru", "expected_action": "reminder", "expect_when": true, "expect_text": true}
+{"message": "Разбуди меня в 6:30", "lang": "ru", "expected_action": "reminder", "expect_when": true, "expect_text": true}
+{"message": "Set an alarm for 7 am", "lang": "en", "expected_action": "reminder", "expect_when": true, "expect_text": true}
+{"message": "Remind me tomorrow at nine to call the doctor", "lang": "en", "expected_action": "reminder", "expect_when": true, "expect_text": true}
+{"message": "Что ты умеешь?", "lang": "ru", "expected_action": "flai_help"}
+{"message": "Как настроить Docling?", "lang": "ru", "expected_action": "flai_help"}
+{"message": "Почему не работает веб-поиск?", "lang": "ru", "expected_action": "flai_help"}
+{"message": "Где посмотреть логи FLAI?", "lang": "ru", "expected_action": "flai_help"}
+{"message": "How do I configure Kokoro?", "lang": "en", "expected_action": "flai_help"}
+{"message": "Check yourself", "lang": "en", "expected_action": "flai_help"}
+{"message": "Какая погода в Москве?", "lang": "ru", "expected_action": "search"}
+{"message": "Курс доллара сегодня", "lang": "ru", "expected_action": "search"}
+{"message": "Последние новости", "lang": "ru", "expected_action": "search"}
+{"message": "What's the weather in London?", "lang": "en", "expected_action": "search"}
+{"message": "Who won yesterday's match?", "lang": "en", "expected_action": "search"}
+{"message": "Что написано в договоре про неустойку?", "lang": "ru", "expected_action": "rag"}
+{"message": "Найди в документах про IP-адреса", "lang": "ru", "expected_action": "rag"}
+{"message": "What does the uploaded report say about revenue?", "lang": "en", "expected_action": "rag"}
+{"message": "Объясни, как работает OAuth", "lang": "ru", "expected_action": "reasoning"}
+{"message": "Напиши функцию сортировки на Python", "lang": "ru", "expected_action": "reasoning"}
+{"message": "Explain the CAP theorem", "lang": "en", "expected_action": "reasoning"}
+{"message": "Сравни цены на RTX 5060 Ti и RTX 5070", "lang": "ru", "expected_action": "search_reasoning"}
+{"message": "What's the trend in oil prices this month?", "lang": "en", "expected_action": "search_reasoning"}
+{"message": "Покажи гостиную", "lang": "ru", "expected_action": "camera"}
+{"message": "Is anyone in the kitchen?", "lang": "en", "expected_action": "camera"}
+{"message": "Нарисуй кота в шляпе", "lang": "ru", "expected_action": "image"}
+{"message": "Draw a cat in a hat", "lang": "en", "expected_action": "image"}
+{"message": "Сделай видео с дождём в городе", "lang": "ru", "expected_action": "video"}
+{"message": "Make a five-second video of the ocean", "lang": "en", "expected_action": "video"}
+{"message": "Сгенерируй весёлую песню про лето", "lang": "ru", "expected_action": "music"}
+{"message": "Make an upbeat song about summer", "lang": "en", "expected_action": "music"}
+{"message": "О чём мы говорили вчера?", "lang": "ru", "expected_action": "history"}
+{"message": "What did we discuss earlier?", "lang": "en", "expected_action": "history"}
+{"message": "Изучи сайт example.com полностью", "lang": "ru", "expected_action": "crawl"}
+{"message": "Запомни, что я люблю кофе без сахара", "lang": "ru", "expected_action": "remember"}

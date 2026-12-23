@@ -92,3 +92,143 @@ def test_memory_embedding_sidecar_is_on_by_default_with_an_opt_out():
         assert "WITH_SLM=true" in text, name
         assert "--without-slm)" in text and "WITH_SLM=false" in text, name
         assert "--without-slm" in text.split("USAGE", 1)[1] if "USAGE" in text else True
+
+
+def _deploy_sandbox(tmp_path: Path, script: str, env_text: str | None = None) -> Path:
+    import shutil
+
+    (tmp_path / script).write_text(
+        (ROOT / script).read_text(encoding="utf-8").replace('\nmain "$@"', "\n"),
+        encoding="utf-8",
+    )
+    shutil.copy(ROOT / ".env.example", tmp_path / ".env.example")
+    if env_text is not None:
+        (tmp_path / ".env").write_text(env_text, encoding="utf-8")
+    return tmp_path
+
+
+def _optional_env_snapshot(text: str, keys: tuple[str, ...]) -> dict[str, list[str]]:
+    result = {key: [] for key in keys}
+    for line in text.splitlines():
+        for key in keys:
+            if line.startswith(f"{key}=") or line.startswith(f"# {key}="):
+                result[key].append(line)
+    return result
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", SCRIPTS)
+def test_fresh_install_enables_docling_and_code_interpreter_with_generated_tokens(name: str, tmp_path: Path) -> None:
+    sandbox = _deploy_sandbox(tmp_path, name)
+    cmd = (
+        f"source ./{name}; setup_env; "
+        "WITH_DOCLING=true; WITH_CODE_INTERPRETER=true; WITH_SLM=true; "
+        "enable_env_features; "
+        "FLAI_PLATFORM=cpu; resolve_stack; "
+        "printf 'PROFILES=%s\\n' \"$PROFILES\""
+    )
+    result = subprocess.run(["bash", "-c", cmd], cwd=sandbox, env={**__import__("os").environ, "FLAI_PLATFORM": "cpu"}, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    env_text = (sandbox / ".env").read_text(encoding="utf-8")
+    for key, url in (
+        ("DOCLING_ENABLED", "true"),
+        ("DOCLING_URL", "http://flai-docling:8030"),
+        ("CODE_INTERPRETER_ENABLED", "true"),
+        ("CODE_INTERPRETER_URL", "http://flai-code-interpreter:8031"),
+    ):
+        assert f"{key}={url}" in env_text, (name, key)
+    for token in ("DOCLING_API_TOKEN", "CODE_INTERPRETER_API_TOKEN", "SECRET_KEY", "QDRANT_API_KEY"):
+        line = next(line for line in env_text.splitlines() if line.startswith(f"{token}="))
+        value = line.split("=", 1)[1]
+        assert value and "your_" not in value, (name, token, value)
+    assert "with-docling" in result.stdout and "with-code-interpreter" in result.stdout and "with-slm" in result.stdout
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", SCRIPTS)
+def test_update_without_flags_preserves_existing_optional_services(name: str, tmp_path: Path) -> None:
+    base = (ROOT / ".env.example").read_text(encoding="utf-8")
+    replacements = {
+        "# DOCLING_ENABLED=false": "DOCLING_ENABLED=true",
+        "# DOCLING_URL=http://flai-docling:8030": "DOCLING_URL=http://flai-docling:8030",
+        "# DOCLING_API_TOKEN=your_docling_token_here": "DOCLING_API_TOKEN=keep-docling-token",
+        "# CODE_INTERPRETER_ENABLED=false": "CODE_INTERPRETER_ENABLED=true",
+        "# CODE_INTERPRETER_URL=http://flai-code-interpreter:8031": "CODE_INTERPRETER_URL=http://flai-code-interpreter:8031",
+        "# CODE_INTERPRETER_API_TOKEN=your_code_interpreter_token_here": "CODE_INTERPRETER_API_TOKEN=keep-ci-token",
+        "# SVG_TRACE_URL=http://flai-svg-trace:8010": "SVG_TRACE_URL=http://flai-svg-trace:8010",
+        "# WEMM_VIDEO_URL=http://flai-wemm:8020": "WEMM_VIDEO_URL=http://flai-wemm:8020",
+        "MUSIC_URL=": "MUSIC_URL=http://flai-music:8001",
+        "STEM_SEPARATION_URL=": "STEM_SEPARATION_URL=http://flai-stem-separator:8003",
+        "MEMORY_EMBED_URL=http://flai-memory-embed:8767": "# MEMORY_EMBED_URL=http://flai-memory-embed:8767",
+    }
+    lines = []
+    for line in base.splitlines():
+        lines.append(replacements.get(line, line))
+    # Drop the commented MUSIC_URL duplicate so the active value is unambiguous.
+    env_text = "\n".join(line for line in lines if not line.startswith("# MUSIC_URL=")) + "\n"
+    sandbox = _deploy_sandbox(tmp_path, name, env_text)
+    cmd = f"source ./{name}; ENV_EXISTED=true; WITH_SLM=true; enable_env_features"
+    result = subprocess.run(["bash", "-c", cmd], cwd=sandbox, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    after = (sandbox / ".env").read_text(encoding="utf-8")
+    assert "DOCLING_ENABLED=true" in after and "DOCLING_URL=http://flai-docling:8030" in after
+    assert "DOCLING_API_TOKEN=keep-docling-token" in after
+    assert "CODE_INTERPRETER_ENABLED=true" in after and "CODE_INTERPRETER_URL=http://flai-code-interpreter:8031" in after
+    assert "CODE_INTERPRETER_API_TOKEN=keep-ci-token" in after
+    assert "MUSIC_URL=http://flai-music:8001" in after
+    assert "STEM_SEPARATION_URL=http://flai-stem-separator:8003" in after
+    assert "SVG_TRACE_URL=http://flai-svg-trace:8010" in after
+    assert "WEMM_VIDEO_URL=http://flai-wemm:8020" in after
+    # A disabled memory sidecar must stay disabled when the update names no SLM flag.
+    assert "# MEMORY_EMBED_URL=" in after and not any(
+        line.startswith("MEMORY_EMBED_URL=") for line in after.splitlines()
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", SCRIPTS)
+def test_update_without_flags_restores_previous_optional_profiles(name: str, tmp_path: Path) -> None:
+    """Services kept in .env/state must stay in the compose profile list on update."""
+    base = (ROOT / ".env.example").read_text(encoding="utf-8")
+    replacements = {
+        "# DOCLING_ENABLED=false": "DOCLING_ENABLED=true",
+        "# DOCLING_URL=http://flai-docling:8030": "DOCLING_URL=http://flai-docling:8030",
+        "# CODE_INTERPRETER_ENABLED=false": "CODE_INTERPRETER_ENABLED=true",
+        "# CODE_INTERPRETER_URL=http://flai-code-interpreter:8031": "CODE_INTERPRETER_URL=http://flai-code-interpreter:8031",
+        "# SVG_TRACE_URL=http://flai-svg-trace:8010": "SVG_TRACE_URL=http://flai-svg-trace:8010",
+        "# WEMM_VIDEO_URL=http://flai-wemm:8020": "WEMM_VIDEO_URL=http://flai-wemm:8020",
+        "# SEARXNG_URL=http://flai-searxng:8080": "SEARXNG_URL=http://flai-searxng:8080",
+        "# PIPER_URL=http://flai-piper:8888/tts": "PIPER_URL=http://flai-piper:8888/tts",
+        "MUSIC_URL=": "MUSIC_URL=http://flai-music:8001",
+        "STEM_SEPARATION_URL=": "STEM_SEPARATION_URL=http://flai-stem-separator:8003",
+    }
+    env_text = "\n".join(replacements.get(line, line) for line in base.splitlines()) + "\n"
+    sandbox = _deploy_sandbox(tmp_path, name, env_text)
+    (sandbox / ".flai-deploy-state").write_text(
+        "PREVIOUS_IMAGE_TAG=14.2\nIMAGE_TAG=14.3\n"
+        "COMPOSE_FILE=docker-compose.gpu.yml\n"
+        "PROFILES= --profile with-image-gen --profile with-rag --profile with-video\n",
+        encoding="utf-8",
+    )
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    fake_docker = fake_bin / "docker"
+    fake_docker.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_docker.chmod(fake_docker.stat().st_mode | 0o111)
+    import os
+
+    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "FLAI_PLATFORM": "cpu"}
+    cmd = (
+        f"source ./{name}; ENV_EXISTED=true; "
+        "SEARXNG_URL=''; "  # clear inherited shell state if any
+        "FLAI_PLATFORM=cpu; resolve_stack; printf '%s\\n' \"$PROFILES\""
+    )
+    result = subprocess.run(["bash", "-c", cmd], cwd=sandbox, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    profiles = result.stdout
+    for profile in (
+        "with-image-gen", "with-rag", "with-video", "with-docling", "with-code-interpreter",
+        "with-music", "with-stems", "with-svg-trace", "with-video-understand", "with-search",
+        "with-voice-piper", "with-slm",
+    ):
+        assert f"--profile {profile}" in profiles, (name, profile, profiles)

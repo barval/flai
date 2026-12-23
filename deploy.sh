@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FLAI v14.2 — Single-Server Deployment Script
+# FLAI v14.3 — Single-Server Deployment Script
 
 set -euo pipefail
 
@@ -53,7 +53,7 @@ setup_env() {
 # ── Data directories ──
 setup_dirs() {
     info "Creating data directories..."
-    mkdir -p data/uploads data/documents data/db_backups data/branding
+    mkdir -p data/uploads data/documents data/db_backups data/branding data/docling
     chown -R 1000:1000 data 2>/dev/null || warn "Could not chown data/ — run with sudo if needed."
 }
 
@@ -151,6 +151,28 @@ set_env_key_value() {
 # decision about the user's stack, not a side effect of an update without flags.
 KEEP_ENV_KEYS=false
 
+ensure_sidecar_token() {
+    # An optional sidecar fails closed on an empty token; generate one so it is
+    # usable without a second manual step while keeping an explicit value.
+    local key="$1"
+    if settings_override_exists "$key"; then
+        warn_env_override "$key"
+        return 0
+    fi
+    if grep -qE "^${key}=.+" .env 2>/dev/null; then
+        return 0
+    fi
+    local token
+    token=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))' 2>/dev/null \
+        || openssl rand -hex 24 2>/dev/null || date +%s%N)
+    if grep -qE "^#? ?${key}=" .env 2>/dev/null; then
+        sed -Ei "s|^#? ?${key}=.*|${key}=${token}|" .env
+    else
+        printf '\n%s=%s\n' "$key" "$token" >> .env
+    fi
+    info "Generated ${key} in .env"
+}
+
 disable_env_key() {
     local key="$1" message="${2:-}"
     if [[ "$KEEP_ENV_KEYS" == "true" ]]; then
@@ -165,6 +187,18 @@ disable_env_key() {
     grep -qE "^${key}=" .env 2>/dev/null || return 0
     info "$message"
     sed -Ei "s|^${key}=|# ${key}=|" .env
+}
+
+# Optional service keys are cleared only when the stack is explicitly rebuilt;
+# an update without the original flags must keep the existing .env choices.
+set_optional_env_key() {
+    local key="$1" value="$2"
+    if [[ "$KEEP_ENV_KEYS" == "true" && "$STRICT_STACK" != "true" ]]; then
+        grep -qE "^#? ?${key}=" .env 2>/dev/null || return 0
+        info "Keeping ${key}: an existing .env is not rewritten (pass --strict-stack to switch unused services off)."
+        return 0
+    fi
+    set_env_key_value "$key" "$value"
 }
 
 # ── Enable features in .env ──
@@ -204,17 +238,31 @@ enable_env_features() {
         disable_env_key NET_TOOLS_ENABLED "Disabling network diagnostics (netdiag) in .env..."
     fi
     if [[ "$WITH_SLM" == "true" ]]; then
-        ensure_env_key MEMORY_EMBED_URL "http://flai-memory-embed:8767"
-        info "Enabling memory embedding sidecar in .env..."
+        if [[ "$ENV_EXISTED" != "true" || "$STRICT_STACK" == "true" || "$SLM_FLAG_SET" == "true" ]]; then
+            ensure_env_key MEMORY_EMBED_URL "http://flai-memory-embed:8767"
+            info "Enabling memory embedding sidecar in .env..."
+        else
+            info "Keeping memory embedding sidecar setting: an existing .env is not rewritten (pass --with-slm or --without-slm explicitly)."
+        fi
     else
+        # Explicit --without-slm must win over the additive-update guard.
+        local slm_keep_saved="$KEEP_ENV_KEYS"
+        KEEP_ENV_KEYS=false
         disable_env_key MEMORY_EMBED_URL "Disabling memory embedding sidecar in .env..."
+        KEEP_ENV_KEYS="$slm_keep_saved"
     fi
     if [[ "$VOICE_BACKEND" == "kokoro" ]]; then
         enable_env_key KOKORO_URL "Enabling TTS (Kokoro) in .env..."
+        local voice_keep_saved="$KEEP_ENV_KEYS"
+        KEEP_ENV_KEYS=false
         disable_env_key PIPER_URL "Disabling TTS (Piper) in .env..."
+        KEEP_ENV_KEYS="$voice_keep_saved"
     elif [[ "$VOICE_BACKEND" == "piper" ]]; then
         enable_env_key PIPER_URL "Enabling TTS (Piper) in .env..."
+        local voice_keep_saved="$KEEP_ENV_KEYS"
+        KEEP_ENV_KEYS=false
         disable_env_key KOKORO_URL "Disabling TTS (Kokoro) in .env..."
+        KEEP_ENV_KEYS="$voice_keep_saved"
     else
         disable_env_key KOKORO_URL "Disabling TTS (Kokoro) in .env..."
         disable_env_key PIPER_URL "Disabling TTS (Piper) in .env..."
@@ -223,7 +271,7 @@ enable_env_features() {
         set_env_key_value MUSIC_URL http://flai-music:8001
         info "Music generation enabled (ACE-Step 1.5, flai-music)"
     else
-        set_env_key_value MUSIC_URL ""
+        set_optional_env_key MUSIC_URL ""
     fi
     # Every voice profile starts the isolator, so an install that can transcribe
     # can also clean. An empty value is the fallback for a stack without it.
@@ -233,19 +281,37 @@ enable_env_features() {
         set_env_key_value STEM_SEPARATION_URL http://flai-stem-separator:8003
         info "Stem separation enabled (Demucs htdemucs, flai-stem-separator)"
     else
-        set_env_key_value STEM_SEPARATION_URL ""
+        set_optional_env_key STEM_SEPARATION_URL ""
     fi
     if [[ "$WITH_SVG_TRACE" == "true" ]]; then
         set_env_key_value SVG_TRACE_URL http://flai-svg-trace:8010
         info "Image-to-SVG tracing enabled (Unlimited-SVG, flai-svg-trace)"
     else
-        set_env_key_value SVG_TRACE_URL ""
+        set_optional_env_key SVG_TRACE_URL ""
+    fi
+    if [[ "$WITH_DOCLING" == "true" ]]; then
+        set_env_key_value DOCLING_ENABLED true
+        set_env_key_value DOCLING_URL http://flai-docling:8030
+        ensure_sidecar_token DOCLING_API_TOKEN
+        info "Docling document parsing enabled (flai-docling)"
+    else
+        set_optional_env_key DOCLING_ENABLED false
+        set_optional_env_key DOCLING_URL ""
+    fi
+    if [[ "$WITH_CODE_INTERPRETER" == "true" ]]; then
+        set_env_key_value CODE_INTERPRETER_ENABLED true
+        set_env_key_value CODE_INTERPRETER_URL http://flai-code-interpreter:8031
+        ensure_sidecar_token CODE_INTERPRETER_API_TOKEN
+        info "Code interpreter enabled (flai-code-interpreter)"
+    else
+        set_optional_env_key CODE_INTERPRETER_ENABLED false
+        set_optional_env_key CODE_INTERPRETER_URL ""
     fi
     if [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]]; then
         set_env_key_value WEMM_VIDEO_URL http://flai-wemm:8020
         info "Video understanding enabled (WeMM-Video 2B, flai-wemm)"
     else
-        set_env_key_value WEMM_VIDEO_URL ""
+        set_optional_env_key WEMM_VIDEO_URL ""
     fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
@@ -825,6 +891,21 @@ detect_cuda() {
            LLAMA_SWAP_DISABLE_REQUIRE LTX_DISABLE_REQUIRE SD_DISABLE_REQUIRE GPU_SUPPORTED
 }
 
+profile_once() {
+    case " $PROFILES " in
+        *" --profile $1 "*) ;;
+        *) PROFILES="$PROFILES --profile $1" ;;
+    esac
+}
+
+env_key_active() {
+    grep -qE "^${1}=.+" .env 2>/dev/null
+}
+
+env_key_true() {
+    grep -qE "^${1}=(true|1|yes|TRUE|YES)$" .env 2>/dev/null
+}
+
 # ── Stack resolution (COMPOSE_FILE, PROFILES) ──
 resolve_stack() {
     PROFILES=""
@@ -846,6 +927,8 @@ resolve_stack() {
     [[ "$WITH_MUSIC" == "true" ]] && PROFILES="$PROFILES --profile with-music"
     [[ "$WITH_STEMS" == "true" ]] && PROFILES="$PROFILES --profile with-stems"
     [[ "$WITH_SVG_TRACE" == "true" ]] && PROFILES="$PROFILES --profile with-svg-trace"
+    [[ "$WITH_DOCLING" == "true" ]] && PROFILES="$PROFILES --profile with-docling"
+    [[ "$WITH_CODE_INTERPRETER" == "true" ]] && PROFILES="$PROFILES --profile with-code-interpreter"
     [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]] && PROFILES="$PROFILES --profile with-video-understand"
 
     # Platform: --platform/--gpu-*, else FLAI_PLATFORM from the environment, else
@@ -889,6 +972,58 @@ resolve_stack() {
             exit 1
             ;;
     esac
+
+    if [[ "$ENV_EXISTED" == "true" && "$STRICT_STACK" != "true" ]]; then
+        # An additive update keeps the services the existing .env runs. Restore
+        # their profiles from the last deployment record, then supplement from
+        # active .env keys (covers installs made before the state file existed).
+        if [[ -f "$DEPLOY_STATE_FILE" ]]; then
+            local saved_profiles saved_tokens token
+            saved_profiles=$(state_value PROFILES || true)
+            read -r -a saved_tokens <<< "$saved_profiles"
+            for token in "${saved_tokens[@]}"; do
+                case "$token" in
+                    with-slm) env_key_active MEMORY_EMBED_URL && profile_once "$token" ;;
+                    with-search) env_key_active SEARXNG_URL && profile_once "$token" ;;
+                    with-crawler) env_key_true CRAWL_ENABLED && profile_once "$token" ;;
+                    with-net-tools) env_key_true NET_TOOLS_ENABLED && profile_once "$token" ;;
+                    with-voice-piper) env_key_active PIPER_URL && profile_once "$token" ;;
+                    with-voice-kokoro) env_key_active KOKORO_URL && profile_once "$token" ;;
+                    with-music) env_key_active MUSIC_URL && profile_once "$token" ;;
+                    with-stems) env_key_active STEM_SEPARATION_URL && profile_once "$token" ;;
+                    with-svg-trace) env_key_active SVG_TRACE_URL && profile_once "$token" ;;
+                    with-docling) env_key_true DOCLING_ENABLED && env_key_active DOCLING_URL && profile_once "$token" ;;
+                    with-code-interpreter) env_key_true CODE_INTERPRETER_ENABLED && env_key_active CODE_INTERPRETER_URL && profile_once "$token" ;;
+                    with-video-understand) env_key_active WEMM_VIDEO_URL && profile_once "$token" ;;
+                    with-video|with-video-wan)
+                        if [[ "${VIDEO_FLAG_EXPLICIT:-false}" != "true" ]]; then profile_once "$token"; fi ;;
+                    with-image-gen|with-rag) profile_once "$token" ;;
+                esac
+            done
+        fi
+        if [[ "${VIDEO_FLAG_EXPLICIT:-false}" != "true" && "$VIDEO_BACKEND" == "wan" ]]; then
+            env_key_active WAN_VIDEO_URL && profile_once with-video-wan
+        fi
+        env_key_active SEARXNG_URL && profile_once with-search
+        env_key_true CRAWL_ENABLED && profile_once with-crawler
+        env_key_true NET_TOOLS_ENABLED && profile_once with-net-tools
+        env_key_active MEMORY_EMBED_URL && profile_once with-slm
+        env_key_active PIPER_URL && profile_once with-voice-piper
+        env_key_active KOKORO_URL && profile_once with-voice-kokoro
+        env_key_active MUSIC_URL && profile_once with-music
+        env_key_active STEM_SEPARATION_URL && profile_once with-stems
+        env_key_active SVG_TRACE_URL && profile_once with-svg-trace
+        env_key_true DOCLING_ENABLED && env_key_active DOCLING_URL && profile_once with-docling
+        env_key_true CODE_INTERPRETER_ENABLED && env_key_active CODE_INTERPRETER_URL && profile_once with-code-interpreter
+        env_key_active WEMM_VIDEO_URL && profile_once with-video-understand
+        if command -v docker >/dev/null 2>&1; then
+            local running_containers
+            running_containers=$(docker ps --format '{{.Names}}' 2>/dev/null || true)
+            grep -qx 'flai-qdrant' <<< "$running_containers" && profile_once with-rag
+            grep -qx 'flai-sd' <<< "$running_containers" && profile_once with-image-gen
+            grep -qx 'flai-ltxvideo' <<< "$running_containers" && [[ "${VIDEO_FLAG_EXPLICIT:-false}" != "true" ]] && profile_once with-video
+        fi
+    fi
 
     # The choice is written to .env: the container has neither rocm-smi nor
     # vulkaninfo, so the app trusts this value and keeps the probes as a
@@ -1020,7 +1155,7 @@ build_and_launch() {
 
     # Clean up old containers to avoid runtime conflicts
     info "Stopping old containers (if any)..."
-    docker compose -f "$COMPOSE_FILE" down --remove-orphans 2>/dev/null || true
+    docker compose -f "$COMPOSE_FILE" --profile "*" down --remove-orphans 2>/dev/null || true
 
     export FLAI_IMAGE_TAG="$IMAGE_TAG"
     export FLAI_IMAGE_REGISTRY="$IMAGE_REGISTRY"
@@ -1104,7 +1239,7 @@ build_and_launch() {
     local STATUS
     STATUS=$(curl -s http://localhost:5000/health 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))" 2>/dev/null || echo "unreachable")
     if [[ "$STATUS" == "ok" ]]; then
-        info "FLAI v14.2 is running! Open http://localhost:5000 in your browser."
+        info "FLAI v14.3 is running! Open http://localhost:5000 in your browser."
     else
         warn "Health check returned: $STATUS — check 'docker compose logs' for details."
     fi
@@ -1120,7 +1255,7 @@ run_tests() {
 # ── Usage ──
 usage() {
     cat <<'USAGE'
-FLAI v14.2 — Deployment Script
+FLAI v14.3 — Deployment Script
 
 Usage: ./deploy.sh [OPTIONS]
 
@@ -1129,6 +1264,8 @@ Options:
   --with-voice-piper  Deploy Whisper ASR + Piper TTS (same as --with-voice)
   --with-stems        Deploy Demucs stem separation (vocals / accompaniment)
   --with-svg-trace    Deploy image-to-SVG tracing (Unlimited-SVG, CPU sidecar)
+  --with-docling      Deploy the Docling sidecar (structured PDF/DOCX extraction)
+  --with-code-interpreter  Deploy the run_python sandbox (pandas/matplotlib/openpyxl)
   --with-video-understand  Deploy video understanding (WeMM-Video 2B, GPU sidecar)
   --with-voice-kokoro Deploy Whisper ASR + Kokoro TTS (higher quality, ~6 GB RAM)
                       (mutually exclusive with --with-voice-piper)
@@ -1211,10 +1348,13 @@ WITH_IMAGE_GEN=false
 WITH_VIDEO=false
 WITH_MUSIC=false
 WITH_SLM=true
+SLM_FLAG_SET=false
 WITH_SEARCH=false
 WITH_CRAWLER=false
 WITH_STEMS=false
 WITH_SVG_TRACE=false
+WITH_DOCLING=false
+WITH_CODE_INTERPRETER=false
 WITH_VIDEO_UNDERSTAND=false
 WITH_NET_TOOLS=false
 DOWNLOAD_MODELS=false
@@ -1224,6 +1364,7 @@ DOWN=false
 ROLLBACK=false
 TWO_MODELS=false
 STRICT_STACK=false
+VIDEO_FLAG_EXPLICIT=false
 SKIP_DISK_CHECK=false
 ENV_EXISTED=false
 FLAI_PLATFORM="${FLAI_PLATFORM:-}"
@@ -1232,7 +1373,7 @@ FORCE_BUILD=false
 IMAGE_REGISTRY="${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}"
 IMAGE_MIRROR="${FLAI_IMAGE_MIRROR:-docker.io/barval}"
 DEFAULT_IMAGE_VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' app/config.py 2>/dev/null | head -1 || true)
-IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.2}}"
+IMAGE_TAG="${FLAI_IMAGE_TAG:-${DEFAULT_IMAGE_VERSION:-14.3}}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -1240,15 +1381,17 @@ for arg in "$@"; do
         --with-voice-kokoro)             VOICE_KOKORO=true ;;
         --with-rag)                      WITH_RAG=true ;;
         --with-image-gen)                WITH_IMAGE_GEN=true ;;
-        --with-video)                    WITH_VIDEO=true; VIDEO_USE_LTX=true ;;
-        --with-video-wan)                WITH_VIDEO=true; VIDEO_USE_WAN=true ;;
+        --with-video)                    WITH_VIDEO=true; VIDEO_USE_LTX=true; VIDEO_FLAG_EXPLICIT=true ;;
+        --with-video-wan)                WITH_VIDEO=true; VIDEO_USE_WAN=true; VIDEO_FLAG_EXPLICIT=true ;;
         --with-music)                    WITH_MUSIC=true ;;
         --with-slm)                      WITH_SLM=true ;;
-        --without-slm)                   WITH_SLM=false ;;
+        --without-slm)                   WITH_SLM=false; SLM_FLAG_SET=true ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;
         --with-stems)                    WITH_STEMS=true ;;
         --with-svg-trace)                WITH_SVG_TRACE=true ;;
+        --with-docling)                  WITH_DOCLING=true ;;
+        --with-code-interpreter)         WITH_CODE_INTERPRETER=true ;;
         --with-video-understand)         WITH_VIDEO_UNDERSTAND=true ;;
         --with-net-tools)                 WITH_NET_TOOLS=true ;;
         --cpu)                           FLAI_PLATFORM=cpu ;;
@@ -1380,6 +1523,107 @@ run_rollback() {
     info "Rollback complete: FLAI now runs image tag $prev (backup: $dump)."
 }
 
+# ── PostgreSQL major-version migration ──
+# A major PostgreSQL image bump (for example 18 -> 19) cannot start on the
+# previous data directory. Dump the old database, archive the old volume, start
+# the new image on a fresh volume and restore the dump before the stack comes up.
+postgres_volume_name() {
+    local project
+    project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' flai-postgres 2>/dev/null || true)
+    if [[ -z "$project" || "$project" == "<no value>" ]]; then
+        project=$(basename "$SCRIPT_DIR")
+    fi
+    printf '%s_postgres_data\n' "$project"
+}
+
+detect_postgres_image_major() {
+    local major=""
+    major=$(docker compose -f "$COMPOSE_FILE" config 2>/dev/null \
+        | sed -n 's/^[[:space:]]*image:[[:space:]]*postgres:\([0-9][0-9]*\).*/\1/p' | head -1)
+    if [[ -z "$major" ]]; then
+        major=$(grep -hEo 'postgres:[0-9]+' "$COMPOSE_FILE" docker-compose.gpu.base.yml docker-compose.cpu.yml 2>/dev/null \
+            | head -1 | cut -d: -f2)
+    fi
+    printf '%s\n' "$major"
+}
+
+detect_existing_postgres_major() {
+    local volume="$1" helper_image="$2" versions major=""
+    versions=$(docker run --rm --entrypoint sh -v "${volume}:/var/lib/postgresql:ro" "$helper_image" -c \
+        'for f in /var/lib/postgresql/*/docker/PG_VERSION /var/lib/postgresql/data/PG_VERSION /var/lib/postgresql/PG_VERSION; do [ -f "$f" ] && printf "%s %s\n" "$f" "$(cat "$f")"; done' 2>/dev/null || true)
+    [[ -n "$versions" ]] || return 1
+    major=$(printf '%s\n' "$versions" | awk '{print $2}' | sort -n | tail -1)
+    printf '%s\n' "$major"
+}
+
+migrate_postgres_major_if_needed() {
+    local volume target_major old_major helper_image pg_user pg_db ts dump backup status attempt
+    volume=$(postgres_volume_name)
+    docker volume inspect "$volume" >/dev/null 2>&1 || return 0
+    target_major=$(detect_postgres_image_major)
+    [[ "$target_major" =~ ^[0-9]+$ ]] || return 0
+    helper_image=$(docker inspect --format '{{.Config.Image}}' flai-postgres 2>/dev/null || true)
+    if [[ -z "$helper_image" || "$helper_image" == "<no value>" ]]; then
+        helper_image="postgres:${target_major}-alpine"
+    fi
+    old_major=$(detect_existing_postgres_major "$volume" "$helper_image" || true)
+    [[ -n "$old_major" ]] || return 0
+    [[ "$old_major" == "$target_major" ]] && return 0
+    if (( old_major > target_major )); then
+        error "PostgreSQL volume $volume holds version $old_major, newer than the configured $target_major — downgrade is not supported."
+    fi
+    info "PostgreSQL major upgrade detected: $old_major -> $target_major."
+    pg_user=$(sed -n 's/^POSTGRES_USER=//p' .env 2>/dev/null | head -1)
+    pg_db=$(sed -n 's/^POSTGRES_DB=//p' .env 2>/dev/null | head -1)
+    pg_user="${pg_user:-flai}"
+    pg_db="${pg_db:-flai}"
+    if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'flai-postgres'; then
+        error "PostgreSQL $old_major data needs migration to $target_major, but flai-postgres is not running. Start the existing stack first so the backup can be taken, then rerun ./deploy.sh."
+    fi
+    mkdir -p backups
+    ts=$(date +%Y-%m-%d_%H-%M-%S)
+    dump="backups/pre-pg-migration_${ts}.sql"
+    backup="backups/postgres_data_pg${old_major}_${ts}.tar.gz"
+    info "Backing up the PostgreSQL $old_major database to $dump..."
+    if ! docker exec flai-postgres pg_dump -U "$pg_user" -d "$pg_db" > "$dump"; then
+        rm -f "$dump"
+        error "PostgreSQL backup failed — aborting before touching the volume."
+    fi
+    if [[ ! -s "$dump" ]]; then
+        rm -f "$dump"
+        error "PostgreSQL backup is empty — aborting before touching the volume."
+    fi
+    info "Archiving the PostgreSQL $old_major volume to $backup..."
+    if ! docker run --rm --entrypoint tar -v "${volume}:/var/lib/postgresql:ro" "$helper_image" \
+        czf - -C /var/lib/postgresql . > "$backup"; then
+        rm -f "$backup"
+        error "Could not archive the old PostgreSQL volume — aborting before stopping the database."
+    fi
+    if [[ ! -s "$backup" ]]; then
+        rm -f "$backup"
+        error "The old PostgreSQL volume archive is empty — aborting before stopping the database."
+    fi
+    info "Stopping web and PostgreSQL to replace the data volume..."
+    docker stop flai-web flai-postgres >/dev/null 2>&1 || true
+    docker rm flai-postgres >/dev/null 2>&1 || true
+    docker volume rm "$volume" >/dev/null
+    info "Starting fresh PostgreSQL $target_major and restoring the dump..."
+    docker compose -f "$COMPOSE_FILE" up -d postgres
+    status=""
+    for attempt in $(seq 1 60); do
+        status=$(docker inspect -f '{{.State.Health.Status}}' flai-postgres 2>/dev/null || true)
+        [[ "$status" == "healthy" ]] && break
+        sleep 2
+    done
+    if [[ "$status" != "healthy" ]]; then
+        error "PostgreSQL $target_major did not become healthy — the dump is at $dump and the old volume archive at $backup."
+    fi
+    if ! docker exec -i flai-postgres psql -v ON_ERROR_STOP=1 -U "$pg_user" -d "$pg_db" < "$dump" >/dev/null; then
+        error "Restoring the PostgreSQL dump failed — the dump is at $dump and the old volume archive at $backup."
+    fi
+    info "PostgreSQL migrated to $target_major (dump: $dump, old volume: $backup)."
+}
+
 resolve_models_mode() {
     if [[ "$MODELS_MODE" == "ask" ]]; then
         if [[ -t 0 ]]; then
@@ -1406,7 +1650,7 @@ resolve_models_mode() {
 
 main() {
     echo "============================================"
-    echo "  FLAI v14.2 — Deployment Script"
+    echo "  FLAI v14.3 — Deployment Script"
     echo "============================================"
     echo ""
 
@@ -1452,6 +1696,7 @@ main() {
         [[ "$VOICE_BACKEND" != "" ]] && download_whisper_models
     fi
 
+    migrate_postgres_major_if_needed
     if build_and_launch; then
         save_deploy_state
     else

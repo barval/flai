@@ -299,13 +299,24 @@ function renderDocItem(doc) {
     const graphAvailable = doc.index_status === 'indexed' || doc.index_status === 'stale';
     // The graph is readable for a shared document too, so its button sits
     // outside the owner-only block.
+    // First row: status, document name and the delete action at the end.
+    const deleteAction = sharedBy
+        ? ''
+        : `<button class="delete-document-button" title="${t('delete_document')}">🗑️</button>`;
+    // Third row: embedding/description model, share audience, graph, share,
+    // versions, move, and the index switch of a generated document.
     const documentActions = `<div class="document-actions">
                 ${graphAvailable ? `<button class="graph-document-button" data-graph-doc="${doc.id}" title="${t('documents_view_in_graph')}">🕸️</button>` : ''}
                 ${doc.source === 'generated' && !sharedBy ? `<button class="versions-document-button" title="${t('documents_versions')}">🕘</button>` : ''}
                 ${sharedBy ? '' : `<button class="share-document-button" title="${t('documents_share')}">👥</button>
-                <button class="move-document-button" title="${t('folder_move')}">➤ 📂</button>
-                <button class="delete-document-button" title="${t('delete_document')}">🗑️</button>`}
+                <button class="move-document-button" title="${t('folder_move')}">➤ 📂</button>`}
             </div>`;
+    const indexToggle = doc.source === 'generated' && !String(doc.filename || '').toLowerCase().endsWith('.svg')
+        ? `<label class="doc-index-toggle" title="${escapeHtml(t('documents_index_hint'))}">
+                    <input type="checkbox" class="doc-index-check" data-document-id="${escapeHtml(doc.id)}"${doc.index_status && doc.index_status !== 'not_indexed' ? ' checked' : ''}>
+                    ${escapeHtml(t('documents_index_toggle'))}${doc.index_status === 'stale' ? ` · ${escapeHtml(t('documents_index_stale'))}` : ''}
+                </label>`
+        : '';
 
     return `
     <div class="document-item${showRlm ? ' rlm-selected' : ''}${sharedBy ? ' document-shared' : ''}" data-document-id="${doc.id}" data-document-name="${escapeHtml(doc.filename)}" data-index-status="${escapeHtml(doc.index_status || '')}" data-folder-id="${escapeHtml(doc.folder_id || '')}" draggable="${sharedBy ? 'false' : 'true'}">
@@ -314,21 +325,24 @@ function renderDocItem(doc) {
                 <input type="checkbox" class="doc-check" data-document-id="${doc.id}"${docChecked ? ' checked' : ''}>
             </label>
             <div class="document-info">
-                <div class="document-title">
+                <div class="document-row document-row-title document-title">
                     <span class="${iconClass}" title="${statusTitle}${queuePosition > 0 ? ` (#${queuePosition})` : ''}">${isPending && queuePosition > 0 ? `⏳ ${queuePosition}` : statusIcon}</span>
-                    ${escapeHtml(doc.filename)}${sharedBadge}<span class="rlm-marker">${showRlm ? ' ✓' : ''}</span>
+                    <span class="document-name">${escapeHtml(doc.filename)}</span>
+                    <span class="rlm-marker">${showRlm ? ' ✓' : ''}</span>
+                    ${deleteAction}
                 </div>
-                <div class="document-date">📅 ${dateStr} ${fileSizeFormatted ? '[' + fileSizeFormatted + ']' : ''}<span class="doc-live-timer"${indexingStartTimestamp}>${statusIndicator || processingTimeStr}</span></div>
-                ${embeddingLine}
-                ${descriptionLine}
-            </div>
-            <div class="document-side">
-                ${documentActions}
-                ${doc.source === 'generated' && !String(doc.filename || '').toLowerCase().endsWith('.svg') ? `
-                <label class="doc-index-toggle" title="${escapeHtml(t('documents_index_hint'))}">
-                    <input type="checkbox" class="doc-index-check" data-document-id="${escapeHtml(doc.id)}"${doc.index_status && doc.index_status !== 'not_indexed' ? ' checked' : ''}>
-                    ${escapeHtml(t('documents_index_toggle'))}${doc.index_status === 'stale' ? ` · ${escapeHtml(t('documents_index_stale'))}` : ''}
-                </label>` : ''}
+                <div class="document-row document-row-meta">
+                    <span class="document-date">📅 ${dateStr}</span>
+                    ${fileSizeFormatted ? `<span class="document-size">[${fileSizeFormatted}]</span>` : ''}
+                    <span class="doc-live-timer"${indexingStartTimestamp}>${statusIndicator || processingTimeStr}</span>
+                </div>
+                <div class="document-row document-row-footer document-side">
+                    ${embeddingLine}
+                    ${descriptionLine}
+                    ${sharedBadge}
+                    ${indexToggle}
+                    ${documentActions}
+                </div>
             </div>
         </div>
     </div>
@@ -1029,6 +1043,7 @@ function setPreviewMode(active, name) {
     const styleDropdown = document.querySelector('.response-style-dropdown');
     const divider = document.querySelector('.header-divider');
     const saveChat = document.getElementById('save-chat-button');
+    const closePreview = document.getElementById('close-document-preview-button');
     const saveDocument = document.getElementById('save-document-button');
     const stopTask = document.getElementById('stop-task-button');
     const retryTask = document.getElementById('retry-task-button');
@@ -1039,6 +1054,9 @@ function setPreviewMode(active, name) {
     const inputArea = document.querySelector('.message-input');
 
     if (active) {
+        if (typeof window.closeVoiceDialog === 'function' && typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) {
+            window.closeVoiceDialog(true);
+        }
         document.body.classList.add('document-preview-mode');
         if (chatTitle) chatTitle.classList.add('hidden');
         if (taskTitle) taskTitle.classList.add('hidden');
@@ -1053,6 +1071,7 @@ function setPreviewMode(active, name) {
         if (styleDropdown) styleDropdown.style.display = 'none';
         if (divider) divider.style.display = 'none';
         if (saveChat) saveChat.style.display = 'none';
+        if (closePreview) closePreview.classList.remove('hidden');
         if (saveDocument) saveDocument.style.display = 'inline-flex';
         if (stopTask) stopTask.style.display = 'none';
         if (retryTask) retryTask.style.display = 'none';
@@ -1076,6 +1095,7 @@ function setPreviewMode(active, name) {
         if (styleDropdown) styleDropdown.style.display = '';
         if (divider) divider.style.display = '';
         if (saveChat) saveChat.style.display = '';
+        if (closePreview) closePreview.classList.add('hidden');
         if (saveDocument) saveDocument.style.display = 'none';
         if (stopTask) stopTask.style.display = '';
         if (retryTask) retryTask.style.display = 'none';
@@ -1181,7 +1201,7 @@ function openDocumentVersions(docId, docName) {
         .catch(() => { body.textContent = t('documents_no_versions'); });
 }
 
-function openDocumentPreview(docId, docName) {
+function openDocumentPreview(docId, docName, highlightChunk) {
     if (!docId) return;
     // The preview is its own main-window mode; a task view must release it.
     if (typeof closeTaskView === 'function') closeTaskView(true);
@@ -1189,11 +1209,20 @@ function openDocumentPreview(docId, docName) {
     if (sidebar) sidebar.classList.remove('panel-open');
     previewDocId = docId;
     previewDocName = docName;
+    const chunkNumber = (highlightChunk === undefined || highlightChunk === null || highlightChunk === '')
+        ? null : Number(highlightChunk);
+    const targetChunk = chunkNumber !== null && !Number.isNaN(chunkNumber) ? chunkNumber : null;
     setPreviewMode(true, docName);
     const saveButton = document.getElementById('save-document-button');
     if (saveButton) {
         saveButton.onclick = function() {
             if (previewDocId) window.location.href = '/api/documents/' + encodeURIComponent(previewDocId);
+        };
+    }
+    const backButton = document.getElementById('close-document-preview-button');
+    if (backButton) {
+        backButton.onclick = function() {
+            closeDocumentPreview();
         };
     }
     const box = document.getElementById('document-preview');
@@ -1206,14 +1235,14 @@ function openDocumentPreview(docId, docName) {
                 previewDocName = data.filename;
                 setPreviewMode(true, data.filename);
             }
-            renderDocumentPreview(data);
+            renderDocumentPreview(data, targetChunk);
         })
         .catch(err => {
             if (box) box.textContent = t('document_preview_failed') + ': ' + err.message;
         });
 }
 
-function renderDocumentPreview(data) {
+function renderDocumentPreview(data, highlightChunk = null) {
     const box = document.getElementById('document-preview');
     if (!box) return;
     box.innerHTML = '';
@@ -1233,51 +1262,147 @@ function renderDocumentPreview(data) {
         pre.textContent = data.text || '';
         box.appendChild(pre);
     } else if (data.kind === 'pdf') {
-        const openLink = document.createElement('a');
-        openLink.className = 'document-preview-open';
-        openLink.href = data.url;
-        openLink.target = '_blank';
-        openLink.rel = 'noopener';
-        openLink.textContent = '↗ ' + t('document_open_pdf');
-        box.appendChild(openLink);
-        const pages = Number(data.pages) || 0;
-        const maxPages = Number(data.max_pages) || pages;
-        const mobile = typeof window.isMobileViewport === 'function' && window.isMobileViewport();
-        if (mobile) {
-            // Chrome for Android cannot render a PDF in an iframe (it shows
-            // «This content is blocked»); the server renders page images.
-            if (pages > 0) {
-                const pagesBox = document.createElement('div');
-                pagesBox.className = 'document-preview-pages';
-                const last = Math.min(pages, maxPages);
-                for (let n = 1; n <= last; n += 1) {
-                    const pageImg = document.createElement('img');
-                    pageImg.className = 'document-preview-page';
-                    pageImg.loading = 'lazy';
-                    pageImg.src = (data.page_url || '') + n;
-                    pageImg.alt = (data.filename || '') + ' — ' + n;
-                    pagesBox.appendChild(pageImg);
-                }
-                box.appendChild(pagesBox);
-                if (pages > last) {
+        const content = document.createElement('div');
+        content.className = 'document-preview-content';
+        const docIdForText = previewDocId;
+        const citedChunk = (highlightChunk === null || highlightChunk === undefined)
+            ? null : Number(highlightChunk);
+        const showPdf = () => {
+            content.innerHTML = '';
+            const openLink = document.createElement('a');
+            openLink.className = 'document-preview-open';
+            openLink.href = data.url;
+            openLink.target = '_blank';
+            openLink.rel = 'noopener';
+            openLink.textContent = '↗ ' + t('document_open_pdf');
+            content.appendChild(openLink);
+            const pages = Number(data.pages) || 0;
+            const maxPages = Number(data.max_pages) || pages;
+            const mobile = typeof window.isMobileViewport === 'function' && window.isMobileViewport();
+            if (mobile) {
+                // Chrome for Android cannot render a PDF in an iframe (it shows
+                // «This content is blocked»); the server renders page images.
+                if (pages > 0) {
+                    const pagesBox = document.createElement('div');
+                    pagesBox.className = 'document-preview-pages';
+                    const last = Math.min(pages, maxPages);
+                    for (let n = 1; n <= last; n += 1) {
+                        const pageImg = document.createElement('img');
+                        pageImg.className = 'document-preview-page';
+                        pageImg.loading = 'lazy';
+                        pageImg.src = (data.page_url || '') + n;
+                        pageImg.alt = (data.filename || '') + ' — ' + n;
+                        pagesBox.appendChild(pageImg);
+                    }
+                    content.appendChild(pagesBox);
+                    if (pages > last) {
+                        const note = document.createElement('div');
+                        note.className = 'document-preview-note';
+                        note.textContent = 'ℹ️ ' + formatString(t('document_preview_pages_capped'), { n: last });
+                        content.appendChild(note);
+                    }
+                } else {
                     const note = document.createElement('div');
                     note.className = 'document-preview-note';
-                    note.textContent = 'ℹ️ ' + formatString(t('document_preview_pages_capped'), { n: last });
-                    box.appendChild(note);
+                    note.textContent = t('document_preview_unavailable');
+                    content.appendChild(note);
                 }
             } else {
-                const note = document.createElement('div');
-                note.className = 'document-preview-note';
-                note.textContent = t('document_preview_unavailable');
-                box.appendChild(note);
+                const frame = document.createElement('iframe');
+                frame.className = 'document-preview-frame';
+                frame.src = data.url;
+                frame.title = data.filename || '';
+                content.appendChild(frame);
             }
-        } else {
-            const frame = document.createElement('iframe');
-            frame.className = 'document-preview-frame';
-            frame.src = data.url;
-            frame.title = data.filename || '';
-            box.appendChild(frame);
+        };
+        const showText = () => {
+            content.textContent = '…';
+            fetch(data.text_url)
+                .then(res => res.json().catch(() => ({})))
+                .then(payload => {
+                    if (!previewDocId || previewDocId !== docIdForText) return;
+                    content.innerHTML = '';
+                    if (payload.error) {
+                        content.textContent = payload.error;
+                        return;
+                    }
+                    if (!String(payload.text || '').trim() && !(Array.isArray(payload.chunks) && payload.chunks.length)) {
+                        content.textContent = t('document_preview_unavailable');
+                        return;
+                    }
+                    const note = document.createElement('div');
+                    note.className = 'document-preview-note';
+                    note.textContent = citedChunk !== null && !Number.isNaN(citedChunk)
+                        ? 'ℹ️ ' + formatString(t('document_citation_chunk'), { n: citedChunk + 1 })
+                        : 'ℹ️ ' + t('document_extracted_text');
+                    content.appendChild(note);
+                    const chunks = Array.isArray(payload.chunks) ? payload.chunks : [];
+                    if (chunks.length) {
+                        chunks.forEach(chunk => {
+                            const block = document.createElement('div');
+                            block.className = 'document-preview-chunk';
+                            block.dataset.chunkIndex = String(chunk.index);
+                            const isCited = citedChunk !== null && !Number.isNaN(citedChunk)
+                                && Number(chunk.index) === citedChunk;
+                            if (isCited) block.classList.add('document-citation-hit');
+                            const pre = document.createElement('pre');
+                            pre.className = 'document-preview-text';
+                            pre.textContent = chunk.text || '';
+                            block.appendChild(pre);
+                            content.appendChild(block);
+                        });
+                        if (citedChunk !== null && !Number.isNaN(citedChunk)) {
+                            setTimeout(() => {
+                                const hit = content.querySelector('.document-citation-hit');
+                                if (hit) hit.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                            }, 0);
+                        }
+                    } else {
+                        const pre = document.createElement('pre');
+                        pre.className = 'document-preview-text';
+                        pre.textContent = payload.text;
+                        content.appendChild(pre);
+                    }
+                    if (payload.truncated) {
+                        const truncated = document.createElement('div');
+                        truncated.className = 'document-preview-note';
+                        truncated.textContent = 'ℹ️ ' + t('document_preview_truncated');
+                        content.appendChild(truncated);
+                    }
+                })
+                .catch(err => {
+                    content.textContent = t('document_preview_failed') + ': ' + err.message;
+                });
+        };
+        const startInText = citedChunk !== null && !Number.isNaN(citedChunk);
+        if (data.text_url) {
+            const tabs = document.createElement('div');
+            tabs.className = 'document-preview-tabs';
+            const pdfTab = document.createElement('button');
+            pdfTab.type = 'button';
+            pdfTab.className = 'document-preview-tab' + (startInText ? '' : ' active');
+            pdfTab.textContent = t('document_preview_pdf');
+            const textTab = document.createElement('button');
+            textTab.type = 'button';
+            textTab.className = 'document-preview-tab' + (startInText ? ' active' : '');
+            textTab.textContent = t('document_extracted_text');
+            pdfTab.addEventListener('click', () => {
+                pdfTab.classList.add('active');
+                textTab.classList.remove('active');
+                showPdf();
+            });
+            textTab.addEventListener('click', () => {
+                textTab.classList.add('active');
+                pdfTab.classList.remove('active');
+                showText();
+            });
+            tabs.appendChild(pdfTab);
+            tabs.appendChild(textTab);
+            box.appendChild(tabs);
         }
+        box.appendChild(content);
+        if (startInText && data.text_url) showText();
+        else showPdf();
     } else if (data.kind === 'html') {
         // The panel shows the page's source; running stored HTML inside the
         // logged-in panel would be stored XSS. ▶ opens the saved file in its own

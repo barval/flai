@@ -139,6 +139,34 @@ def update_user_storage(user_id: str, delta_bytes: int) -> None:
         logging.getLogger(__name__).warning(f"Failed to update user storage: {e}")
 
 
+def _session_search_first_match(session_id: str, query: str) -> int | None:
+    """Message id of the newest match behind a session search result."""
+    needle = str(query or "").strip()
+    if not needle:
+        return None
+    like = f"%{needle}%"
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute(
+            """
+            SELECT id
+            FROM messages
+            WHERE session_id = %s
+              AND role IN ('user', 'assistant')
+              AND (
+                  to_tsvector('simple', left(coalesce(content, ''), 20000))
+                      @@ plainto_tsquery('simple', %s)
+                  OR content ILIKE %s
+              )
+            ORDER BY timestamp DESC, id DESC
+            LIMIT 1
+            """,
+            (session_id, needle, like),
+        )
+        row = c.fetchone()
+    return int(row["id"]) if row else None
+
+
 def get_user_sessions(
     user_id: str,
     query: str = "",
@@ -216,6 +244,8 @@ def get_user_sessions(
                         if current_app.config.get("TIMEZONE") and dt.tzinfo is None:
                             dt = current_app.config["TIMEZONE"].localize(dt)
                         session_dict[key] = dt.isoformat()
+            if query:
+                session_dict["match_id"] = _session_search_first_match(str(session_dict["id"]), query)
             sessions.append(session_dict)
         return sessions
 

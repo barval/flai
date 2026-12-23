@@ -169,7 +169,21 @@ startSseWatchdog();
 startSseReconcile();
 
 function handleEvent(event) {
+    try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('flai-voice-event', { detail: event }));
+        }
+    } catch (e) {
+        // voice-dialog hooks are optional
+    }
     switch (event.type) {
+        case 'voice_stage':
+            if (typeof window.onVoiceDialogStage === 'function') {
+                window.onVoiceDialogStage(event.data);
+            }
+            break;
+        case 'voice_prelude':
+            break;
         case 'result_completed':
             onResultCompleted(event.data);
             break;
@@ -274,6 +288,7 @@ const TOOL_META = {
     rag_search: ['📚', 'tool_rag_search'],
     camera_snapshot: ['📹', 'tool_camera_snapshot'],
     read_page: ['🕸️', 'tool_read_page'],
+    view_image: ['👁️', 'tool_view_image'],
     net_dns: ['📡', 'tool_net_dns'],
     net_whois: ['📡', 'tool_net_whois'],
     net_ping: ['📡', 'tool_net_ping'],
@@ -282,6 +297,7 @@ const TOOL_META = {
     net_http: ['📡', 'tool_net_http'],
     net_speed: ['📡', 'tool_net_speed'],
     flai_check: ['🩺', 'tool_flai_check'],
+    run_python: ['🐍', 'tool_run_python'],
 };
 
 function getToolLabel(toolName) {
@@ -312,6 +328,7 @@ const STAGE_LABEL_KEYS = {
     routing: 'stage_routing',
     analyzing: 'stage_analyzing',
     analyzing_image: 'stage_analyzing_image',
+    viewing_image: 'stage_viewing_image',
     analyzing_prompt: 'stage_analyzing_prompt',
     generating_video: 'stage_generating_video',
     generating_image: 'stage_generating_image',
@@ -331,6 +348,7 @@ const STAGE_LABEL_KEYS = {
     voice_isolating: 'stage_voice_isolating',
     separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
+    running_code: 'stage_running_code',
     editing_document: 'stage_editing_document',
     restoring_document: 'stage_restoring_document',
     rlm_reading: 'stage_rlm_reading',
@@ -606,7 +624,7 @@ function _stripThinkingTags(text) {
 // thinking tags.  These patterns detect common reasoning markers and
 // strip everything up to the actual answer.
 
-const _REASONING_MARKERS_RE = /(?:The user (?:is asking|asks|said|wants|wondered)|Пользователь (?:спрашивает|просит|хочет|говорит|спрашивал)|(?:Analyze|Analyse|Check|Formulate|Identify|Review|Consider|Plan|Commentary) \w+[\s:]|(?:Self-Correction|Refinement)[\s:]|(?:I need to|I should|I must|Let me|Let's|Мне нужно|Мне следует|Мне необходимо)|(?:Final Answer(?: Generation)?(?:\s*\([^)]*\))?|Генерация финального ответа|Финальный ответ)[\s:]*)/gi;
+const _REASONING_MARKERS_RE = /(?:The user (?:is asking|asks|said|wants|wondered)|Пользователь (?:спрашивает|просит|хочет|говорит|спрашивал)|(?:^|\n)[ \t]*(?:\*\*)?(?:Analyze|Analyse|Check|Formulate|Identify|Review|Consider|Plan|Commentary)(?:\*\*)?[ \t]+[^\n:]{1,80}:|(?:Self-Correction|Refinement)[\s:]|(?:I need to|I should|I must|Let me(?!\s+know\b)|Let's(?!\s+get\s+started\b)|Мне нужно|Мне следует|Мне необходимо)|(?:Final Answer(?: Generation)?(?:\s*\([^)]*\))?|Генерация финального ответа|Финальный ответ)[\s:]*)/gi;
 
 function _stripGenericReasoning(text) {
     if (!text || text.length < 50) return text;
@@ -1199,6 +1217,8 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
             typeof wrapBareHtmlDocument === 'function' ? marked.parse(wrapBareHtmlDocument(cleanResponse)) : marked.parse(cleanResponse),
             { FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'] }
         );
+            if (typeof makeCitationLinksClickable === 'function') makeCitationLinksClickable(contentDiv);
+            if (typeof makeLinksOpenInNewTab === 'function') makeLinksOpenInNewTab(contentDiv);
         } else if (contentDiv && result && result.error) {
             // Show error in streaming message if no response text
             contentDiv.innerHTML = DOMPurify.sanitize(result.error);

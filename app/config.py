@@ -11,7 +11,7 @@ from pytz.exceptions import UnknownTimeZoneError
 
 load_dotenv()
 
-APP_VERSION = "14.2"
+APP_VERSION = "14.3"
 
 
 def setting(name: str, default: Any = None) -> Any:
@@ -313,6 +313,23 @@ def load_config(app):
     # after this many seconds the collected pages are indexed and the user is
     # notified how far the recognition got.
     app.config["OCR_TIME_BUDGET_S"] = int(os.getenv("OCR_TIME_BUDGET_S", 1800))
+    # Optional Docling sidecar: structured Markdown from complex PDF/DOCX files.
+    # An empty URL or disabled flag keeps the built-in extractors.
+    app.config["DOCLING_ENABLED"] = os.getenv("DOCLING_ENABLED", "false").lower() in ("true", "1", "yes")
+    app.config["DOCLING_URL"] = os.getenv("DOCLING_URL", "").strip()
+    app.config["DOCLING_API_TOKEN"] = os.getenv("DOCLING_API_TOKEN", "")
+    app.config["DOCLING_TIMEOUT_S"] = int(os.getenv("DOCLING_TIMEOUT_S", 300))
+    app.config["DOCLING_MAX_FILE_MB"] = int(os.getenv("DOCLING_MAX_FILE_MB", 100))
+    # Optional code interpreter sidecar (pandas / matplotlib / openpyxl).
+    app.config["CODE_INTERPRETER_ENABLED"] = os.getenv("CODE_INTERPRETER_ENABLED", "false").lower() in (
+        "true",
+        "1",
+        "yes",
+    )
+    app.config["CODE_INTERPRETER_URL"] = os.getenv("CODE_INTERPRETER_URL", "").strip()
+    app.config["CODE_INTERPRETER_API_TOKEN"] = os.getenv("CODE_INTERPRETER_API_TOKEN", "")
+    app.config["CODE_INTERPRETER_TIMEOUT_S"] = int(os.getenv("CODE_INTERPRETER_TIMEOUT_S", 60))
+    app.config["CODE_INTERPRETER_DAILY_RUNS"] = int(os.getenv("CODE_INTERPRETER_DAILY_RUNS", 100))
     # Daily per-account indexing budget: documents submitted for indexing and
     # pages sent through vision OCR. 0 disables either ceiling. Indexing is the
     # lowest-priority slow-queue work, so chat and media tasks go first.
@@ -377,6 +394,17 @@ def load_config(app):
     app.config["SLM_ADAPTIVE_MAX_FACTS"] = int(os.getenv("SLM_ADAPTIVE_MAX_FACTS", "3"))
     app.config["SLM_TEMPORAL_DECAY_DAYS"] = int(os.getenv("SLM_TEMPORAL_DECAY_DAYS", 90))
     app.config["SLM_MIN_CONFIDENCE_FOR_DECAY"] = float(os.getenv("SLM_MIN_CONFIDENCE_FOR_DECAY", 0.5))
+
+    # Stage-1 turn-based voice dialog (desktop/mobile chat UI + compact LLM path)
+    app.config["VOICE_DIALOG_ENABLED"] = os.getenv("VOICE_DIALOG_ENABLED", "true").lower() in (
+        "true",
+        "1",
+        "yes",
+    )
+    app.config["VOICE_DIALOG_HISTORY_MESSAGES"] = int(os.getenv("VOICE_DIALOG_HISTORY_MESSAGES", 6))
+    app.config["VOICE_DIALOG_HISTORY_MSG_CHARS"] = int(os.getenv("VOICE_DIALOG_HISTORY_MSG_CHARS", 400))
+    app.config["VOICE_DIALOG_MAX_TOKENS"] = int(os.getenv("VOICE_DIALOG_MAX_TOKENS", 300))
+    app.config["VOICE_DIALOG_MAX_SECONDS"] = int(os.getenv("VOICE_DIALOG_MAX_SECONDS", 30))
 
     # TTS settings (selectable backend — exactly one URL is active in .env)
     app.config["KOKORO_URL"] = os.getenv("KOKORO_URL")

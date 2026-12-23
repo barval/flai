@@ -16,7 +16,7 @@ services:
   llama-swap:
     # Build it with: docker build -f services/llamacpp/Dockerfile.vulkan \
     #                  -t flai-llamaswap:vulkan services/llamacpp
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-llamaswap:${FLAI_IMAGE_TAG:-14.2}-vulkan
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-llamaswap:${FLAI_IMAGE_TAG:-14.3}-vulkan
     build:
       context: ./services/llamacpp
       dockerfile: Dockerfile.vulkan
@@ -29,7 +29,7 @@ services:
 
   sd_cpp:
     # Vulkan build. NOT VERIFIED on real AMD hardware — see docs/UPGRADES.md.
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.2}-vulkan
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-sd-cpp:${FLAI_IMAGE_TAG:-14.3}-vulkan
     build:
       args:
         SD_BACKEND: vulkan
@@ -40,13 +40,13 @@ services:
       - render
 
   ltxvideo:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.2}-cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-ltxvideo:${FLAI_IMAGE_TAG:-14.3}-cpu
     build:
       args:
         LTX_BACKEND: cpu
 
   voice-isolator:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-voice-isolator:${FLAI_IMAGE_TAG:-14.2}-cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-voice-isolator:${FLAI_IMAGE_TAG:-14.3}-cpu
 
   wemm:
-    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-wemm:${FLAI_IMAGE_TAG:-14.2}-cpu
+    image: ${FLAI_IMAGE_REGISTRY:-ghcr.io/barval}/flai-wemm:${FLAI_IMAGE_TAG:-14.3}-cpu

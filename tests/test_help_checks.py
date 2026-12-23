@@ -346,7 +346,7 @@ MEDIA_AND_ADMIN_TOPICS = (
 
 def test_the_registry_and_check_table_cover_exactly_the_same_ids():
     assert set(help_checks.CHECKS) == set(topic_ids())
-    assert len(help_checks.CHECKS) == 31
+    assert len(help_checks.CHECKS) == 34
 
 
 @pytest.mark.parametrize("topic_id", topic_ids())
@@ -406,7 +406,7 @@ def test_self_check_covers_all_topics_and_respects_the_budget(monkeypatch):
     findings = help_checks.run_self_check(lang="en", app=_StubApp())
 
     assert set(visited) == set(topic_ids())
-    assert len(visited) == 31
+    assert len(visited) == 34
     assert all(isinstance(finding, Finding) for finding in findings)
     assert any(finding.status == STATUS_OK for finding in findings)
 

@@ -1238,7 +1238,13 @@ document.addEventListener('DOMContentLoaded', function() {
     window.updateStatusCounter();
     fetchQueueStatus();
     
-    document.getElementById('voice-record-button').addEventListener('click', toggleVoiceRecording);
+    document.getElementById('voice-record-button').addEventListener('click', function () {
+        if (typeof window.handleVoiceRecordButtonClick === 'function') {
+            window.handleVoiceRecordButtonClick();
+            return;
+        }
+        toggleVoiceRecording();
+    });
     
     // If the user un-checks deep analysis manually, drop any pending voice RLM
     // request so a stale voice can never trigger analysis after the fact.

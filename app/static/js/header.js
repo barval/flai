@@ -206,18 +206,22 @@ function switchVoiceGender(gender) {
         window.resetTtsState();
     }
 
-    fetchWithCSRF('/set-voice-gender/' + gender, {
-        method: 'POST',
-        headers: { 'Cache-Control': 'no-cache' }
-    }).then(() => {
-        const icon = document.getElementById('voice-gender-icon');
-        icon.textContent = gender === 'female' ? '👩' : '👨';
-        // Update button class and title
-        const btn = document.getElementById('voice-gender-toggle');
+    // Update the toggle immediately: getVoiceGender() is read by the speech
+    // synthesis request and by the next voice-dialog turn, so the very next
+    // reply must not wait for the POST round-trip.
+    const icon = document.getElementById('voice-gender-icon');
+    if (icon) icon.textContent = gender === 'female' ? '👩' : '👨';
+    const btn = document.getElementById('voice-gender-toggle');
+    if (btn) {
         btn.className = 'voice-gender-button ' + gender;
         btn.title = gender === 'female'
             ? window.TRANSLATIONS['female_voice']
             : window.TRANSLATIONS['male_voice'];
+    }
+
+    fetchWithCSRF('/set-voice-gender/' + gender, {
+        method: 'POST',
+        headers: { 'Cache-Control': 'no-cache' }
     }).catch(() => {
         window.location.reload();
     });

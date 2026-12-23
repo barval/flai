@@ -754,6 +754,8 @@ class DirectStepContext:
     user_answers: str
     user_id: str
     doc_ids: list[str] | None
+    task_id: str = ""
+    task_images: list[dict[str, Any]] | None = None
 
 
 def _run_llm(context: DirectStepContext) -> Any:
@@ -1057,6 +1059,9 @@ def _run_chat_tool(context: DirectStepContext) -> Any:
             "user_id": context.user_id,
             "lang": context.lang,
             "message_text": context.task_request,
+            "response_style": context.response_style,
+            "task_id": context.task_id,
+            "task_images": context.task_images or [],
         },
     )
 
@@ -1094,6 +1099,8 @@ def run_direct_step(
     user_answers: str = "",
     doc_ids: list[str] | None = None,
     verify: str = "each",
+    task_id: str = "",
+    task_images: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Run ONE direct step (tool: llm | search | rag | history | calculate | continuity) and its checkpoint.
 
@@ -1134,6 +1141,8 @@ def run_direct_step(
                     user_answers=user_answers,
                     user_id=user_id,
                     doc_ids=doc_ids,
+                    task_id=task_id,
+                    task_images=task_images,
                 )
             )
         except StepAborted:

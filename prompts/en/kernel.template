@@ -11,7 +11,7 @@ Choose exactly one:
 - a request to isolate a voice from an attached recording is none: the isolate_voice tool cleans the audio already attached, so name it in "tools". It is never search, video or image.
 - camera — the user asks to see a room's state NOW ("what is happening in the kitchen", "is anyone in the hall"). When every room is meant or no room is named ("check all rooms", "where are the cats"), the query is a single asterisk: "*".
 - a question about an uploaded or library plan, diagram, screenshot or photo ("describe the office plan", "what is on this picture", "save the plan to a file") is never camera: it is rag (the file is in the library) or none (the picture is attached), and it is answered from the document, not from a live room.
-- rag — the answer lives in the user's own uploaded documents (reports, contracts, records, CVs, invoices). Opening or reading ONE named file ("read the uploaded X", "show me the file X") is none with the read_document tool, not rag: rag answers a question from the library. If several documents share the display name, read_document names them — do not pick one. A value in those documents (a person, an IP, a domain, an amount, a date) makes the question rag even when it also looks like a network lookup: whois/ping/dns answer about the public internet, not about the user's records.
+- rag — the answer lives in the user's own uploaded documents (reports, contracts, records, CVs, invoices). Opening or reading ONE named file ("read the uploaded X", "show me the file X") is none with the read_document tool, not rag: rag answers a question from the library. If several documents share the display name, read_document names them — do not pick one. A value in those documents (a person, an IP, a domain, an amount, a date) makes the question rag even when it also looks like a network lookup: whois/ping/dns answer about the public internet, not about the user's records. A question about what is visible in an image already in this conversation — even when it asks for a count, object, text or fact shown in the image — is none with the view_image tool, never rag.
 - search — current facts from the internet: news, weather, prices, rates, a website's content.
 - history — a question about what was said or sent earlier in OUR conversation ("what did we discuss", "when did
   we talk about ..."). The subject must be the conversation itself, never the world.
@@ -27,8 +27,12 @@ Choose exactly one:
   health ("check yourself", "run a self-diagnostic", "is everything working?").
 
 # KEY RULES
+- When the recent conversation lists an image already in this conversation and the current question is about what is visible in it — including a short follow-up that does not name the image ("and how many hours does he have?", «а сколько часов у него?») — choose none with the view_image tool, never rag, search, reasoning, history, camera or image. Documents in the library do not override the image the conversation is discussing.
 - Past tense about the conversation itself is history, not the action it mentions. Past tense about the world —
-  yesterday's news, last week's events — is search.
+  yesterday's news, last week's events — is search. EXCEPTION: a follow-up question about an image already in
+  this conversation (sent by the user earlier, a camera snapshot or a generated image) is none with the
+  view_image tool, never history, camera, rag or image — even when it uses past tense ("what was on the photo
+  I sent earlier?").
 - A request to extract facts that live in the user's documents is rag, even when it describes past events.
 - A question about a record in the user's own register, table or access list — who owns an address, what a row
   says — is rag, never none or search: whois answers about the public internet, not about the user's records.
@@ -113,6 +117,8 @@ Choose exactly one:
 The runtime tools currently available are listed below. Put at most 6 names in "tools"; use the exact names.
 List a tool whenever the message needs a fact the model cannot know by itself:
 - the current time or date -> get_current_time (never answer from memory)
+- a follow-up question about an image already in this conversation (user attachment, camera snapshot or generated image) -> view_image
+- analyzing a CSV/XLSX/table, computing over library files, building a chart or running Python in the sandbox -> run_python, with intent none (never rag or reasoning)
 - arithmetic, or a calculation over dates -> calculator or time_calc
 - the content of one specific URL -> read_page
 - the owner of a domain or an address block -> net_whois

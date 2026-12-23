@@ -207,6 +207,21 @@ class MultimodalModule(TranslationMixin):
                 self.logger.error("Failed to load the camera question template")
             return prompt
 
+        if mode == "view":
+            prompt = format_prompt(
+                "view_image.template",
+                {
+                    "current_time_str": current_time_str,
+                    "user_query": user_text,
+                    "response_language": response_language,
+                    "response_style": style_instruction,
+                },
+                lang=lang,
+            )
+            if not prompt:
+                self.logger.error("Failed to load the view image template")
+            return prompt
+
         context_str = self._get_context_for_model(session_id, user_text, lang)  # type: ignore[arg-type]
 
         if user_text.strip():
@@ -250,7 +265,9 @@ class MultimodalModule(TranslationMixin):
         """Process image with text, including conversation history.
 
         ``mode="camera"`` answers about a snapshot instead of classifying an
-        image-chat request; see ``_prepare_image_prompt``.
+        image-chat request; ``mode="view"`` answers a follow-up question about
+        an image already present in the conversation; see
+        ``_prepare_image_prompt``.
         """
         if not self.check_availability():
             return None, self._("Multimodal model unavailable", lang)

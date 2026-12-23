@@ -1,4 +1,4 @@
-# Skills — FLAI v14.2
+# Skills — FLAI v14.3
 
 A skill is a folder of instructions the model can load **on demand**. The catalogue
 line — name and one description — sits in every system prompt; the body is read only
@@ -80,10 +80,9 @@ The project ships five bundled skills under `skills/`: `web-research`, `net-diag
 `documents`, `svg-graphics` and `flai-help`. `flai-help` is the FLAI user guide: its
 description says it answers how-to, setup and troubleshooting questions with live checks,
 its `allowed-tools` is the read-only `flai_check` tool, and the kernel's `help` intent
-(or marker category 16 `[-HELP-]`) keeps `flai_check` alongside the always-kept
-narrowing-exempt tools (skill loader, document tools, voice isolation, image-to-SVG and
-scheduler; the skill body forbids using them to perform actions) and loads the skill
-body when the skill is active. Disabling `flai-help` in the panel does not break help
+(or marker category 16 `[-HELP-]`) narrows the tool selection to `flai_check` alone —
+action tools are not exposed on a help turn — and loads the skill body when the skill is
+active. Disabling `flai-help` in the panel does not break help
 routing — the turn still reaches `flai_check`, whose tool description tells the model to
 call it for how-to and troubleshooting questions. Details → [HELP.md](HELP.md).
 

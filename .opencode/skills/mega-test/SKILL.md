@@ -59,8 +59,8 @@ sidecars, localisation and the UI — the way a person meets it.
 ## Before the first request
 
 1. `docker ps` — which sidecars are up (sd, ltx, wemm, music, stems, whisper, piper,
-   isolator, svg-trace, crawler, netdiag, searxng, memory-embed, camera). A case whose service is
-   down is `blocked`, not `failed`.
+   isolator, svg-trace, crawler, netdiag, searxng, memory-embed, camera, docling,
+   code-interpreter). A case whose service is down is `blocked`, not `failed`.
 2. `/health` returns 200; `/v1/models` answers.
 3. Note the switches that change routing: `KERNEL_ENABLED`, `NET_TOOLS_ENABLED`,
    `MCP_ENABLED`, `GRAPH_RAG_ENABLED`, `RLM_ENABLED`, the active video backend.
@@ -108,6 +108,7 @@ register, domain, cities, image) and then the cases:
 | M | long-term memory — PostgreSQL store, typed facts, adaptive recall, optional embedding sidecar | — |
 | N | smart help and diagnostics — help route, no actions, self-check, failure `🩺` block | 0 actions |
 | O | UI, PWA, observability and release surfaces (v14.2) | — |
+| P | Voice dialog, Docling, code interpreter, image follow-ups, citation links (v14.3) | 0–2 |
 
 Keep the counts: a chat request may spend at most **3** tool actions, a task at most
 **5** plan steps. A case that needs a sixth step is split into two tasks — that is the
@@ -158,6 +159,13 @@ this cheap baseline before the first case and again after cleanup:
   (shorten them for the sweep if needed) with a `sidecar-idle: stopped` line; a stopped
   sidecar is not `blocked`: its first real use wakes it (`sidecar-idle: starting`), so
   the case succeeds after the cold start. A sidecar that does not wake is a finding.
+- Deployment-script readiness: `bash -n deploy.sh deploy-ru.sh`, `./deploy.sh --help` and
+  `./deploy-ru.sh --help` list every documented `--with-*`, `--down`, `--rollback`,
+  `--strict-stack` and `--without-slm` flag; `docker compose -f <file> config` exits 0
+  for the GPU, CPU, AMD and Intel entry files; `tests/test_deploy_scripts.py` passes
+  (fresh install `.env` + tokens, additive update keeps existing optional keys and
+  profiles). On a live update without flags, `.env` and previous optional profiles
+  survive and only explicitly requested flags change the stack.
 - Long-term memory baseline: `/health` reports `services.slm: ok` (the PostgreSQL store
   is always enabled) and, when `--with-slm` was deployed, `services.memory_embed: ok`;
   `flai-memory-embed` is `Up (healthy)`, no `flai-slm` container exists. Read-only
@@ -352,12 +360,11 @@ a script, a malformed tool call, two uploads with one name, a cancelled task.
 ### 8.5 Smart help and diagnostics (block N)
 
 Help questions about FLAI itself are routed to the chat loop with the tool selection
-narrowed to `flai_check` (plus the always-kept narrowing-exempt tools: skill loader,
-document tools, voice isolation, image-to-SVG and scheduler; no action is performed)
-and the bundled `flai-help` skill body loaded
-ahead of the question when that skill is enabled. If `flai-help` is disabled by the
-administrator, the help route still keeps `flai_check` and runs without the skill
-body. For the help turns N01–N03 and N05 (not N04's failure diagnosis) read
+narrowed to `flai_check` alone (action tools are not exposed on a help turn) and the
+bundled `flai-help` skill body loaded ahead of the question when that skill is
+enabled. If `flai-help` is disabled by the administrator, the help route still keeps
+`flai_check` and runs without the skill body. For the help turns N01–N03 and
+N05–N12 (not N04's failure diagnosis) read
 `docker logs flai-web` for `Request kernel: intent=help` (or the marker fallback when
 the kernel is off), `Request kernel: skills=['flai-help'] -> chat loop`,
 `skill 'flai-help' loaded for this request` and `Tool call: flai_check(…)`; when
@@ -376,7 +383,12 @@ self-diagnostic request returns problems and warnings with advice first and a
 one phrased with an action verb (N02). A help turn that creates anything is a finding
 even when its explanation is good. N06 checks the `chat_interface` answer for message
 buttons, latest-answer-only regeneration, variant switching that keeps later messages
-visible, session groups and the `➕` new-group button.
+visible, session groups and the `➕` new-group button. N07–N12 check that every new
+v14.3 surface is consultable: targeted edits (`file_writing`), the voice dialog
+(`voice_dialog`), session filters/search highlighting (`chat_interface`), citation and
+source links (`document_search`), the code interpreter (`code_interpreter`) and Docling
+(`docling`). Do not pass a feature that has no `flai_check` topic: record it as a
+documentation/help coverage finding, not as a model limitation.
 
 **N04 needs a sidecar that is down at the time of the sweep.** With one down, a
 web-chat request whose failure is wired to a topic (for example a song/`music`, video,
@@ -412,6 +424,51 @@ and record the popup fallback instead. Never run a destructive `--rollback` agai
 user's live installation: O08 only verifies the help text, the recorded state file and
 the backup-first safety path unless a disposable host is explicitly provided. For O12 clean up
 the synthetic push subscription/unsubscription and the generated branch/edited documents too.
+
+### 8.7 Voice dialog, Docling, code interpreter and v14.3 UI surfaces (block P)
+
+Block P covers the v14.3 additions. Read the evidence from the DOM, Redis, the database,
+the sidecar logs and the generated files; the answer alone is never evidence.
+
+- **Voice dialog UI (P01):** on desktop the input row shows `🎤` and `🗣️`; on mobile one
+  `🎤` opens the choice sheet. Opening 🗣️ starts listen-on-pause immediately with no Talk
+  button, VAD toggle, collapse or info details; the single primary control is red
+  **Stop recording** while listening and dark-yellow **Stop / Interrupt** while busy. The
+  currently spoken sentence is highlighted via `::highlight(voice-reading)` (and in regular
+  per-message TTS via `::highlight(tts-reading)`).
+- **Voice dialog layers (P02–P05):** turns post to `POST /api/voice/dialog/turn` and run as
+  a `voice_dialog` task on the shared queue. Layer 1 saves the combined triage reply without
+  a second LLM call; time and scheduler reminders execute locally (the reminder row appears
+  in `scheduler_items`, without a second queue task); FLAI help is answered in plain
+  language from `app/voice_help.py`; search/RAG/reasoning/media publish a localized prelude
+  from `prompts/{ru,en}/voice_preludes_by_style.json` and hand the transcript to the normal
+  chat pipeline. Video and background tasks use the `long_handoff` pool and close the panel
+  while the chat continues.
+- **Docling (P06):** with `with-docling` running, a complex PDF/DOCX upload produces
+  structured Markdown from the sidecar (headings/tables/formulas) and the document is
+  indexed; stopping the sidecar falls back to the built-in extractor without a failed upload.
+  `GET /health` reports the sidecar, and its token exists in `.env` only as a secret.
+- **Code interpreter (P07):** with `with-code-interpreter` running, `run_python` is offered
+  only while `/health` answers; a data request over `access.csv` returns computed numbers and
+  saves charts/tables as generated documents; `code:audit` records the run and the daily
+  quota is charged. With the sidecar stopped the tool disappears from the catalogue.
+- **Image follow-ups (P08):** after `plan.png` is in the session, a follow-up question about
+  it routes to ordinary chat with `view_image` (never history/RAG/camera/generation), calls
+  the tool without re-uploading, and answers about the image.
+- **Citation links, new tabs and saved export (P09):** a RAG answer opens the preview on the
+  **Extracted text** tab with chunk N highlighted; a bare `[/api/documents/<id>?chunk=N]`
+  renders as a numbered **Source N** / **Источник N** link (same URL keeps the same number);
+  external links in answers carry `target="_blank"` and `rel="noopener noreferrer"`; a saved
+  HTML chat turns internal `/api/...` links into plain text while external ones stay links.
+- **Session search highlight (P10):** opening a session found by search highlights every
+  occurrence in the chat, scrolls to the first match and shows the compact match bar.
+- **Translations/UI (P11):** new tool labels and stages (`tool_view_image`,
+  `viewing_image`, voice dialog states, source labels) are localized in both RU and EN and
+  the RU profile shows no raw tool identifiers.
+
+Cleanup for block P: delete generated documents through the delete path, remove the
+synthetic reminder and test sessions/groups, and verify no uploads or `data/documents/<login>`
+files created by the sweep remain. Restore the account language.
 
 ### 9. Cleanup and report
 

@@ -60,6 +60,8 @@ test-job в CI сначала ставит `requirements.lock` и добавля
 
 Защитные тесты релиза v14.2 покрывают цитаты RAG (`test_rag_citations.py`), поиск по сессиям/группы/закрепление (`test_session_search.py`), устанавливаемое PWA и уведомления (`test_pwa.py`), пакет наблюдаемости и подробные метрики (`test_monitoring_pack.py`, `test_metrics_detail.py`), проверку обновлений в админке (`test_admin_update_check.py`), откат развёртывания (`test_deploy_rollback.py`), необязательный фоновый Web Push (`test_web_push.py`), регенерацию/ветвление ответов (`test_message_branching.py`), языковую гигиену ответов (`test_text_hygiene.py`), кнопки сообщений в умной справке (`test_help_topics.py`), ограничение памяти по `skip_slm` (`test_context_assembly.py`) и точечные правки документов (`test_document_targeted_edits.py`).
 
+Защитные тесты релиза v14.3 добавляют трёхслойный голосовой диалог и совмещённый triage (`test_voice_dialog.py`, `test_voice_dialog_ui.py`, `test_voice_triage.py`, `test_voice_help.py`; бенчмарк `bench/voice_triage.py`), уточняющие вопросы об изображениях (`test_session_images.py`), разбор Docling (`test_docling_client.py`), интерпретатор `run_python` (`test_code_interpreter.py`), мажорную миграцию PostgreSQL в скриптах развёртывания (`test_deploy_pg_migration.py`), аддитивные сценарии `.env` для новой установки и обновления (`test_deploy_scripts.py`), строки карточек документов (`test_document_card_rows.py`), отображение цитат и сохранённых ссылок (`test_links_new_tab_ui.py`, `test_documents_preview_ui.py`) и Unicode-помощники подсветки слов (`test_tts_sentences_js.py`, `test_voice_dialog_ui.py`).
+
 **Язык:** код тестов — только на английском: имена тестов, докстринги, комментарии и фикстуры, не являющиеся языковыми данными. Русские входные и ожидаемые строки допустимы только там, где тест проверяет поведение для русского языка (морфология, извлечение SLM, слова дат, каталоги локализации); всё остальное пишется по-английски.
 
 ### Установка
@@ -278,11 +280,12 @@ gunicorn -c gunicorn_config.py wsgi:app   # production: 1 worker, 900s timeout
 и `DOCKERHUB_TOKEN`; в репозитории секреты не хранятся. Репозитории образов:
 `flai-web`, `flai-sd-cpp` (`-cuda`/`-cpu`/`-vulkan`), `flai-ltxvideo`
 (`-cuda`/`-cpu`), `flai-music` (`-cuda`/`-cpu`), `flai-wemm` (`-cuda`/`-cpu`),
-`flai-voice-isolator` (`-cuda`/`-cpu`), `flai-stem-separator`, `flai-kokoro`,
-`flai-piper`, `flai-memory-embed`, `flai-netdiag` и `flai-llamaswap` (`-vulkan`),
-все с тегом `APP_VERSION`. Compose-файлы задают образы через
-`FLAI_IMAGE_REGISTRY` (по умолчанию `ghcr.io/barval`) и `FLAI_IMAGE_TAG` (по
-умолчанию `14.2`), сохраняя `build:` для локальной сборки. `deploy.sh` по умолчанию
+`flai-voice-isolator` (`-cuda`/`-cpu`), `flai-stem-separator`, `flai-docling`,
+`flai-code-interpreter`, `flai-kokoro`, `flai-piper`, `flai-memory-embed`,
+`flai-netdiag` и `flai-llamaswap` (`-vulkan`), все с тегом `APP_VERSION`.
+Compose-файлы задают образы через `FLAI_IMAGE_REGISTRY` (по умолчанию
+`ghcr.io/barval`) и `FLAI_IMAGE_TAG` (по умолчанию `14.3`), сохраняя `build:` для
+локальной сборки. `deploy.sh` по умолчанию
 загружает готовые образы (при неудаче — зеркало Docker Hub, затем локальная сборка);
 `--build` принудительно собирает все сервисы локально.
 

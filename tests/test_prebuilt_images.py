@@ -60,6 +60,8 @@ def test_every_buildable_service_has_a_prebuilt_image_and_version_tag():
         ("flai-piper", ""),
         ("flai-memory-embed", ""),
         ("flai-netdiag", ""),
+        ("flai-docling", ""),
+        ("flai-code-interpreter", ""),
         ("flai-llamaswap", "-vulkan"),
     }
 

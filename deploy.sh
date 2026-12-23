@@ -53,7 +53,7 @@ setup_env() {
 # ── Data directories ──
 setup_dirs() {
     info "Creating data directories..."
-    mkdir -p data/uploads data/documents data/db_backups data/branding
+    mkdir -p data/uploads data/documents data/db_backups data/branding data/docling
     chown -R 1000:1000 data 2>/dev/null || warn "Could not chown data/ — run with sudo if needed."
 }
 
@@ -189,6 +189,18 @@ disable_env_key() {
     sed -Ei "s|^${key}=|# ${key}=|" .env
 }
 
+# Optional service keys are cleared only when the stack is explicitly rebuilt;
+# an update without the original flags must keep the existing .env choices.
+set_optional_env_key() {
+    local key="$1" value="$2"
+    if [[ "$KEEP_ENV_KEYS" == "true" && "$STRICT_STACK" != "true" ]]; then
+        grep -qE "^#? ?${key}=" .env 2>/dev/null || return 0
+        info "Keeping ${key}: an existing .env is not rewritten (pass --strict-stack to switch unused services off)."
+        return 0
+    fi
+    set_env_key_value "$key" "$value"
+}
+
 # ── Enable features in .env ──
 enable_env_features() {
     if [[ "$ENV_EXISTED" == "true" && "$STRICT_STACK" != "true" ]]; then
@@ -226,17 +238,31 @@ enable_env_features() {
         disable_env_key NET_TOOLS_ENABLED "Disabling network diagnostics (netdiag) in .env..."
     fi
     if [[ "$WITH_SLM" == "true" ]]; then
-        ensure_env_key MEMORY_EMBED_URL "http://flai-memory-embed:8767"
-        info "Enabling memory embedding sidecar in .env..."
+        if [[ "$ENV_EXISTED" != "true" || "$STRICT_STACK" == "true" || "$SLM_FLAG_SET" == "true" ]]; then
+            ensure_env_key MEMORY_EMBED_URL "http://flai-memory-embed:8767"
+            info "Enabling memory embedding sidecar in .env..."
+        else
+            info "Keeping memory embedding sidecar setting: an existing .env is not rewritten (pass --with-slm or --without-slm explicitly)."
+        fi
     else
+        # Explicit --without-slm must win over the additive-update guard.
+        local slm_keep_saved="$KEEP_ENV_KEYS"
+        KEEP_ENV_KEYS=false
         disable_env_key MEMORY_EMBED_URL "Disabling memory embedding sidecar in .env..."
+        KEEP_ENV_KEYS="$slm_keep_saved"
     fi
     if [[ "$VOICE_BACKEND" == "kokoro" ]]; then
         enable_env_key KOKORO_URL "Enabling TTS (Kokoro) in .env..."
+        local voice_keep_saved="$KEEP_ENV_KEYS"
+        KEEP_ENV_KEYS=false
         disable_env_key PIPER_URL "Disabling TTS (Piper) in .env..."
+        KEEP_ENV_KEYS="$voice_keep_saved"
     elif [[ "$VOICE_BACKEND" == "piper" ]]; then
         enable_env_key PIPER_URL "Enabling TTS (Piper) in .env..."
+        local voice_keep_saved="$KEEP_ENV_KEYS"
+        KEEP_ENV_KEYS=false
         disable_env_key KOKORO_URL "Disabling TTS (Kokoro) in .env..."
+        KEEP_ENV_KEYS="$voice_keep_saved"
     else
         disable_env_key KOKORO_URL "Disabling TTS (Kokoro) in .env..."
         disable_env_key PIPER_URL "Disabling TTS (Piper) in .env..."
@@ -245,7 +271,7 @@ enable_env_features() {
         set_env_key_value MUSIC_URL http://flai-music:8001
         info "Music generation enabled (ACE-Step 1.5, flai-music)"
     else
-        set_env_key_value MUSIC_URL ""
+        set_optional_env_key MUSIC_URL ""
     fi
     # Every voice profile starts the isolator, so an install that can transcribe
     # can also clean. An empty value is the fallback for a stack without it.
@@ -255,13 +281,13 @@ enable_env_features() {
         set_env_key_value STEM_SEPARATION_URL http://flai-stem-separator:8003
         info "Stem separation enabled (Demucs htdemucs, flai-stem-separator)"
     else
-        set_env_key_value STEM_SEPARATION_URL ""
+        set_optional_env_key STEM_SEPARATION_URL ""
     fi
     if [[ "$WITH_SVG_TRACE" == "true" ]]; then
         set_env_key_value SVG_TRACE_URL http://flai-svg-trace:8010
         info "Image-to-SVG tracing enabled (Unlimited-SVG, flai-svg-trace)"
     else
-        set_env_key_value SVG_TRACE_URL ""
+        set_optional_env_key SVG_TRACE_URL ""
     fi
     if [[ "$WITH_DOCLING" == "true" ]]; then
         set_env_key_value DOCLING_ENABLED true
@@ -269,8 +295,8 @@ enable_env_features() {
         ensure_sidecar_token DOCLING_API_TOKEN
         info "Docling document parsing enabled (flai-docling)"
     else
-        set_env_key_value DOCLING_ENABLED false
-        set_env_key_value DOCLING_URL ""
+        set_optional_env_key DOCLING_ENABLED false
+        set_optional_env_key DOCLING_URL ""
     fi
     if [[ "$WITH_CODE_INTERPRETER" == "true" ]]; then
         set_env_key_value CODE_INTERPRETER_ENABLED true
@@ -278,14 +304,14 @@ enable_env_features() {
         ensure_sidecar_token CODE_INTERPRETER_API_TOKEN
         info "Code interpreter enabled (flai-code-interpreter)"
     else
-        set_env_key_value CODE_INTERPRETER_ENABLED false
-        set_env_key_value CODE_INTERPRETER_URL ""
+        set_optional_env_key CODE_INTERPRETER_ENABLED false
+        set_optional_env_key CODE_INTERPRETER_URL ""
     fi
     if [[ "$WITH_VIDEO_UNDERSTAND" == "true" ]]; then
         set_env_key_value WEMM_VIDEO_URL http://flai-wemm:8020
         info "Video understanding enabled (WeMM-Video 2B, flai-wemm)"
     else
-        set_env_key_value WEMM_VIDEO_URL ""
+        set_optional_env_key WEMM_VIDEO_URL ""
     fi
     if [[ "$WITH_VIDEO" == "true" ]]; then
         if [[ "$VIDEO_BACKEND" == "wan" ]]; then
@@ -865,6 +891,21 @@ detect_cuda() {
            LLAMA_SWAP_DISABLE_REQUIRE LTX_DISABLE_REQUIRE SD_DISABLE_REQUIRE GPU_SUPPORTED
 }
 
+profile_once() {
+    case " $PROFILES " in
+        *" --profile $1 "*) ;;
+        *) PROFILES="$PROFILES --profile $1" ;;
+    esac
+}
+
+env_key_active() {
+    grep -qE "^${1}=.+" .env 2>/dev/null
+}
+
+env_key_true() {
+    grep -qE "^${1}=(true|1|yes|TRUE|YES)$" .env 2>/dev/null
+}
+
 # ── Stack resolution (COMPOSE_FILE, PROFILES) ──
 resolve_stack() {
     PROFILES=""
@@ -931,6 +972,58 @@ resolve_stack() {
             exit 1
             ;;
     esac
+
+    if [[ "$ENV_EXISTED" == "true" && "$STRICT_STACK" != "true" ]]; then
+        # An additive update keeps the services the existing .env runs. Restore
+        # their profiles from the last deployment record, then supplement from
+        # active .env keys (covers installs made before the state file existed).
+        if [[ -f "$DEPLOY_STATE_FILE" ]]; then
+            local saved_profiles saved_tokens token
+            saved_profiles=$(state_value PROFILES || true)
+            read -r -a saved_tokens <<< "$saved_profiles"
+            for token in "${saved_tokens[@]}"; do
+                case "$token" in
+                    with-slm) env_key_active MEMORY_EMBED_URL && profile_once "$token" ;;
+                    with-search) env_key_active SEARXNG_URL && profile_once "$token" ;;
+                    with-crawler) env_key_true CRAWL_ENABLED && profile_once "$token" ;;
+                    with-net-tools) env_key_true NET_TOOLS_ENABLED && profile_once "$token" ;;
+                    with-voice-piper) env_key_active PIPER_URL && profile_once "$token" ;;
+                    with-voice-kokoro) env_key_active KOKORO_URL && profile_once "$token" ;;
+                    with-music) env_key_active MUSIC_URL && profile_once "$token" ;;
+                    with-stems) env_key_active STEM_SEPARATION_URL && profile_once "$token" ;;
+                    with-svg-trace) env_key_active SVG_TRACE_URL && profile_once "$token" ;;
+                    with-docling) env_key_true DOCLING_ENABLED && env_key_active DOCLING_URL && profile_once "$token" ;;
+                    with-code-interpreter) env_key_true CODE_INTERPRETER_ENABLED && env_key_active CODE_INTERPRETER_URL && profile_once "$token" ;;
+                    with-video-understand) env_key_active WEMM_VIDEO_URL && profile_once "$token" ;;
+                    with-video|with-video-wan)
+                        if [[ "${VIDEO_FLAG_EXPLICIT:-false}" != "true" ]]; then profile_once "$token"; fi ;;
+                    with-image-gen|with-rag) profile_once "$token" ;;
+                esac
+            done
+        fi
+        if [[ "${VIDEO_FLAG_EXPLICIT:-false}" != "true" && "$VIDEO_BACKEND" == "wan" ]]; then
+            env_key_active WAN_VIDEO_URL && profile_once with-video-wan
+        fi
+        env_key_active SEARXNG_URL && profile_once with-search
+        env_key_true CRAWL_ENABLED && profile_once with-crawler
+        env_key_true NET_TOOLS_ENABLED && profile_once with-net-tools
+        env_key_active MEMORY_EMBED_URL && profile_once with-slm
+        env_key_active PIPER_URL && profile_once with-voice-piper
+        env_key_active KOKORO_URL && profile_once with-voice-kokoro
+        env_key_active MUSIC_URL && profile_once with-music
+        env_key_active STEM_SEPARATION_URL && profile_once with-stems
+        env_key_active SVG_TRACE_URL && profile_once with-svg-trace
+        env_key_true DOCLING_ENABLED && env_key_active DOCLING_URL && profile_once with-docling
+        env_key_true CODE_INTERPRETER_ENABLED && env_key_active CODE_INTERPRETER_URL && profile_once with-code-interpreter
+        env_key_active WEMM_VIDEO_URL && profile_once with-video-understand
+        if command -v docker >/dev/null 2>&1; then
+            local running_containers
+            running_containers=$(docker ps --format '{{.Names}}' 2>/dev/null || true)
+            grep -qx 'flai-qdrant' <<< "$running_containers" && profile_once with-rag
+            grep -qx 'flai-sd' <<< "$running_containers" && profile_once with-image-gen
+            grep -qx 'flai-ltxvideo' <<< "$running_containers" && [[ "${VIDEO_FLAG_EXPLICIT:-false}" != "true" ]] && profile_once with-video
+        fi
+    fi
 
     # The choice is written to .env: the container has neither rocm-smi nor
     # vulkaninfo, so the app trusts this value and keeps the probes as a
@@ -1062,7 +1155,7 @@ build_and_launch() {
 
     # Clean up old containers to avoid runtime conflicts
     info "Stopping old containers (if any)..."
-    docker compose -f "$COMPOSE_FILE" down --remove-orphans 2>/dev/null || true
+    docker compose -f "$COMPOSE_FILE" --profile "*" down --remove-orphans 2>/dev/null || true
 
     export FLAI_IMAGE_TAG="$IMAGE_TAG"
     export FLAI_IMAGE_REGISTRY="$IMAGE_REGISTRY"
@@ -1255,6 +1348,7 @@ WITH_IMAGE_GEN=false
 WITH_VIDEO=false
 WITH_MUSIC=false
 WITH_SLM=true
+SLM_FLAG_SET=false
 WITH_SEARCH=false
 WITH_CRAWLER=false
 WITH_STEMS=false
@@ -1270,6 +1364,7 @@ DOWN=false
 ROLLBACK=false
 TWO_MODELS=false
 STRICT_STACK=false
+VIDEO_FLAG_EXPLICIT=false
 SKIP_DISK_CHECK=false
 ENV_EXISTED=false
 FLAI_PLATFORM="${FLAI_PLATFORM:-}"
@@ -1286,11 +1381,11 @@ for arg in "$@"; do
         --with-voice-kokoro)             VOICE_KOKORO=true ;;
         --with-rag)                      WITH_RAG=true ;;
         --with-image-gen)                WITH_IMAGE_GEN=true ;;
-        --with-video)                    WITH_VIDEO=true; VIDEO_USE_LTX=true ;;
-        --with-video-wan)                WITH_VIDEO=true; VIDEO_USE_WAN=true ;;
+        --with-video)                    WITH_VIDEO=true; VIDEO_USE_LTX=true; VIDEO_FLAG_EXPLICIT=true ;;
+        --with-video-wan)                WITH_VIDEO=true; VIDEO_USE_WAN=true; VIDEO_FLAG_EXPLICIT=true ;;
         --with-music)                    WITH_MUSIC=true ;;
         --with-slm)                      WITH_SLM=true ;;
-        --without-slm)                   WITH_SLM=false ;;
+        --without-slm)                   WITH_SLM=false; SLM_FLAG_SET=true ;;
         --with-search)                   WITH_SEARCH=true ;;
         --with-crawler)                  WITH_CRAWLER=true ;;
         --with-stems)                    WITH_STEMS=true ;;

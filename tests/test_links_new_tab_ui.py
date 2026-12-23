@@ -52,3 +52,11 @@ def test_citation_prompts_forbid_bare_urls_in_brackets():
         assert "голый адрес в квадратных скобках" in (ROOT / rel).read_text(encoding="utf-8")
     for rel in ("prompts/en/reasoning.template", "prompts/en/rag.template"):
         assert "bare URL in square brackets" in (ROOT / rel).read_text(encoding="utf-8")
+
+
+def test_saved_chat_export_unwraps_unreachable_internal_links():
+    export_js = (ROOT / "app" / "static" / "js" / "chat-export.js").read_text(encoding="utf-8")
+    assert "function unwrapUnreachableLinks(container)" in export_js
+    assert "anchor.replaceWith(document.createTextNode(anchor.textContent || ''));" in export_js
+    assert "const contentClone = contentEl.cloneNode(true);" in export_js
+    assert "unwrapUnreachableLinks(contentClone);" in export_js

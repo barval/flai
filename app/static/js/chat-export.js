@@ -5,6 +5,20 @@ function siteTitleFallback() {
     return document.querySelector('header h1')?.textContent?.trim() || 'FLAI';
 }
 
+function unwrapUnreachableLinks(container) {
+    // A saved chat is a static file: only absolute web links, mail links and
+    // in-page anchors can work there. In-app preview links such as
+    // /api/documents/<id>?chunk=n would point at a missing file path, so keep
+    // their label as plain text instead of a dead anchor.
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+    container.querySelectorAll('a[href]').forEach((anchor) => {
+        const href = anchor.getAttribute('href') || '';
+        const reachable = /^(https?:|mailto:|tel:)/i.test(href) || href.startsWith('#');
+        if (reachable) return;
+        anchor.replaceWith(document.createTextNode(anchor.textContent || ''));
+    });
+}
+
 function exportMessageHeaderHtml(headerEl, fallbackTimestamp) {
     if (!headerEl) return formatFullDateTime(fallbackTimestamp);
     const clone = headerEl.cloneNode(true);
@@ -115,7 +129,12 @@ async function saveChatAsHTML() {
         const headerEl = msgEl.querySelector('.message-header');
         const timeHtml = exportMessageHeaderHtml(headerEl, msgTimestamp);
         const contentEl = msgEl.querySelector('.message-content');
-        let contentHtml = contentEl ? contentEl.innerHTML : '';
+        let contentHtml = '';
+        if (contentEl) {
+            const contentClone = contentEl.cloneNode(true);
+            unwrapUnreachableLinks(contentClone);
+            contentHtml = contentClone.innerHTML;
+        }
         if (taskMode) {
             // A task message renders its plan/step/tool lines and attachment
             // notes as siblings of .message-content — keep them in the export

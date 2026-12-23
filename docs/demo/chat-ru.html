@@ -1393,6 +1393,12 @@ footer {
     gap: 0.4rem;
     flex-shrink: 0;
 }
+.session-search-wrap {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
 .session-search-input,
 .session-group-filter {
     width: 100%;
@@ -1403,6 +1409,33 @@ footer {
     background-color: var(--flai-surface);
     color: var(--flai-text);
     font-size: 0.85rem;
+}
+.session-search-input {
+    padding-right: 2rem;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.session-search-input::-webkit-search-cancel-button,
+.session-search-input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
+.session-search-clear {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: var(--flai-meta_text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    line-height: 1;
+    padding: 0.15rem 0.25rem;
+}
+.session-search-clear:hover {
+    color: var(--flai-accent_hover);
 }
 .session-group-filter-row {
     display: flex;
@@ -2653,6 +2686,52 @@ footer {
     cursor: not-allowed;
 }
 
+.chat-search-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--flai-meta_text);
+    flex-shrink: 0;
+}
+
+.chat-search-bar button {
+    border: 1px solid var(--flai-border);
+    border-radius: 4px;
+    background: none;
+    color: var(--flai-text);
+    padding: 0.1rem 0.4rem;
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+
+.chat-search-bar button:hover {
+    background: var(--flai-surface_soft);
+}
+
+mark.search-hit {
+    background: #ffe066;
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+}
+
+.dark-theme mark.search-hit {
+    background: #8a6d00;
+    color: #fff;
+}
+
+mark.search-hit-current {
+    outline: 2px solid var(--flai-accent);
+    outline-offset: 1px;
+}
+
+mark.search-hit-target {
+    box-shadow: 0 0 0 2px var(--flai-accent);
+}
+
 .chat-messages {
     flex: 1 1 0;
     overflow-y: auto;
@@ -2675,6 +2754,13 @@ footer {
     vertical-align: bottom;
 }
 
+.document-preview-back {
+    padding: 0.15rem 0.45rem;
+    margin-right: 0.4rem;
+    font-size: 0.9rem;
+    vertical-align: middle;
+}
+
 /* Preview mode: the file name owns every pixel up to the 💾 button. */
 body.document-preview-mode .chat-header h2 {
     flex: 1 1 auto;
@@ -2694,6 +2780,32 @@ body.document-preview-mode .context-info-container {
     border-radius: 8px;
     margin-bottom: 1rem;
     background-color: var(--flai-surface);
+}
+
+.document-preview-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.document-preview-tab {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--flai-text);
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.document-preview-tab.active {
+    border-color: var(--flai-accent);
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_hover);
+}
+
+.document-preview-content {
+    min-height: 0;
 }
 
 .document-preview-frame {
@@ -2748,6 +2860,22 @@ body.document-preview-mode .context-info-container {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.85rem;
     line-height: 1.45;
+}
+
+.document-preview-chunk {
+    margin-bottom: 0.75rem;
+}
+
+.document-citation-hit {
+    background: rgba(255, 224, 102, 0.35);
+    border-left: 3px solid #e0b400;
+    border-radius: 4px;
+    padding: 0.35rem 0.5rem;
+}
+
+.dark-theme .document-citation-hit {
+    background: rgba(138, 109, 0, 0.35);
+    border-left-color: #d4a900;
 }
 
 .document-preview-note {
@@ -3445,9 +3573,13 @@ body.service-chat .message-input {
         align-items: center;
         padding: 0.35rem 0.5rem;
     }
-    .session-search-input {
+    .session-search-wrap {
         flex: 1;
         width: auto;
+        min-width: 0;
+    }
+    .session-search-input {
+        width: 100%;
         min-width: 0;
     }
     .session-group-filter-row {
@@ -4514,6 +4646,387 @@ body.dark-theme .context-usage-high {
     padding: 0.1rem 0.25rem;
 }
 .branch-switcher button:disabled { opacity: 0.35; cursor: default; }
+
+/* ===== STAGE-1 VOICE DIALOG ===== */
+.message-input #voice-record-button,
+.message-input #voice-dialog-button {
+    position: relative;
+    font-size: 1.2rem;
+}
+
+.message-input .voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+    border: none;
+    border-radius: 8px;
+    padding: 0.8rem;
+    cursor: pointer;
+    transition: background-color 0.3s, transform 0.15s;
+}
+
+.message-input .voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+    transform: translateY(-1px);
+}
+
+.message-input #voice-record-button[data-tooltip]::after,
+.message-input #voice-dialog-button[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%) translateY(3px);
+    padding: 0.32rem 0.55rem;
+    border-radius: 7px;
+    background: var(--flai-text);
+    color: var(--flai-surface);
+    font-size: 0.74rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 80;
+    box-shadow: 0 5px 16px rgba(15, 23, 42, 0.22);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+
+.message-input #voice-record-button[data-tooltip]:hover::after,
+.message-input #voice-record-button[data-tooltip]:focus-visible::after,
+.message-input #voice-dialog-button[data-tooltip]:hover::after,
+.message-input #voice-dialog-button[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+.voice-choice-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 1150;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0.5rem;
+}
+
+.voice-choice-sheet[hidden],
+.voice-dialog-panel[hidden] {
+    display: none !important;
+}
+
+.voice-choice-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.voice-choice-panel {
+    position: relative;
+    width: min(100%, 430px);
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+    border-radius: 18px 18px 14px 14px;
+    padding: 0.85rem 0.85rem 0.7rem;
+    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.22);
+}
+
+.voice-choice-title {
+    margin: 0 0 0.65rem;
+    text-align: center;
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+.voice-choice-action {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.65rem;
+    margin-bottom: 0.5rem;
+    text-align: left;
+    border: 1px solid var(--flai-border);
+    border-radius: 12px;
+    background: var(--flai-surface_soft);
+    color: var(--flai-text);
+    cursor: pointer;
+}
+
+.voice-choice-action-primary {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+}
+
+.voice-choice-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface);
+    font-size: 1.2rem;
+}
+
+.voice-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    font-size: 0.86rem;
+}
+
+.voice-choice-text small {
+    color: var(--flai-text_muted);
+    font-size: 0.74rem;
+    line-height: 1.25;
+}
+
+.voice-choice-cancel {
+    width: 100%;
+    padding: 0.45rem;
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.voice-dialog-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.3rem;
+    padding: 0.35rem 0.55rem 0.45rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 10px;
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    flex-shrink: 0;
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom, 0));
+}
+
+body.voice-dialog-active .message-input {
+    display: none !important;
+}
+
+body.voice-dialog-active .tts-button {
+    display: none !important;
+}
+
+body.service-chat #voice-dialog-button,
+body.service-chat #voice-dialog-panel,
+body.service-chat #voice-choice-sheet,
+body.document-preview-mode #voice-dialog-panel,
+body.document-preview-mode #voice-choice-sheet {
+    display: none !important;
+}
+
+.voice-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.8rem;
+}
+
+.voice-dialog-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.86rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-status {
+    display: inline-flex;
+    align-items: center;
+    max-width: 7.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.07rem 0.36rem;
+    border-radius: 999px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface_soft);
+    color: var(--flai-text_muted);
+    font-size: 0.64rem;
+    white-space: nowrap;
+    flex: 0 1 auto;
+}
+
+.voice-dialog-status[data-state="listening"],
+.voice-dialog-status[data-state="speaking"] {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+
+.voice-dialog-status[data-state="error"] {
+    border-color: var(--flai-danger);
+    color: var(--flai-danger);
+}
+
+.voice-dialog-head-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.voice-dialog-close {
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0.1rem 0.22rem;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-stage {
+    min-height: 0;
+    color: var(--flai-text);
+    font-size: 0.7rem;
+    line-height: 1.2;
+    font-weight: 600;
+}
+
+.voice-dialog-stage:empty {
+    display: none;
+}
+
+.voice-dialog-talk {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 8rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-talk {
+    border: 0;
+    background: var(--flai-accent);
+    color: var(--flai-text_on_color);
+    font-weight: 700;
+    box-shadow: 0 2px 7px rgba(var(--flai-accent-rgb), 0.22);
+}
+
+.voice-dialog-talk:hover {
+    background: var(--flai-accent_hover);
+}
+
+.voice-dialog-talk.recording {
+    background: var(--flai-danger);
+    color: var(--flai-text_on_color);
+    animation: voice-dialog-pulse 1.5s ease-in-out infinite;
+}
+
+.voice-dialog-talk.interrupting {
+    background: var(--flai-warning);
+    color: var(--flai-text_on_color);
+    box-shadow: 0 2px 8px rgba(var(--flai-warning-rgb), 0.32);
+}
+
+.voice-dialog-talk.interrupting:hover {
+    background: var(--flai-warning);
+    filter: brightness(1.08);
+}
+
+.dark-theme .voice-dialog-talk.interrupting {
+    color: var(--flai-page_bg);
+}
+
+@keyframes voice-dialog-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--flai-danger-rgb), 0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(var(--flai-danger-rgb), 0); }
+}
+
+.voice-dialog-talk[hidden] {
+    display: none !important;
+}
+
+::highlight(voice-reading),
+::highlight(tts-reading) {
+    background-color: #ffe082;
+    color: #1f2937;
+}
+
+@media (max-width: 768px) {
+    #voice-dialog-button {
+        display: none !important;
+    }
+
+    body.voice-dialog-active .rlm-controls {
+        display: none !important;
+    }
+
+    .voice-choice-sheet {
+        padding: 0.35rem;
+    }
+
+    .voice-choice-panel {
+        border-radius: 18px 18px 12px 12px;
+    }
+
+    .voice-dialog-panel {
+        margin-top: 0;
+        gap: 0.15rem;
+        padding: 0.3rem 0.4rem 0.38rem;
+        border-radius: 10px;
+    }
+
+    .voice-dialog-head {
+        gap: 0.22rem;
+        min-height: 1.7rem;
+    }
+
+    .voice-dialog-title {
+        font-size: 1rem;
+    }
+
+    .voice-dialog-title-text {
+        display: none;
+    }
+
+    .voice-dialog-status {
+        max-width: 5.2rem;
+        font-size: 0.6rem;
+        padding: 0.05rem 0.3rem;
+    }
+
+    .voice-dialog-head-actions {
+        gap: 0.2rem;
+    }
+
+    .voice-dialog-talk {
+        min-width: 7.2rem;
+        min-height: 1.9rem;
+        padding: 0.22rem 0.4rem;
+        font-size: 0.66rem;
+    }
+
+    .voice-dialog-close {
+        font-size: 0.82rem;
+        padding: 0.08rem 0.18rem;
+    }
+
+    .voice-dialog-stage {
+        font-size: 0.66rem;
+    }
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -5994,6 +6507,39 @@ body.dark-theme .context-usage-high {
     border-color: var(--flai-border);
     color: var(--flai-text);
 }
+.dark-theme .message-input #voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+.dark-theme .message-input #voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+}
+.dark-theme .message-input #voice-record-button[data-tooltip]::after,
+.dark-theme .message-input #voice-dialog-button[data-tooltip]::after {
+    background: var(--flai-surface_alt);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+}
+.dark-theme .voice-choice-panel,
+.dark-theme .voice-dialog-panel {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action,
+.dark-theme .voice-dialog-vad {
+    background: var(--flai-surface);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action-primary {
+    background: var(--flai-accent_soft);
+    border-color: var(--flai-accent);
+}
+.dark-theme .voice-choice-icon {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+}
 </style>
     <style>/* app/static/css/theme.css */
 /*
@@ -6792,18 +7338,22 @@ function switchVoiceGender(gender) {
         window.resetTtsState();
     }
 
-    fetchWithCSRF('/set-voice-gender/' + gender, {
-        method: 'POST',
-        headers: { 'Cache-Control': 'no-cache' }
-    }).then(() => {
-        const icon = document.getElementById('voice-gender-icon');
-        icon.textContent = gender === 'female' ? '👩' : '👨';
-        // Update button class and title
-        const btn = document.getElementById('voice-gender-toggle');
+    // Update the toggle immediately: getVoiceGender() is read by the speech
+    // synthesis request and by the next voice-dialog turn, so the very next
+    // reply must not wait for the POST round-trip.
+    const icon = document.getElementById('voice-gender-icon');
+    if (icon) icon.textContent = gender === 'female' ? '👩' : '👨';
+    const btn = document.getElementById('voice-gender-toggle');
+    if (btn) {
         btn.className = 'voice-gender-button ' + gender;
         btn.title = gender === 'female'
             ? window.TRANSLATIONS['female_voice']
             : window.TRANSLATIONS['male_voice'];
+    }
+
+    fetchWithCSRF('/set-voice-gender/' + gender, {
+        method: 'POST',
+        headers: { 'Cache-Control': 'no-cache' }
     }).catch(() => {
         window.location.reload();
     });
@@ -8149,6 +8699,12 @@ footer {
     gap: 0.4rem;
     flex-shrink: 0;
 }
+.session-search-wrap {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
 .session-search-input,
 .session-group-filter {
     width: 100%;
@@ -8159,6 +8715,33 @@ footer {
     background-color: var(--flai-surface);
     color: var(--flai-text);
     font-size: 0.85rem;
+}
+.session-search-input {
+    padding-right: 2rem;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.session-search-input::-webkit-search-cancel-button,
+.session-search-input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
+.session-search-clear {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: var(--flai-meta_text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    line-height: 1;
+    padding: 0.15rem 0.25rem;
+}
+.session-search-clear:hover {
+    color: var(--flai-accent_hover);
 }
 .session-group-filter-row {
     display: flex;
@@ -9409,6 +9992,52 @@ footer {
     cursor: not-allowed;
 }
 
+.chat-search-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--flai-meta_text);
+    flex-shrink: 0;
+}
+
+.chat-search-bar button {
+    border: 1px solid var(--flai-border);
+    border-radius: 4px;
+    background: none;
+    color: var(--flai-text);
+    padding: 0.1rem 0.4rem;
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+
+.chat-search-bar button:hover {
+    background: var(--flai-surface_soft);
+}
+
+mark.search-hit {
+    background: #ffe066;
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+}
+
+.dark-theme mark.search-hit {
+    background: #8a6d00;
+    color: #fff;
+}
+
+mark.search-hit-current {
+    outline: 2px solid var(--flai-accent);
+    outline-offset: 1px;
+}
+
+mark.search-hit-target {
+    box-shadow: 0 0 0 2px var(--flai-accent);
+}
+
 .chat-messages {
     flex: 1 1 0;
     overflow-y: auto;
@@ -9431,6 +10060,13 @@ footer {
     vertical-align: bottom;
 }
 
+.document-preview-back {
+    padding: 0.15rem 0.45rem;
+    margin-right: 0.4rem;
+    font-size: 0.9rem;
+    vertical-align: middle;
+}
+
 /* Preview mode: the file name owns every pixel up to the 💾 button. */
 body.document-preview-mode .chat-header h2 {
     flex: 1 1 auto;
@@ -9450,6 +10086,32 @@ body.document-preview-mode .context-info-container {
     border-radius: 8px;
     margin-bottom: 1rem;
     background-color: var(--flai-surface);
+}
+
+.document-preview-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.document-preview-tab {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--flai-text);
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.document-preview-tab.active {
+    border-color: var(--flai-accent);
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_hover);
+}
+
+.document-preview-content {
+    min-height: 0;
 }
 
 .document-preview-frame {
@@ -9504,6 +10166,22 @@ body.document-preview-mode .context-info-container {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.85rem;
     line-height: 1.45;
+}
+
+.document-preview-chunk {
+    margin-bottom: 0.75rem;
+}
+
+.document-citation-hit {
+    background: rgba(255, 224, 102, 0.35);
+    border-left: 3px solid #e0b400;
+    border-radius: 4px;
+    padding: 0.35rem 0.5rem;
+}
+
+.dark-theme .document-citation-hit {
+    background: rgba(138, 109, 0, 0.35);
+    border-left-color: #d4a900;
 }
 
 .document-preview-note {
@@ -10201,9 +10879,13 @@ body.service-chat .message-input {
         align-items: center;
         padding: 0.35rem 0.5rem;
     }
-    .session-search-input {
+    .session-search-wrap {
         flex: 1;
         width: auto;
+        min-width: 0;
+    }
+    .session-search-input {
+        width: 100%;
         min-width: 0;
     }
     .session-group-filter-row {
@@ -11270,6 +11952,387 @@ body.dark-theme .context-usage-high {
     padding: 0.1rem 0.25rem;
 }
 .branch-switcher button:disabled { opacity: 0.35; cursor: default; }
+
+/* ===== STAGE-1 VOICE DIALOG ===== */
+.message-input #voice-record-button,
+.message-input #voice-dialog-button {
+    position: relative;
+    font-size: 1.2rem;
+}
+
+.message-input .voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+    border: none;
+    border-radius: 8px;
+    padding: 0.8rem;
+    cursor: pointer;
+    transition: background-color 0.3s, transform 0.15s;
+}
+
+.message-input .voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+    transform: translateY(-1px);
+}
+
+.message-input #voice-record-button[data-tooltip]::after,
+.message-input #voice-dialog-button[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%) translateY(3px);
+    padding: 0.32rem 0.55rem;
+    border-radius: 7px;
+    background: var(--flai-text);
+    color: var(--flai-surface);
+    font-size: 0.74rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 80;
+    box-shadow: 0 5px 16px rgba(15, 23, 42, 0.22);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+
+.message-input #voice-record-button[data-tooltip]:hover::after,
+.message-input #voice-record-button[data-tooltip]:focus-visible::after,
+.message-input #voice-dialog-button[data-tooltip]:hover::after,
+.message-input #voice-dialog-button[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+.voice-choice-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 1150;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0.5rem;
+}
+
+.voice-choice-sheet[hidden],
+.voice-dialog-panel[hidden] {
+    display: none !important;
+}
+
+.voice-choice-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.voice-choice-panel {
+    position: relative;
+    width: min(100%, 430px);
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+    border-radius: 18px 18px 14px 14px;
+    padding: 0.85rem 0.85rem 0.7rem;
+    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.22);
+}
+
+.voice-choice-title {
+    margin: 0 0 0.65rem;
+    text-align: center;
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+.voice-choice-action {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.65rem;
+    margin-bottom: 0.5rem;
+    text-align: left;
+    border: 1px solid var(--flai-border);
+    border-radius: 12px;
+    background: var(--flai-surface_soft);
+    color: var(--flai-text);
+    cursor: pointer;
+}
+
+.voice-choice-action-primary {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+}
+
+.voice-choice-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface);
+    font-size: 1.2rem;
+}
+
+.voice-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    font-size: 0.86rem;
+}
+
+.voice-choice-text small {
+    color: var(--flai-text_muted);
+    font-size: 0.74rem;
+    line-height: 1.25;
+}
+
+.voice-choice-cancel {
+    width: 100%;
+    padding: 0.45rem;
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.voice-dialog-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.3rem;
+    padding: 0.35rem 0.55rem 0.45rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 10px;
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    flex-shrink: 0;
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom, 0));
+}
+
+body.voice-dialog-active .message-input {
+    display: none !important;
+}
+
+body.voice-dialog-active .tts-button {
+    display: none !important;
+}
+
+body.service-chat #voice-dialog-button,
+body.service-chat #voice-dialog-panel,
+body.service-chat #voice-choice-sheet,
+body.document-preview-mode #voice-dialog-panel,
+body.document-preview-mode #voice-choice-sheet {
+    display: none !important;
+}
+
+.voice-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.8rem;
+}
+
+.voice-dialog-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.86rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-status {
+    display: inline-flex;
+    align-items: center;
+    max-width: 7.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.07rem 0.36rem;
+    border-radius: 999px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface_soft);
+    color: var(--flai-text_muted);
+    font-size: 0.64rem;
+    white-space: nowrap;
+    flex: 0 1 auto;
+}
+
+.voice-dialog-status[data-state="listening"],
+.voice-dialog-status[data-state="speaking"] {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+
+.voice-dialog-status[data-state="error"] {
+    border-color: var(--flai-danger);
+    color: var(--flai-danger);
+}
+
+.voice-dialog-head-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.voice-dialog-close {
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0.1rem 0.22rem;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-stage {
+    min-height: 0;
+    color: var(--flai-text);
+    font-size: 0.7rem;
+    line-height: 1.2;
+    font-weight: 600;
+}
+
+.voice-dialog-stage:empty {
+    display: none;
+}
+
+.voice-dialog-talk {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 8rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-talk {
+    border: 0;
+    background: var(--flai-accent);
+    color: var(--flai-text_on_color);
+    font-weight: 700;
+    box-shadow: 0 2px 7px rgba(var(--flai-accent-rgb), 0.22);
+}
+
+.voice-dialog-talk:hover {
+    background: var(--flai-accent_hover);
+}
+
+.voice-dialog-talk.recording {
+    background: var(--flai-danger);
+    color: var(--flai-text_on_color);
+    animation: voice-dialog-pulse 1.5s ease-in-out infinite;
+}
+
+.voice-dialog-talk.interrupting {
+    background: var(--flai-warning);
+    color: var(--flai-text_on_color);
+    box-shadow: 0 2px 8px rgba(var(--flai-warning-rgb), 0.32);
+}
+
+.voice-dialog-talk.interrupting:hover {
+    background: var(--flai-warning);
+    filter: brightness(1.08);
+}
+
+.dark-theme .voice-dialog-talk.interrupting {
+    color: var(--flai-page_bg);
+}
+
+@keyframes voice-dialog-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--flai-danger-rgb), 0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(var(--flai-danger-rgb), 0); }
+}
+
+.voice-dialog-talk[hidden] {
+    display: none !important;
+}
+
+::highlight(voice-reading),
+::highlight(tts-reading) {
+    background-color: #ffe082;
+    color: #1f2937;
+}
+
+@media (max-width: 768px) {
+    #voice-dialog-button {
+        display: none !important;
+    }
+
+    body.voice-dialog-active .rlm-controls {
+        display: none !important;
+    }
+
+    .voice-choice-sheet {
+        padding: 0.35rem;
+    }
+
+    .voice-choice-panel {
+        border-radius: 18px 18px 12px 12px;
+    }
+
+    .voice-dialog-panel {
+        margin-top: 0;
+        gap: 0.15rem;
+        padding: 0.3rem 0.4rem 0.38rem;
+        border-radius: 10px;
+    }
+
+    .voice-dialog-head {
+        gap: 0.22rem;
+        min-height: 1.7rem;
+    }
+
+    .voice-dialog-title {
+        font-size: 1rem;
+    }
+
+    .voice-dialog-title-text {
+        display: none;
+    }
+
+    .voice-dialog-status {
+        max-width: 5.2rem;
+        font-size: 0.6rem;
+        padding: 0.05rem 0.3rem;
+    }
+
+    .voice-dialog-head-actions {
+        gap: 0.2rem;
+    }
+
+    .voice-dialog-talk {
+        min-width: 7.2rem;
+        min-height: 1.9rem;
+        padding: 0.22rem 0.4rem;
+        font-size: 0.66rem;
+    }
+
+    .voice-dialog-close {
+        font-size: 0.82rem;
+        padding: 0.08rem 0.18rem;
+    }
+
+    .voice-dialog-stage {
+        font-size: 0.66rem;
+    }
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -12750,6 +13813,39 @@ body.dark-theme .context-usage-high {
     border-color: var(--flai-border);
     color: var(--flai-text);
 }
+.dark-theme .message-input #voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+.dark-theme .message-input #voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+}
+.dark-theme .message-input #voice-record-button[data-tooltip]::after,
+.dark-theme .message-input #voice-dialog-button[data-tooltip]::after {
+    background: var(--flai-surface_alt);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+}
+.dark-theme .voice-choice-panel,
+.dark-theme .voice-dialog-panel {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action,
+.dark-theme .voice-dialog-vad {
+    background: var(--flai-surface);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action-primary {
+    background: var(--flai-accent_soft);
+    border-color: var(--flai-accent);
+}
+.dark-theme .voice-choice-icon {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+}
 </style>
     <style>/* app/static/css/theme.css */
 /*
@@ -13170,7 +14266,10 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
 
         <\!-- Sessions list (visible by default) -->
         <div class="session-toolbar">
-            <input type="search" id="session-search-input" class="session-search-input" placeholder="Поиск по сессиям" autocomplete="off">
+            <div class="session-search-wrap">
+                <input type="search" id="session-search-input" class="session-search-input" placeholder="Поиск по сессиям" autocomplete="off">
+                <button type="button" id="session-search-clear" class="session-search-clear" title="Очистить фильтр" aria-label="Очистить фильтр">✕</button>
+            </div>
             <div class="session-group-filter-row">
                 <select id="session-group-filter" class="session-group-filter" title="Группа">
                     <option value="">Все группы</option>
@@ -13327,7 +14426,7 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
 
     <div class="chat-main">
         <div class="chat-header">
-            <h2><span id="chat-title-text">Чат</span><span id="task-title-text" class="task-title-text hidden">Задача</span><span id="preview-title-text" class="task-title-text preview-title-text hidden"></span> <span id="status-counter" class="status-counter" title="Ваши запросы / Всего запросов">📊 0/0</span>&nbsp;<span class="header-divider">|</span>&nbsp;<span class="response-style-label">Стиль:</span>
+            <h2><span id="chat-title-text">Чат</span><span id="task-title-text" class="task-title-text hidden">Задача</span><button id="close-document-preview-button" class="save-chat-button document-preview-back hidden" title="Назад к чату" aria-label="Назад к чату">←</button><span id="preview-title-text" class="task-title-text preview-title-text hidden"></span> <span id="status-counter" class="status-counter" title="Ваши запросы / Всего запросов">📊 0/0</span>&nbsp;<span class="header-divider">|</span>&nbsp;<span class="response-style-label">Стиль:</span>
                 <div class="response-style-dropdown">
                     <button class="response-style-btn" id="response-style-btn" title="Стиль ответа">
 
@@ -13348,6 +14447,14 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
                 <button id="save-chat-button" class="save-chat-button" title="Сохранить как HTML">💾</button>
                 <button id="save-document-button" class="save-chat-button" title="Сохранить" style="display:none">💾</button>
             </div>
+        </div>
+
+        <\!-- Search-match bar for session-search highlighting -->
+        <div id="chat-search-bar" class="chat-search-bar hidden" role="status">
+            <span id="chat-search-count"></span>
+            <button type="button" id="chat-search-prev" title="Предыдущее совпадение" aria-label="Предыдущее совпадение">◀</button>
+            <button type="button" id="chat-search-next" title="Следующее совпадение" aria-label="Следующее совпадение">▶</button>
+            <button type="button" id="chat-search-clear" title="Закрыть" aria-label="Закрыть">✕</button>
         </div>
 
         <\!-- Chat messages area -->
@@ -13430,11 +14537,40 @@ input::placeholder, textarea::placeholder { color: var(--flai-text_muted); opaci
         </div>
         <div class="message-input">
             <input type="text" id="message-input" placeholder="Введите сообщение..." autocomplete="off">
-            <button id="voice-record-button" class="voice-record-button" title="Записать голосовое сообщение">🎤</button>
+            <button id="voice-record-button" type="button" class="voice-record-button" title="Записать голосовое сообщение" aria-label="Записать голосовое сообщение" data-tooltip="Записать голосовое сообщение">🎤</button>
+            <button id="voice-dialog-button" type="button" class="voice-dialog-button" title="Голосовой диалог" aria-label="Голосовой диалог" data-tooltip="Голосовой диалог">🗣️</button>
             <input type="file" id="file-input" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.txt,.md,.markdown,.html,.htm,.odt,.rtf,.csv,.json,.epub,.xlsx,.xls,.pptx,.fb2,.xml,.yaml,.yml,.toml,.ini,.cfg,.log,.eml" multiple class="hidden">
             <button id="attach-file-button">📎</button>
             <button id="send-button">Отправить</button>
             <button id="retry-task-button" title="Перезапустить" style="display:none">🔄 Перезапустить</button>
+        </div>
+
+        <div class="voice-choice-sheet" id="voice-choice-sheet" hidden>
+            <div class="voice-choice-backdrop" data-voice-choice-close></div>
+            <div class="voice-choice-panel" role="dialog" aria-modal="true" aria-labelledby="voice-choice-title">
+                <h3 class="voice-choice-title" id="voice-choice-title">Что сделать с голосом?</h3>
+                <button type="button" class="voice-choice-action" id="voice-choice-message">
+                    <span class="voice-choice-icon" aria-hidden="true">🎤</span>
+                    <span class="voice-choice-text"><strong>Голосовое сообщение</strong><small>Записать и отправить в чат</small></span>
+                </button>
+                <button type="button" class="voice-choice-action voice-choice-action-primary" id="voice-choice-dialog">
+                    <span class="voice-choice-icon" aria-hidden="true">🗣️</span>
+                    <span class="voice-choice-text"><strong>Голосовой диалог</strong><small>Поговорить вслух — ответы будут озвучены</small></span>
+                </button>
+                <button type="button" class="voice-choice-cancel" data-voice-choice-close>Отмена</button>
+            </div>
+        </div>
+
+        <div class="voice-dialog-panel" id="voice-dialog-panel" hidden>
+            <div class="voice-dialog-head">
+                <span class="voice-dialog-title" title="Голосовой диалог">🗣️ <span class="voice-dialog-title-text">Голосовой диалог</span></span>
+                <span class="voice-dialog-status" id="voice-dialog-status" data-state="idle">Готов</span>
+                <span class="voice-dialog-head-actions">
+                    <button type="button" class="voice-dialog-talk recording" id="voice-dialog-talk-button">Остановить запись</button>
+                    <button type="button" class="voice-dialog-close" id="voice-dialog-close" title="Закрыть" aria-label="Закрыть">✕</button>
+                </span>
+            </div>
+            <div class="voice-dialog-stage" id="voice-dialog-stage" aria-live="polite"></div>
         </div>
     </div>
 </div>
@@ -13556,14 +14692,20 @@ if (window.CURRENT_SESSION_KIND) document.body.classList.add('service-chat');
 window.CURRENT_USER_LOGIN = "user";
 window.FLAI_MAX_CHAT_IMAGES = "";
 window.FLAI_MAX_CHAT_AUDIO = "";
+window.FLAI_VOICE_DIALOG_ENABLED = "";
+window.FLAI_VOICE_DIALOG_MAX_SECONDS = "";
 window.CURRENT_RESPONSE_STYLE = "neutral";
 window.CURRENT_EMBEDDING_MODEL = "bge-m3-Q8_0.gguf";
 window.CONTEXT_WINDOW = 24576;
 window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
+    'rag_source_link': "\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a {n}",
     'Search scope': "\u041e\u0431\u043b\u0430\u0441\u0442\u044c \u043f\u043e\u0438\u0441\u043a\u0430",
     'All documents': "\u0412\u0441\u0435 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b",
     'Group': "\u0413\u0440\u0443\u043f\u043f\u0430",
     'search_sessions': "\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u0441\u0435\u0441\u0441\u0438\u044f\u043c",
+    'session_search_found': "\u041d\u0430\u0439\u0434\u0435\u043d\u043e: {n}",
+    'session_search_prev': "\u041f\u0440\u0435\u0434\u044b\u0434\u0443\u0449\u0435\u0435 \u0441\u043e\u0432\u043f\u0430\u0434\u0435\u043d\u0438\u0435",
+    'session_search_next': "\u0421\u043b\u0435\u0434\u0443\u044e\u0449\u0435\u0435 \u0441\u043e\u0432\u043f\u0430\u0434\u0435\u043d\u0438\u0435",
     'all_groups': "\u0412\u0441\u0435 \u0433\u0440\u0443\u043f\u043f\u044b",
     'No group': "\u0411\u0435\u0437 \u0433\u0440\u0443\u043f\u043f\u044b",
     'pin_session': "\u0417\u0430\u043a\u0440\u0435\u043f\u0438\u0442\u044c \u0441\u0435\u0441\u0441\u0438\u044e",
@@ -13638,6 +14780,8 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'task_step_kept_accepted': "\u041e\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u043e \u043f\u0440\u0438\u043d\u044f\u0442\u043e\u0435 \u0438\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435",
     'document_preview_title': "\u041f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440: {name}",
     'document_extracted_text': "\u0418\u0437\u0432\u043b\u0435\u0447\u0451\u043d\u043d\u044b\u0439 \u0442\u0435\u043a\u0441\u0442",
+    'document_preview_pdf': "PDF",
+    'document_citation_chunk': "\u0426\u0438\u0442\u0430\u0442\u0430: \u0444\u0440\u0430\u0433\u043c\u0435\u043d\u0442 {n}",
     'document_preview_unavailable': "\u041f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440 \u0434\u043b\u044f \u044d\u0442\u043e\u0433\u043e \u0444\u043e\u0440\u043c\u0430\u0442\u0430 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
     'document_preview_truncated': "\u041f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440 \u043e\u0431\u0440\u0435\u0437\u0430\u043d",
     'document_preview_failed': "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u043f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u0430",
@@ -13850,6 +14994,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'tool_rag_search': "\u0418\u0449\u0443 \u0432 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u0430\u0445...",
     'tool_camera_snapshot': "\u041f\u043e\u043b\u0443\u0447\u0430\u044e \u0441\u043d\u0438\u043c\u043e\u043a...",
     'tool_read_page': "\u041e\u0442\u043a\u0440\u044b\u0432\u0430\u044e \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443...",
+    'tool_view_image': "\u0421\u043c\u043e\u0442\u0440\u044e \u0438\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435...",
     'tool_net_dns': "\u041f\u0440\u043e\u0432\u0435\u0440\u044f\u044e DNS\u2026",
     'tool_net_whois': "\u0421\u043c\u043e\u0442\u0440\u044e \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044e \u0434\u043e\u043c\u0435\u043d\u0430\u2026",
     'tool_net_ping': "\u041f\u0440\u043e\u0432\u0435\u0440\u044f\u044e \u0443\u0437\u0435\u043b\u2026",
@@ -13858,12 +15003,14 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'tool_net_http': "\u0421\u043c\u043e\u0442\u0440\u044e \u043e\u0442\u0432\u0435\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0430\u2026",
     'tool_net_speed': "\u041c\u0435\u0440\u044f\u044e \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u044c\u2026",
     'tool_flai_check': "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 FLAI...",
+    'tool_run_python': "\ud83d\udc0d \u0412\u044b\u043f\u043e\u043b\u043d\u044f\u044e Python...",
     'stage_preparing_gpu': "\u23f3 \u041f\u043e\u0434\u0433\u043e\u0442\u043e\u0432\u043a\u0430 \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u0432...",
     'stage_waiting_for_gpu': "\u23f3 \u041e\u0436\u0438\u0434\u0430\u044e \u0432\u0438\u0434\u0435\u043e\u043a\u0430\u0440\u0442\u0443...",
     'stage_generating_music': "\ud83c\udfb5 \u0413\u0435\u043d\u0435\u0440\u0438\u0440\u0443\u044e \u043c\u0443\u0437\u044b\u043a\u0443...",
     'stage_routing': "\ud83d\udd0d \u0410\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u0443\u044e \u0437\u0430\u043f\u0440\u043e\u0441...",
     'stage_analyzing': "\ud83d\udd0d \u0410\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u0443\u044e \u0437\u0430\u043f\u0440\u043e\u0441...",
     'stage_analyzing_image': "\ud83d\udd0d \u0410\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u0443\u044e \u0438\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435...",
+    'stage_viewing_image': "\ud83d\udc41\ufe0f \u0421\u043c\u043e\u0442\u0440\u044e \u0438\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435...",
     'stage_analyzing_prompt': "\ud83d\udd0d \u0410\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u0443\u044e \u043f\u0440\u043e\u043c\u043f\u0442...",
     'stage_generating_video': "\ud83c\udfac \u0413\u0435\u043d\u0435\u0440\u0438\u0440\u0443\u044e \u0432\u0438\u0434\u0435\u043e...",
     'stage_generating_image': "\ud83c\udfa8 \u0413\u0435\u043d\u0435\u0440\u0438\u0440\u0443\u044e \u0438\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435...",
@@ -13882,6 +15029,7 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'stage_calculating_date': "\ud83d\udcc5 \u0420\u0430\u0441\u0441\u0447\u0438\u0442\u044b\u0432\u0430\u044e \u0434\u0430\u0442\u0443...",
     'stage_writing_document': "\ud83d\udcc4 \u0421\u043e\u0437\u0434\u0430\u044e \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442...",
     'stage_creating_svg': "\ud83c\udfa8 \u0421\u043e\u0437\u0434\u0430\u044e SVG-\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442...",
+    'stage_running_code': "\ud83d\udc0d \u0412\u044b\u043f\u043e\u043b\u043d\u044f\u044e Python...",
     'stage_watching_video': "\ud83d\udc40 \u0421\u043c\u043e\u0442\u0440\u044e \u0432\u0438\u0434\u0435\u043e...",
     'stage_voice_isolating': "\ud83c\udfa7 \u041e\u0447\u0438\u0449\u0430\u044e \u0433\u043e\u043b\u043e\u0441...",
     'stage_separating_stems': "\ud83c\udf9a\ufe0f \u0420\u0430\u0437\u0434\u0435\u043b\u044f\u044e \u043d\u0430 \u0434\u043e\u0440\u043e\u0436\u043a\u0438...",
@@ -13908,7 +15056,23 @@ window.TRANSLATIONS = Object.assign({}, window.TRANSLATIONS, {
     'second_abbr': "\u0441",
     'timer_zero': "0\u0441",
     'scheduler_chat_reminder': "\ud83d\udd14 \u041f\u043b\u0430\u043d\u0438\u0440\u043e\u0432\u0449\u0438\u043a: \u043d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f",
-    'scheduler_chat_action': "\ud83d\udee0\ufe0f \u041f\u043b\u0430\u043d\u0438\u0440\u043e\u0432\u0449\u0438\u043a: \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f"
+    'scheduler_chat_action': "\ud83d\udee0\ufe0f \u041f\u043b\u0430\u043d\u0438\u0440\u043e\u0432\u0449\u0438\u043a: \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f",
+    'voice_choice_title': "\u0427\u0442\u043e \u0441\u0434\u0435\u043b\u0430\u0442\u044c \u0441 \u0433\u043e\u043b\u043e\u0441\u043e\u043c?",
+    'voice_choice_message': "\u0413\u043e\u043b\u043e\u0441\u043e\u0432\u043e\u0435 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435",
+    'voice_choice_message_hint': "\u0417\u0430\u043f\u0438\u0441\u0430\u0442\u044c \u0438 \u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u044c \u0432 \u0447\u0430\u0442",
+    'voice_choice_dialog': "\u0413\u043e\u043b\u043e\u0441\u043e\u0432\u043e\u0439 \u0434\u0438\u0430\u043b\u043e\u0433",
+    'voice_choice_dialog_hint': "\u041f\u043e\u0433\u043e\u0432\u043e\u0440\u0438\u0442\u044c \u0432\u0441\u043b\u0443\u0445 \u2014 \u043e\u0442\u0432\u0435\u0442\u044b \u0431\u0443\u0434\u0443\u0442 \u043e\u0437\u0432\u0443\u0447\u0435\u043d\u044b",
+    'voice_dialog_idle': "\u0413\u043e\u0442\u043e\u0432",
+    'voice_dialog_listening': "\u0421\u043b\u0443\u0448\u0430\u044e...",
+    'voice_dialog_transcribing': "\u0420\u0430\u0441\u043f\u043e\u0437\u043d\u0430\u044e...",
+    'voice_dialog_queued': "\u041e\u0436\u0438\u0434\u0430\u044e \u043e\u0447\u0435\u0440\u0435\u0434\u0438...",
+    'voice_dialog_thinking': "\ud83e\udd14 \u041e\u0431\u0434\u0443\u043c\u044b\u0432\u0430\u044e \u043e\u0442\u0432\u0435\u0442...",
+    'voice_dialog_preparing': "\u041f\u043e\u0434\u0433\u043e\u0442\u043e\u0432\u043a\u0430 \u043c\u0438\u043a\u0440\u043e\u0444\u043e\u043d\u0430...",
+    'voice_dialog_speaking': "\u0413\u043e\u0432\u043e\u0440\u044e...",
+    'voice_dialog_stop_recording': "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u0437\u0430\u043f\u0438\u0441\u044c",
+    'voice_dialog_interrupt': "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c / \u041f\u0435\u0440\u0435\u0431\u0438\u0442\u044c",
+    'voice_dialog_mic_busy': "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u0435 \u0437\u0430\u043f\u0438\u0441\u044c \u0433\u043e\u043b\u043e\u0441\u043e\u0432\u043e\u0433\u043e \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u044f.",
+    'voice_dialog_error': "\u041e\u0448\u0438\u0431\u043a\u0430 \u0433\u043e\u043b\u043e\u0441\u043e\u0432\u043e\u0433\u043e \u0434\u0438\u0430\u043b\u043e\u0433\u0430"
 });
 window.CURRENT_LANG = 'ru';
 
@@ -14095,6 +15259,175 @@ function openImageModal(imgSrc, imgAlt) {
 function closeImageModal() {
     const modal = document.getElementById('image-modal');
     modal.style.display = "none";
+}
+
+// Highlight the sentence currently being spoken inside a message without
+// mutating the rendered DOM. Uses the CSS Custom Highlight API; silently does
+// nothing when the browser does not support it.
+function clearCssTextHighlight(name) {
+    if (window.CSS && window.CSS.highlights) {
+        try { window.CSS.highlights.delete(name); } catch (err) { /* ignore */ }
+    }
+}
+
+// Strip markdown that never reaches the rendered DOM, so a sentence taken from
+// the raw markdown can be matched against the message text: links keep only
+// their label, images and URLs disappear, inline/emphasis markers drop out.
+function stripMarkdownForHighlight(text) {
+    let s = String(text || '');
+    if (typeof decodeHtmlEntities === 'function') s = decodeHtmlEntities(s);
+    s = s.replace(/\u00a0/g, ' ');
+    s = s.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, ' ');
+    s = s.replace(/(?:```|~~~)[\s\S]*$/g, ' ');
+    s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ');
+    s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    s = s.replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1');
+    s = s.replace(/<https?:\/\/[^>]+>/g, ' ');
+    s = s.replace(/https?:\/\/\S+/g, ' ');
+    s = s.replace(/<\/?[^>]+>/g, ' ');
+    s = s.replace(/[`*_~#>|]/g, ' ');
+    return s;
+}
+
+function extractHighlightTokens(text, fromMarkdown) {
+    const source = fromMarkdown ? stripMarkdownForHighlight(text) : String(text || '');
+    const tokens = [];
+    const re = /[\p{L}\p{N}]+/gu;
+    let match;
+    while ((match = re.exec(source)) !== null) {
+        tokens.push({ token: match[0].toLowerCase(), start: match.index, end: match.index + match[0].length });
+    }
+    return tokens;
+}
+
+function highlightSentenceInElement(name, root, sentence) {
+    clearCssTextHighlight(name);
+    if (!root || !sentence || !window.CSS || !window.CSS.highlights || typeof Highlight === 'undefined') {
+        return false;
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let raw = '';
+    let node;
+    while ((node = walker.nextNode())) {
+        if (!node.nodeValue) continue;
+        nodes.push({ node: node, start: raw.length, end: raw.length + node.nodeValue.length });
+        raw += node.nodeValue;
+    }
+    if (!nodes.length) return false;
+    const domTokens = extractHighlightTokens(raw, false);
+    const sentenceTokens = extractHighlightTokens(sentence, true);
+    if (!domTokens.length || !sentenceTokens.length) return false;
+
+    let bestStart = -1;
+    let bestLength = 0;
+    for (let i = 0; i < domTokens.length; i++) {
+        if (domTokens[i].token !== sentenceTokens[0].token) continue;
+        let matched = 0;
+        while (matched < sentenceTokens.length && i + matched < domTokens.length &&
+               domTokens[i + matched].token === sentenceTokens[matched].token) {
+            matched++;
+        }
+        if (matched > bestLength) {
+            bestStart = i;
+            bestLength = matched;
+            if (bestLength === sentenceTokens.length) break;
+        }
+    }
+    if (bestStart === -1 || bestLength === 0) return false;
+
+    const rawStart = domTokens[bestStart].start;
+    const rawEnd = domTokens[bestStart + bestLength - 1].end;
+    let startNode = null;
+    let startOffset = 0;
+    let endNode = null;
+    let endOffset = 0;
+    for (let i = 0; i < nodes.length; i++) {
+        const item = nodes[i];
+        if (!startNode && rawStart >= item.start && rawStart < item.end) {
+            startNode = item.node;
+            startOffset = rawStart - item.start;
+        }
+        if (rawEnd > item.start && rawEnd <= item.end) {
+            endNode = item.node;
+            endOffset = rawEnd - item.start;
+            break;
+        }
+    }
+    if (!startNode || !endNode) return false;
+    try {
+        const range = document.createRange();
+        range.setStart(startNode, startOffset);
+        range.setEnd(endNode, endOffset);
+        window.CSS.highlights.set(name, new Highlight(range));
+        return true;
+    } catch (err) {
+        return false;
+    }
+}
+
+// Models sometimes wrap a citation as a bare path in square brackets
+// ("[/api/documents/<id>?chunk=0]") instead of a Markdown link. Turn such text
+// into a labelled link to the in-app document preview, skipping code and real
+// links so literal examples stay intact.
+function makeCitationLinksClickable(root) {
+    if (!root || typeof document === 'undefined' || typeof document.createTreeWalker !== 'function') return;
+    const labelTemplate = (typeof t === 'function' && typeof window.TRANSLATIONS === 'object' &&
+        Object.prototype.hasOwnProperty.call(window.TRANSLATIONS, 'rag_source_link'))
+        ? t('rag_source_link') : 'Source {n}';
+    const numbers = new Map();
+    function sourceNumber(href) {
+        if (!numbers.has(href)) numbers.set(href, numbers.size + 1);
+        return numbers.get(href);
+    }
+    if (typeof root.querySelectorAll === 'function') {
+        root.querySelectorAll('a[href^="/api/documents/"]').forEach(function (anchor) {
+            sourceNumber(anchor.getAttribute('href') || '');
+        });
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) nodes.push(node);
+    const pattern = /\[\s*(\/api\/documents\/[^\s\]]+\?chunk=[^\s\]]+)\s*\]/g;
+    nodes.forEach(function (textNode) {
+        const parent = textNode.parentElement;
+        if (parent && typeof parent.closest === 'function' &&
+            parent.closest('a, code, pre, script, style, textarea, button')) return;
+        const text = textNode.nodeValue || '';
+        pattern.lastIndex = 0;
+        if (!pattern.test(text)) return;
+        pattern.lastIndex = 0;
+        const fragment = document.createDocumentFragment();
+        let last = 0;
+        let match;
+        while ((match = pattern.exec(text)) !== null) {
+            if (match.index > last) fragment.appendChild(document.createTextNode(text.slice(last, match.index)));
+            const link = document.createElement('a');
+            link.setAttribute('href', match[1]);
+            link.textContent = labelTemplate.replace('{n}', String(sourceNumber(match[1])));
+            fragment.appendChild(link);
+            last = match.index + match[0].length;
+        }
+        if (last < text.length) fragment.appendChild(document.createTextNode(text.slice(last)));
+        textNode.parentNode.replaceChild(fragment, textNode);
+    });
+}
+
+// Every link rendered inside a model answer opens in a separate tab, so a
+// source or citation never replaces the running chat. Runs after sanitizing;
+// no-op targets (#anchor) keep their in-page behaviour.
+function makeLinksOpenInNewTab(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('a[href]').forEach(function (link) {
+        const href = link.getAttribute('href') || '';
+        if (!href || href.startsWith('#')) return;
+        link.setAttribute('target', '_blank');
+        const rel = (link.getAttribute('rel') || '').split(/\s+/).filter(Boolean);
+        if (!rel.includes('noopener')) rel.push('noopener');
+        if (!rel.includes('noreferrer')) rel.push('noreferrer');
+        link.setAttribute('rel', rel.join(' '));
+    });
 }
 <\/script>
 <script>// app/static/js/chat-sessions.js
@@ -14376,12 +15709,127 @@ function updateSessionGroupDeleteButton() {
     );
 }
 
+function escapeRegExp(text) {
+    return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Session-search highlighting in the chat window.
+let pendingSearchHighlight = null; // {query, messageId}
+let searchHitElements = [];
+let searchHitIndex = 0;
+
+function updateSearchBar() {
+    const bar = document.getElementById('chat-search-bar');
+    const count = document.getElementById('chat-search-count');
+    if (!bar || !count) return;
+    if (!searchHitElements.length) {
+        bar.classList.add('hidden');
+        count.textContent = '';
+        return;
+    }
+    bar.classList.remove('hidden');
+    count.textContent = formatString(t('session_search_found'), {
+        n: (searchHitIndex + 1) + ' / ' + searchHitElements.length
+    });
+}
+
+function selectSearchHit(index, scroll) {
+    if (!searchHitElements.length) return;
+    searchHitIndex = (index + searchHitElements.length) % searchHitElements.length;
+    searchHitElements.forEach(el => el.classList.remove('search-hit-current'));
+    const current = searchHitElements[searchHitIndex];
+    current.classList.add('search-hit-current');
+    if (scroll) current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    updateSearchBar();
+}
+
+function clearChatSearchHighlights() {
+    document.querySelectorAll('#chat-messages mark.search-hit').forEach(mark => {
+        const parent = mark.parentNode;
+        if (!parent) return;
+        parent.replaceChild(document.createTextNode(mark.textContent || ''), mark);
+        parent.normalize();
+    });
+    searchHitElements = [];
+    searchHitIndex = 0;
+    updateSearchBar();
+}
+
+function highlightChatQuery(query, targetMessageId) {
+    clearChatSearchHighlights();
+    const needle = String(query || '').trim();
+    if (!needle) return;
+    const container = document.getElementById('chat-messages');
+    if (!container) return;
+    const regex = new RegExp(escapeRegExp(needle), 'gi');
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            const parent = node.parentElement;
+            if (!parent || !parent.closest('.message-content')) return NodeFilter.FILTER_REJECT;
+            if (parent.closest('script, style, textarea, mark.search-hit')) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+        }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+        const text = node.nodeValue || '';
+        regex.lastIndex = 0;
+        if (!regex.test(text)) return;
+        regex.lastIndex = 0;
+        const fragment = document.createDocumentFragment();
+        let last = 0;
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+            if (match.index > last) fragment.appendChild(document.createTextNode(text.slice(last, match.index)));
+            const mark = document.createElement('mark');
+            mark.className = 'search-hit';
+            mark.textContent = match[0];
+            fragment.appendChild(mark);
+            last = match.index + match[0].length;
+            if (match[0].length === 0) break;
+        }
+        if (last < text.length) fragment.appendChild(document.createTextNode(text.slice(last)));
+        if (node.parentNode) node.parentNode.replaceChild(fragment, node);
+    });
+    searchHitElements = Array.from(container.querySelectorAll('mark.search-hit'));
+    if (!searchHitElements.length) {
+        updateSearchBar();
+        return;
+    }
+    let targetIndex = 0;
+    if (targetMessageId) {
+        const escaped = (window.CSS && CSS.escape) ? CSS.escape(String(targetMessageId)) : String(targetMessageId).replace(/["\\]/g, '\\$&');
+        const message = container.querySelector('[data-message-id="' + escaped + '"]');
+        if (message) {
+            const inside = Array.from(message.querySelectorAll('mark.search-hit'));
+            if (inside.length) {
+                targetIndex = searchHitElements.indexOf(inside[0]);
+                inside.forEach(el => el.classList.add('search-hit-target'));
+            } else {
+                message.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
+        }
+    }
+    selectSearchHit(targetIndex < 0 ? 0 : targetIndex, true);
+}
+
+window.applyPendingSearchHighlight = function() {
+    if (!pendingSearchHighlight) return;
+    const target = pendingSearchHighlight;
+    pendingSearchHighlight = null;
+    highlightChatQuery(target.query, target.messageId);
+};
+
 function runSessionSearch() {
     if (!sessionSearchQuery && !sessionGroupFilter) {
         sessionSearchResults = null;
+        clearChatSearchHighlights();
         updateSessionsList(sessionsForRender());
         return Promise.resolve([]);
     }
+    if (!sessionSearchQuery) clearChatSearchHighlights();
     const params = new URLSearchParams();
     if (sessionSearchQuery) params.set('q', sessionSearchQuery);
     if (sessionGroupFilter) params.set('group_id', sessionGroupFilter);
@@ -14398,11 +15846,13 @@ function runSessionSearch() {
                 message_count: s.message_count,
                 total_prompt_tokens: s.total_prompt_tokens,
                 total_completion_tokens: s.total_completion_tokens,
+                match_id: s.match_id || null,
                 has_unread: (s.has_unread || newMessageIndicators[s.id]) ? true : false,
                 queue_info: sessionQueueInfo[s.id] || null,
                 ttsPlaying: currentPlayingSessionId === s.id
             })) : [];
             sessionSearchResults = rows;
+            window._lastFilteredSessionsJson = null;
             updateSessionsList(rows);
             return rows;
         })
@@ -14540,6 +15990,15 @@ function attachSessionEventHandlers() {
         el.addEventListener('click', function(e) {
             if (e.target.closest('.delete-session-button, .pin-session-button, .session-group-select')) return;
             const sessionId = this.dataset.sessionId;
+            if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+            const searchQuery = sessionSearchQuery.trim();
+            let targetMessageId = null;
+            if (searchQuery) {
+                const entry = (sessionSearchResults || []).find(item => item.id === sessionId);
+                targetMessageId = entry && entry.match_id ? entry.match_id : null;
+            }
+            pendingSearchHighlight = searchQuery ? { query: searchQuery, messageId: targetMessageId } : null;
+            if (!pendingSearchHighlight) clearChatSearchHighlights();
             if (sessionId === currentSessionId) {
                 dlog('Session already active, reloading messages');
                 loadMessages(sessionId);
@@ -14614,6 +16073,9 @@ function createNewSession() {
     if (typeof window.closeTaskView === 'function' && window.currentTaskId) {
         window.closeTaskView(true);
     }
+    if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+    pendingSearchHighlight = null;
+    clearChatSearchHighlights();
     fetchWithCSRF('/api/sessions/new', { method: 'POST' })
         .then(res => {
             if (!res.ok) {
@@ -14724,12 +16186,19 @@ function switchSession(sessionId) {
         console.error('switchSession called with empty sessionId');
         return;
     }
+    if (typeof window.closeVoiceDialog === 'function' && typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) {
+        window.closeVoiceDialog(true);
+    }
 
     // Leave any open task view: the main window goes back to chat mode and
     // the session switch loads its own messages (silent = no reload here).
     if (typeof window.closeTaskView === 'function' && window.currentTaskId) {
         window.closeTaskView(true);
     }
+    // A document preview hides the chat window; switching a session must bring
+    // the conversation back instead of leaving the preview on screen.
+    if (typeof closeDocumentPreview === 'function') closeDocumentPreview();
+    if (!pendingSearchHighlight) clearChatSearchHighlights();
 
     // Don't switch if already on this session
     if (sessionId === currentSessionId) {
@@ -14825,9 +16294,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const searchInput = document.getElementById('session-search-input');
     if (searchInput) {
         searchInput.addEventListener('input', function() {
+            sessionSearchQuery = this.value.trim();
             if (sessionSearchTimer) clearTimeout(sessionSearchTimer);
             sessionSearchTimer = setTimeout(() => {
                 sessionSearchQuery = this.value.trim();
+                window._lastFilteredSessionsJson = null;
                 runSessionSearch();
                 sessionSearchTimer = null;
             }, 200);
@@ -14893,6 +16364,40 @@ document.addEventListener('DOMContentLoaded', function() {
                 runSessionSearch();
             }).catch(err => alert(t('error') + ': ' + err.message));
         });
+    }
+
+    const searchClearInput = document.getElementById('session-search-clear');
+    if (searchClearInput) {
+        searchClearInput.addEventListener('click', function() {
+            if (searchInput) {
+                searchInput.value = '';
+                searchInput.focus();
+            }
+            if (sessionSearchTimer) {
+                clearTimeout(sessionSearchTimer);
+                sessionSearchTimer = null;
+            }
+            sessionSearchQuery = '';
+            clearChatSearchHighlights();
+            runSessionSearch();
+        });
+    }
+
+    const searchPrev = document.getElementById('chat-search-prev');
+    if (searchPrev) {
+        searchPrev.addEventListener('click', function() {
+            selectSearchHit(searchHitIndex - 1, true);
+        });
+    }
+    const searchNext = document.getElementById('chat-search-next');
+    if (searchNext) {
+        searchNext.addEventListener('click', function() {
+            selectSearchHit(searchHitIndex + 1, true);
+        });
+    }
+    const searchClear = document.getElementById('chat-search-clear');
+    if (searchClear) {
+        searchClear.addEventListener('click', clearChatSearchHighlights);
     }
 
     loadSessionGroups();
@@ -15942,6 +17447,7 @@ function setPreviewMode(active, name) {
     const styleDropdown = document.querySelector('.response-style-dropdown');
     const divider = document.querySelector('.header-divider');
     const saveChat = document.getElementById('save-chat-button');
+    const closePreview = document.getElementById('close-document-preview-button');
     const saveDocument = document.getElementById('save-document-button');
     const stopTask = document.getElementById('stop-task-button');
     const retryTask = document.getElementById('retry-task-button');
@@ -15952,6 +17458,9 @@ function setPreviewMode(active, name) {
     const inputArea = document.querySelector('.message-input');
 
     if (active) {
+        if (typeof window.closeVoiceDialog === 'function' && typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) {
+            window.closeVoiceDialog(true);
+        }
         document.body.classList.add('document-preview-mode');
         if (chatTitle) chatTitle.classList.add('hidden');
         if (taskTitle) taskTitle.classList.add('hidden');
@@ -15966,6 +17475,7 @@ function setPreviewMode(active, name) {
         if (styleDropdown) styleDropdown.style.display = 'none';
         if (divider) divider.style.display = 'none';
         if (saveChat) saveChat.style.display = 'none';
+        if (closePreview) closePreview.classList.remove('hidden');
         if (saveDocument) saveDocument.style.display = 'inline-flex';
         if (stopTask) stopTask.style.display = 'none';
         if (retryTask) retryTask.style.display = 'none';
@@ -15989,6 +17499,7 @@ function setPreviewMode(active, name) {
         if (styleDropdown) styleDropdown.style.display = '';
         if (divider) divider.style.display = '';
         if (saveChat) saveChat.style.display = '';
+        if (closePreview) closePreview.classList.add('hidden');
         if (saveDocument) saveDocument.style.display = 'none';
         if (stopTask) stopTask.style.display = '';
         if (retryTask) retryTask.style.display = 'none';
@@ -16094,7 +17605,7 @@ function openDocumentVersions(docId, docName) {
         .catch(() => { body.textContent = t('documents_no_versions'); });
 }
 
-function openDocumentPreview(docId, docName) {
+function openDocumentPreview(docId, docName, highlightChunk) {
     if (!docId) return;
     // The preview is its own main-window mode; a task view must release it.
     if (typeof closeTaskView === 'function') closeTaskView(true);
@@ -16102,11 +17613,20 @@ function openDocumentPreview(docId, docName) {
     if (sidebar) sidebar.classList.remove('panel-open');
     previewDocId = docId;
     previewDocName = docName;
+    const chunkNumber = (highlightChunk === undefined || highlightChunk === null || highlightChunk === '')
+        ? null : Number(highlightChunk);
+    const targetChunk = chunkNumber !== null && !Number.isNaN(chunkNumber) ? chunkNumber : null;
     setPreviewMode(true, docName);
     const saveButton = document.getElementById('save-document-button');
     if (saveButton) {
         saveButton.onclick = function() {
             if (previewDocId) window.location.href = '/api/documents/' + encodeURIComponent(previewDocId);
+        };
+    }
+    const backButton = document.getElementById('close-document-preview-button');
+    if (backButton) {
+        backButton.onclick = function() {
+            closeDocumentPreview();
         };
     }
     const box = document.getElementById('document-preview');
@@ -16119,14 +17639,14 @@ function openDocumentPreview(docId, docName) {
                 previewDocName = data.filename;
                 setPreviewMode(true, data.filename);
             }
-            renderDocumentPreview(data);
+            renderDocumentPreview(data, targetChunk);
         })
         .catch(err => {
             if (box) box.textContent = t('document_preview_failed') + ': ' + err.message;
         });
 }
 
-function renderDocumentPreview(data) {
+function renderDocumentPreview(data, highlightChunk = null) {
     const box = document.getElementById('document-preview');
     if (!box) return;
     box.innerHTML = '';
@@ -16146,51 +17666,147 @@ function renderDocumentPreview(data) {
         pre.textContent = data.text || '';
         box.appendChild(pre);
     } else if (data.kind === 'pdf') {
-        const openLink = document.createElement('a');
-        openLink.className = 'document-preview-open';
-        openLink.href = data.url;
-        openLink.target = '_blank';
-        openLink.rel = 'noopener';
-        openLink.textContent = '↗ ' + t('document_open_pdf');
-        box.appendChild(openLink);
-        const pages = Number(data.pages) || 0;
-        const maxPages = Number(data.max_pages) || pages;
-        const mobile = typeof window.isMobileViewport === 'function' && window.isMobileViewport();
-        if (mobile) {
-            // Chrome for Android cannot render a PDF in an iframe (it shows
-            // «This content is blocked»); the server renders page images.
-            if (pages > 0) {
-                const pagesBox = document.createElement('div');
-                pagesBox.className = 'document-preview-pages';
-                const last = Math.min(pages, maxPages);
-                for (let n = 1; n <= last; n += 1) {
-                    const pageImg = document.createElement('img');
-                    pageImg.className = 'document-preview-page';
-                    pageImg.loading = 'lazy';
-                    pageImg.src = (data.page_url || '') + n;
-                    pageImg.alt = (data.filename || '') + ' — ' + n;
-                    pagesBox.appendChild(pageImg);
-                }
-                box.appendChild(pagesBox);
-                if (pages > last) {
+        const content = document.createElement('div');
+        content.className = 'document-preview-content';
+        const docIdForText = previewDocId;
+        const citedChunk = (highlightChunk === null || highlightChunk === undefined)
+            ? null : Number(highlightChunk);
+        const showPdf = () => {
+            content.innerHTML = '';
+            const openLink = document.createElement('a');
+            openLink.className = 'document-preview-open';
+            openLink.href = data.url;
+            openLink.target = '_blank';
+            openLink.rel = 'noopener';
+            openLink.textContent = '↗ ' + t('document_open_pdf');
+            content.appendChild(openLink);
+            const pages = Number(data.pages) || 0;
+            const maxPages = Number(data.max_pages) || pages;
+            const mobile = typeof window.isMobileViewport === 'function' && window.isMobileViewport();
+            if (mobile) {
+                // Chrome for Android cannot render a PDF in an iframe (it shows
+                // «This content is blocked»); the server renders page images.
+                if (pages > 0) {
+                    const pagesBox = document.createElement('div');
+                    pagesBox.className = 'document-preview-pages';
+                    const last = Math.min(pages, maxPages);
+                    for (let n = 1; n <= last; n += 1) {
+                        const pageImg = document.createElement('img');
+                        pageImg.className = 'document-preview-page';
+                        pageImg.loading = 'lazy';
+                        pageImg.src = (data.page_url || '') + n;
+                        pageImg.alt = (data.filename || '') + ' — ' + n;
+                        pagesBox.appendChild(pageImg);
+                    }
+                    content.appendChild(pagesBox);
+                    if (pages > last) {
+                        const note = document.createElement('div');
+                        note.className = 'document-preview-note';
+                        note.textContent = 'ℹ️ ' + formatString(t('document_preview_pages_capped'), { n: last });
+                        content.appendChild(note);
+                    }
+                } else {
                     const note = document.createElement('div');
                     note.className = 'document-preview-note';
-                    note.textContent = 'ℹ️ ' + formatString(t('document_preview_pages_capped'), { n: last });
-                    box.appendChild(note);
+                    note.textContent = t('document_preview_unavailable');
+                    content.appendChild(note);
                 }
             } else {
-                const note = document.createElement('div');
-                note.className = 'document-preview-note';
-                note.textContent = t('document_preview_unavailable');
-                box.appendChild(note);
+                const frame = document.createElement('iframe');
+                frame.className = 'document-preview-frame';
+                frame.src = data.url;
+                frame.title = data.filename || '';
+                content.appendChild(frame);
             }
-        } else {
-            const frame = document.createElement('iframe');
-            frame.className = 'document-preview-frame';
-            frame.src = data.url;
-            frame.title = data.filename || '';
-            box.appendChild(frame);
+        };
+        const showText = () => {
+            content.textContent = '…';
+            fetch(data.text_url)
+                .then(res => res.json().catch(() => ({})))
+                .then(payload => {
+                    if (!previewDocId || previewDocId !== docIdForText) return;
+                    content.innerHTML = '';
+                    if (payload.error) {
+                        content.textContent = payload.error;
+                        return;
+                    }
+                    if (!String(payload.text || '').trim() && !(Array.isArray(payload.chunks) && payload.chunks.length)) {
+                        content.textContent = t('document_preview_unavailable');
+                        return;
+                    }
+                    const note = document.createElement('div');
+                    note.className = 'document-preview-note';
+                    note.textContent = citedChunk !== null && !Number.isNaN(citedChunk)
+                        ? 'ℹ️ ' + formatString(t('document_citation_chunk'), { n: citedChunk + 1 })
+                        : 'ℹ️ ' + t('document_extracted_text');
+                    content.appendChild(note);
+                    const chunks = Array.isArray(payload.chunks) ? payload.chunks : [];
+                    if (chunks.length) {
+                        chunks.forEach(chunk => {
+                            const block = document.createElement('div');
+                            block.className = 'document-preview-chunk';
+                            block.dataset.chunkIndex = String(chunk.index);
+                            const isCited = citedChunk !== null && !Number.isNaN(citedChunk)
+                                && Number(chunk.index) === citedChunk;
+                            if (isCited) block.classList.add('document-citation-hit');
+                            const pre = document.createElement('pre');
+                            pre.className = 'document-preview-text';
+                            pre.textContent = chunk.text || '';
+                            block.appendChild(pre);
+                            content.appendChild(block);
+                        });
+                        if (citedChunk !== null && !Number.isNaN(citedChunk)) {
+                            setTimeout(() => {
+                                const hit = content.querySelector('.document-citation-hit');
+                                if (hit) hit.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                            }, 0);
+                        }
+                    } else {
+                        const pre = document.createElement('pre');
+                        pre.className = 'document-preview-text';
+                        pre.textContent = payload.text;
+                        content.appendChild(pre);
+                    }
+                    if (payload.truncated) {
+                        const truncated = document.createElement('div');
+                        truncated.className = 'document-preview-note';
+                        truncated.textContent = 'ℹ️ ' + t('document_preview_truncated');
+                        content.appendChild(truncated);
+                    }
+                })
+                .catch(err => {
+                    content.textContent = t('document_preview_failed') + ': ' + err.message;
+                });
+        };
+        const startInText = citedChunk !== null && !Number.isNaN(citedChunk);
+        if (data.text_url) {
+            const tabs = document.createElement('div');
+            tabs.className = 'document-preview-tabs';
+            const pdfTab = document.createElement('button');
+            pdfTab.type = 'button';
+            pdfTab.className = 'document-preview-tab' + (startInText ? '' : ' active');
+            pdfTab.textContent = t('document_preview_pdf');
+            const textTab = document.createElement('button');
+            textTab.type = 'button';
+            textTab.className = 'document-preview-tab' + (startInText ? ' active' : '');
+            textTab.textContent = t('document_extracted_text');
+            pdfTab.addEventListener('click', () => {
+                pdfTab.classList.add('active');
+                textTab.classList.remove('active');
+                showPdf();
+            });
+            textTab.addEventListener('click', () => {
+                textTab.classList.add('active');
+                pdfTab.classList.remove('active');
+                showText();
+            });
+            tabs.appendChild(pdfTab);
+            tabs.appendChild(textTab);
+            box.appendChild(tabs);
         }
+        box.appendChild(content);
+        if (startInText && data.text_url) showText();
+        else showPdf();
     } else if (data.kind === 'html') {
         // The panel shows the page's source; running stored HTML inside the
         // logged-in panel would be stored XSS. ▶ opens the saved file in its own
@@ -18581,6 +20197,8 @@ function renderTaskMessage(m, task) {
             typeof wrapBareHtmlDocument === 'function' ? marked.parse(wrapBareHtmlDocument(body)) : marked.parse(body),
             { FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'] }
         );
+        if (typeof makeCitationLinksClickable === 'function') makeCitationLinksClickable(content);
+        if (typeof makeLinksOpenInNewTab === 'function') makeLinksOpenInNewTab(content);
         if (typeof window.enhanceSvgBlocks === 'function') window.enhanceSvgBlocks(content);
     }
     div.appendChild(content);
@@ -18722,8 +20340,13 @@ function setTaskMode(active, task) {
     const showSend = !active || awaiting || draft;
     if (sendBtn) sendBtn.style.display = showSend ? '' : 'none';
     const voiceBtn = document.getElementById('voice-record-button');
+    const voiceDialogBtn = document.getElementById('voice-dialog-button');
     const attachBtn = document.getElementById('attach-file-button');
     const rlmLabel = document.getElementById('rlm-toggle-label');
+    if (active && typeof window.closeVoiceDialog === 'function' && typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) {
+        window.closeVoiceDialog(true);
+    }
+    if (voiceDialogBtn) voiceDialogBtn.style.display = (!active || draft || awaiting) ? '' : 'none';
     if (!input) return;
     if (!active) {
         input.readOnly = false;
@@ -19688,6 +21311,11 @@ function loadMessages(sessionId) {
             setTimeout(function() {
                 container.scrollTop = container.scrollHeight;
             }, 200);
+            setTimeout(function() {
+                if (typeof window.applyPendingSearchHighlight === 'function') {
+                    window.applyPendingSearchHighlight();
+                }
+            }, 260);
             setNewMessageIndicator(sessionId, false);
             updateLastVisit(sessionId);
         })
@@ -20135,6 +21763,8 @@ function displayMessage(role, content, fileData, fileType, fileName, filePath, t
     contentDiv.innerHTML = DOMPurify.sanitize(contentHTML.replace('<div class="message-content">', '').replace('</div>', ''), {
         FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'],
     });
+    if (typeof makeCitationLinksClickable === 'function') makeCitationLinksClickable(contentDiv);
+    if (typeof makeLinksOpenInNewTab === 'function') makeLinksOpenInNewTab(contentDiv);
     msgDiv.appendChild(contentDiv);
     // After the append: the viewer looks up the message header to put the
     // drawing's download link beside the attachment ones, and a detached
@@ -20547,7 +22177,7 @@ document.addEventListener('click', function(event) {
     if (!match || !url.searchParams.has('chunk')) return;
     if (typeof openDocumentPreview !== 'function') return;
     event.preventDefault();
-    openDocumentPreview(decodeURIComponent(match[1]), '');
+    openDocumentPreview(decodeURIComponent(match[1]), '', url.searchParams.get('chunk'));
 });<\/script>
 <script>// app/static/js/chat-branches.js
 // Answer regeneration and variant switching on the active branch.
@@ -20757,6 +22387,9 @@ let ttsAudioBuffer = [];
 // How many entries have been drained from the front of the buffer
 let ttsDrainOffset = 0;
 let ttsIsGenerating = false;  // Background synthesis in progress
+let ttsSentenceQueue = [];     // sentence text parallel to ttsAudioQueue
+let ttsCurrentSentences = [];  // sentences of the active TTS playback
+let currentTTSTargetElement = null;
 
 // These are already declared in chat-constants.js — reuse them
 // currentAudio, currentTTSButton, currentPlayingSessionId, currentTTSMessageText
@@ -20879,6 +22512,7 @@ function stripCodeBlocksForTTS(text) {
 }
 
 function resetTtsState() {
+    if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
     // Abort any pending fetch requests
     if (ttsAbortController) {
         ttsAbortController.abort();
@@ -20900,6 +22534,9 @@ function resetTtsState() {
         if (url) URL.revokeObjectURL(url);
     });
     ttsAudioQueue = [];
+    ttsSentenceQueue = [];
+    ttsCurrentSentences = [];
+    currentTTSTargetElement = null;
     ttsAudioBuffer = [];
     ttsDrainOffset = 0;
     ttsCurrentAudio = null;
@@ -21009,6 +22646,7 @@ function drainBufferToQueue() {
         } else {
             // Synthesized audio — move to queue
             ttsAudioQueue.push(ttsAudioBuffer[i]);
+            ttsSentenceQueue.push(ttsCurrentSentences[i + ttsDrainOffset] || '');
             ttsAudioBuffer[i] = '__drained__';
             ttsDrainOffset++;
         }
@@ -21038,9 +22676,13 @@ function playNextFromQueue() {
     if (!ttsAbortController || ttsAbortController.signal.aborted) return;
 
     const audioUrl = ttsAudioQueue.shift();
+    const sentence = ttsSentenceQueue.shift() || '';
     const audio = new Audio(audioUrl);
     currentAudio = audio;
     ttsCurrentAudio = audio;
+    if (typeof highlightSentenceInElement === 'function' && currentTTSTargetElement) {
+        highlightSentenceInElement('tts-reading', currentTTSTargetElement, sentence);
+    }
 
     // Update UI to playing state
     if (ttsState !== 'playing') {
@@ -21053,6 +22695,7 @@ function playNextFromQueue() {
 
     audio.onended = () => {
         URL.revokeObjectURL(audioUrl);
+        if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
         currentAudio = null;
         ttsCurrentAudio = null;
         // Play next chunk
@@ -21061,6 +22704,7 @@ function playNextFromQueue() {
 
     audio.onerror = () => {
         dwarn('TTS chunk playback error');
+        if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
         currentAudio = null;
         ttsCurrentAudio = null;
         URL.revokeObjectURL(audioUrl);
@@ -21069,6 +22713,7 @@ function playNextFromQueue() {
 
     audio.play().catch(err => {
         dwarn('TTS play error:', err);
+        if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
         currentAudio = null;
         ttsCurrentAudio = null;
     });
@@ -21126,6 +22771,7 @@ function restoreTTSButtonState() {
 }
 
 async function playTTS(button, messageElement) {
+    if (typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) return;
     try {
         const text = messageElement.dataset.cleanText || messageElement.dataset.rawText;
         if (!text) {
@@ -21155,8 +22801,10 @@ async function playTTS(button, messageElement) {
         currentTTSMessageText = text;
         setTTSButtonState(button, 'pending');
         ttsAudioQueue = [];
+        ttsSentenceQueue = [];
         ttsAudioBuffer = [];
         ttsDrainOffset = 0;
+        currentTTSTargetElement = messageElement ? (messageElement.querySelector('.message-content') || messageElement) : null;
 
         // Create abort controller for this TTS session
         ttsAbortController = new AbortController();
@@ -21168,6 +22816,7 @@ async function playTTS(button, messageElement) {
 
         // Split text into sentences (code fences first: they must never be spoken)
         const sentences = splitIntoSentences(stripCodeBlocksForTTS(text));
+        ttsCurrentSentences = sentences;
         dlog('playTTS: split into', sentences.length, 'sentences');
 
         // Initialize buffer with correct size
@@ -21235,14 +22884,19 @@ async function playTTS(button, messageElement) {
         setTTSButtonState(button, 'playing');
         updateSessionsListFromData();
 
+        if (typeof highlightSentenceInElement === 'function' && currentTTSTargetElement) {
+            highlightSentenceInElement('tts-reading', currentTTSTargetElement, sentences[firstIdx] || '');
+        }
         audio.onended = () => {
             URL.revokeObjectURL(firstAudioUrl);
+            if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
             currentAudio = null;
             ttsCurrentAudio = null;
             playNextFromQueue();
         };
         audio.onerror = () => {
             dwarn('TTS first chunk playback error');
+            if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
             currentAudio = null;
             ttsCurrentAudio = null;
             URL.revokeObjectURL(firstAudioUrl);
@@ -21250,6 +22904,7 @@ async function playTTS(button, messageElement) {
         };
         audio.play().catch(err => {
             dwarn('TTS play error:', err);
+            if (typeof clearCssTextHighlight === 'function') clearCssTextHighlight('tts-reading');
             currentAudio = null;
             ttsCurrentAudio = null;
         });
@@ -21274,6 +22929,7 @@ await startRecording();
 }
 async function startRecording() {
 if (isRecordingLocked) return;
+if (typeof window.isVoiceDialogActive === 'function' && window.isVoiceDialogActive()) return;
 // The recording is one audio item of the message (3 files + a voice is the
 // cap), so a full attachment set must not start a new one.
 if (typeof audioAttachmentCount === 'function' && audioAttachmentCount() >= MAX_CHAT_AUDIO) {
@@ -21383,11 +23039,985 @@ if (attachedFile && attachedFile.type && attachedFile.type.startsWith('image/'))
 }
 sendMessage();
 }<\/script>
+<script>// static/js/chat-voice-dialog.js
+// Stage-1 turn-based voice dialog: desktop/mobile entry points, PTT/VAD,
+// upload to /api/voice/dialog/turn, SSE stages, sentence TTS and barge-in.
+
+(function () {
+    const IS_MOBILE_QUERY = '(max-width: 768px)';
+    const VAD_THRESHOLD = 0.035;
+    const VAD_SPEECH_FRAMES = 3;
+    const VAD_SILENCE_MS = 1200;
+    // Keep the armed VAD recorder running from before speech starts so the
+    // onset is never lost. Rotating it bounds the pre-roll silence included in
+    // each phrase without leaving an audio gap (the next recorder starts before
+    // the previous one is stopped).
+    const VAD_ARM_ROTATE_MS = 1500;
+
+    let voiceDialogActive = false;
+    let voiceDialogState = 'idle';
+    let voiceDialogTaskId = null;
+    let voiceDialogStreamText = '';
+    let voiceDialogSentences = [];
+    let voiceDialogTurnComplete = false;
+    let voiceDialogUploadAbort = null;
+    let voiceDialogPendingEvents = [];
+    let voiceDialogHandoffPending = false;
+
+    let voiceDialogStream = null;
+    let voiceDialogMicPromise = null;
+    let voiceDialogMicError = null;
+
+    let voiceDialogVadActive = false;
+    let voiceDialogVadAudioCtx = null;
+    let voiceDialogVadAnalyser = null;
+    let voiceDialogVadTimer = null;
+    let voiceDialogVadPaused = false;
+    let voiceDialogVadRecording = false;
+    let voiceDialogVadRecorder = null;
+    let voiceDialogVadChunks = [];
+    let voiceDialogVadArmTimer = null;
+    let voiceDialogVadSpeechFrames = 0;
+    let voiceDialogVadSilenceSince = 0;
+    let voiceDialogVadPhraseStarted = 0;
+
+    let voiceDialogTtsQueue = [];
+    let voiceDialogTtsPlaying = false;
+    let voiceDialogTtsGeneration = 0;
+    let voiceDialogTtsAbort = null;
+    let voiceDialogTtsPrefetch = null;
+    let voiceDialogAudio = null;
+    let voiceDialogAudioUrl = null;
+    let voiceDialogMessageId = null;
+    let voiceDialogHighlightTimer = null;
+
+    function voiceEl(id) {
+        return document.getElementById(id);
+    }
+
+    function isMobileVoiceLayout() {
+        return typeof window.matchMedia === 'function' && window.matchMedia(IS_MOBILE_QUERY).matches;
+    }
+
+    function voiceDialogMaxSeconds() {
+        const configured = Number(window.FLAI_VOICE_DIALOG_MAX_SECONDS);
+        return Number.isFinite(configured) && configured > 0 ? configured : 30;
+    }
+
+    function voiceAudioConstraints() {
+        return {
+            audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true
+            }
+        };
+    }
+
+    function isVoiceDialogActive() {
+        return voiceDialogActive;
+    }
+
+    function setVoiceDialogState(state, stageText) {
+        voiceDialogState = state;
+        const status = voiceEl('voice-dialog-status');
+        const stage = voiceEl('voice-dialog-stage');
+        const talk = voiceEl('voice-dialog-talk-button');
+        if (status) {
+            status.dataset.state = state;
+            status.textContent = t('voice_dialog_' + state) || state;
+        }
+        if (stage) {
+            stage.textContent = stageText || '';
+        }
+        const processing = state === 'transcribing' || state === 'queued' ||
+            state === 'thinking' || state === 'speaking';
+        if (talk) {
+            if (processing) {
+                talk.textContent = t('voice_dialog_interrupt');
+                talk.classList.remove('recording');
+                talk.classList.add('interrupting');
+            } else {
+                talk.textContent = t('voice_dialog_stop_recording');
+                talk.classList.remove('interrupting');
+                talk.classList.toggle('recording', state === 'listening');
+            }
+            talk.hidden = false;
+        }
+    }
+
+    function resetVoiceDialogTurn() {
+        voiceDialogStreamText = '';
+        voiceDialogSentences = [];
+        voiceDialogTurnComplete = false;
+        voiceDialogTaskId = null;
+        voiceDialogPendingEvents = [];
+        voiceDialogHandoffPending = false;
+        voiceDialogMessageId = null;
+    }
+
+    // -- mobile choice sheet -------------------------------------------------
+
+    function openVoiceChoiceSheet() {
+        const sheet = voiceEl('voice-choice-sheet');
+        if (!sheet) return;
+        sheet.hidden = false;
+        const first = voiceEl('voice-choice-message');
+        if (first) first.focus();
+    }
+
+    function closeVoiceChoiceSheet() {
+        const sheet = voiceEl('voice-choice-sheet');
+        if (sheet) sheet.hidden = true;
+    }
+
+    function handleVoiceRecordButtonClick() {
+        if (voiceDialogActive) return;
+        if (isMobileVoiceLayout()) {
+            openVoiceChoiceSheet();
+            return;
+        }
+        toggleVoiceRecording();
+    }
+
+    // -- dialog open/close ---------------------------------------------------
+
+    function openVoiceDialog() {
+        if (voiceDialogActive) return;
+        if (!window.FLAI_VOICE_DIALOG_ENABLED) return;
+        if (typeof isRecording !== 'undefined' && isRecording) {
+            alert(t('voice_dialog_mic_busy'));
+            return;
+        }
+        voiceDialogActive = true;
+        closeVoiceChoiceSheet();
+        if (typeof window.resetTtsState === 'function') {
+            window.resetTtsState();
+        }
+        document.body.classList.add('voice-dialog-active');
+        const panel = voiceEl('voice-dialog-panel');
+        if (panel) panel.hidden = false;
+        resetVoiceDialogTurn();
+        setVoiceDialogState('listening', t('voice_dialog_preparing'));
+        const talk = voiceEl('voice-dialog-talk-button');
+        if (talk) talk.focus();
+        // The dialog is always in listen-on-pause mode: opening it starts VAD
+        // immediately, so no Talk button or extra toggle is needed.
+        startVadListening();
+    }
+
+    function stopAllVoiceStreams() {
+        stopVadListening(true);
+        if (voiceDialogStream) {
+            voiceDialogStream.getTracks().forEach(track => track.stop());
+            voiceDialogStream = null;
+        }
+        voiceDialogMicError = null;
+    }
+
+    function closeVoiceDialog(skipCancel) {
+        if (!voiceDialogActive) return;
+        stopVoiceTts();
+        if (!skipCancel) {
+            cancelVoiceUpload();
+            cancelVoiceTask();
+        }
+        voiceDialogActive = false;
+        stopAllVoiceStreams();
+        resetVoiceDialogTurn();
+        const panel = voiceEl('voice-dialog-panel');
+        if (panel) panel.hidden = true;
+        document.body.classList.remove('voice-dialog-active');
+        setVoiceDialogState('idle');
+        closeVoiceChoiceSheet();
+    }
+
+    function cancelVoiceUpload() {
+        if (voiceDialogUploadAbort) {
+            try { voiceDialogUploadAbort.abort(); } catch (err) { /* ignore */ }
+            voiceDialogUploadAbort = null;
+        }
+    }
+
+    function cancelVoiceTask() {
+        const taskId = voiceDialogTaskId;
+        voiceDialogTaskId = null;
+        if (!taskId) return;
+        fetchWithCSRF('/api/voice/dialog/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task_id: taskId }),
+            keepalive: true
+        }).catch(function () { /* best-effort cancel */ });
+    }
+
+    // -- microphone stream ---------------------------------------------------
+
+    function ensureVoiceDialogStream() {
+        if (voiceDialogStream && voiceDialogStream.getAudioTracks().some(function (track) { return track.readyState === 'live'; })) {
+            return Promise.resolve(voiceDialogStream);
+        }
+        if (voiceDialogMicPromise) return voiceDialogMicPromise;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            voiceDialogMicError = t('browser_no_audio_support');
+            return Promise.resolve(null);
+        }
+        if (!window.isSecureContext) {
+            voiceDialogMicError = t('secure_context_required');
+            return Promise.resolve(null);
+        }
+        voiceDialogMicPromise = navigator.mediaDevices.getUserMedia(voiceAudioConstraints()).then(function (stream) {
+            voiceDialogMicPromise = null;
+            if (!voiceDialogActive) {
+                stream.getTracks().forEach(function (track) { track.stop(); });
+                return null;
+            }
+            voiceDialogStream = stream;
+            voiceDialogMicError = null;
+            return stream;
+        }).catch(function (err) {
+            voiceDialogMicPromise = null;
+            console.error('Voice dialog microphone error:', err);
+            voiceDialogMicError = t('microphone_access_denied');
+            return null;
+        });
+        return voiceDialogMicPromise;
+    }
+
+    // -- optional client-side VAD -------------------------------------------
+
+    function vadRms(analyser, floatBuffer, byteBuffer) {
+        if (analyser.getFloatTimeDomainData && floatBuffer) {
+            analyser.getFloatTimeDomainData(floatBuffer);
+            let sum = 0;
+            for (let i = 0; i < floatBuffer.length; i++) sum += floatBuffer[i] * floatBuffer[i];
+            return Math.sqrt(sum / floatBuffer.length);
+        }
+        if (byteBuffer) {
+            analyser.getByteTimeDomainData(byteBuffer);
+            let sum = 0;
+            for (let i = 0; i < byteBuffer.length; i++) {
+                const value = (byteBuffer[i] - 128) / 128;
+                sum += value * value;
+            }
+            return Math.sqrt(sum / byteBuffer.length);
+        }
+        return 0;
+    }
+
+    function createVadRecorder() {
+        const recorder = new MediaRecorder(voiceDialogStream);
+        recorder.ondataavailable = function (event) {
+            if (voiceDialogVadRecorder === recorder && event.data && event.data.size > 0) {
+                voiceDialogVadChunks.push(event.data);
+            }
+        };
+        recorder.onstop = function () {
+            if (voiceDialogVadRecorder !== recorder) return;
+            const chunks = voiceDialogVadChunks.slice();
+            voiceDialogVadChunks = [];
+            voiceDialogVadRecorder = null;
+            voiceDialogVadRecording = false;
+            if (voiceDialogActive && voiceDialogVadActive && chunks.length) {
+                const type = recorder.mimeType || 'audio/webm';
+                uploadVoiceDialogBlob(new Blob(chunks, { type: type }));
+            }
+        };
+        return recorder;
+    }
+
+    function armVadRecorder() {
+        if (!voiceDialogActive || !voiceDialogVadActive || !voiceDialogStream || voiceDialogVadRecording) return;
+        if (voiceDialogVadRecorder && voiceDialogVadRecorder.state === 'recording') return;
+        try {
+            const recorder = createVadRecorder();
+            voiceDialogVadChunks = [];
+            voiceDialogVadRecorder = recorder;
+            recorder.start();
+        } catch (err) {
+            console.error('Voice dialog VAD arming error:', err);
+            voiceDialogVadRecorder = null;
+        }
+    }
+
+    function rotateVadArmedRecorder() {
+        if (!voiceDialogActive || !voiceDialogVadActive || voiceDialogVadPaused || voiceDialogVadRecording) return;
+        if (!voiceDialogStream) return;
+        const oldRecorder = voiceDialogVadRecorder;
+        if (!oldRecorder || oldRecorder.state !== 'recording') {
+            armVadRecorder();
+            return;
+        }
+        try {
+            const nextRecorder = createVadRecorder();
+            voiceDialogVadChunks = [];
+            voiceDialogVadRecorder = nextRecorder;
+            nextRecorder.start();
+            oldRecorder.ondataavailable = null;
+            oldRecorder.onstop = null;
+            try {
+                if (oldRecorder.state !== 'inactive') oldRecorder.stop();
+            } catch (err) {
+                // ignore rotation cleanup error
+            }
+        } catch (err) {
+            console.error('Voice dialog VAD rotation error:', err);
+        }
+    }
+
+    async function startVadListening() {
+        if (!voiceDialogActive || voiceDialogVadActive) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setVoiceDialogState('error', t('browser_no_audio_support'));
+            return;
+        }
+        if (!window.isSecureContext) {
+            setVoiceDialogState('error', t('secure_context_required'));
+            return;
+        }
+        try {
+            const stream = await ensureVoiceDialogStream();
+            if (!voiceDialogActive) return;
+            if (!stream) {
+                setVoiceDialogState('error', voiceDialogMicError || t('voice_dialog_error'));
+                return;
+            }
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) {
+                setVoiceDialogState('error', t('browser_no_audio_support'));
+                return;
+            }
+            voiceDialogVadAudioCtx = new AudioCtx();
+            const source = voiceDialogVadAudioCtx.createMediaStreamSource(stream);
+            const analyser = voiceDialogVadAudioCtx.createAnalyser();
+            analyser.fftSize = 1024;
+            analyser.smoothingTimeConstant = 0.4;
+            source.connect(analyser);
+            voiceDialogVadAnalyser = analyser;
+            voiceDialogVadActive = true;
+            voiceDialogVadPaused = false;
+            voiceDialogVadRecording = false;
+            voiceDialogVadSpeechFrames = 0;
+            voiceDialogVadSilenceSince = 0;
+            const floatBuffer = analyser.getFloatTimeDomainData ? new Float32Array(analyser.fftSize) : null;
+            const byteBuffer = !floatBuffer ? new Uint8Array(analyser.fftSize) : null;
+            setVoiceDialogState('listening');
+            armVadRecorder();
+            if (voiceDialogVadArmTimer) clearInterval(voiceDialogVadArmTimer);
+            voiceDialogVadArmTimer = setInterval(rotateVadArmedRecorder, VAD_ARM_ROTATE_MS);
+            voiceDialogVadTimer = setInterval(function () {
+                if (!voiceDialogVadActive || !voiceDialogActive || voiceDialogVadPaused) return;
+                if (voiceDialogState !== 'listening' && !voiceDialogVadRecording) return;
+                const rms = vadRms(analyser, floatBuffer, byteBuffer);
+                const now = Date.now();
+                if (rms >= VAD_THRESHOLD) {
+                    voiceDialogVadSpeechFrames += 1;
+                    voiceDialogVadSilenceSince = 0;
+                    if (!voiceDialogVadRecording && voiceDialogVadSpeechFrames >= VAD_SPEECH_FRAMES) {
+                        startVadPhrase();
+                    }
+                } else {
+                    voiceDialogVadSpeechFrames = 0;
+                    if (voiceDialogVadRecording) {
+                        if (!voiceDialogVadSilenceSince) voiceDialogVadSilenceSince = now;
+                        if (now - voiceDialogVadSilenceSince >= VAD_SILENCE_MS) stopVadPhrase();
+                    }
+                }
+                if (voiceDialogVadRecording && now - voiceDialogVadPhraseStarted >= voiceDialogMaxSeconds() * 1000) {
+                    stopVadPhrase();
+                }
+            }, 50);
+        } catch (err) {
+            console.error('Voice dialog VAD microphone error:', err);
+            setVoiceDialogState('error', t('microphone_access_denied'));
+            stopVadListening(true);
+        }
+    }
+
+    function startVadPhrase() {
+        if (!voiceDialogStream || voiceDialogVadRecording) return;
+        if (!voiceDialogVadRecorder || voiceDialogVadRecorder.state !== 'recording') {
+            armVadRecorder();
+        }
+        voiceDialogVadSilenceSince = 0;
+        voiceDialogVadSpeechFrames = 0;
+        voiceDialogVadPhraseStarted = Date.now();
+        voiceDialogVadRecording = true;
+    }
+
+    function stopVadPhrase(discard) {
+        const recorder = voiceDialogVadRecorder;
+        if (discard) {
+            voiceDialogVadChunks = [];
+            if (recorder) {
+                recorder.ondataavailable = null;
+                recorder.onstop = null;
+                try {
+                    if (recorder.state !== 'inactive') recorder.stop();
+                } catch (err) {
+                    // ignore cleanup error
+                }
+            }
+            voiceDialogVadRecorder = null;
+            voiceDialogVadRecording = false;
+            return;
+        }
+        if (!recorder) {
+            voiceDialogVadRecording = false;
+            return;
+        }
+        voiceDialogVadRecording = false;
+        voiceDialogVadPaused = true;
+        try {
+            if (recorder.state !== 'inactive') recorder.stop();
+        } catch (err) {
+            voiceDialogVadRecorder = null;
+            voiceDialogVadChunks = [];
+        }
+    }
+
+    function stopVadListening(resetState) {
+        if (voiceDialogVadTimer) {
+            clearInterval(voiceDialogVadTimer);
+            voiceDialogVadTimer = null;
+        }
+        if (voiceDialogVadArmTimer) {
+            clearInterval(voiceDialogVadArmTimer);
+            voiceDialogVadArmTimer = null;
+        }
+        stopVadPhrase(true);
+        if (voiceDialogVadAudioCtx) {
+            try { voiceDialogVadAudioCtx.close(); } catch (err) { /* ignore */ }
+            voiceDialogVadAudioCtx = null;
+        }
+        voiceDialogVadAnalyser = null;
+        const wasActive = voiceDialogVadActive;
+        voiceDialogVadActive = false;
+        voiceDialogVadPaused = false;
+        if (resetState && wasActive && voiceDialogActive && voiceDialogState === 'listening') {
+            setVoiceDialogState('idle');
+        }
+    }
+
+    function pauseVadForTurn() {
+        voiceDialogVadPaused = true;
+    }
+
+    function resumeVadAfterTurn() {
+        if (!voiceDialogActive || !voiceDialogVadActive) return;
+        voiceDialogVadPaused = false;
+        voiceDialogVadSpeechFrames = 0;
+        voiceDialogVadSilenceSince = 0;
+        setVoiceDialogState('listening');
+        armVadRecorder();
+    }
+
+    function haltVadOnError() {
+        stopVadListening(false);
+    }
+
+    // -- upload and server turn ---------------------------------------------
+
+    function voiceDialogFilename() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return 'voice_dialog_' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
+            '_' + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()) + '.webm';
+    }
+
+    async function uploadVoiceDialogBlob(blob) {
+        if (!voiceDialogActive || !blob || !blob.size) return;
+        pauseVadForTurn();
+        resetVoiceDialogTurn();
+        stopVoiceTts();
+        setVoiceDialogState('transcribing');
+        cancelVoiceUpload();
+        const controller = new AbortController();
+        voiceDialogUploadAbort = controller;
+        const form = new FormData();
+        form.append('audio', blob, voiceDialogFilename());
+        if (typeof getVoiceGender === 'function') {
+            const gender = getVoiceGender();
+            if (gender) form.append('voice_gender', gender);
+        }
+        if (typeof currentSessionId !== 'undefined' && currentSessionId) {
+            form.append('session_id', currentSessionId);
+        }
+        const hadNoSession = typeof currentSessionId === 'undefined' || !currentSessionId;
+        try {
+            const response = await fetchWithCSRF('/api/voice/dialog/turn', {
+                method: 'POST',
+                body: form,
+                signal: controller.signal
+            });
+            const data = await response.json().catch(function () { return {}; });
+            if (voiceDialogUploadAbort === controller) voiceDialogUploadAbort = null;
+            if (!response.ok) {
+                if (voiceDialogActive) {
+                    haltVadOnError();
+                    setVoiceDialogState('error', data.error || t('voice_dialog_error'));
+                }
+                return;
+            }
+            if (!voiceDialogActive) {
+                cancelVoiceTaskByData(data);
+                return;
+            }
+            voiceDialogTaskId = data.request_id || null;
+            const newVoiceSession = !!(data.session_id && typeof currentSessionId !== 'undefined' && !currentSessionId);
+            if (newVoiceSession) {
+                currentSessionId = data.session_id;
+                if (hadNoSession && typeof loadMessages === 'function') {
+                    loadMessages(currentSessionId).catch(function () { /* ignore */ });
+                }
+            }
+            if (data.session_id && data.session_title && typeof updateSessionTitle === 'function') {
+                updateSessionTitle(data.session_id, data.session_title);
+            }
+            const missingSessionRow = !!(data.session_id && typeof sessionsData !== 'undefined' && !sessionsData[data.session_id]);
+            if ((newVoiceSession || data.title_updated || missingSessionRow) && typeof loadSessionsFromServer === 'function') {
+                loadSessionsFromServer().catch(function () { /* ignore */ });
+            }
+            setVoiceDialogState('queued');
+            const pending = voiceDialogPendingEvents;
+            voiceDialogPendingEvents = [];
+            pending.forEach(function (earlyEvent) {
+                const earlyData = (earlyEvent && earlyEvent.data) || {};
+                if (!voiceDialogTaskId || earlyData.task_id === voiceDialogTaskId) {
+                    onVoiceSseEvent({ detail: earlyEvent });
+                }
+            });
+        } catch (err) {
+            if (voiceDialogUploadAbort === controller) voiceDialogUploadAbort = null;
+            if (err && err.name === 'AbortError') return;
+            console.error('Voice dialog upload error:', err);
+            if (voiceDialogActive) {
+                haltVadOnError();
+                setVoiceDialogState('error', t('voice_dialog_error'));
+            }
+        }
+    }
+
+    function cancelVoiceTaskByData(data) {
+        if (!data || !data.request_id) return;
+        fetchWithCSRF('/api/voice/dialog/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task_id: data.request_id }),
+            keepalive: true
+        }).catch(function () { /* ignore */ });
+    }
+
+    // -- streaming text and sentence TTS ------------------------------------
+
+    function endsLikeSentence(text) {
+        const trimmed = String(text || '').trim();
+        if (!trimmed) return false;
+        return /[.!?…]["'»)]?$/.test(trimmed);
+    }
+
+    function enqueueStreamSentences(forceFinal) {
+        if (typeof splitIntoSentences !== 'function') return;
+        const text = typeof stripCodeBlocksForTTS === 'function'
+            ? stripCodeBlocksForTTS(voiceDialogStreamText)
+            : voiceDialogStreamText;
+        const sentences = splitIntoSentences(text);
+        const complete = [];
+        for (let i = 0; i < sentences.length; i++) {
+            const isLast = i === sentences.length - 1;
+            if (!isLast || forceFinal || endsLikeSentence(sentences[i])) {
+                complete.push(sentences[i]);
+            }
+        }
+        for (let i = voiceDialogSentences.length; i < complete.length; i++) {
+            const sentence = complete[i];
+            voiceDialogSentences.push(sentence);
+            enqueueVoiceSentence(sentence);
+        }
+    }
+
+    function handleVoiceToken(token) {
+        if (!voiceDialogActive || !token) return;
+        if (voiceDialogState === 'queued' || voiceDialogState === 'thinking') {
+            setVoiceDialogState('speaking');
+        }
+        voiceDialogStreamText += token;
+        enqueueStreamSentences(false);
+    }
+
+    function handleVoicePrelude(data) {
+        if (!voiceDialogActive || !data) return;
+        const text = String(data.text || '').trim();
+        if (data.handoff) voiceDialogHandoffPending = true;
+        if (!text) return;
+        setVoiceDialogState('speaking');
+        const sentences = typeof splitIntoSentences === 'function'
+            ? splitIntoSentences(text)
+            : [text];
+        sentences.forEach(function (sentence) { enqueueVoiceSentence(sentence); });
+    }
+
+    function handleVoiceResult(data) {
+        if (!voiceDialogActive) return;
+        const result = (data && data.result) || {};
+        const status = data && data.status;
+        if (result.status === 'queued' && result.request_id) {
+            if (voiceDialogHandoffPending) {
+                voiceDialogTaskId = null;
+                voiceDialogTurnComplete = true;
+                if (!voiceDialogTtsPlaying && !voiceDialogTtsQueue.length) handleVoiceTtsIdle();
+                return;
+            }
+            voiceDialogTaskId = result.request_id;
+            voiceDialogStreamText = '';
+            voiceDialogSentences = [];
+            voiceDialogTurnComplete = false;
+            if (!voiceDialogTtsPlaying && !voiceDialogTtsQueue.length) {
+                setVoiceDialogState('queued');
+            }
+            return;
+        }
+        if (status === 'error' || result.error) {
+            const errorText = result.error || (data && data.error) || t('voice_dialog_error');
+            voiceDialogMessageId = null;
+            stopVoiceTts();
+            haltVadOnError();
+            setVoiceDialogState('error', errorText);
+            voiceDialogTaskId = null;
+            return;
+        }
+        if (result.status === 'cancelled') {
+            voiceDialogMessageId = null;
+            stopVoiceTts();
+            resetVoiceDialogTurn();
+            setVoiceDialogState('idle');
+            resumeVadAfterTurn();
+            return;
+        }
+        if (result.response && !voiceDialogStreamText) {
+            voiceDialogStreamText = result.response;
+        }
+        if (result.message_id) voiceDialogMessageId = result.message_id;
+        voiceDialogTurnComplete = true;
+        enqueueStreamSentences(true);
+        voiceDialogTaskId = null;
+        if (!voiceDialogTtsPlaying && !voiceDialogTtsQueue.length) {
+            finishVoiceTurn();
+        }
+    }
+
+    function handleVoiceTtsIdle() {
+        if (!voiceDialogActive) return;
+        if (voiceDialogHandoffPending && voiceDialogTurnComplete) {
+            closeVoiceDialog(true);
+            return;
+        }
+        if (voiceDialogTurnComplete) {
+            finishVoiceTurn();
+            return;
+        }
+        if (voiceDialogState === 'speaking') {
+            setVoiceDialogState('queued');
+        }
+    }
+
+    function finishVoiceTurn() {
+        if (!voiceDialogActive) return;
+        if (!voiceDialogTurnComplete) return;
+        if (voiceDialogTtsPlaying || voiceDialogTtsQueue.length) return;
+        voiceDialogTurnComplete = false;
+        resetVoiceDialogTurn();
+        setVoiceDialogState('idle');
+        resumeVadAfterTurn();
+    }
+
+    async function synthesizeVoiceSentence(sentence) {
+        const body = { text: sentence };
+        if (typeof getVoiceGender === 'function') {
+            body.gender = getVoiceGender();
+        }
+        const response = await fetchWithCSRF('/api/tts/synthesize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            signal: voiceDialogTtsAbort ? voiceDialogTtsAbort.signal : undefined
+        });
+        if (!response.ok) throw new Error('tts ' + response.status);
+        return response.blob();
+    }
+
+    function enqueueVoiceSentence(sentence) {
+        const text = String(sentence || '').trim();
+        if (!text) return;
+        voiceDialogTtsQueue.push(text);
+        if (!voiceDialogTtsAbort) {
+            voiceDialogTtsAbort = new AbortController();
+        }
+        if (!voiceDialogTtsPlaying) playNextVoiceSentence();
+    }
+
+    function startVoicePrefetch(gen) {
+        if (voiceDialogTtsPrefetch || !voiceDialogTtsQueue.length) return;
+        const sentence = voiceDialogTtsQueue[0];
+        const promise = synthesizeVoiceSentence(sentence).catch(function () { return null; });
+        voiceDialogTtsPrefetch = { sentence: sentence, gen: gen, promise: promise };
+    }
+
+    async function playNextVoiceSentence() {
+        if (!voiceDialogActive || voiceDialogTtsPlaying) return;
+        if (!voiceDialogTtsQueue.length) {
+            handleVoiceTtsIdle();
+            return;
+        }
+        const gen = voiceDialogTtsGeneration;
+        const sentence = voiceDialogTtsQueue[0];
+        let blobPromise;
+        if (voiceDialogTtsPrefetch && voiceDialogTtsPrefetch.gen === gen && voiceDialogTtsPrefetch.sentence === sentence) {
+            blobPromise = voiceDialogTtsPrefetch.promise;
+            voiceDialogTtsPrefetch = null;
+        } else {
+            blobPromise = synthesizeVoiceSentence(sentence).catch(function () { return null; });
+        }
+        voiceDialogTtsPlaying = true;
+        setVoiceDialogState('speaking');
+        const blob = await blobPromise;
+        if (gen !== voiceDialogTtsGeneration || !voiceDialogActive) {
+            voiceDialogTtsPlaying = false;
+            return;
+        }
+        voiceDialogTtsQueue.shift();
+        if (!blob) {
+            voiceDialogTtsPlaying = false;
+            playNextVoiceSentence();
+            return;
+        }
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        voiceDialogAudio = audio;
+        voiceDialogAudioUrl = url;
+        applyVoiceHighlight(sentence, gen);
+        startVoicePrefetch(gen);
+        const cleanup = function () {
+            clearVoiceHighlight();
+            if (voiceDialogAudio === audio) voiceDialogAudio = null;
+            if (voiceDialogAudioUrl === url) voiceDialogAudioUrl = null;
+            URL.revokeObjectURL(url);
+        };
+        audio.onended = function () {
+            cleanup();
+            voiceDialogTtsPlaying = false;
+            playNextVoiceSentence();
+        };
+        audio.onerror = function () {
+            cleanup();
+            voiceDialogTtsPlaying = false;
+            playNextVoiceSentence();
+        };
+        audio.play().catch(function () {
+            cleanup();
+            voiceDialogTtsPlaying = false;
+            playNextVoiceSentence();
+        });
+    }
+
+    function clearVoiceHighlight() {
+        if (voiceDialogHighlightTimer) {
+            clearTimeout(voiceDialogHighlightTimer);
+            voiceDialogHighlightTimer = null;
+        }
+        if (typeof clearCssTextHighlight === 'function') {
+            clearCssTextHighlight('voice-reading');
+        }
+    }
+
+    function voiceMessageContentRoot() {
+        let message = null;
+        if (voiceDialogMessageId) {
+            message = document.querySelector('.assistant-message[data-message-id="' + voiceDialogMessageId + '"]');
+        }
+        if (!message) {
+            message = document.querySelector('#chat-messages .assistant-message[data-streaming="true"]');
+        }
+        return message ? message.querySelector('.message-content') : null;
+    }
+
+    function highlightVoiceSentence(sentence) {
+        clearVoiceHighlight();
+        const root = voiceMessageContentRoot();
+        if (!root || typeof highlightSentenceInElement !== 'function') return false;
+        return highlightSentenceInElement('voice-reading', root, sentence);
+    }
+
+    function applyVoiceHighlight(sentence, gen) {
+        if (!voiceDialogActive) return;
+        const found = highlightVoiceSentence(sentence);
+        if (!found) {
+            voiceDialogHighlightTimer = setTimeout(function () {
+                if (!voiceDialogActive || gen !== voiceDialogTtsGeneration) return;
+                highlightVoiceSentence(sentence);
+            }, 180);
+        }
+    }
+
+    function stopVoiceTts() {
+        clearVoiceHighlight();
+        voiceDialogTtsGeneration += 1;
+        if (voiceDialogTtsAbort) {
+            try { voiceDialogTtsAbort.abort(); } catch (err) { /* ignore */ }
+            voiceDialogTtsAbort = null;
+        }
+        if (voiceDialogAudio) {
+            try {
+                voiceDialogAudio.pause();
+                voiceDialogAudio.currentTime = 0;
+            } catch (err) { /* ignore */ }
+            voiceDialogAudio = null;
+        }
+        if (voiceDialogAudioUrl) {
+            URL.revokeObjectURL(voiceDialogAudioUrl);
+            voiceDialogAudioUrl = null;
+        }
+        voiceDialogTtsQueue = [];
+        voiceDialogTtsPlaying = false;
+        voiceDialogTtsPrefetch = null;
+    }
+
+    // -- SSE hooks ----------------------------------------------------------
+
+    function onVoiceSseEvent(ev) {
+        if (!voiceDialogActive || !ev || !ev.detail) return;
+        const event = ev.detail;
+        const data = event.data || {};
+        if (event.type === 'voice_prelude') {
+            if (voiceDialogTaskId && data.task_id && data.task_id !== voiceDialogTaskId) return;
+            handleVoicePrelude(data);
+            return;
+        }
+        if (event.type === 'task_progress' && voiceDialogTaskId && data.task_id === voiceDialogTaskId && data.stage) {
+            if (voiceDialogState === 'queued') setVoiceDialogState('thinking');
+            return;
+        }
+        const turnEvent = event.type === 'voice_stage' || event.type === 'stream_token' ||
+            event.type === 'result_completed' || event.type === 'stream_cancelled';
+        if (turnEvent && !voiceDialogTaskId) {
+            if (voiceDialogState === 'transcribing') {
+                voiceDialogPendingEvents.push(event);
+                if (voiceDialogPendingEvents.length > 400) voiceDialogPendingEvents.shift();
+            }
+            return;
+        }
+        if (event.type === 'voice_stage') {
+            if (voiceDialogTaskId && data.task_id && data.task_id !== voiceDialogTaskId) return;
+            if (data.stage === 'thinking') setVoiceDialogState('thinking');
+            else if (data.stage === 'speaking') setVoiceDialogState('speaking');
+            return;
+        }
+        if (!voiceDialogTaskId || !data.task_id || data.task_id !== voiceDialogTaskId) return;
+        if (event.type === 'stream_token') {
+            handleVoiceToken(data.token);
+        } else if (event.type === 'result_completed') {
+            handleVoiceResult(data);
+        } else if (event.type === 'stream_cancelled') {
+            stopVoiceTts();
+            resetVoiceDialogTurn();
+            setVoiceDialogState('idle');
+            resumeVadAfterTurn();
+        }
+    }
+
+    // -- talk button / controls --------------------------------------------
+
+    function onVoiceDialogTalkClick() {
+        if (!voiceDialogActive) return;
+        if (voiceDialogState === 'transcribing' || voiceDialogState === 'queued' ||
+            voiceDialogState === 'thinking' || voiceDialogState === 'speaking') {
+            stopVoiceTts();
+            cancelVoiceUpload();
+            cancelVoiceTask();
+            resetVoiceDialogTurn();
+            setVoiceDialogState('idle');
+            resumeVadAfterTurn();
+            return;
+        }
+        closeVoiceDialog(false);
+    }
+
+    function onVoiceChoiceMessage() {
+        closeVoiceChoiceSheet();
+        toggleVoiceRecording();
+    }
+
+    function onVoiceChoiceDialog() {
+        closeVoiceChoiceSheet();
+        openVoiceDialog();
+    }
+
+    function wireVoiceDialog() {
+        if (!window.FLAI_VOICE_DIALOG_ENABLED) {
+            const button = voiceEl('voice-dialog-button');
+            if (button) button.style.display = 'none';
+        }
+        const dialogButton = voiceEl('voice-dialog-button');
+        if (dialogButton) dialogButton.addEventListener('click', openVoiceDialog);
+        const talkButton = voiceEl('voice-dialog-talk-button');
+        if (talkButton) talkButton.addEventListener('click', onVoiceDialogTalkClick);
+        const closeButton = voiceEl('voice-dialog-close');
+        if (closeButton) closeButton.addEventListener('click', function () { closeVoiceDialog(false); });
+        const choiceMessage = voiceEl('voice-choice-message');
+        if (choiceMessage) choiceMessage.addEventListener('click', onVoiceChoiceMessage);
+        const choiceDialog = voiceEl('voice-choice-dialog');
+        if (choiceDialog) choiceDialog.addEventListener('click', onVoiceChoiceDialog);
+        document.querySelectorAll('[data-voice-choice-close]').forEach(function (el) {
+            el.addEventListener('click', closeVoiceChoiceSheet);
+        });
+        window.addEventListener('flai-voice-event', onVoiceSseEvent);
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            if (voiceDialogActive) {
+                closeVoiceDialog(false);
+            } else {
+                const sheet = voiceEl('voice-choice-sheet');
+                if (sheet && !sheet.hidden) closeVoiceChoiceSheet();
+            }
+        });
+        window.addEventListener('pagehide', function () {
+            if (voiceDialogActive) closeVoiceDialog(false);
+        });
+    }
+
+    window.isVoiceDialogActive = isVoiceDialogActive;
+    window.handleVoiceRecordButtonClick = handleVoiceRecordButtonClick;
+    window.openVoiceDialog = openVoiceDialog;
+    window.closeVoiceDialog = closeVoiceDialog;
+    window.onVoiceDialogStage = function (data) {
+        if (!voiceDialogActive || !data) return;
+        if (data.task_id && voiceDialogTaskId && data.task_id !== voiceDialogTaskId) return;
+        if (data.stage === 'thinking') setVoiceDialogState('thinking');
+        else if (data.stage === 'speaking') setVoiceDialogState('speaking');
+    };
+
+    document.addEventListener('DOMContentLoaded', wireVoiceDialog);
+})();
+<\/script>
 <script>// static/js/chat-export.js
 // Save chat as HTML function with embedded media files (base64)
 
 function siteTitleFallback() {
     return document.querySelector('header h1')?.textContent?.trim() || 'FLAI';
+}
+
+function unwrapUnreachableLinks(container) {
+    // A saved chat is a static file: only absolute web links, mail links and
+    // in-page anchors can work there. In-app preview links such as
+    // /api/documents/<id>?chunk=n would point at a missing file path, so keep
+    // their label as plain text instead of a dead anchor.
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+    container.querySelectorAll('a[href]').forEach((anchor) => {
+        const href = anchor.getAttribute('href') || '';
+        const reachable = /^(https?:|mailto:|tel:)/i.test(href) || href.startsWith('#');
+        if (reachable) return;
+        anchor.replaceWith(document.createTextNode(anchor.textContent || ''));
+    });
 }
 
 function exportMessageHeaderHtml(headerEl, fallbackTimestamp) {
@@ -21500,7 +24130,12 @@ async function saveChatAsHTML() {
         const headerEl = msgEl.querySelector('.message-header');
         const timeHtml = exportMessageHeaderHtml(headerEl, msgTimestamp);
         const contentEl = msgEl.querySelector('.message-content');
-        let contentHtml = contentEl ? contentEl.innerHTML : '';
+        let contentHtml = '';
+        if (contentEl) {
+            const contentClone = contentEl.cloneNode(true);
+            unwrapUnreachableLinks(contentClone);
+            contentHtml = contentClone.innerHTML;
+        }
         if (taskMode) {
             // A task message renders its plan/step/tool lines and attachment
             // notes as siblings of .message-content — keep them in the export
@@ -22100,7 +24735,21 @@ startSseWatchdog();
 startSseReconcile();
 
 function handleEvent(event) {
+    try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('flai-voice-event', { detail: event }));
+        }
+    } catch (e) {
+        // voice-dialog hooks are optional
+    }
     switch (event.type) {
+        case 'voice_stage':
+            if (typeof window.onVoiceDialogStage === 'function') {
+                window.onVoiceDialogStage(event.data);
+            }
+            break;
+        case 'voice_prelude':
+            break;
         case 'result_completed':
             onResultCompleted(event.data);
             break;
@@ -22205,6 +24854,7 @@ const TOOL_META = {
     rag_search: ['📚', 'tool_rag_search'],
     camera_snapshot: ['📹', 'tool_camera_snapshot'],
     read_page: ['🕸️', 'tool_read_page'],
+    view_image: ['👁️', 'tool_view_image'],
     net_dns: ['📡', 'tool_net_dns'],
     net_whois: ['📡', 'tool_net_whois'],
     net_ping: ['📡', 'tool_net_ping'],
@@ -22213,6 +24863,7 @@ const TOOL_META = {
     net_http: ['📡', 'tool_net_http'],
     net_speed: ['📡', 'tool_net_speed'],
     flai_check: ['🩺', 'tool_flai_check'],
+    run_python: ['🐍', 'tool_run_python'],
 };
 
 function getToolLabel(toolName) {
@@ -22243,6 +24894,7 @@ const STAGE_LABEL_KEYS = {
     routing: 'stage_routing',
     analyzing: 'stage_analyzing',
     analyzing_image: 'stage_analyzing_image',
+    viewing_image: 'stage_viewing_image',
     analyzing_prompt: 'stage_analyzing_prompt',
     generating_video: 'stage_generating_video',
     generating_image: 'stage_generating_image',
@@ -22262,6 +24914,7 @@ const STAGE_LABEL_KEYS = {
     voice_isolating: 'stage_voice_isolating',
     separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
+    running_code: 'stage_running_code',
     editing_document: 'stage_editing_document',
     restoring_document: 'stage_restoring_document',
     rlm_reading: 'stage_rlm_reading',
@@ -23130,6 +25783,8 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
             typeof wrapBareHtmlDocument === 'function' ? marked.parse(wrapBareHtmlDocument(cleanResponse)) : marked.parse(cleanResponse),
             { FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'] }
         );
+            if (typeof makeCitationLinksClickable === 'function') makeCitationLinksClickable(contentDiv);
+            if (typeof makeLinksOpenInNewTab === 'function') makeLinksOpenInNewTab(contentDiv);
         } else if (contentDiv && result && result.error) {
             // Show error in streaming message if no response text
             contentDiv.innerHTML = DOMPurify.sanitize(result.error);
@@ -23925,6 +26580,27 @@ function fetchQueueStatus() {
  * nothing meaningful changed (prevents flickering on slow/mobile connections).
  */
 function updateUIFromQueueStatus(counts) {
+    // An active session search/group filter owns the sidebar list. Rebuilding it
+    // from sessionsForRender() here replaced the filtered rows with every
+    // session on the next queue poll, so a session without the query appeared
+    // in the results and had nothing to highlight in chat (measured on mobile).
+    if (typeof sessionSearchQuery !== 'undefined' && (sessionSearchQuery || sessionGroupFilter)) {
+        if (Array.isArray(sessionSearchResults)) {
+            const filtered = sessionSearchResults.map(row => ({
+                ...row,
+                queue_info: sessionQueueInfo[row.id] || null,
+                has_unread: (row.has_unread || newMessageIndicators[row.id]) ? true : false,
+                ttsPlaying: currentPlayingSessionId === row.id
+            }));
+            const filteredJson = JSON.stringify(filtered);
+            if (window._lastFilteredSessionsJson !== filteredJson) {
+                window._lastFilteredSessionsJson = filteredJson;
+                if (typeof updateSessionsList === 'function') updateSessionsList(filtered);
+            }
+        }
+        window.updateStatusCounter(counts);
+        return;
+    }
     const sessions = sessionsForRender();
 
     // Skip full DOM rebuild if sessions data hasn't changed
@@ -25310,7 +27986,13 @@ document.addEventListener('DOMContentLoaded', function() {
     window.updateStatusCounter();
     fetchQueueStatus();
 
-    document.getElementById('voice-record-button').addEventListener('click', toggleVoiceRecording);
+    document.getElementById('voice-record-button').addEventListener('click', function () {
+        if (typeof window.handleVoiceRecordButtonClick === 'function') {
+            window.handleVoiceRecordButtonClick();
+            return;
+        }
+        toggleVoiceRecording();
+    });
 
     // If the user un-checks deep analysis manually, drop any pending voice RLM
     // request so a stale voice can never trigger analysis after the fact.
@@ -26188,18 +28870,22 @@ function switchVoiceGender(gender) {
         window.resetTtsState();
     }
 
-    fetchWithCSRF('/set-voice-gender/' + gender, {
-        method: 'POST',
-        headers: { 'Cache-Control': 'no-cache' }
-    }).then(() => {
-        const icon = document.getElementById('voice-gender-icon');
-        icon.textContent = gender === 'female' ? '👩' : '👨';
-        // Update button class and title
-        const btn = document.getElementById('voice-gender-toggle');
+    // Update the toggle immediately: getVoiceGender() is read by the speech
+    // synthesis request and by the next voice-dialog turn, so the very next
+    // reply must not wait for the POST round-trip.
+    const icon = document.getElementById('voice-gender-icon');
+    if (icon) icon.textContent = gender === 'female' ? '👩' : '👨';
+    const btn = document.getElementById('voice-gender-toggle');
+    if (btn) {
         btn.className = 'voice-gender-button ' + gender;
         btn.title = gender === 'female'
             ? window.TRANSLATIONS['female_voice']
             : window.TRANSLATIONS['male_voice'];
+    }
+
+    fetchWithCSRF('/set-voice-gender/' + gender, {
+        method: 'POST',
+        headers: { 'Cache-Control': 'no-cache' }
     }).catch(() => {
         window.location.reload();
     });

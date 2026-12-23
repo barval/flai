@@ -63,7 +63,7 @@ def _resolve_session(user_id: str) -> str:
     if not session_id:
         session_id = db.create_session(user_id, lang=session.get("language", "ru"))
         session["current_session"] = session_id
-    return session_id
+    return str(session_id)
 
 
 @bp.route("/dialog/turn", methods=["POST"])

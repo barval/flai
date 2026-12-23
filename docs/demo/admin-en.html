@@ -1393,6 +1393,12 @@ footer {
     gap: 0.4rem;
     flex-shrink: 0;
 }
+.session-search-wrap {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
 .session-search-input,
 .session-group-filter {
     width: 100%;
@@ -1403,6 +1409,33 @@ footer {
     background-color: var(--flai-surface);
     color: var(--flai-text);
     font-size: 0.85rem;
+}
+.session-search-input {
+    padding-right: 2rem;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.session-search-input::-webkit-search-cancel-button,
+.session-search-input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
+.session-search-clear {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: var(--flai-meta_text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    line-height: 1;
+    padding: 0.15rem 0.25rem;
+}
+.session-search-clear:hover {
+    color: var(--flai-accent_hover);
 }
 .session-group-filter-row {
     display: flex;
@@ -2653,6 +2686,52 @@ footer {
     cursor: not-allowed;
 }
 
+.chat-search-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--flai-meta_text);
+    flex-shrink: 0;
+}
+
+.chat-search-bar button {
+    border: 1px solid var(--flai-border);
+    border-radius: 4px;
+    background: none;
+    color: var(--flai-text);
+    padding: 0.1rem 0.4rem;
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+
+.chat-search-bar button:hover {
+    background: var(--flai-surface_soft);
+}
+
+mark.search-hit {
+    background: #ffe066;
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+}
+
+.dark-theme mark.search-hit {
+    background: #8a6d00;
+    color: #fff;
+}
+
+mark.search-hit-current {
+    outline: 2px solid var(--flai-accent);
+    outline-offset: 1px;
+}
+
+mark.search-hit-target {
+    box-shadow: 0 0 0 2px var(--flai-accent);
+}
+
 .chat-messages {
     flex: 1 1 0;
     overflow-y: auto;
@@ -2675,6 +2754,13 @@ footer {
     vertical-align: bottom;
 }
 
+.document-preview-back {
+    padding: 0.15rem 0.45rem;
+    margin-right: 0.4rem;
+    font-size: 0.9rem;
+    vertical-align: middle;
+}
+
 /* Preview mode: the file name owns every pixel up to the 💾 button. */
 body.document-preview-mode .chat-header h2 {
     flex: 1 1 auto;
@@ -2694,6 +2780,32 @@ body.document-preview-mode .context-info-container {
     border-radius: 8px;
     margin-bottom: 1rem;
     background-color: var(--flai-surface);
+}
+
+.document-preview-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.document-preview-tab {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--flai-text);
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.document-preview-tab.active {
+    border-color: var(--flai-accent);
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_hover);
+}
+
+.document-preview-content {
+    min-height: 0;
 }
 
 .document-preview-frame {
@@ -2748,6 +2860,22 @@ body.document-preview-mode .context-info-container {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.85rem;
     line-height: 1.45;
+}
+
+.document-preview-chunk {
+    margin-bottom: 0.75rem;
+}
+
+.document-citation-hit {
+    background: rgba(255, 224, 102, 0.35);
+    border-left: 3px solid #e0b400;
+    border-radius: 4px;
+    padding: 0.35rem 0.5rem;
+}
+
+.dark-theme .document-citation-hit {
+    background: rgba(138, 109, 0, 0.35);
+    border-left-color: #d4a900;
 }
 
 .document-preview-note {
@@ -3445,9 +3573,13 @@ body.service-chat .message-input {
         align-items: center;
         padding: 0.35rem 0.5rem;
     }
-    .session-search-input {
+    .session-search-wrap {
         flex: 1;
         width: auto;
+        min-width: 0;
+    }
+    .session-search-input {
+        width: 100%;
         min-width: 0;
     }
     .session-group-filter-row {
@@ -4514,6 +4646,387 @@ body.dark-theme .context-usage-high {
     padding: 0.1rem 0.25rem;
 }
 .branch-switcher button:disabled { opacity: 0.35; cursor: default; }
+
+/* ===== STAGE-1 VOICE DIALOG ===== */
+.message-input #voice-record-button,
+.message-input #voice-dialog-button {
+    position: relative;
+    font-size: 1.2rem;
+}
+
+.message-input .voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+    border: none;
+    border-radius: 8px;
+    padding: 0.8rem;
+    cursor: pointer;
+    transition: background-color 0.3s, transform 0.15s;
+}
+
+.message-input .voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+    transform: translateY(-1px);
+}
+
+.message-input #voice-record-button[data-tooltip]::after,
+.message-input #voice-dialog-button[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%) translateY(3px);
+    padding: 0.32rem 0.55rem;
+    border-radius: 7px;
+    background: var(--flai-text);
+    color: var(--flai-surface);
+    font-size: 0.74rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 80;
+    box-shadow: 0 5px 16px rgba(15, 23, 42, 0.22);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+
+.message-input #voice-record-button[data-tooltip]:hover::after,
+.message-input #voice-record-button[data-tooltip]:focus-visible::after,
+.message-input #voice-dialog-button[data-tooltip]:hover::after,
+.message-input #voice-dialog-button[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+.voice-choice-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 1150;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0.5rem;
+}
+
+.voice-choice-sheet[hidden],
+.voice-dialog-panel[hidden] {
+    display: none !important;
+}
+
+.voice-choice-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.voice-choice-panel {
+    position: relative;
+    width: min(100%, 430px);
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+    border-radius: 18px 18px 14px 14px;
+    padding: 0.85rem 0.85rem 0.7rem;
+    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.22);
+}
+
+.voice-choice-title {
+    margin: 0 0 0.65rem;
+    text-align: center;
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+.voice-choice-action {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.65rem;
+    margin-bottom: 0.5rem;
+    text-align: left;
+    border: 1px solid var(--flai-border);
+    border-radius: 12px;
+    background: var(--flai-surface_soft);
+    color: var(--flai-text);
+    cursor: pointer;
+}
+
+.voice-choice-action-primary {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+}
+
+.voice-choice-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface);
+    font-size: 1.2rem;
+}
+
+.voice-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    font-size: 0.86rem;
+}
+
+.voice-choice-text small {
+    color: var(--flai-text_muted);
+    font-size: 0.74rem;
+    line-height: 1.25;
+}
+
+.voice-choice-cancel {
+    width: 100%;
+    padding: 0.45rem;
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.voice-dialog-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.3rem;
+    padding: 0.35rem 0.55rem 0.45rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 10px;
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    flex-shrink: 0;
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom, 0));
+}
+
+body.voice-dialog-active .message-input {
+    display: none !important;
+}
+
+body.voice-dialog-active .tts-button {
+    display: none !important;
+}
+
+body.service-chat #voice-dialog-button,
+body.service-chat #voice-dialog-panel,
+body.service-chat #voice-choice-sheet,
+body.document-preview-mode #voice-dialog-panel,
+body.document-preview-mode #voice-choice-sheet {
+    display: none !important;
+}
+
+.voice-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.8rem;
+}
+
+.voice-dialog-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.86rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-status {
+    display: inline-flex;
+    align-items: center;
+    max-width: 7.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.07rem 0.36rem;
+    border-radius: 999px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface_soft);
+    color: var(--flai-text_muted);
+    font-size: 0.64rem;
+    white-space: nowrap;
+    flex: 0 1 auto;
+}
+
+.voice-dialog-status[data-state="listening"],
+.voice-dialog-status[data-state="speaking"] {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+
+.voice-dialog-status[data-state="error"] {
+    border-color: var(--flai-danger);
+    color: var(--flai-danger);
+}
+
+.voice-dialog-head-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.voice-dialog-close {
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0.1rem 0.22rem;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-stage {
+    min-height: 0;
+    color: var(--flai-text);
+    font-size: 0.7rem;
+    line-height: 1.2;
+    font-weight: 600;
+}
+
+.voice-dialog-stage:empty {
+    display: none;
+}
+
+.voice-dialog-talk {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 8rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-talk {
+    border: 0;
+    background: var(--flai-accent);
+    color: var(--flai-text_on_color);
+    font-weight: 700;
+    box-shadow: 0 2px 7px rgba(var(--flai-accent-rgb), 0.22);
+}
+
+.voice-dialog-talk:hover {
+    background: var(--flai-accent_hover);
+}
+
+.voice-dialog-talk.recording {
+    background: var(--flai-danger);
+    color: var(--flai-text_on_color);
+    animation: voice-dialog-pulse 1.5s ease-in-out infinite;
+}
+
+.voice-dialog-talk.interrupting {
+    background: var(--flai-warning);
+    color: var(--flai-text_on_color);
+    box-shadow: 0 2px 8px rgba(var(--flai-warning-rgb), 0.32);
+}
+
+.voice-dialog-talk.interrupting:hover {
+    background: var(--flai-warning);
+    filter: brightness(1.08);
+}
+
+.dark-theme .voice-dialog-talk.interrupting {
+    color: var(--flai-page_bg);
+}
+
+@keyframes voice-dialog-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--flai-danger-rgb), 0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(var(--flai-danger-rgb), 0); }
+}
+
+.voice-dialog-talk[hidden] {
+    display: none !important;
+}
+
+::highlight(voice-reading),
+::highlight(tts-reading) {
+    background-color: #ffe082;
+    color: #1f2937;
+}
+
+@media (max-width: 768px) {
+    #voice-dialog-button {
+        display: none !important;
+    }
+
+    body.voice-dialog-active .rlm-controls {
+        display: none !important;
+    }
+
+    .voice-choice-sheet {
+        padding: 0.35rem;
+    }
+
+    .voice-choice-panel {
+        border-radius: 18px 18px 12px 12px;
+    }
+
+    .voice-dialog-panel {
+        margin-top: 0;
+        gap: 0.15rem;
+        padding: 0.3rem 0.4rem 0.38rem;
+        border-radius: 10px;
+    }
+
+    .voice-dialog-head {
+        gap: 0.22rem;
+        min-height: 1.7rem;
+    }
+
+    .voice-dialog-title {
+        font-size: 1rem;
+    }
+
+    .voice-dialog-title-text {
+        display: none;
+    }
+
+    .voice-dialog-status {
+        max-width: 5.2rem;
+        font-size: 0.6rem;
+        padding: 0.05rem 0.3rem;
+    }
+
+    .voice-dialog-head-actions {
+        gap: 0.2rem;
+    }
+
+    .voice-dialog-talk {
+        min-width: 7.2rem;
+        min-height: 1.9rem;
+        padding: 0.22rem 0.4rem;
+        font-size: 0.66rem;
+    }
+
+    .voice-dialog-close {
+        font-size: 0.82rem;
+        padding: 0.08rem 0.18rem;
+    }
+
+    .voice-dialog-stage {
+        font-size: 0.66rem;
+    }
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -5994,6 +6507,39 @@ body.dark-theme .context-usage-high {
     border-color: var(--flai-border);
     color: var(--flai-text);
 }
+.dark-theme .message-input #voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+.dark-theme .message-input #voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+}
+.dark-theme .message-input #voice-record-button[data-tooltip]::after,
+.dark-theme .message-input #voice-dialog-button[data-tooltip]::after {
+    background: var(--flai-surface_alt);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+}
+.dark-theme .voice-choice-panel,
+.dark-theme .voice-dialog-panel {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action,
+.dark-theme .voice-dialog-vad {
+    background: var(--flai-surface);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action-primary {
+    background: var(--flai-accent_soft);
+    border-color: var(--flai-accent);
+}
+.dark-theme .voice-choice-icon {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+}
 </style>
     <style>/* app/static/css/theme.css */
 /*
@@ -6792,18 +7338,22 @@ function switchVoiceGender(gender) {
         window.resetTtsState();
     }
 
-    fetchWithCSRF('/set-voice-gender/' + gender, {
-        method: 'POST',
-        headers: { 'Cache-Control': 'no-cache' }
-    }).then(() => {
-        const icon = document.getElementById('voice-gender-icon');
-        icon.textContent = gender === 'female' ? '👩' : '👨';
-        // Update button class and title
-        const btn = document.getElementById('voice-gender-toggle');
+    // Update the toggle immediately: getVoiceGender() is read by the speech
+    // synthesis request and by the next voice-dialog turn, so the very next
+    // reply must not wait for the POST round-trip.
+    const icon = document.getElementById('voice-gender-icon');
+    if (icon) icon.textContent = gender === 'female' ? '👩' : '👨';
+    const btn = document.getElementById('voice-gender-toggle');
+    if (btn) {
         btn.className = 'voice-gender-button ' + gender;
         btn.title = gender === 'female'
             ? window.TRANSLATIONS['female_voice']
             : window.TRANSLATIONS['male_voice'];
+    }
+
+    fetchWithCSRF('/set-voice-gender/' + gender, {
+        method: 'POST',
+        headers: { 'Cache-Control': 'no-cache' }
     }).catch(() => {
         window.location.reload();
     });
@@ -8150,6 +8700,12 @@ footer {
     gap: 0.4rem;
     flex-shrink: 0;
 }
+.session-search-wrap {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
 .session-search-input,
 .session-group-filter {
     width: 100%;
@@ -8160,6 +8716,33 @@ footer {
     background-color: var(--flai-surface);
     color: var(--flai-text);
     font-size: 0.85rem;
+}
+.session-search-input {
+    padding-right: 2rem;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.session-search-input::-webkit-search-cancel-button,
+.session-search-input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
+.session-search-clear {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: var(--flai-meta_text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    line-height: 1;
+    padding: 0.15rem 0.25rem;
+}
+.session-search-clear:hover {
+    color: var(--flai-accent_hover);
 }
 .session-group-filter-row {
     display: flex;
@@ -9410,6 +9993,52 @@ footer {
     cursor: not-allowed;
 }
 
+.chat-search-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--flai-meta_text);
+    flex-shrink: 0;
+}
+
+.chat-search-bar button {
+    border: 1px solid var(--flai-border);
+    border-radius: 4px;
+    background: none;
+    color: var(--flai-text);
+    padding: 0.1rem 0.4rem;
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+
+.chat-search-bar button:hover {
+    background: var(--flai-surface_soft);
+}
+
+mark.search-hit {
+    background: #ffe066;
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+}
+
+.dark-theme mark.search-hit {
+    background: #8a6d00;
+    color: #fff;
+}
+
+mark.search-hit-current {
+    outline: 2px solid var(--flai-accent);
+    outline-offset: 1px;
+}
+
+mark.search-hit-target {
+    box-shadow: 0 0 0 2px var(--flai-accent);
+}
+
 .chat-messages {
     flex: 1 1 0;
     overflow-y: auto;
@@ -9432,6 +10061,13 @@ footer {
     vertical-align: bottom;
 }
 
+.document-preview-back {
+    padding: 0.15rem 0.45rem;
+    margin-right: 0.4rem;
+    font-size: 0.9rem;
+    vertical-align: middle;
+}
+
 /* Preview mode: the file name owns every pixel up to the 💾 button. */
 body.document-preview-mode .chat-header h2 {
     flex: 1 1 auto;
@@ -9451,6 +10087,32 @@ body.document-preview-mode .context-info-container {
     border-radius: 8px;
     margin-bottom: 1rem;
     background-color: var(--flai-surface);
+}
+
+.document-preview-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.document-preview-tab {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--flai-text);
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.document-preview-tab.active {
+    border-color: var(--flai-accent);
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_hover);
+}
+
+.document-preview-content {
+    min-height: 0;
 }
 
 .document-preview-frame {
@@ -9505,6 +10167,22 @@ body.document-preview-mode .context-info-container {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.85rem;
     line-height: 1.45;
+}
+
+.document-preview-chunk {
+    margin-bottom: 0.75rem;
+}
+
+.document-citation-hit {
+    background: rgba(255, 224, 102, 0.35);
+    border-left: 3px solid #e0b400;
+    border-radius: 4px;
+    padding: 0.35rem 0.5rem;
+}
+
+.dark-theme .document-citation-hit {
+    background: rgba(138, 109, 0, 0.35);
+    border-left-color: #d4a900;
 }
 
 .document-preview-note {
@@ -10202,9 +10880,13 @@ body.service-chat .message-input {
         align-items: center;
         padding: 0.35rem 0.5rem;
     }
-    .session-search-input {
+    .session-search-wrap {
         flex: 1;
         width: auto;
+        min-width: 0;
+    }
+    .session-search-input {
+        width: 100%;
         min-width: 0;
     }
     .session-group-filter-row {
@@ -11271,6 +11953,387 @@ body.dark-theme .context-usage-high {
     padding: 0.1rem 0.25rem;
 }
 .branch-switcher button:disabled { opacity: 0.35; cursor: default; }
+
+/* ===== STAGE-1 VOICE DIALOG ===== */
+.message-input #voice-record-button,
+.message-input #voice-dialog-button {
+    position: relative;
+    font-size: 1.2rem;
+}
+
+.message-input .voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+    border: none;
+    border-radius: 8px;
+    padding: 0.8rem;
+    cursor: pointer;
+    transition: background-color 0.3s, transform 0.15s;
+}
+
+.message-input .voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+    transform: translateY(-1px);
+}
+
+.message-input #voice-record-button[data-tooltip]::after,
+.message-input #voice-dialog-button[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%) translateY(3px);
+    padding: 0.32rem 0.55rem;
+    border-radius: 7px;
+    background: var(--flai-text);
+    color: var(--flai-surface);
+    font-size: 0.74rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 80;
+    box-shadow: 0 5px 16px rgba(15, 23, 42, 0.22);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+
+.message-input #voice-record-button[data-tooltip]:hover::after,
+.message-input #voice-record-button[data-tooltip]:focus-visible::after,
+.message-input #voice-dialog-button[data-tooltip]:hover::after,
+.message-input #voice-dialog-button[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+.voice-choice-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 1150;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0.5rem;
+}
+
+.voice-choice-sheet[hidden],
+.voice-dialog-panel[hidden] {
+    display: none !important;
+}
+
+.voice-choice-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.voice-choice-panel {
+    position: relative;
+    width: min(100%, 430px);
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+    border-radius: 18px 18px 14px 14px;
+    padding: 0.85rem 0.85rem 0.7rem;
+    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.22);
+}
+
+.voice-choice-title {
+    margin: 0 0 0.65rem;
+    text-align: center;
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+.voice-choice-action {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.65rem;
+    margin-bottom: 0.5rem;
+    text-align: left;
+    border: 1px solid var(--flai-border);
+    border-radius: 12px;
+    background: var(--flai-surface_soft);
+    color: var(--flai-text);
+    cursor: pointer;
+}
+
+.voice-choice-action-primary {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+}
+
+.voice-choice-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface);
+    font-size: 1.2rem;
+}
+
+.voice-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    font-size: 0.86rem;
+}
+
+.voice-choice-text small {
+    color: var(--flai-text_muted);
+    font-size: 0.74rem;
+    line-height: 1.25;
+}
+
+.voice-choice-cancel {
+    width: 100%;
+    padding: 0.45rem;
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.voice-dialog-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.3rem;
+    padding: 0.35rem 0.55rem 0.45rem;
+    border: 1px solid var(--flai-border);
+    border-radius: 10px;
+    background: var(--flai-surface);
+    color: var(--flai-text);
+    flex-shrink: 0;
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom, 0));
+}
+
+body.voice-dialog-active .message-input {
+    display: none !important;
+}
+
+body.voice-dialog-active .tts-button {
+    display: none !important;
+}
+
+body.service-chat #voice-dialog-button,
+body.service-chat #voice-dialog-panel,
+body.service-chat #voice-choice-sheet,
+body.document-preview-mode #voice-dialog-panel,
+body.document-preview-mode #voice-choice-sheet {
+    display: none !important;
+}
+
+.voice-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.8rem;
+}
+
+.voice-dialog-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.86rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-status {
+    display: inline-flex;
+    align-items: center;
+    max-width: 7.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.07rem 0.36rem;
+    border-radius: 999px;
+    border: 1px solid var(--flai-border);
+    background: var(--flai-surface_soft);
+    color: var(--flai-text_muted);
+    font-size: 0.64rem;
+    white-space: nowrap;
+    flex: 0 1 auto;
+}
+
+.voice-dialog-status[data-state="listening"],
+.voice-dialog-status[data-state="speaking"] {
+    border-color: var(--flai-accent);
+    background: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+
+.voice-dialog-status[data-state="error"] {
+    border-color: var(--flai-danger);
+    color: var(--flai-danger);
+}
+
+.voice-dialog-head-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.voice-dialog-close {
+    border: 0;
+    background: transparent;
+    color: var(--flai-text_muted);
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0.1rem 0.22rem;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-stage {
+    min-height: 0;
+    color: var(--flai-text);
+    font-size: 0.7rem;
+    line-height: 1.2;
+    font-weight: 600;
+}
+
+.voice-dialog-stage:empty {
+    display: none;
+}
+
+.voice-dialog-talk {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 8rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.voice-dialog-talk {
+    border: 0;
+    background: var(--flai-accent);
+    color: var(--flai-text_on_color);
+    font-weight: 700;
+    box-shadow: 0 2px 7px rgba(var(--flai-accent-rgb), 0.22);
+}
+
+.voice-dialog-talk:hover {
+    background: var(--flai-accent_hover);
+}
+
+.voice-dialog-talk.recording {
+    background: var(--flai-danger);
+    color: var(--flai-text_on_color);
+    animation: voice-dialog-pulse 1.5s ease-in-out infinite;
+}
+
+.voice-dialog-talk.interrupting {
+    background: var(--flai-warning);
+    color: var(--flai-text_on_color);
+    box-shadow: 0 2px 8px rgba(var(--flai-warning-rgb), 0.32);
+}
+
+.voice-dialog-talk.interrupting:hover {
+    background: var(--flai-warning);
+    filter: brightness(1.08);
+}
+
+.dark-theme .voice-dialog-talk.interrupting {
+    color: var(--flai-page_bg);
+}
+
+@keyframes voice-dialog-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--flai-danger-rgb), 0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(var(--flai-danger-rgb), 0); }
+}
+
+.voice-dialog-talk[hidden] {
+    display: none !important;
+}
+
+::highlight(voice-reading),
+::highlight(tts-reading) {
+    background-color: #ffe082;
+    color: #1f2937;
+}
+
+@media (max-width: 768px) {
+    #voice-dialog-button {
+        display: none !important;
+    }
+
+    body.voice-dialog-active .rlm-controls {
+        display: none !important;
+    }
+
+    .voice-choice-sheet {
+        padding: 0.35rem;
+    }
+
+    .voice-choice-panel {
+        border-radius: 18px 18px 12px 12px;
+    }
+
+    .voice-dialog-panel {
+        margin-top: 0;
+        gap: 0.15rem;
+        padding: 0.3rem 0.4rem 0.38rem;
+        border-radius: 10px;
+    }
+
+    .voice-dialog-head {
+        gap: 0.22rem;
+        min-height: 1.7rem;
+    }
+
+    .voice-dialog-title {
+        font-size: 1rem;
+    }
+
+    .voice-dialog-title-text {
+        display: none;
+    }
+
+    .voice-dialog-status {
+        max-width: 5.2rem;
+        font-size: 0.6rem;
+        padding: 0.05rem 0.3rem;
+    }
+
+    .voice-dialog-head-actions {
+        gap: 0.2rem;
+    }
+
+    .voice-dialog-talk {
+        min-width: 7.2rem;
+        min-height: 1.9rem;
+        padding: 0.22rem 0.4rem;
+        font-size: 0.66rem;
+    }
+
+    .voice-dialog-close {
+        font-size: 0.82rem;
+        padding: 0.08rem 0.18rem;
+    }
+
+    .voice-dialog-stage {
+        font-size: 0.66rem;
+    }
+}
 </style>
     <style>/* ===== IMAGE MODAL WINDOW ===== */
 .image-modal {
@@ -12750,6 +13813,39 @@ body.dark-theme .context-usage-high {
     background: var(--flai-surface_alt);
     border-color: var(--flai-border);
     color: var(--flai-text);
+}
+.dark-theme .message-input #voice-dialog-button {
+    background-color: var(--flai-accent_soft);
+    color: var(--flai-accent_text);
+}
+.dark-theme .message-input #voice-dialog-button:hover {
+    background-color: var(--flai-accent_soft_hover);
+}
+.dark-theme .message-input #voice-record-button[data-tooltip]::after,
+.dark-theme .message-input #voice-dialog-button[data-tooltip]::after {
+    background: var(--flai-surface_alt);
+    color: var(--flai-text);
+    border: 1px solid var(--flai-border);
+}
+.dark-theme .voice-choice-panel,
+.dark-theme .voice-dialog-panel {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action,
+.dark-theme .voice-dialog-vad {
+    background: var(--flai-surface);
+    border-color: var(--flai-border);
+    color: var(--flai-text);
+}
+.dark-theme .voice-choice-action-primary {
+    background: var(--flai-accent_soft);
+    border-color: var(--flai-accent);
+}
+.dark-theme .voice-choice-icon {
+    background: var(--flai-surface_alt);
+    border-color: var(--flai-border);
 }
 </style>
     <style>/* app/static/css/theme.css */
@@ -17252,7 +18348,21 @@ startSseWatchdog();
 startSseReconcile();
 
 function handleEvent(event) {
+    try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('flai-voice-event', { detail: event }));
+        }
+    } catch (e) {
+        // voice-dialog hooks are optional
+    }
     switch (event.type) {
+        case 'voice_stage':
+            if (typeof window.onVoiceDialogStage === 'function') {
+                window.onVoiceDialogStage(event.data);
+            }
+            break;
+        case 'voice_prelude':
+            break;
         case 'result_completed':
             onResultCompleted(event.data);
             break;
@@ -17357,6 +18467,7 @@ const TOOL_META = {
     rag_search: ['📚', 'tool_rag_search'],
     camera_snapshot: ['📹', 'tool_camera_snapshot'],
     read_page: ['🕸️', 'tool_read_page'],
+    view_image: ['👁️', 'tool_view_image'],
     net_dns: ['📡', 'tool_net_dns'],
     net_whois: ['📡', 'tool_net_whois'],
     net_ping: ['📡', 'tool_net_ping'],
@@ -17365,6 +18476,7 @@ const TOOL_META = {
     net_http: ['📡', 'tool_net_http'],
     net_speed: ['📡', 'tool_net_speed'],
     flai_check: ['🩺', 'tool_flai_check'],
+    run_python: ['🐍', 'tool_run_python'],
 };
 
 function getToolLabel(toolName) {
@@ -17395,6 +18507,7 @@ const STAGE_LABEL_KEYS = {
     routing: 'stage_routing',
     analyzing: 'stage_analyzing',
     analyzing_image: 'stage_analyzing_image',
+    viewing_image: 'stage_viewing_image',
     analyzing_prompt: 'stage_analyzing_prompt',
     generating_video: 'stage_generating_video',
     generating_image: 'stage_generating_image',
@@ -17414,6 +18527,7 @@ const STAGE_LABEL_KEYS = {
     voice_isolating: 'stage_voice_isolating',
     separating_stems: 'stage_separating_stems',
     creating_svg: 'stage_creating_svg',
+    running_code: 'stage_running_code',
     editing_document: 'stage_editing_document',
     restoring_document: 'stage_restoring_document',
     rlm_reading: 'stage_rlm_reading',
@@ -18282,6 +19396,8 @@ function finalizeStreamedMessage(data, reqInfo, expectedSessionId) {
             typeof wrapBareHtmlDocument === 'function' ? marked.parse(wrapBareHtmlDocument(cleanResponse)) : marked.parse(cleanResponse),
             { FORBID_TAGS: ['style', 'html', 'head', 'body', 'meta', 'link', 'title', 'base'] }
         );
+            if (typeof makeCitationLinksClickable === 'function') makeCitationLinksClickable(contentDiv);
+            if (typeof makeLinksOpenInNewTab === 'function') makeLinksOpenInNewTab(contentDiv);
         } else if (contentDiv && result && result.error) {
             // Show error in streaming message if no response text
             contentDiv.innerHTML = DOMPurify.sanitize(result.error);
@@ -23658,18 +24774,22 @@ function switchVoiceGender(gender) {
         window.resetTtsState();
     }
 
-    fetchWithCSRF('/set-voice-gender/' + gender, {
-        method: 'POST',
-        headers: { 'Cache-Control': 'no-cache' }
-    }).then(() => {
-        const icon = document.getElementById('voice-gender-icon');
-        icon.textContent = gender === 'female' ? '👩' : '👨';
-        // Update button class and title
-        const btn = document.getElementById('voice-gender-toggle');
+    // Update the toggle immediately: getVoiceGender() is read by the speech
+    // synthesis request and by the next voice-dialog turn, so the very next
+    // reply must not wait for the POST round-trip.
+    const icon = document.getElementById('voice-gender-icon');
+    if (icon) icon.textContent = gender === 'female' ? '👩' : '👨';
+    const btn = document.getElementById('voice-gender-toggle');
+    if (btn) {
         btn.className = 'voice-gender-button ' + gender;
         btn.title = gender === 'female'
             ? window.TRANSLATIONS['female_voice']
             : window.TRANSLATIONS['male_voice'];
+    }
+
+    fetchWithCSRF('/set-voice-gender/' + gender, {
+        method: 'POST',
+        headers: { 'Cache-Control': 'no-cache' }
     }).catch(() => {
         window.location.reload();
     });

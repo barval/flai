@@ -12,7 +12,7 @@ import json
 import random
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
@@ -90,7 +90,7 @@ def load_prelude_sets(lang: str) -> dict[str, dict[str, list[str]]]:
     path = PROMPTS_DIR / lang / "voice_preludes_by_style.json"
     if not path.is_file():
         path = PROMPTS_DIR / "en" / "voice_preludes_by_style.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    return cast("dict[str, dict[str, list[str]]]", json.loads(path.read_text(encoding="utf-8")))
 
 
 def pick_prelude(

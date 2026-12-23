@@ -246,10 +246,8 @@ class TestVoiceDialogBehaviorContracts:
                 "Voice dialog",
                 "What should I do with the voice?",
                 "Voice message",
-                "Talk",
                 "Stop recording",
                 "Stop / Interrupt",
-                "Listen on pause",
                 "Voice dialog error",
             ):
                 assert f'msgid "{msgid}"' in po

@@ -360,12 +360,11 @@ a script, a malformed tool call, two uploads with one name, a cancelled task.
 ### 8.5 Smart help and diagnostics (block N)
 
 Help questions about FLAI itself are routed to the chat loop with the tool selection
-narrowed to `flai_check` (plus the always-kept narrowing-exempt tools: skill loader,
-document tools, voice isolation, image-to-SVG and scheduler; no action is performed)
-and the bundled `flai-help` skill body loaded
-ahead of the question when that skill is enabled. If `flai-help` is disabled by the
-administrator, the help route still keeps `flai_check` and runs without the skill
-body. For the help turns N01–N03 and N05 (not N04's failure diagnosis) read
+narrowed to `flai_check` alone (action tools are not exposed on a help turn) and the
+bundled `flai-help` skill body loaded ahead of the question when that skill is
+enabled. If `flai-help` is disabled by the administrator, the help route still keeps
+`flai_check` and runs without the skill body. For the help turns N01–N03 and
+N05–N12 (not N04's failure diagnosis) read
 `docker logs flai-web` for `Request kernel: intent=help` (or the marker fallback when
 the kernel is off), `Request kernel: skills=['flai-help'] -> chat loop`,
 `skill 'flai-help' loaded for this request` and `Tool call: flai_check(…)`; when

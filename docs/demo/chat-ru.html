@@ -25190,7 +25190,7 @@ function _stripThinkingTags(text) {
 // thinking tags.  These patterns detect common reasoning markers and
 // strip everything up to the actual answer.
 
-const _REASONING_MARKERS_RE = /(?:The user (?:is asking|asks|said|wants|wondered)|Пользователь (?:спрашивает|просит|хочет|говорит|спрашивал)|(?:Analyze|Analyse|Check|Formulate|Identify|Review|Consider|Plan|Commentary) \w+[\s:]|(?:Self-Correction|Refinement)[\s:]|(?:I need to|I should|I must|Let me|Let's|Мне нужно|Мне следует|Мне необходимо)|(?:Final Answer(?: Generation)?(?:\s*\([^)]*\))?|Генерация финального ответа|Финальный ответ)[\s:]*)/gi;
+const _REASONING_MARKERS_RE = /(?:The user (?:is asking|asks|said|wants|wondered)|Пользователь (?:спрашивает|просит|хочет|говорит|спрашивал)|(?:^|\n)[ \t]*(?:\*\*)?(?:Analyze|Analyse|Check|Formulate|Identify|Review|Consider|Plan|Commentary)(?:\*\*)?[ \t]+[^\n:]{1,80}:|(?:Self-Correction|Refinement)[\s:]|(?:I need to|I should|I must|Let me(?!\s+know\b)|Let's(?!\s+get\s+started\b)|Мне нужно|Мне следует|Мне необходимо)|(?:Final Answer(?: Generation)?(?:\s*\([^)]*\))?|Генерация финального ответа|Финальный ответ)[\s:]*)/gi;
 
 function _stripGenericReasoning(text) {
     if (!text || text.length < 50) return text;

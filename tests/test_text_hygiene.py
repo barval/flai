@@ -46,6 +46,42 @@ def test_plain_text_without_cjk_is_unchanged():
 
 
 @pytest.mark.unit
+def test_mixed_latin_cyrillic_words_are_repaired():
+    assert clean("| 18:00 | −3° | −6° | пасmurно |") == "| 18:00 | −3° | −6° | пасмурно |"
+    assert clean("warmая одежда нужна именно из-за ветра") == "тёплая одежда нужна именно из-за ветра"
+
+
+@pytest.mark.unit
+def test_mixed_script_repair_keeps_urls_code_and_acronyms():
+    text = (
+        "FLAI и API-ключи работают; пример `пасmurно` и "
+        "https://example.com/пасmutно?q=warmая не трогаем."
+    )
+    assert clean(text) == text
+    assert clean("```text\nпасmurно warmая\n```") == "```text\nпасmurно warmая\n```"
+
+
+@pytest.mark.unit
+def test_prompts_forbid_mixed_script_and_foreign_words():
+    for path in (
+        "prompts/en/chat.template",
+        "prompts/en/chat_simple.template",
+        "prompts/en/reasoning.template",
+    ):
+        content = Path(path).read_text(encoding="utf-8")
+        assert "Do not mix Latin and Cyrillic letters inside a word" in content
+        assert "feels like" in content and "deutlich" in content
+    for path in (
+        "prompts/ru/chat.template",
+        "prompts/ru/chat_simple.template",
+        "prompts/ru/reasoning.template",
+    ):
+        content = Path(path).read_text(encoding="utf-8")
+        assert "Не смешивай латиницу и кириллицу внутри слова" in content
+        assert "feels like" in content and "deutlich" in content
+
+
+@pytest.mark.unit
 def test_answer_saving_applies_the_sanitizer():
     source = Path("app/queue.py").read_text(encoding="utf-8")
     assert "normalize_answer_sentinels(sanitize_foreign_script_insertions(text))" in source

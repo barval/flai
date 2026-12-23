@@ -33,7 +33,7 @@ Results are short factual output from standard tools: DNS lookup, ping, tracerou
 ## documents_upload
 Open the Documents tab in the left sidebar. Press the ➕ button in the Documents tab to upload files; use the 📁 button to create a folder first if you want them organised.
 
-Supported inputs include PDF, DOC/DOCX, TXT, Markdown, HTML, ODT, RTF, CSV, JSON, EPUB, XLSX/XLS, PPTX, FB2, XML, YAML, TOML, INI, CFG, LOG and images. Uploaded files are stored under your account and indexed for search: text documents are ready after indexing, images are described by the vision model, and scanned PDFs are recognized page by page.
+Supported inputs include PDF, DOC/DOCX, TXT, Markdown, HTML, ODT, RTF, CSV, JSON, EPUB, XLSX/XLS, PPTX, FB2, XML, YAML, TOML, INI, CFG, LOG and images. Uploaded files are stored under your account and indexed for search: text documents are ready after indexing, images are described by the vision model, scanned PDFs are recognized page by page, and complex PDF/DOCX files can be parsed by Docling when enabled.
 
 Limits: up to 50 MB per document, 1000 documents and 1024 MB of document storage per account (the administrator can change these). Identical files are stored once. A file attached directly to a chat message becomes a document in your library too. Deleting a document removes it from search and frees its space.
 
@@ -43,6 +43,8 @@ Upload files in the Documents tab and once a document is indexed, ask questions 
 Use the 🔍 Search scope button in the chat composer to narrow the search to all documents, selected folders or a date range. Tick the checkbox on a document card in the Documents tab to select it for the Deep analysis corpus (clicking the card itself opens its preview); ordinary chat search covers every indexed document in the chosen scope.
 
 Prerequisites: the document storage and embedding service must be running; the administrator enables them at installation. A newly uploaded document shows its indexing status on its card. A generated file the assistant wrote is not searchable until you tick the index switch on its card.
+
+RAG answers cite retrieved chunks with numbered links such as [1](/api/documents/...). Clicking a citation opens the in-app preview on the Extracted text tab with the cited fragment highlighted. A bare document path shown as [Source N] becomes a numbered clickable source link; external links open in a new tab, while a saved HTML chat keeps internal links as plain text.
 
 ## document_ocr
 Scanned PDFs and photographed pages have no text layer, so the assistant recognizes them with the vision model when they are uploaded to the Documents tab. Each page is rendered and read, and the recognized text is indexed like an ordinary document.
@@ -66,7 +68,7 @@ Ask the assistant to produce a file: "write a report as a document", "save this 
 1. Describe the content and the format in chat. For tables, say "as a spreadsheet" or "as CSV".
 2. The assistant answers with the stored file name and size. The file appears in the Documents panel marked as generated.
 3. Tick the index switch on its card if you want it searchable and included in the knowledge graph; until then it is not indexed.
-4. Ask to edit the file or restore an earlier version later. Uploaded files are never edited in place.
+4. Ask to edit the file or restore an earlier version later. Generated documents support targeted edits: replace one unique snippet, a Markdown heading section, or a CSV/XLSX row or cell while keeping the rest; ambiguous or missing locators are refused without writing a version. Uploaded files are never edited in place.
 
 Limits: text up to 256 KB per write, rendered files up to 5 MB, document quota applies. Tables must be passed as rows, which the assistant handles. Formula-like cells are stored as text. PDFs embed DejaVu so Russian text stays real text. SVG drawings are never indexed and accept CSS animation only.
 
@@ -105,7 +107,7 @@ Ask in chat for a picture: "draw a red fox in the snow", "generate a photo of a 
 
 1. Type a clear subject, style and details. The aspect ratio follows the request when possible.
 2. Attach up to 4 images to the message when you want an edit or new similar images based on references; attached images are resized automatically.
-3. Wait for the generation to finish; the image appears as a chat message and can be downloaded or reused in a task.
+3. Wait for the generation to finish; the image appears as a chat message and can be downloaded or reused in a task. Ask follow-up questions about earlier images without re-uploading them (see chat_interface).
 
 Prerequisites: the image generation service must be enabled by the administrator; it needs enough GPU/VRAM, or CPU where resolution is automatically halved to finish inside the time limit and the assistant tells you so. Image generation and editing share the GPU queue with chat, so a wait for the model to load is normal. A generation has a time limit and can be cancelled while running.
 
@@ -155,6 +157,7 @@ Voice features work from chat:
 2. Speech synthesis: press the 🗣️ button on an assistant answer to hear it read aloud. Use the voice-gender switcher in the header to choose a male or female voice when the backend offers both.
 3. Voice isolation: attach a recording and ask to "isolate the voice" or "remove the noise and music". The cleaned audio arrives as a new message with a player and download; the original file stays unchanged.
 4. Stem separation: attach a song and ask to "separate the vocals from the music". You get a zip with vocals and accompaniment.
+5. Voice dialog: open 🗣️ to talk continuously; it listens on pause, answers locally for ordinary dialog, time, reminders and FLAI help, and hands heavier work to chat. See voice_dialog.
 
 Prerequisites: Whisper transcription, a speech backend (Piper or Kokoro), voice isolation and stem separation are optional services enabled by the administrator. Isolation and separation are CPU or queue tasks that can take time on long recordings; they can be cancelled while running.
 
@@ -191,13 +194,13 @@ FLAI can act at a time, created entirely from chat:
 Recurrence is once, every N minutes (at least 15), daily, weekly on chosen weekdays, or monthly; one item covers several weekdays. Missed firings follow the installation policy. The administrator enables the scheduler; retries and expired runs are reported in the item's chat.
 
 ## chat_interface
-The chat screen has a sidebar on the left with three tabs: Sessions, Documents and Tasks. The header shows the assistant name, model in use, response style, current request counters and the cancel button while an answer streams.
+The chat has a left sidebar with Sessions, Documents and Tasks tabs. The header shows the assistant name, model, response style, request counters and a cancel button while an answer streams.
 
-1. Send a message in the input box and press Enter. Attach up to 4 images plus one document with 📎 or record up to 4 audio items with the microphone; images are resized automatically. Ask follow-up questions about earlier images in this chat without re-uploading them.
-2. The assistant chooses how to answer (chat, search, documents, image, video and so on) automatically; there are no commands to remember.
-3. Header buttons switch interface language, light/dark theme and voice gender. The name button opens the profile popup with Scheduled items, Tavily key, webhook and API keys.
-4. In the message header next to the date: 🗣️ read the message aloud, 📋 copy it; on the last assistant message 🔄 regenerates the answer (a new branch variant), and ◀ 1/2 ▶ switches variants. 💾 in the chat header saves the chat as HTML. Long sessions are summarised; start a new chat with ➕ in Sessions.
-5. In Sessions, search titles and messages, create groups with ➕ next to All groups, assign a group in a session card, and pin with 📍 to keep sessions on top.
+1. Type and press Enter. Attach up to 4 images plus one document (📎) or record up to 4 audio items (microphone); images are resized automatically. Ask follow-up questions about earlier images without re-uploading them.
+2. The assistant picks the answer path automatically (chat, search, documents, image, video, and so on); there are no commands to remember.
+3. Header buttons switch language, theme and voice gender. The name button opens the profile popup: Scheduled items, Tavily key, webhook, notifications/Web Push and API keys.
+4. Message header: 🗣️ read aloud, 📋 copy; on the last answer 🔄 regenerates a branch variant and ◀ 1/2 ▶ switches variants. 💾 in the chat header saves HTML. Long sessions are summarised; start a new chat with ➕.
+5. In Sessions, search titles and messages, filter by group, create groups with ➕ next to All groups, assign a group in a session card, and pin with 📍. A search result highlights every match in the chat with a match bar and keeps the filter through queue updates. The connector row also has 🎤 (voice message) and 🗣️ (voice dialog; mobile opens a choice).
 
 Limits: request body up to 256 MB, image 15 MB, audio 15 MB, document 50 MB; a larger video is uploaded in pieces up to 2 GB. Current context window usage appears in the composer.
 
@@ -288,3 +291,31 @@ Why answers can be slow:
 5. On a CPU-only installation everything is slower and media resolution is deliberately reduced to finish in time.
 
 What you can do: start a new chat when the session is long, wait for a running generation or queued request to finish, and avoid heavy media while you need quick chat answers. If speed drops suddenly or stays far below the installation's usual level, the administrator can check free memory, model placement, context window and which model is loaded; tuning is an administrator task.
+
+
+## voice_dialog
+The voice dialog is a continuous conversation mode in the web chat, separate from one-shot voice messages.
+
+1. On desktop press 🗣️ beside the microphone; on mobile tap 🎤 and choose Voice dialog. Opening starts listen-on-pause immediately: speak, and the phrase is sent after a pause. The single primary button is red Stop recording while listening and dark-yellow Stop / Interrupt while a turn is transcribing, queued, thinking or speaking.
+2. Ordinary dialog, time and date, reminders and FLAI help are answered locally by one compact triage call without a second model call. Search, documents, reasoning, media and camera play a short style-matched prelude and continue through the normal chat queue; video and background tasks close the panel and continue in chat.
+3. The spoken sentence is highlighted like the regular per-message TTS. Audio is not stored as an attachment; only transcript and answer are saved. Closing, an error, reload or session switch releases the microphone and playback.
+
+Prerequisites: the installation administrator enables the voice dialog, speech recognition and a speech backend (Piper or Kokoro). Recording and spoken reply lengths are capped by installation settings.
+
+## code_interpreter
+The optional code interpreter gives the assistant the run_python tool for data work in a sandbox with pandas, matplotlib and openpyxl.
+
+1. Ask in chat to analyze a CSV/XLSX, calculate over data or build a chart. You can name library documents; they are copied into a fresh workspace for that run.
+2. Files the script writes (PNG, SVG, CSV, XLSX, JSON, TXT, MD) are saved as your generated documents; stdout and errors return in the tool result.
+3. Each run has a daily per-account limit and a wall-clock timeout; every run is recorded in the audit list. Python has no network or shell access outside the sandbox.
+
+Prerequisites: the installation administrator enables the code interpreter sidecar. When it is not enabled or unavailable, run_python is not offered and the rest of chat keeps working.
+
+## docling
+Docling is an optional structured parser for complex PDF and DOCX files used before document indexing.
+
+1. Upload a PDF or DOCX in Documents as usual. When Docling is enabled it converts the file to structured Markdown, preserving headings, tables and formulas before chunking.
+2. If the parser is disabled, unavailable or cannot read the file, the normal built-in extractor takes over; upload and indexing still finish through the usual path. Scanned PDFs continue to page-by-page OCR when no text is extracted.
+3. Extracted text is visible on the PDF preview's Extracted text tab and is used by document search.
+
+Prerequisites: the installation administrator enables the Docling sidecar. Its per-file size and conversion timeout are set by the installation.

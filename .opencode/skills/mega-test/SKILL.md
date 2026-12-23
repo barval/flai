@@ -377,7 +377,12 @@ self-diagnostic request returns problems and warnings with advice first and a
 one phrased with an action verb (N02). A help turn that creates anything is a finding
 even when its explanation is good. N06 checks the `chat_interface` answer for message
 buttons, latest-answer-only regeneration, variant switching that keeps later messages
-visible, session groups and the `➕` new-group button.
+visible, session groups and the `➕` new-group button. N07–N12 check that every new
+v14.3 surface is consultable: targeted edits (`file_writing`), the voice dialog
+(`voice_dialog`), session filters/search highlighting (`chat_interface`), citation and
+source links (`document_search`), the code interpreter (`code_interpreter`) and Docling
+(`docling`). Do not pass a feature that has no `flai_check` topic: record it as a
+documentation/help coverage finding, not as a model limitation.
 
 **N04 needs a sidecar that is down at the time of the sweep.** With one down, a
 web-chat request whose failure is wired to a topic (for example a song/`music`, video,

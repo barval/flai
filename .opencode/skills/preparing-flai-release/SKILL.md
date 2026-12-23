@@ -238,9 +238,13 @@ For every feature added in the range, walk this list by hand, then add one entry
    must still be listed in `GPU_ONLY_SERVICES` in `check_compose_profiles.py`, and the CPU
    `web` service must receive the token that sidecar needs (Crawl4AI was missing both
    halves until v13.8).
-4. **Documentation.** Its own `docs/X.md` + `docs/X-ru.md`, a README row (EN and RU), a
-   What's New bullet, and every place that enumerates capabilities or profiles:
-   `CONFIGURATION`, `ARCHITECTURE`, `FAQ`.
+4. **Documentation and smart help.** Its own `docs/X.md` + `docs/X-ru.md`, a README row
+   (EN and RU), a What's New bullet, and every place that enumerates capabilities or
+   profiles: `CONFIGURATION`, `ARCHITECTURE`, `FAQ`. Add or extend a `flai_check` topic
+   (`app/help_topics.py`), its bilingual reference section
+   (`prompts/{en,ru}/help_topics.md`), its read-only check (`app/help_checks.py`) and its
+   result in `docs/HELP*.md`; register the feature in `HELP_COVERAGE` inside
+   `check_feature_wiring.py` (or list it in `INTERNAL_FEATURES` with a reason).
 5. **Capability list.** `prompts/{en,ru}/skills.txt` names it (the skills-coverage gate
    fails otherwise) — and the phrase must be true, not decoration.
 6. **Public API.** A user-facing capability is either served by `/v1` or declared
@@ -263,7 +267,12 @@ Run `check_feature_wiring.py` after adding the entry; it is the ratchet that kee
 places from drifting apart again. Since v14.3 the table also covers Docling extraction,
 the `run_python` code interpreter, the three-layer voice dialog, image follow-up questions
 and the citation-link UI, and `check_env_parity.py` counts keys read by compose files
-(`${KEY...}`) as used so container-only limits are not flagged.
+(`${KEY...}`) as used so container-only limits are not flagged. The same script now
+enforces `HELP_COVERAGE`: every non-internal feature in `FEATURES` needs a help marker in
+both `prompts/{en,ru}/help_topics.md`, and a new feature missing from both
+`HELP_COVERAGE` and `INTERNAL_FEATURES` fails until its help topic and mega-test case are
+added. `tests/test_help_topics.py` also fails when a new chat tool or task capability has
+no help topic mapping.
 
 ## Phase 1 — Merge every release branch
 

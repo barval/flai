@@ -355,7 +355,7 @@ foreign, a typo blocks the write and the rest become marks in the panel. Details
 
 ### Smart help and diagnostics (v14.1)
 
-`app/help_topics.py` is the static registry of thirty-one topics, each with a group,
+`app/help_topics.py` is the static registry of thirty-four topics, each with a group,
 a gettext title, the check function name and optional `task_types`;
 TASK_TYPE_TOPICS maps queue task types to topics for failure diagnosis, and the
 shared queue exception handler uses that map so an unexpected failure of a mapped

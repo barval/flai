@@ -10331,3 +10331,54 @@ msgstr "Подготовка микрофона..."
 
 msgid "Source {n}"
 msgstr "Источник {n}"
+
+msgid "Ask the installation administrator to enable the voice dialog."
+msgstr "Попросите администратора установки включить голосовой диалог."
+
+msgid "Code interpreter"
+msgstr "Интерпретатор кода"
+
+msgid "Code interpreter has no daily run limit."
+msgstr "У интерпретатора кода нет дневного лимита запусков."
+
+msgid "Code interpreter runs per account per day: {runs}."
+msgstr "Запусков интерпретатора кода на аккаунт в день: {runs}."
+
+msgid "Code interpreter service"
+msgstr "Служба интерпретатора кода"
+
+msgid "Docling accepts files up to {mb} MB; one conversion timeout is {seconds} seconds."
+msgstr "Docling принимает файлы до {mb} МБ; тайм-аут одной конвертации — {seconds} секунд."
+
+msgid "Docling document parsing"
+msgstr "Разбор документов через Docling"
+
+msgid "Docling service"
+msgstr "Служба Docling"
+
+msgid "Docling structured parsing is not enabled; the built-in PDF and DOCX extractor is used."
+msgstr "Структурный разбор Docling не включён; используется встроенный извлекатель PDF и DOCX."
+
+msgid "Generated documents support targeted edits by unique text, Markdown heading section, or table row or cell."
+msgstr "Сгенерированные документы поддерживают точечную правку по уникальному тексту, разделу Markdown, строке или ячейке таблицы."
+
+msgid "One code interpreter run is limited to {seconds} seconds."
+msgstr "Один запуск интерпретатора кода ограничен {seconds} секундами."
+
+msgid "The code interpreter is not enabled on this installation; the run_python tool is not offered."
+msgstr "Интерпретатор кода не включён на этой установке; инструмент run_python не предлагается."
+
+msgid "The installation administrator can enable the Docling sidecar for complex PDF and DOCX files."
+msgstr "Администратор установки может включить сайдкар Docling для сложных файлов PDF и DOCX."
+
+msgid "The installation administrator can enable the code interpreter sidecar."
+msgstr "Администратор установки может включить сайдкар интерпретатора кода."
+
+msgid "The voice dialog is disabled on this installation."
+msgstr "Голосовой диалог отключён на этой установке."
+
+msgid "The voice dialog is enabled."
+msgstr "Голосовой диалог включён."
+
+msgid "Voice dialog recording limit: {seconds} seconds per phrase; spoken reply limit: {tokens} tokens."
+msgstr "Лимит записи голосового диалога: {seconds} секунд на фразу; лимит голосового ответа: {tokens} токенов."

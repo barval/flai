@@ -10233,3 +10233,54 @@ msgstr "Preparing microphone..."
 
 msgid "Source {n}"
 msgstr "Source {n}"
+
+msgid "Ask the installation administrator to enable the voice dialog."
+msgstr "Ask the installation administrator to enable the voice dialog."
+
+msgid "Code interpreter"
+msgstr "Code interpreter"
+
+msgid "Code interpreter has no daily run limit."
+msgstr "Code interpreter has no daily run limit."
+
+msgid "Code interpreter runs per account per day: {runs}."
+msgstr "Code interpreter runs per account per day: {runs}."
+
+msgid "Code interpreter service"
+msgstr "Code interpreter service"
+
+msgid "Docling accepts files up to {mb} MB; one conversion timeout is {seconds} seconds."
+msgstr "Docling accepts files up to {mb} MB; one conversion timeout is {seconds} seconds."
+
+msgid "Docling document parsing"
+msgstr "Docling document parsing"
+
+msgid "Docling service"
+msgstr "Docling service"
+
+msgid "Docling structured parsing is not enabled; the built-in PDF and DOCX extractor is used."
+msgstr "Docling structured parsing is not enabled; the built-in PDF and DOCX extractor is used."
+
+msgid "Generated documents support targeted edits by unique text, Markdown heading section, or table row or cell."
+msgstr "Generated documents support targeted edits by unique text, Markdown heading section, or table row or cell."
+
+msgid "One code interpreter run is limited to {seconds} seconds."
+msgstr "One code interpreter run is limited to {seconds} seconds."
+
+msgid "The code interpreter is not enabled on this installation; the run_python tool is not offered."
+msgstr "The code interpreter is not enabled on this installation; the run_python tool is not offered."
+
+msgid "The installation administrator can enable the Docling sidecar for complex PDF and DOCX files."
+msgstr "The installation administrator can enable the Docling sidecar for complex PDF and DOCX files."
+
+msgid "The installation administrator can enable the code interpreter sidecar."
+msgstr "The installation administrator can enable the code interpreter sidecar."
+
+msgid "The voice dialog is disabled on this installation."
+msgstr "The voice dialog is disabled on this installation."
+
+msgid "The voice dialog is enabled."
+msgstr "The voice dialog is enabled."
+
+msgid "Voice dialog recording limit: {seconds} seconds per phrase; spoken reply limit: {tokens} tokens."
+msgstr "Voice dialog recording limit: {seconds} seconds per phrase; spoken reply limit: {tokens} tokens."

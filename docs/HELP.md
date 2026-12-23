@@ -47,7 +47,7 @@ spends Tavily credits and never replaces or blocks the original error.
 
 ## Topic catalogue
 
-All thirty-one topics are in scope. Each topic has a reference section in
+All thirty-four topics are in scope. Each topic has a reference section in
 `prompts/en/help_topics.md` and `prompts/ru/help_topics.md` (at most 1 500 characters
 per section) and at least one check in `app/help_checks.py`.
 
@@ -84,6 +84,9 @@ per section) and at least one check in `app/help_checks.py`.
 | 29 | `branding_backups` | administration | Site branding assets and backup storage state; managed by the installation administrator. |
 | 30 | `installation` | administration | Platform and accelerator detection and the model-tier defaults; managed by the installation administrator. |
 | 31 | `performance` | behaviour | Why answers are slow: CPU-only mode, VRAM and RAM, model placement, reasoning time, queue and GPU lock, session context, and comparison with measured benchmark tiers. |
+| 32 | `voice_dialog` | media | Opening the continuous voice dialog (listen-on-pause, Stop recording / Stop / Interrupt), local dialog/time/reminders/help, preludes and handoff to chat, spoken-sentence highlight and microphone release. |
+| 33 | `code_interpreter` | documents | The optional `run_python` sandbox: enabled state, document inputs, saved output documents, daily quota, timeouts and audit. |
+| 34 | `docling` | documents | Optional Docling structured parsing for complex PDF/DOCX before indexing, the built-in fallback, size/time limits and extracted-text preview. |
 
 Special values of `flai_check`:
 
@@ -213,7 +216,9 @@ the user to an admin panel and never reveals a secret.
 5. **Gate and tests** — extend `tests/test_help_topics.py` (id, group, bilingual
    sections and parity), `tests/test_help_checks.py` (valid result, no secrets or
    hosts, failure diagnosis behaviour) and any tool or task coverage map the new
-   topic serves. The release gates that guard the feature are
+   topic serves. Add a mega-test help case to `.opencode/skills/mega-test/cases.md`
+   and register the new feature in `check_feature_wiring.py` with its help surface.
+   The release gates that guard the feature are
    `check_readme_features.py`, `check_skills_coverage.py`, `check_doc_headings.py`,
    `check_readme_toc.py` and `check_dead_paths.py` under
    `.opencode/skills/preparing-flai-release/scripts/`; run `ruff check` on the changed

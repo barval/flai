@@ -62,6 +62,33 @@ def test_mixed_script_repair_keeps_urls_code_and_acronyms():
 
 
 @pytest.mark.unit
+def test_json_escapes_survive_mixed_script_repair():
+    """A JSON newline escape \\n before Cyrillic is not a mixed-script word.
+
+    Measured 2026-12-24: the music answer envelope stored ``"\\nИ"`` as
+    ``"\\нИ"`` (Cyrillic н), so JSON.parse failed and the chat rendered the raw
+    JSON instead of the song card.
+    """
+    import json
+
+    payload = '{"prefix": "🎵 Музыка создана: ", "lyrics": "Куплет,\\nИ в каждом окне."}'
+    assert clean(payload) == payload
+    assert json.loads(clean(payload))["lyrics"] == "Куплет,\nИ в каждом окне."
+
+
+@pytest.mark.unit
+def test_json_hygiene_repairs_words_without_corrupting_escapes():
+    import json
+
+    raw = '{"prefix": "пасmurно", "text": "Строка\\nИ ещё"}'
+    cleaned = clean(raw)
+    assert "\\н" not in cleaned
+    parsed = json.loads(cleaned)
+    assert parsed["prefix"] == "пасмурно"
+    assert parsed["text"] == "Строка\nИ ещё"
+
+
+@pytest.mark.unit
 def test_prompts_forbid_mixed_script_and_foreign_words():
     for path in (
         "prompts/en/chat.template",

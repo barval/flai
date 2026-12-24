@@ -50,6 +50,32 @@ def _thinking_kwargs_needed(model_type: str) -> bool:
         return False
 
 
+def _prompt_text_chars(messages: list[dict]) -> int | None:
+    """Count text characters that are proportional to tokenizer tokens.
+
+    Image and audio parts contribute prompt tokens without adding characters,
+    so a call carrying them cannot calibrate the chars-per-token ratio.
+    """
+    chars = 0
+    for m in messages:
+        content = m.get("content", "")
+        if isinstance(content, str):
+            chars += len(content)
+        elif isinstance(content, list):
+            for part in content:
+                if not isinstance(part, dict):
+                    return None
+                text = part.get("text")
+                if text is None:
+                    if part.get("type") == "text":
+                        continue
+                    return None
+                chars += len(str(text))
+        elif content is not None:
+            return None
+    return chars
+
+
 def _record_prompt_tokens(
     result: dict[str, Any], model_type: str, lang: str, messages: list[dict], tools: Any = None
 ) -> None:
@@ -68,19 +94,12 @@ def _record_prompt_tokens(
         actual = usage.get("prompt_tokens")
         if not actual or actual <= 0:
             return
-        chars = 0
-        for m in messages:
-            content = m.get("content", "")
-            if isinstance(content, str):
-                chars += len(content)
-            elif isinstance(content, list):
-                for part in content:
-                    if isinstance(part, dict) and part.get("text"):
-                        chars += len(str(part["text"]))
-        if tools:
-            chars += len(json.dumps(tools, ensure_ascii=False))
-        if chars > 0:
-            record_token_calibration(model_type, lang, chars, actual)
+        chars = _prompt_text_chars(messages)
+        if chars is not None:
+            if tools:
+                chars += len(json.dumps(tools, ensure_ascii=False))
+            if chars > 0:
+                record_token_calibration(model_type, lang, chars, actual)
         # Feed the real usage totals (input + output) into the per-request
         # accumulator so the message header can show billed token counts.
         record_usage_for_current(actual, usage.get("completion_tokens"))

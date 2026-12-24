@@ -114,3 +114,74 @@ def test_record_prompt_tokens_full_response():
         assert len(calibration_samples("multimodal", "ru")) == 1
     finally:
         reset_token_calibration()
+
+
+def test_record_prompt_tokens_skips_image_content_calibration():
+    """Image tokens have no text characters and must not skew chars-per-token."""
+    reset_token_calibration()
+    try:
+        _record_prompt_tokens(
+            {"prompt_tokens": 3000, "completion_tokens": 5, "total_tokens": 3005},
+            "multimodal",
+            "ru",
+            [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "What is in the video?"},
+                        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA"}},
+                    ],
+                }
+            ],
+        )
+        assert calibration_samples("multimodal", "ru") == []
+    finally:
+        reset_token_calibration()
+
+
+def test_image_calls_do_not_poison_text_estimation():
+    """Two video frame calls plus one text call used to make estimates 60x too high."""
+    reset_token_calibration()
+    try:
+        image_message = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Describe the frame"},
+                    {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA"}},
+                ],
+            }
+        ]
+        for _ in range(2):
+            _record_prompt_tokens(
+                {"prompt_tokens": 3000, "completion_tokens": 5, "total_tokens": 3005},
+                "multimodal",
+                "ru",
+                image_message,
+            )
+        _record_prompt_tokens(
+            {"prompt_tokens": 50, "completion_tokens": 5, "total_tokens": 55},
+            "multimodal",
+            "ru",
+            [{"role": "user", "content": "Hello world, this is a short question."}],
+        )
+        assert calibrate_token_chars("multimodal", "ru") is None
+        assert estimate_tokens("напиши стихи про зиму", "multimodal", "ru") < 50
+    finally:
+        reset_token_calibration()
+
+
+def test_calibration_ignores_implausible_samples():
+    """A sample far outside any real tokenizer ratio cannot poison the median."""
+    reset_token_calibration()
+    try:
+        for _ in range(3):
+            record_token_calibration("multimodal", "ru", chars=100, tokens=2500)
+        assert calibrate_token_chars("multimodal", "ru") is None
+
+        reset_token_calibration()
+        for _ in range(3):
+            record_token_calibration("multimodal", "ru", chars=100, tokens=5)
+        assert calibrate_token_chars("multimodal", "ru") is None
+    finally:
+        reset_token_calibration()

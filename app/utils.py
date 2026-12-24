@@ -215,11 +215,16 @@ _TOKEN_CALIBRATION: dict[tuple[str, str], list[tuple[int, int]]] = {}
 _TOKEN_CALIBRATION_LOCK = threading.Lock()
 _TOKEN_CALIBRATION_WINDOW = 20
 _TOKEN_CALIBRATION_MIN_SAMPLES = 3
+_TOKEN_CALIBRATION_MIN_RATIO = 0.1
+_TOKEN_CALIBRATION_MAX_RATIO = 8.0
 
 
 def record_token_calibration(model_type: str, lang: str, chars: int, tokens: int) -> None:
     """Record a (chars, actual_tokens) sample measured from a real LLM response."""
     if not chars or not tokens or chars <= 0 or tokens <= 0:
+        return
+    ratio = chars / tokens
+    if not (_TOKEN_CALIBRATION_MIN_RATIO <= ratio <= _TOKEN_CALIBRATION_MAX_RATIO):
         return
     key = (model_type, lang)
     with _TOKEN_CALIBRATION_LOCK:

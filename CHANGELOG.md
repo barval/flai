@@ -1,4 +1,4 @@
-## [v14.3] — 2026-12-23
+## [v14.3] — 2026-12-24
 
 ### Added
 
@@ -61,6 +61,7 @@
 
 ### Fixed
 
+- **Image and audio calls no longer poison the token estimator and lock a fresh chat out with «Request too long».** `_record_prompt_tokens()` counted only text characters while `usage.prompt_tokens` also includes vision tokens, so two `video_frames` calls with eight stills recorded ~0.04 chars/token; after the first text call in a new chat the three-sample median was ~0.04 and the router prompt was estimated at 437 561 tokens instead of ~7 500, rejecting a 142-character request before the model ran. Calls whose messages contain non-text parts are now excluded from calibration, and implausible samples outside 0.1–8 chars/token are ignored. Tests: `tests/test_token_calibration.py`.
 - **Mixed Latin/Cyrillic Russian words in answers are repaired, and prompts forbid foreign insertions.** `app/text_hygiene.py:sanitize_foreign_script_insertions()` now also repairs a Latin run inside a Cyrillic word (`пасmurно` → `пасмурно`), maps the known English stem `warm` glued to a Russian ending (`warmая` → `тёплая`), and protects URLs, code, acronyms and English terms. Chat and reasoning prompts in both languages now explicitly forbid mixing Latin and Cyrillic inside a word and slipping in foreign words such as `feels like` or `deutlich`. Tests: `tests/test_text_hygiene.py`.
 - **Admin Settings covers the v14.3 code-interpreter, Docling and voice-dialog controls.** The `Code interpreter` group label and the descriptions for `CODE_INTERPRETER_*`, `DOCLING_*` and `VOICE_DIALOG_*` are exposed in `admin.html`'s `TRANSLATIONS` and present in both message catalogs, and the `VOICE_DIALOG_*` keys are classified as editable Voice settings in the panel. CI's dependency audit explicitly ignores CVE-2026-137940 in Pillow 13.0.0 (no fixed release; `ImageMath` is never used by FLAI), documented in `docs/UPGRADES.md`. Tests: `tests/test_settings.py`.
 - **Whitespace-only messages are refused and English greetings keep their opening.** `POST /api/send_message` now rejects a message consisting only of whitespace when it has no attachments, returning the same localized `⚠️ Empty message` 400 as for an empty string. The plain-text reasoning marker regex in `app/llamacpp_client.py` and its `events.js` mirror now accepts English action headings (`Analyze…`, `Review…`, `Plan…`, `Check…`) only at the start of a line with a colon and treats `Let me know` and `Let's get started` as ordinary prose, so a greeting's capability list is no longer cut down to the text after its last marker. Tests: `tests/test_routes.py`, `tests/test_llamacpp_client.py`, `tests/test_reasoning_strip_js.py`.

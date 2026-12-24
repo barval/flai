@@ -1685,10 +1685,14 @@ class RedisRequestQueue:
         task_id = task.get("id")
         if not task_id:
             return
+        is_background = self._is_background_task(task)
         if self._drop_cancelled_task(task):
             metrics_store.stage_done(str(task_id))
             return
-        publish_result = task.get("data", {}).get("type") not in ("api_embedding", "api_transcribe")
+        publish_result = not is_background and task.get("data", {}).get("type") not in (
+            "api_embedding",
+            "api_transcribe",
+        )
 
         processing_ttl = max(
             self.app.config.get("QUEUE_MAX_WAIT_TIME", 300) + 60,
@@ -1705,7 +1709,7 @@ class RedisRequestQueue:
 
         queue_time = time.time() - task.get("timestamp", time.time())
         max_wait_time = self.app.config.get("QUEUE_MAX_WAIT_TIME", 300)
-        if queue_time > max_wait_time:
+        if queue_time > max_wait_time and not is_background:
             self.app.logger.warning(f"Task {task_id} waited too long in queue ({queue_time:.1f}s). Cancelling.")
             template = self.app.modules["base"]._(
                 "Request cancelled - too long in queue ({queue_time:.1f}s)", lang=task.get("lang", "ru")
@@ -1800,7 +1804,7 @@ class RedisRequestQueue:
             user_id = task.get("user_id")
             if user_id:
                 pipe.srem(f"{self.user_requests_key}:{user_id}", task_id)
-                if task.get("type") not in self._BACKGROUND_TASK_TYPES:
+                if not is_background:
                     pipe.hincrby(f"{self.queue_key}:user_counts", user_id, -1)
                     pipe.hincrby(f"{self.queue_key}:user_counts", "__total__", -1)
             pipe.execute()
@@ -11563,8 +11567,17 @@ class RedisRequestQueue:
         if event_type == "task_progress" and extra:
             self._save_progress(task.get("id", ""), "task_progress", extra)
 
+    def _is_background_task(self, task: dict[str, Any]) -> bool:
+        data = task.get("data") or {}
+        return (
+            str(task.get("type") or "") in self._BACKGROUND_TASK_TYPES
+            or str(data.get("type") or "") in self._BACKGROUND_TASK_TYPES
+        )
+
     def _publish_result_event(self, task: dict[str, Any], status: str, result_data: dict[str, Any]) -> None:
         """Publish task result to the user's SSE event stream."""
+        if self._is_background_task(task):
+            return
         if task.get("type") == "service_run" or task.get("data", {}).get("type") == "service_run":
             # A run's answer is delivered by the scheduler tick as a message. The
             # client's result handler also hides the chat stop button, which would
@@ -11728,7 +11741,7 @@ class RedisRequestQueue:
         self.app.logger.info(f"Task {task_id} dropped before processing (cancelled)")
         self._finalize_dropped_service_run(task, "cancelled")
         user_id = task.get("user_id")
-        if user_id:
+        if user_id and not self._is_background_task(task):
             try:
                 pipe = self.redis.pipeline()
                 pipe.srem(f"{self.user_requests_key}:{user_id}", task_id)
@@ -11737,7 +11750,10 @@ class RedisRequestQueue:
                 pipe.execute()
             except Exception as e:  # noqa: BLE001 — counters are best effort
                 self.app.logger.warning(f"cancelled task counter cleanup failed ({task_id}): {e}")
-        if task.get("data", {}).get("type") not in ("api_embedding", "api_transcribe"):
+        if not self._is_background_task(task) and task.get("data", {}).get("type") not in (
+            "api_embedding",
+            "api_transcribe",
+        ):
             self._publish_result_event(task, "error", {"error": error_text, "session_id": session_id})
         return True
 

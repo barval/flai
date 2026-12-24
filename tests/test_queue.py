@@ -1257,6 +1257,112 @@ class TestCancellationOfChatRequests:
 
 
 @pytest.mark.unit
+class TestBackgroundTaskQueueHandling:
+    """Invisible background jobs must neither time out nor surface in chat.
+
+    Measured 2026-12-24: a memory_extract_task queued behind music and a
+    five-minute reasoning turn waited 527.9 s, was cancelled by
+    QUEUE_MAX_WAIT_TIME=300, and its error reached the user's chat as a
+    ⚠️ system message right after the real answer. Its pending task also
+    decremented the user counter that it had never incremented.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _no_workers(self):
+        with patch("app.queue.RedisRequestQueue.start_worker"):
+            yield
+
+    @pytest.fixture
+    def mock_app(self):
+        app = MagicMock()
+        app.config = {
+            "REDIS_URL": "redis://localhost:6379/0",
+            "SECRET_KEY": "test-secret-key",
+            "QUEUE_MAX_WAIT_TIME": 300,
+            "REDIS_RESULT_TTL": 3600,
+        }
+        app.logger = Mock()
+        base = Mock()
+        base._ = lambda message, lang="en", **kw: message  # noqa: ARG005
+        app.modules = {"base": base}
+        return app
+
+    @pytest.fixture
+    def mock_redis(self):
+        redis = Mock()
+        redis.blpop.return_value = None
+        redis.llen.return_value = 0
+        redis.hlen.return_value = 0
+        redis.hincrby.return_value = 1
+        redis.exists.return_value = 0
+        pipe = Mock()
+        pipe.hincrby.return_value = 1
+        pipe.execute.return_value = [1, 1]
+        redis.pipeline.return_value = pipe
+        return _ready_queue_defaults(redis)
+
+    @pytest.fixture
+    def queue_env(self, mock_app, mock_redis):
+        from app.queue import RedisRequestQueue
+
+        with patch("app.queue.redis.from_url", return_value=mock_redis):
+            queue = RedisRequestQueue(mock_app)
+        queue._process_request = Mock(return_value={"session_id": "s1"})  # type: ignore[method-assign]
+        queue._cleanup_vram_after_task = Mock()  # type: ignore[method-assign]
+        queue._publish_result_event = Mock()  # type: ignore[method-assign]
+        return queue, mock_redis
+
+    @staticmethod
+    def _memory_task(task_id="m1", timestamp=None):
+        return {
+            "id": task_id,
+            "user_id": "u1",
+            "session_id": "s1",
+            "type": "memory_extract_task",
+            "user_class": 3,
+            "lang": "ru",
+            "timestamp": time.time() if timestamp is None else timestamp,
+            "data": {"type": "memory_extract_task", "query": "hi", "response": "hello"},
+        }
+
+    def test_background_task_is_not_cancelled_by_queue_wait_timeout(self, queue_env):
+        queue, redis = queue_env
+        redis.exists.side_effect = lambda key: 0
+
+        queue._process_single_task(
+            self._memory_task(timestamp=time.time() - 600), "background_processing_requests"
+        )
+
+        queue._process_request.assert_called_once()
+        queue._publish_result_event.assert_not_called()
+        assert not any(
+            call.args and call.args[0] == queue.results_key and "error" in str(call.args[2])
+            for call in redis.hset.call_args_list
+        )
+
+    def test_background_task_result_is_never_published_to_chat(self, queue_env, mock_app):
+        from app.queue import RedisRequestQueue
+
+        queue, _ = queue_env
+        with patch("app.queue.get_events_publisher") as publisher_getter:
+            RedisRequestQueue._publish_result_event(
+                queue, self._memory_task(), "error", {"error": "boom", "session_id": "s1"}
+            )
+            publisher_getter.assert_not_called()
+
+    def test_dropped_background_task_does_not_touch_user_counters(self, queue_env):
+        queue, redis = queue_env
+        redis.exists.side_effect = lambda key: 1 if key == "session:cancelled:s1" else 0
+        pipe = redis.pipeline.return_value
+
+        queue._process_single_task(self._memory_task("m2"), "background_processing_requests")
+
+        queue._process_request.assert_not_called()
+        pipe.hincrby.assert_not_called()
+        queue._publish_result_event.assert_not_called()
+
+
+@pytest.mark.unit
 class TestErrorMessagePersistence:
     """A failed step of a FLAI Task must not become an orphan chat message.
 

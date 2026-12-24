@@ -27,7 +27,10 @@ _PROTECTED_RE = re.compile(
     r"```.*?```|~~~.*?~~~|`[^`\n]+`|https?://[^\s)\]>]+|www\.[^\s)\]>]+",
     re.S,
 )
-_WORD_TOKEN_RE = re.compile(r"[A-Za-z\u0400-\u04ff\u0500-\u052f]+")
+# A token right after a backslash is an escape sequence (for example the \n
+# inside a JSON string): its Latin letter must not merge with the Cyrillic word
+# that follows it, or "\nИ" becomes the invalid escape "\нИ".
+_WORD_TOKEN_RE = re.compile(r"(?<!\\)[A-Za-z\u0400-\u04ff\u0500-\u052f]+")
 _CYRILLIC_RE = re.compile(r"[\u0400-\u04ff\u0500-\u052f]")
 _LATIN_RE = re.compile(r"[A-Za-z]")
 _LATIN_TO_CYRILLIC = str.maketrans(

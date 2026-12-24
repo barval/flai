@@ -1363,6 +1363,87 @@ class TestBackgroundTaskQueueHandling:
 
 
 @pytest.mark.unit
+class TestQueueTimeoutLocalization:
+    def test_queue_errors_are_translated_without_an_active_app_context(self):
+        """The pre-processing queue branches run outside any Flask app context.
+
+        TranslationMixin._() returned the English msgid when current_app was
+        missing, so a Russian profile got "Request cancelled - too long in
+        queue (527.9s)" measured 2026-12-24.
+        """
+        from pathlib import Path
+
+        from flask import Flask
+        from flask_babel import Babel
+
+        from app.mixins import TranslationMixin
+        from app.queue import RedisRequestQueue
+
+        class _Base(TranslationMixin):
+            pass
+
+        translations = str(Path(__file__).resolve().parent.parent / "translations")
+        app = Flask(__name__)
+        app.config.update(
+            REDIS_URL="redis://localhost:6379/0",
+            SECRET_KEY="test-secret-key",
+            QUEUE_MAX_WAIT_TIME=300,
+            REDIS_RESULT_TTL=3600,
+            BABEL_TRANSLATION_DIRECTORIES=translations,
+        )
+        Babel(app, locale_selector=lambda: "en")
+        app.modules = {"base": _Base()}
+
+        redis = _ready_queue_defaults(Mock())
+        redis.llen.return_value = 0
+        redis.hlen.return_value = 0
+        redis.hincrby.return_value = 1
+        redis.exists.return_value = 0
+        pipe = Mock()
+        pipe.hincrby.return_value = 1
+        pipe.execute.return_value = [1, 1]
+        redis.pipeline.return_value = pipe
+
+        with patch("app.queue.RedisRequestQueue.start_worker"), patch(
+            "app.queue.redis.from_url", return_value=redis
+        ):
+            queue = RedisRequestQueue(app)
+        queue._publish_result_event = Mock()  # type: ignore[method-assign]
+
+        task = {
+            "id": "t-old",
+            "user_id": "u1",
+            "session_id": "s1",
+            "type": "text",
+            "lang": "ru",
+            "timestamp": time.time() - 600,
+        }
+        queue._process_single_task(task, "slow_processing_requests")
+
+        queue._publish_result_event.assert_called_once()
+        error = queue._publish_result_event.call_args.args[2]["error"]
+        assert "Запрос отменён" in error
+        assert "Request cancelled" not in error
+
+        queue._publish_result_event.reset_mock()
+        redis.exists.side_effect = lambda key: 1 if key == "task:cancel:t-cancel" else 0
+        queue._process_single_task(
+            {
+                "id": "t-cancel",
+                "user_id": "u1",
+                "session_id": "s1",
+                "type": "text",
+                "lang": "ru",
+                "timestamp": time.time(),
+            },
+            "slow_processing_requests",
+        )
+        queue._publish_result_event.assert_called_once()
+        error = queue._publish_result_event.call_args.args[2]["error"]
+        assert error == "Задача отменена"
+
+
+@pytest.mark.unit
 class TestErrorMessagePersistence:
     """A failed step of a FLAI Task must not become an orphan chat message.
 

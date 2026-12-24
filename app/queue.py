@@ -1711,9 +1711,10 @@ class RedisRequestQueue:
         max_wait_time = self.app.config.get("QUEUE_MAX_WAIT_TIME", 300)
         if queue_time > max_wait_time and not is_background:
             self.app.logger.warning(f"Task {task_id} waited too long in queue ({queue_time:.1f}s). Cancelling.")
-            template = self.app.modules["base"]._(
-                "Request cancelled - too long in queue ({queue_time:.1f}s)", lang=task.get("lang", "ru")
-            )
+            with self.app.app_context():
+                template = self.app.modules["base"]._(
+                    "Request cancelled - too long in queue ({queue_time:.1f}s)", lang=task.get("lang", "ru")
+                )
             error_text = template.format(queue_time=queue_time)
             result_ttl = self.app.config.get("REDIS_RESULT_TTL", 3600)
             self.redis.hset(
@@ -11721,7 +11722,8 @@ class RedisRequestQueue:
         session_id = str(task.get("session_id") or "")
         if not self._is_task_cancelled(task_id) and not self._is_session_cancelled(session_id):
             return False
-        error_text = self.app.modules["base"]._("Task cancelled", lang=task.get("lang", "ru"))
+        with self.app.app_context():
+            error_text = self.app.modules["base"]._("Task cancelled", lang=task.get("lang", "ru"))
         try:
             self.redis.hset(
                 self.results_key,
